@@ -49,9 +49,15 @@ struct ChromeFontTests {
     }
 
     /// Unregistered, so no font name, code-font check or trait match can reach them.
+    /// A copy the user installed system-wide may still resolve; the bundled one never does.
     @Test func theChromeFacesAreNeverRegistered() {
+        let bundle = Bundle.main.bundleURL.standardizedFileURL.path
         for name in ["BodoniModa-MediumItalic", "Bodoni Moda", "GeistMono-Medium"] {
-            #expect(NSFont(name: name, size: 13) == nil, "\(name) resolves by name")
+            guard let font = NSFont(name: name, size: 13) else { continue }
+            let url = CTFontCopyAttribute(font as CTFont, kCTFontURLAttribute) as? URL
+            #expect(
+                url?.standardizedFileURL.path.hasPrefix(bundle) != true,
+                "\(name) resolves to the bundled face")
         }
         #expect(!CodeFont.all.contains("Bodoni Moda"))
     }

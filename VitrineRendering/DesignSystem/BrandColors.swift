@@ -93,8 +93,8 @@ extension Brand {
             darkHighContrast: Color(hex: "#000000")
         )
 
-        /// The gallery wall: the darkest chrome surface, so the stage recedes. Increased
-        /// contrast deepens it to black in dark appearance.
+        /// The gallery wall behind the stage; in dark appearance the darkest chrome surface.
+        /// Increased contrast deepens it to black there.
         public static let wall = BrandColor(
             light: Color(hex: "#ECEDF2"),
             dark: Color(hex: "#07080C"),

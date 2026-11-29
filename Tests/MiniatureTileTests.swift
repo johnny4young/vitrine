@@ -20,7 +20,6 @@ struct MiniatureTileTests {
                 isSelected: selected, isHovered: hovered, isFocused: focused,
                 miniature: { Self.fill }
             )
-            .padding(8)
             .background(Self.wall)
             .environment(\.colorScheme, scheme))
         renderer.scale = 2
@@ -29,7 +28,7 @@ struct MiniatureTileTests {
 
     /// The pixels left of the miniature on its center row, from the image edge inward.
     private func leftEdge(_ image: NSBitmapImageRep) throws -> [NSColor] {
-        let inset = Int((8 + MiniatureTileMetrics.outset) * 2)
+        let inset = Int(MiniatureTileMetrics.margin * 2)
         return try (0..<inset).map { x in
             try #require(image.colorAt(x: x, y: image.pixelsHigh / 2)?.usingColorSpace(.sRGB))
         }
@@ -54,13 +53,15 @@ struct MiniatureTileTests {
         #expect(try !leftEdge(try render()).contains(where: isWhite))
     }
 
-    @Test func keyboardFocusAddsAHaloOutsideTheOutline() throws {
+    /// Rendered with no outer padding, so a halo drawn outside the frame would be clipped.
+    @Test func keyboardFocusAddsAHaloInsideTheFrame() throws {
         let wall = try #require(NSColor(Self.wall).usingColorSpace(.sRGB))
         func tinted(_ image: NSBitmapImageRep) throws -> Int {
-            try leftEdge(image).prefix(16).filter {
-                abs($0.redComponent - wall.redComponent)
-                    + abs($0.greenComponent - wall.greenComponent)
-                    + abs($0.blueComponent - wall.blueComponent) > 0.1
+            try leftEdge(image).prefix(Int(MiniatureTileMetrics.focusWidth * 2)).filter {
+                !isWhite($0)
+                    && abs($0.redComponent - wall.redComponent)
+                        + abs($0.greenComponent - wall.greenComponent)
+                        + abs($0.blueComponent - wall.blueComponent) > 0.1
             }.count
         }
         #expect(try tinted(try render(selected: true, focused: true)) > 0)

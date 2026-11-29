@@ -408,7 +408,9 @@ enum VitrineTokens {
         /// The measure voice: sizes, file sizes, shortcuts.
         static func measure(size: CGFloat, weight: MeasureWeight = .regular) -> Font {
             switch weight {
-            case .regular: .custom(ChromeFont.measureRegular, size: size)
+            case .regular:
+                NSFont(name: ChromeFont.measureRegular, size: size).map { Font($0) }
+                    ?? .system(size: size, design: .monospaced)
             case .medium:
                 ChromeFont.font(
                     ChromeFont.measureMedium, size: size,

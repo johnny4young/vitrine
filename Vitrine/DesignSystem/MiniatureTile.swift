@@ -36,6 +36,8 @@ enum MiniatureTileMetrics {
     static let selectionWidth: CGFloat = 2
     static let focusWidth: CGFloat = 2.5
     static var outset: CGFloat { selectionGap + selectionWidth }
+    /// Reserved around the tile so a clipping container keeps the focus halo.
+    static var margin: CGFloat { outset + focusWidth }
 }
 
 /// The tile's look for one combination of states. Selection is the white outline,
@@ -86,6 +88,7 @@ struct MiniatureTileChrome<Miniature: View>: View {
                         isFocused ? VitrineTokens.Line.focusHalo : .clear,
                         lineWidth: MiniatureTileMetrics.focusWidth)
             )
+            .padding(MiniatureTileMetrics.focusWidth)
             .offset(y: isHovered && !reduceMotion ? -2 : 0)
             .contentShape(outlineShape)
             .motionSensitiveAnimation(.easeOut(duration: 0.15), value: isHovered)
