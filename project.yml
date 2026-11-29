@@ -139,12 +139,18 @@ targets:
           # compiled as a source.
           - "Resources/Vitrine.DirectDownload.entitlements"
           - "Resources/Fonts"
+          - "Resources/ChromeFonts"
           # The command-line surface compiles into VitrineCLICore. The app keeps only
           # the files it calls itself, listed below.
           - "CLI"
       # Folder reference so the fonts land in Contents/Resources/Fonts/, which
       # ATSApplicationFontsPath ("Fonts") registers at launch.
       - path: Vitrine/Resources/Fonts
+        type: folder
+        buildPhase: resources
+      # Chrome-only faces, outside Fonts/ because ATSApplicationFontsPath also
+      # registers its subfolders. ChromeFont loads them without registering.
+      - path: Vitrine/Resources/ChromeFonts
         type: folder
         buildPhase: resources
       # `vitrine://edit` hand-off (AppDelegate) and the shell-integration snippets

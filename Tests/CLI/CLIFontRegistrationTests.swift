@@ -90,6 +90,16 @@ struct CLIFontRegistrationTests {
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.05))
     }
 
+    /// The CLI stages and registers `Fonts/`; the app-chrome faces must stay out of it.
+    @Test func theAppChromeFacesStayOutOfTheCLIFonts() throws {
+        let fonts = try bundledFontURL().deletingLastPathComponent()
+        let staged = try FileManager.default.subpathsOfDirectory(atPath: fonts.path)
+            .filter { $0.hasSuffix(".ttf") }
+        #expect(staged.count == 8)
+        #expect(!staged.contains { $0.hasSuffix("BodoniModa-Italic.ttf") })
+        #expect(!staged.contains { $0.hasSuffix("GeistMono-Medium.ttf") })
+    }
+
     @Test func nilDirectoryRegistersNothing() {
         // No bundled `Fonts` folder (a system-font-only setup) must not crash and
         // registers nothing, so a render still works without the bundled fonts.

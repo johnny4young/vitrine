@@ -93,6 +93,20 @@ extension Brand {
             darkHighContrast: Color(hex: "#000000")
         )
 
+        /// The gallery wall: the darkest chrome surface, so the stage recedes. Increased
+        /// contrast deepens it to black in dark appearance.
+        public static let wall = BrandColor(
+            light: Color(hex: "#ECEDF2"),
+            dark: Color(hex: "#07080C"),
+            darkHighContrast: Color(hex: "#000000")
+        )
+
+        /// Panels on the wall: inspector, sheets and grouped controls.
+        public static let panel = BrandColor(
+            light: Color(hex: "#FFFFFF"),
+            dark: Color(hex: "#101116")
+        )
+
         /// Primary text on app surfaces.
         public static let textPrimary = BrandColor(
             light: Color(hex: "#1A1B22"),

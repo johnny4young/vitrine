@@ -19,3 +19,5 @@ bundled — they ship with macOS.
 
 Full license texts are available from each project's repository. These fonts are
 distributed unmodified.
+
+Faces only the app interface draws with are listed in `../ChromeFonts/LICENSES.md`.

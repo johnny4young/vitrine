@@ -12,6 +12,11 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- The filled call-to-action button (such as Copy image and Get Started) is a rounded
+  rectangle instead of a capsule, and the Welcome window's Skip button is an outline button.
+
 ### Fixed
 
 - Reach the style pickers in a selected mark's toolbar from the keyboard when macOS keyboard
