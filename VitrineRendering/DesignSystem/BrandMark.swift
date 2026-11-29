@@ -29,8 +29,10 @@ public struct BrandMark: View {
     }
 }
 
+/// Scales the grid so the mark's ink, not its 24-unit canvas, spans the frame.
 private nonisolated struct BrandMarkShape: Shape {
     func path(in rect: CGRect) -> Path {
-        Path(BrandMarkGeometry.outline(in: rect))
+        let bleed = -min(rect.width, rect.height) * BrandMarkGeometry.inkInset
+        return Path(BrandMarkGeometry.outline(in: rect.insetBy(dx: bleed, dy: bleed)))
     }
 }

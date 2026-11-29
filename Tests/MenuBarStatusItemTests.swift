@@ -71,6 +71,11 @@ struct MenuBarStatusItemTests {
         #expect(item.behavior.isEmpty)
         #expect(item.isVisible)
         #expect(item.button?.image?.isTemplate == true)
+        #expect(
+            item.button?.image?.size
+                == NSSize(
+                    width: BrandMarkGeometry.menuBarPointSize,
+                    height: BrandMarkGeometry.menuBarPointSize))
         #expect(item.button?.bounds.width ?? 0 > 0)
         #expect(item.button?.accessibilityLabel() == "Vitrine")
 

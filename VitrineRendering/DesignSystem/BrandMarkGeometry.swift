@@ -8,6 +8,8 @@ public nonisolated enum BrandMarkGeometry {
     public static let strokeWidth: CGFloat = 1.6
     public static let menuBarPointSize: CGFloat = 20
     private static let grid: CGFloat = 24
+    /// Margin between the canvas and the stroked mark's outer edge, as a fraction of the ink span.
+    public static let inkInset: CGFloat = (3 - strokeWidth / 2) / (18 + strokeWidth)
 
     /// The unstroked centre-line path, scaled from the grid to fit `rect` (y-down).
     public static func path(in rect: CGRect) -> CGPath {

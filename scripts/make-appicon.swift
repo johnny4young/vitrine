@@ -44,15 +44,13 @@ func continuous(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
     RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect).cgPath
 }
 
+/// Renders one size into an sRGB bitmap, so the brand hex values land unconverted.
 func render(_ pixels: Int) -> Data {
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
-        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let ctx = NSGraphicsContext.current!.cgContext
+    let image = drawn(pixels) { ctx in draw(ctx, pixels: pixels) }
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+}
 
+func draw(_ ctx: CGContext, pixels: Int) {
     let side = CGFloat(pixels)
     let unit = side * 824 / 1024 / design
     let optics = Optics(pixels)
@@ -160,9 +158,6 @@ func render(_ pixels: Int) -> Data {
         ctx.setLineJoin(.round)
         ctx.strokePath()
     }
-
-    NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
 }
 
 /// Maps a pixel context onto design units: y-down, origin at the tile's top-left corner.

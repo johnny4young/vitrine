@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Testing
 import VitrineRendering
 
@@ -54,5 +55,20 @@ struct BrandMarkGeometryTests {
         #expect(alpha(6.5, 12) > 0.5)  // left chevron tip
         #expect(alpha(12, 12) == 0)  // the case is open
         #expect(alpha(12, 3) == 0)  // corners, not a full frame
+    }
+
+    @MainActor
+    @Test func theInAppMarkSpansTheSizeItIsGiven() throws {
+        let renderer = ImageRenderer(content: BrandMark(size: 48).environment(\.colorScheme, .dark))
+        renderer.scale = 1
+        let image = try #require(renderer.cgImage)
+        let rep = NSBitmapImageRep(cgImage: image)
+        let inked = (0..<rep.pixelsWide).filter { x in
+            (0..<rep.pixelsHigh).contains { (rep.colorAt(x: x, y: $0)?.alphaComponent ?? 0) > 0.5 }
+        }
+        let first = try #require(inked.first)
+        let last = try #require(inked.last)
+        #expect(first <= 1)
+        #expect(last >= rep.pixelsWide - 2)
     }
 }
