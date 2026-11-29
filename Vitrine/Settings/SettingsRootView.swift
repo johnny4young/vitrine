@@ -158,7 +158,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var navigationIdentifier: String { "settings-nav-\(rawValue)" }
 }
 
-/// One sidebar navigation row: icon + title, accent-filled when active,
+/// One sidebar navigation row: icon + title, filled with the selection ink when active,
 /// subtly washed on hover.
 private struct SettingsSidebarRow: View {
     let tab: SettingsTab

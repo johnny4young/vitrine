@@ -218,7 +218,7 @@ struct RecentsGalleryView: View {
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
         .background(.bar)
-        // Bar actions and the pinned toggle stay neutral; the window tint is for links.
+        // Bar actions stay neutral; the window tint is for switches and links.
         .tint(nil)
     }
 
@@ -266,7 +266,7 @@ struct RecentsGalleryView: View {
         Toggle(isOn: $showsPinnedOnly) {
             Label("Pinned only", systemImage: "pin")
         }
-        .toggleStyle(.button)
+        .toggleStyle(SelectionToggleStyle())
         .help("Show only pinned recent captures")
         .accessibilityHint("Show only pinned recent captures")
         .accessibilityIdentifier("recents-pinned-filter")

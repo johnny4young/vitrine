@@ -55,3 +55,32 @@ extension View {
             isSelected, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
 }
+
+/// A button-style toggle whose on state is the selection ink, not the window's accent.
+struct SelectionToggleStyle: ToggleStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: VitrineTokens.Radius.sm, style: .continuous)
+        Button {
+            configuration.isOn.toggle()
+        } label: {
+            configuration.label
+                .labelStyle(.iconOnly)
+                .font(.system(size: VitrineTokens.FontSize.body, weight: .medium))
+                .foregroundStyle(
+                    configuration.isOn
+                        ? VitrineTokens.Chrome.selectedLabel : VitrineTokens.Text.secondary
+                )
+                .frame(minWidth: 28, minHeight: 22)
+                .padding(.horizontal, VitrineTokens.Spacing.xs)
+                .background(
+                    shape.fill(
+                        configuration.isOn
+                            ? VitrineTokens.Chrome.selectionInk
+                            : VitrineTokens.Chrome.segmentTrack)
+                )
+                .contentShape(shape)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(configuration.isOn ? [.isSelected] : [])
+    }
+}

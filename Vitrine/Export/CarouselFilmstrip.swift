@@ -209,7 +209,9 @@ struct CarouselFilmstrip: View {
                 .padding(2)
             }
             // Room below the tiles for a scroller that takes space, under a mouse.
-            .frame(height: CarouselFilmstripModel.tileSize.height + 40)
+            .frame(
+                height: CarouselFilmstripModel.tileSize.height + 40 + 2 * SelectionMetrics.outset
+            )
             .focusable(interactions: focusInteractions)
             .focused($isFocused)
             .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in

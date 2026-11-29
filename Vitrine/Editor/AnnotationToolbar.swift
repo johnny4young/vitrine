@@ -402,6 +402,10 @@ private struct StickerSwatchButton: View {
                                             ? VitrineTokens.Chrome.toolHoverFill
                                             : Color.clear)
                             )
+                            .selectionRing(
+                                choice == glyph,
+                                in: RoundedRectangle(cornerRadius: 6, style: .continuous),
+                                rest: .clear)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(Text(verbatim: choice))
@@ -506,12 +510,18 @@ struct ColorSwatchButton: View {
                         onEditEnded()
                         showsPalette = false
                     } label: {
+                        let isSelected = swatch.isApproximately(color)
+                        // The dot shrinks inside a gap so the ring reads on a white or black swatch.
                         Circle()
                             .fill(swatch)
+                            .overlay(
+                                Circle().strokeBorder(
+                                    VitrineTokens.Chrome.paletteDotEdge,
+                                    lineWidth: Brand.Stroke.hairline)
+                            )
+                            .padding(isSelected ? SelectionMetrics.gap + Brand.Stroke.hairline : 0)
                             .frame(width: 22, height: 22)
-                            .selectionRing(
-                                swatch.isApproximately(color), in: Circle(),
-                                rest: VitrineTokens.Chrome.paletteDotEdge)
+                            .selectionRing(isSelected, in: Circle(), rest: .clear)
                     }
                     .buttonStyle(.plain)
                 }

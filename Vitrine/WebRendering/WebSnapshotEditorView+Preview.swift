@@ -96,7 +96,7 @@ extension WebSnapshotEditorView {
     }
 
     /// One filmstrip thumbnail — a viewport result or the composite board. Tokenized
-    /// preview tile with an accent ring when it is the selected export target, so both
+    /// preview tile with the selection outline when it is the selected export target, so both
     /// callers share one metric instead of hand-tuned sizes.
     private func resultTile(
         asset: RenderedAsset, label: Text, emphasized: Bool, isSelected: Bool,

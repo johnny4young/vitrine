@@ -390,9 +390,8 @@ private struct SocialCardInspector: View {
     /// the handle and project become the author/project lines and the logo is enabled.
     /// The same entitlement graph drives both the gate and its paywall.
     private var brandKitRow: some View {
-        // A tinted accent pill so the affordance clearly reads as a tappable action
-        // (not a static label). `proGated` runs it when PRO is unlocked and opens the
-        // paywall — with its "PRO" badge — when it is not.
+        // `proGated` runs it when PRO is unlocked and opens the paywall, with its
+        // "PRO" badge, when it is not.
         HStack(spacing: VitrineTokens.Spacing.xs) {
             Image(systemName: "wand.and.stars")
             Text("Use Brand Kit")

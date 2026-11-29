@@ -101,8 +101,9 @@ bundled code font.
 - **One filled button per window:** `GradientCTAButton`. Everything else is an outline:
   `OutlineButton` (with a destructive role) and `GlassIconButton`. Native bordered buttons
   use `neutralBorderedButtonStyle()`, so the window's accent tint reaches only switches,
-  sliders and links; `accentProminentButtonStyle()` is kept for the default action of a
-  sheet or dialog, as macOS draws it.
+  sliders and links. The export sheets confirm with `GradientCTAButton`;
+  `accentProminentButtonStyle()` is kept for the default action of other sheets and dialogs,
+  as macOS draws it.
 - **Selection is neutral, never a colour.** `Chrome.selectionInk` is white in dark and ink
   #1A1B22 in Daylight. `Selection.swift` draws it three ways: `selectionOutline` a gap
   outside tiles, cards and slides (space reserved in every state), `selectionRing` on the
