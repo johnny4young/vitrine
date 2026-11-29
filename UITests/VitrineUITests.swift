@@ -338,7 +338,8 @@ final class VitrineUITests: XCTestCase {
         let fit = app.descendants(matching: .any)
             .matching(identifier: "editor-stage-fit").firstMatch
         guard fit.exists else { return 1 }
-        let value = fit.label
+        // A plain Text exposes its words as the XCUI value on macOS; the label stays empty.
+        let value = (fit.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fit.label
         guard let match = value.firstMatch(of: /(\d+)\s?%/), let zoom = Double(match.1) else {
             return 1
         }

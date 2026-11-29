@@ -17,7 +17,7 @@ struct StageCaption: View {
     let stageRegions: StageRegionModel
     let isCanvasMode: Bool
 
-    @State private var secretFindings: Int?
+    @State private var secrets: StageCaptionText.SecretScan?
     @State private var estimate: SizeEstimate?
 
     var body: some View {
@@ -30,7 +30,7 @@ struct StageCaption: View {
             if describesPiece {
                 ViewThatFits(in: .horizontal) {
                     HStack(alignment: .lastTextBaseline, spacing: VitrineTokens.Spacing.md) {
-                        titleView(title, size: width >= 560 ? 40 : 30)
+                        titleView(title, size: titleSize)
                         Spacer(minLength: 0)
                         VStack(alignment: .trailing, spacing: 4) {
                             facts(content)
@@ -63,12 +63,12 @@ struct StageCaption: View {
         .task(id: scanInput) { [scanInput] in
             // The scan runs on the main actor; a larger document is still checked on export.
             guard config.code.utf8.count <= Self.maximumScannedBytes else {
-                secretFindings = nil
+                secrets = nil
                 return
             }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            secretFindings = ExportPreflight(config, payload: scanInput.payload).findings.count
+            secrets = .init(ExportPreflight(config, payload: scanInput.payload).findings)
         }
         .task(id: estimateInput) { await measure(estimateInput) }
     }
@@ -87,10 +87,20 @@ struct StageCaption: View {
         return min(available, max(geometry.size.width * fitScale, 320))
     }
 
+    /// From the card fitted to the stage's width only: the height fit depends on the
+    /// caption's own height, and a taller title would shrink it back.
+    private var titleSize: CGFloat {
+        let card = geometry.size.width
+        guard card > 0 else { return 30 }
+        let widthFit = min(1, (stageSize.width - 72) / card)
+        return card * widthFit >= 560 ? 40 : 30
+    }
+
     /// The card centers above the caption's reserved band; lifting the caption by half the
     /// free height keeps it under the piece, so the two center together on the stage.
     private var lift: CGFloat {
-        guard stageSize.height > 0 else { return 0 }
+        // Before the card is measured, a lift would park the caption mid-stage and slide it.
+        guard stageSize.height > 0, geometry.size.height > 0 else { return 0 }
         let free = stageSize.height - geometry.size.height * fitScale
         return max(0, free / 2 - 28)
     }
@@ -163,18 +173,19 @@ struct StageCaption: View {
 
     /// One check when everything passed; otherwise a warning beside each fact that failed.
     private var checks: some View {
-        let secretsClear = secretFindings == 0
+        let secretsClear = secrets?.count == 0
         let altTextClear = config.altText != nil
         return HStack(spacing: 4) {
             if secretsClear && altTextClear {
                 CheckGlyph(passed: true)
             }
-            if let secretFindings {
+            if let secrets {
                 if !secretsClear { CheckGlyph(passed: false) }
                 CaptionLink(
-                    text: StageCaptionText.secrets(secretFindings), help: Text("Review in Lines"),
+                    text: StageCaptionText.secrets(secrets.count), help: Text("Review secrets"),
                     identifier: "editor-caption-secrets",
-                    action: config.usesImageContent ? nil : open(.lines))
+                    action: config.usesImageContent && secrets.target == .lines
+                        ? nil : open(secrets.target))
                 Text(verbatim: "·").accessibilityHidden(true)
             }
             if !altTextClear { CheckGlyph(passed: false) }
@@ -456,6 +467,19 @@ enum StageCaptionText {
         case .customGradient: String(localized: "a custom gradient", bundle: bundle)
         case .image: String(localized: "an image", bundle: bundle)
         case .transparent: String(localized: "transparent", bundle: bundle)
+        }
+    }
+
+    /// How many likely secrets the image carries, and the section that can deal with them:
+    /// rows are redacted in Lines, a title or header is edited in Header.
+    struct SecretScan: Equatable {
+        let count: Int
+        let target: InspectorReveal.Target
+
+        init(_ findings: [ExportPreflight.Finding]) {
+            count = findings.count
+            target =
+                findings.contains { $0.location != .label } || findings.isEmpty ? .lines : .header
         }
     }
 

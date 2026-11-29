@@ -88,6 +88,14 @@ struct StageCaptionTests {
         #expect(spoken.contains(" by ") && spoken.hasSuffix("630, PNG 2×"))
     }
 
+    @Test func secretsOpenTheSectionThatCanDealWithThem() {
+        let row = ExportPreflight.Finding(location: .lines(3...3), kind: "AWS access key")
+        let title = ExportPreflight.Finding(location: .label, kind: "AWS access key")
+        #expect(StageCaptionText.SecretScan([row, title]).target == .lines)
+        #expect(StageCaptionText.SecretScan([title]).target == .header)
+        #expect(StageCaptionText.SecretScan([]).count == 0)
+    }
+
     @Test func canvasModeReachesOnlyPanes() {
         #expect(InspectorReveal.Target.pane(.theme).isReachable(isCanvasMode: true))
         for target: InspectorReveal.Target in [.header, .lines, .output] {

@@ -522,13 +522,13 @@
         }
       }
     },
-    "Review in Lines" : {
-      "comment" : "Stage caption tooltip: the secrets result opens the Lines section.",
+    "Review secrets" : {
+      "comment" : "Stage caption tooltip: the secrets result opens the section that can redact or edit them.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Revisar en Líneas"
+            "value" : "Revisar secretos"
           }
         }
       }
