@@ -70,7 +70,7 @@ struct MenuBarStatusItemTests {
         #expect(item.length == NSStatusItem.squareLength)
         #expect(item.behavior.isEmpty)
         #expect(item.isVisible)
-        #expect(item.button?.image != nil)
+        #expect(item.button?.image?.isTemplate == true)
         #expect(item.button?.bounds.width ?? 0 > 0)
         #expect(item.button?.accessibilityLabel() == "Vitrine")
 

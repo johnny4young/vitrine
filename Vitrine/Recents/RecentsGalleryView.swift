@@ -525,7 +525,7 @@ private struct RecentsCard: View {
                 // A capture can outlive its cached thumbnail. Fall back to the brand
                 // mark so the card still reads as a Recents entry rather than a broken image.
                 Brand.Gradient.signatureWash()
-                BrandMark(size: 32)
+                BrandMark(size: 32, gradient: true)
             }
         }
         .frame(maxWidth: .infinity)

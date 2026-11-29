@@ -82,13 +82,6 @@ struct BrandVocabularyTests {
     @Test func auroraIsTheDefaultBackground() {
         #expect(SnapshotConfig().background == .gradient(.aurora))
     }
-
-    @Test func brandSymbolIsSharedByMenuBarAndMarks() {
-        // A single symbol name backs both the menu-bar extra and the BrandMark,
-        // so the identity can never drift between surfaces.
-        #expect(!Brand.symbolName.isEmpty)
-        #expect(Brand.symbolName == "camera.viewfinder")
-    }
 }
 
 /// Every brand color must produce a concrete value in light, dark, and both

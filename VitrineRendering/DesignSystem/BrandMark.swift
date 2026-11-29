@@ -1,38 +1,36 @@
 import SwiftUI
 import VitrineDomain
 
-/// Vitrine's brand mark: the app's SF Symbol filled with the signature
-/// violet→azure brand gradient. The menu-bar extra, the About pane, and
-/// empty states all use the same symbol so the identity is consistent.
-///
-/// The underlying symbol (`Brand.symbolName`) is the single place that names the
-/// app glyph, so the menu-bar icon and in-app marks never drift apart.
+/// Vitrine's brand mark (`BrandMarkGeometry`), the same drawing as the menu-bar item.
+/// Chrome draws it in the primary text colour; the signature gradient is reserved for
+/// surfaces that stand in for a capture, such as social cards.
 public struct BrandMark: View {
-    /// Point size of the symbol.
+    /// Side of the square mark, in points.
     public var size: CGFloat = 48
-    /// When false, the symbol uses the system tint instead of the brand
-    /// gradient (e.g. where a flat monochrome glyph reads better).
-    public var gradient: Bool = true
+    /// Fill the strokes with `Brand.Gradient.signature` instead of the text colour.
+    public var gradient: Bool = false
 
-    public init(size: CGFloat = 48, gradient: Bool = true) {
+    public init(size: CGFloat = 48, gradient: Bool = false) {
         self.size = size
         self.gradient = gradient
     }
 
     public var body: some View {
-        Image(systemName: Brand.symbolName)
-            .font(.system(size: size, weight: .regular))
-            .foregroundStyle(fill)
+        BrandMarkShape()
+            .fill(fill)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 
     private var fill: AnyShapeStyle {
-        gradient ? AnyShapeStyle(Brand.Gradient.signature) : AnyShapeStyle(.tint)
+        gradient
+            ? AnyShapeStyle(Brand.Gradient.signature)
+            : AnyShapeStyle(Brand.Palette.textPrimary.color)
     }
 }
 
-extension Brand {
-    /// The single SF Symbol that represents Vitrine across the menu bar and the
-    /// in-app brand marks. Change it here and every surface follows.
-    public static let symbolName = "camera.viewfinder"
+private nonisolated struct BrandMarkShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path(BrandMarkGeometry.outline(in: rect))
+    }
 }

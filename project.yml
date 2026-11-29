@@ -390,6 +390,7 @@ targets:
           - "VitrineMenuBarHelper.entitlements"
       - path: Vitrine/MenuBar/MenuBarAnchor.swift
       - path: Vitrine/MenuBar/MenuBarHelperContract.swift
+      - path: VitrineRendering/DesignSystem/BrandMarkGeometry.swift
     settings:
       base:
         PRODUCT_NAME: VitrineMenuBarHelper

@@ -27,6 +27,10 @@ can never drift.
   window's sample capture is a plain button beside Get Started. Bordered buttons in Settings,
   such as Install…, Save as Preset…, New Theme… and Add…, no longer take the accent, and
   menu-bar command rows highlight with a neutral tint instead of it.
+- The app icon is a lit case: a violet-to-azure case holding code chevrons under one light,
+  on a dark tile. The menu-bar icon and the mark in empty states share one drawing, code
+  chevrons inside the four corners of the case, and in-app marks use the text colour instead
+  of the brand gradient.
 
 ### Fixed
 
