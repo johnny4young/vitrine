@@ -258,7 +258,6 @@ struct WelcomeView: View {
                 Button(action: runSampleCapture) {
                     Label("Try a sample capture", systemImage: "wand.and.stars")
                 }
-                .accentProminentButtonStyle()
                 .accessibilityIdentifier("welcome-sample-capture-button")
 
                 Button("Open the editor", action: openSampleEditor)

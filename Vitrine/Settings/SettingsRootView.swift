@@ -158,7 +158,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     var navigationIdentifier: String { "settings-nav-\(rawValue)" }
 }
 
-/// One sidebar navigation row: icon + title, accent-filled when active,
+/// One sidebar navigation row: icon + title, filled with the selection ink when active,
 /// subtly washed on hover.
 private struct SettingsSidebarRow: View {
     let tab: SettingsTab
@@ -181,7 +181,7 @@ private struct SettingsSidebarRow: View {
                     )
             }
             .foregroundStyle(
-                isActive ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.secondary
+                isActive ? VitrineTokens.Chrome.selectedLabel : VitrineTokens.Text.secondary
             )
             .padding(.vertical, VitrineTokens.Spacing.xs)
             .padding(.horizontal, 10)
@@ -202,7 +202,7 @@ private struct SettingsSidebarRow: View {
     }
 
     private var rowFill: Color {
-        if isActive { return VitrineTokens.Accent.system }
+        if isActive { return VitrineTokens.Chrome.selectionInk }
         if isHovered { return VitrineTokens.Chrome.tile }
         return .clear
     }

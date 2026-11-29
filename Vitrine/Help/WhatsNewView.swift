@@ -82,12 +82,12 @@ struct WhatsNewView: View {
             ForEach(Array(note.localizedLedHighlights.enumerated()), id: \.offset) { _, highlight in
                 HStack(alignment: .top, spacing: VitrineTokens.Spacing.sm) {
                     Circle()
-                        .fill(VitrineTokens.Accent.system)
+                        .fill(VitrineTokens.Chrome.selectionInk)
                         .frame(width: 18, height: 18)
                         .overlay(
                             Image(systemName: "checkmark")
                                 .font(.system(size: 9, weight: .bold))
-                                .foregroundStyle(.white)
+                                .foregroundStyle(VitrineTokens.Chrome.selectedLabel)
                         )
                         .padding(.top, 1)
                         .accessibilityHidden(true)

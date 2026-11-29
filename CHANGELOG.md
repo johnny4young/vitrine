@@ -16,9 +16,22 @@ can never drift.
 
 - The filled call-to-action button (such as Copy image and Get Started) is a rounded
   rectangle instead of a capsule, and the Welcome window's Skip button is an outline button.
+- Selection no longer takes your macOS accent or the brand violet. Selected presets, themes,
+  fonts, swatches, recents, slides and web capture sizes show a white outline (dark ink in light
+  appearance), and selected segments, Settings sidebar items and annotation tools fill with
+  that colour.
+  Keyboard focus rings, switches and sliders still follow your macOS accent.
+- Each window keeps one filled button: New Capture from Clipboard in the menu bar, Create Board
+  in Recents and the confirm button of the export sheets use the gradient button, and in a web
+  snapshot Capture becomes an outline button once there is an image to copy. The Welcome
+  window's sample capture is a plain button beside Get Started. Bordered buttons in Settings,
+  such as Install…, Save as Preset…, New Theme… and Add…, no longer take the accent, and
+  menu-bar command rows highlight with a neutral tint instead of it.
 
 ### Fixed
 
+- The menu bar's New Capture from Clipboard label is readable over the whole button: it used
+  the lighter brand gradient, where white text fell below normal-text contrast.
 - Reach the style pickers in a selected mark's toolbar from the keyboard when macOS keyboard
   navigation is on: Tab moves to them and the left and right arrows pick a segment, while the
   up and down arrows and Delete still move or delete the mark.

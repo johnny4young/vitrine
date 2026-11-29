@@ -102,11 +102,14 @@ struct ExportSheetScaffold<Body: View>: View {
                 }
             }
             if showsConfirm {
-                Button(confirmTitle, action: onConfirm)
-                    .accentProminentButtonStyle()
-                    .disabled(confirmDisabled)
-                    .accessibilityIdentifier(confirmIdentifier)
-                    .keyboardShortcut(.return, modifiers: .command)
+                GradientCTAButton {
+                    Text(confirmTitle)
+                } action: {
+                    onConfirm()
+                }
+                .disabled(confirmDisabled)
+                .accessibilityIdentifier(confirmIdentifier)
+                .keyboardShortcut(.return, modifiers: .command)
             }
         }
     }

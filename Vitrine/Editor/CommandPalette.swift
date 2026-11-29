@@ -1,6 +1,7 @@
 import Accessibility
 import SwiftUI
 import VitrineDomain
+import VitrineRendering
 
 /// Query-invariant metadata for one command-search field.
 ///
@@ -288,8 +289,15 @@ struct CommandPaletteView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(isSelected ? VitrineTokens.Accent.system.opacity(0.22) : .clear)
+                .fill(isSelected ? VitrineTokens.Chrome.toolHoverFill : .clear)
         )
+        .overlay {
+            if isSelected {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(
+                        VitrineTokens.Chrome.selectionInk, lineWidth: Brand.Stroke.hairline)
+            }
+        }
         .contentShape(Rectangle())
     }
 

@@ -74,7 +74,7 @@ struct GeneralSettingsView: View {
                 if settings.languageChangePendingRelaunch {
                     TokenRow {
                         Button("Relaunch to Apply") { AppRelauncher.relaunch() }
-                            .buttonStyle(.bordered)
+                            .neutralBorderedButtonStyle()
                             .accessibilityIdentifier("relaunch-to-apply-button")
                     }
                 }
@@ -97,7 +97,7 @@ struct GeneralSettingsView: View {
                             )
                             .accessibilityIdentifier("copy-cli-command-button")
                         }
-                        .buttonStyle(.bordered)
+                        .neutralBorderedButtonStyle()
                         .fixedSize()
                     }
 
@@ -120,7 +120,7 @@ struct GeneralSettingsView: View {
                             .help("Copy the equivalent Terminal command.")
                             .accessibilityIdentifier("copy-shell-command-button")
                         }
-                        .buttonStyle(.bordered)
+                        .neutralBorderedButtonStyle()
                         .fixedSize()
                     }
                 }

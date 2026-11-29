@@ -94,7 +94,7 @@ struct RecipeAppliedBar: View {
             row(applied, changes: changes, labelStyle: .titleOnly, showsFolder: false)
             row(applied, changes: changes, labelStyle: .iconOnly, showsFolder: false)
         }
-        .buttonStyle(.bordered)
+        .neutralBorderedButtonStyle()
         .controlSize(.small)
         .font(.system(size: VitrineTokens.FontSize.caption))
         .padding(.horizontal, VitrineTokens.Spacing.sm)

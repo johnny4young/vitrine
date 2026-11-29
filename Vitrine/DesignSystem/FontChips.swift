@@ -29,17 +29,7 @@ struct FontChip: View {
                 .fixedSize()
                 .padding(.vertical, verticalPadding)
                 .padding(.horizontal, horizontalPadding)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isSelected ? VitrineTokens.Chrome.pillSelectedFill : .clear)
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            isSelected ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                            lineWidth: Brand.Stroke.hairline
-                        )
-                )
+                .selectionRing(isSelected, in: Capsule(style: .continuous))
                 .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)

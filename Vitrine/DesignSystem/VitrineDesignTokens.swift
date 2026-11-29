@@ -24,7 +24,7 @@ enum VitrineTokens {
     enum Accent {
         /// `--accent` — #4F46E5 light / #7C8CFF dark (re-exported brand accent).
         static let base = Brand.Palette.accent.color
-        /// The accent for app chrome (selection / hover / links / chips). It follows the
+        /// The accent for focus rings, native controls and links. It follows the
         /// user's macOS accent when they picked a specific one in System Settings →
         /// Appearance → Accent color, and otherwise — on the default "Multicolor" — keeps
         /// Vitrine's brand accent. We resolve this ourselves rather than use
@@ -55,25 +55,6 @@ enum VitrineTokens {
         nonisolated static func usesSystemAccentOverride(accentColorValue: Any?) -> Bool {
             accentColorValue != nil
         }
-        /// Resolve against the actual custom-control fill, not AppKit's native
-        /// selected-control material. A system-selected white label can have low
-        /// contrast on a bright, flat accent fill in dark appearance.
-        static let systemContrast = Color(
-            nsColor: NSColor(name: nil, dynamicProvider: systemContrastProvider(brand: base)))
-
-        /// SwiftUI's asynchronous renderer resolves dynamic colors off the main thread.
-        private nonisolated static func systemContrastProvider(
-            brand: Color
-        ) -> @Sendable (NSAppearance) -> NSColor {
-            { appearance in
-                var label = NSColor.black
-                appearance.performAsCurrentDrawingAppearance {
-                    label = NSColor(Text.readable(on: system(brand: brand)))
-                }
-                return label
-            }
-        }
-
         /// The tint for control labels and fills: the system accent, stepped toward
         /// the appearance's text color only as far as 4.5:1 on a settings group needs.
         /// A bright macOS accent such as green otherwise measures about 2.3:1 as text.
@@ -308,15 +289,20 @@ enum VitrineTokens {
             light: Color(hex: "#1A1B22").opacity(0.04),
             dark: Color(hex: "#FFFFFF").opacity(0.05)
         ).color
-        /// Selected font-pill wash — the system accent at 12 % in both appearances, so
-        /// it matches the selected pill's border.
-        static var pillSelectedFill: Color { Accent.system.opacity(0.12) }
-        /// Selected gradient-swatch border — accent in light, white over the
-        /// dark stage.
-        static let swatchSelectedBorder = Brand.BrandColor(
-            light: Color(hex: "#4F46E5"),
+        /// Selection, as an outline or a fill: white over the dark wall, ink in Daylight.
+        /// Chrome carries no brand or accent colour, so the capture stays the only
+        /// coloured thing on screen.
+        static let selectionInk = selectionInkPalette.color
+        static let selectionInkPalette = Brand.BrandColor(
+            light: Color(hex: "#1A1B22"),
             dark: Color(hex: "#FFFFFF")
-        ).color
+        )
+        /// The label on a ``selectionInk`` fill.
+        static let selectedLabel = selectedLabelPalette.color
+        static let selectedLabelPalette = Brand.BrandColor(
+            light: Color(hex: "#FFFFFF"),
+            dark: Color(hex: "#101116")
+        )
         /// The guide a dragged mark shows on a snap target. One hue in both appearances,
         /// because it sits over the user's capture, not the app's chrome.
         static let snapGuide = Color(hex: "#FF2D95")
