@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VitrineRendering
 
 /// Owns Vitrine's menu-bar panel and the in-process status-item fallback.
 ///
@@ -102,7 +103,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // Removing this item used to end the process, so make the no-removal contract
         // explicit instead of depending on AppKit's default option set.
         item.behavior = []
-        item.button?.image = Self.menuBarImage()
+        item.button?.image = BrandMarkGeometry.templateImage()
         item.button?.imagePosition = .imageOnly
         // "Vitrine" is the verbatim brand wordmark, like the other brand strings that
         // bypass the String Catalog.
@@ -166,16 +167,6 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
                 restoreVisibility()
             }
         }
-    }
-
-    /// The status-bar glyph: the real Vitrine logo (viewfinder + code chevrons), shipped
-    /// as a monochrome template image set so macOS tints it for light/dark bars and
-    /// selection — not the generic `camera.viewfinder` SF Symbol. See
-    /// `assets/brand/vitrine-menubar-*` in the design system.
-    private static func menuBarImage() -> NSImage? {
-        let image = NSImage(named: "vitrine-menubar")
-        image?.isTemplate = true
-        return image
     }
 
     /// Clears a persisted "hidden" state for the menu-bar item before it exists.

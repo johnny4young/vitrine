@@ -19,10 +19,15 @@ single source of truth — views read them instead of hardcoding numbers or colo
   bottom-trailing). The export preset `GradientPreset.aurora` uses the *same* colors and
   direction, so a rendered screenshot is unmistakably "Vitrine". `aurora` is the default
   canvas background.
-- **App glyph:** `BrandMark` renders one SF Symbol, named once in `Brand.symbolName`
-  (`camera.viewfinder`), in empty states and other in-app marks. The menu-bar extra uses
-  the `vitrine-menubar` template image (code chevrons inside viewfinder corners), and
-  About shows the app icon.
+- **App mark:** code chevrons inside the four corners of a case, drawn once in
+  `BrandMarkGeometry` (24-unit grid, 1.6 round strokes). `BrandMark` draws it in the text
+  colour in chrome and with the signature gradient only where it stands in for a capture
+  (social cards, Recents placeholders); the menu-bar item and its helper use
+  `BrandMarkGeometry.templateImage()`, so AppKit tints it.
+- **App icon:** the lit case: a violet → azure case with the chevrons, under one cone of
+  light, on a dark tile with a thin floor. `scripts/make-appicon.swift` (`make icon`) draws
+  every size, enlarges the case below 64 px, and writes the 512 px render to
+  `site/public/vitrine-icon.png` too (a repository test checks they match).
 - **Silhouette:** soft, continuous rounded rectangles; thin, low-opacity strokes that
   read as glass rather than heavy outlines; offset shadows for gentle elevation.
 
@@ -136,10 +141,11 @@ bundled code font.
 
 **Brand mark & gradient**
 
-- ✅ Do: render the app glyph with `BrandMark`, and reach for `Brand.Gradient.signature`
-  when you want the identity to show (hero fills, empty states).
-- ❌ Don't: reference `"camera.viewfinder"` directly or paste the gradient stops inline.
-  Name them once (`Brand.symbolName`, `Brand.Gradient`) so surfaces can't diverge.
+- ✅ Do: render the app mark with `BrandMark` (or `BrandMarkGeometry` outside SwiftUI), and
+  keep `Brand.Gradient.signature` for the case: captures, social cards and the one primary
+  button.
+- ❌ Don't: redraw the mark, substitute an SF Symbol for it, or paste the gradient stops
+  inline. Name them once (`BrandMarkGeometry`, `Brand.Gradient`) so surfaces can't diverge.
 
 **Native first**
 
@@ -166,8 +172,8 @@ Run before shipping any change that touches UI chrome, the canvas, or exports:
 - [ ] Light mode and Dark mode both look correct (toggle in System Settings ▸ Appearance).
 - [ ] Increase Contrast on (System Settings ▸ Accessibility ▸ Display) keeps text legible
       and borders visible; nothing washes out.
-- [ ] Empty states show the `BrandMark` glyph, the menu-bar extra shows the
-      `vitrine-menubar` template image, and About shows the app icon.
+- [ ] Empty states show the `BrandMark`, the menu-bar extra shows the same mark as a
+      template image, and About shows the app icon.
 - [ ] Empty editor state shows the brand mark plus a "Paste Code" action.
 - [ ] Native controls still feel native — no reskinned `Picker`/`Toggle`/buttons.
 - [ ] `make lint && make build && make test` are green (contrast + token tests included).

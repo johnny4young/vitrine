@@ -1,53 +1,189 @@
-#!/usr/bin/env swift  //
-// Reproducibly generates the macOS app icon set: a rounded-rect ocean
-// gradient with a "</>" glyph, rendered crisply at every required size.
+#!/usr/bin/env swift
+// Reproducibly generates the macOS app icon set: the lit case. A dark tile with one
+// cone of light falls on a violet→azure case holding code chevrons, above a thin floor.
 // Run from the repo root: `swift scripts/make-appicon.swift` (or `make icon`).
 //
 import AppKit
+import SwiftUI
 
 let outDir = "Vitrine/Resources/Assets.xcassets/AppIcon.appiconset"
 
+// Drawn in a 118-unit design space (the size of the mark on the design board), mapped
+// onto Apple's macOS icon grid: an 824/1024 tile centred in the canvas.
+let design: CGFloat = 118
+let mid = design / 2
+
+/// Optical tuning per size: below 64 px the cone and floor blur into noise, so the case and
+/// its chevrons grow and the strokes thicken; at 16 px the chevrons are placed per pixel.
+struct Optics {
+    var detailed = true, pixelChevrons = false
+    var caseGrow: CGFloat = 1, glyphGrow: CGFloat = 1, strokeGrow: CGFloat = 1
+
+    init(_ pixels: Int) {
+        if pixels <= 16 {
+            (detailed, pixelChevrons, caseGrow) = (false, true, 1.45)
+        } else if pixels < 64 {
+            (detailed, caseGrow, glyphGrow, strokeGrow) = (false, 1.25, 1.3, 1.4)
+        }
+    }
+}
+
+func color(_ hex: UInt32, _ alpha: CGFloat = 1) -> CGColor {
+    CGColor(
+        srgbRed: CGFloat((hex >> 16) & 0xFF) / 255, green: CGFloat((hex >> 8) & 0xFF) / 255,
+        blue: CGFloat(hex & 0xFF) / 255, alpha: alpha)
+}
+
+func linearGradient(_ colors: [CGColor], _ locations: [CGFloat]) -> CGGradient {
+    CGGradient(
+        colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colors as CFArray,
+        locations: locations)!
+}
+
+func continuous(_ rect: CGRect, _ radius: CGFloat) -> CGPath {
+    RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: rect).cgPath
+}
+
+/// Renders one size into an sRGB bitmap, so the brand hex values land unconverted.
 func render(_ pixels: Int) -> Data {
-    let rep = NSBitmapImageRep(
-        bitmapDataPlanes: nil, pixelsWide: pixels, pixelsHigh: pixels,
-        bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
-        colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+    let image = drawn(pixels) { ctx in draw(ctx, pixels: pixels) }
+    return NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])!
+}
 
-    NSGraphicsContext.saveGraphicsState()
-    NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-    let ctx = NSGraphicsContext.current!.cgContext
-
+func draw(_ ctx: CGContext, pixels: Int) {
     let side = CGFloat(pixels)
-    let inset = side * 0.08
-    let rect = CGRect(x: inset, y: inset, width: side - inset * 2, height: side - inset * 2)
-    let radius = rect.width * 0.2237
-    let path = CGPath(
-        roundedRect: rect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+    let unit = side * 824 / 1024 / design
+    let optics = Optics(pixels)
 
+    toDesign(ctx, side: side)
+
+    let tile = continuous(CGRect(x: 0, y: 0, width: design, height: design), 27)
+
+    // Elevation under the tile (shadow offsets are in device space, y-up).
     ctx.saveGState()
-    ctx.addPath(path)
-    ctx.clip()
-    let colors =
-        [
-            NSColor(srgbRed: 0.18, green: 0.19, blue: 0.57, alpha: 1).cgColor,
-            NSColor(srgbRed: 0.11, green: 1.0, blue: 1.0, alpha: 1).cgColor,
-        ] as CFArray
-    let gradient = CGGradient(
-        colorsSpace: CGColorSpaceCreateDeviceRGB(), colors: colors, locations: [0, 1])!
-    ctx.drawLinearGradient(
-        gradient, start: CGPoint(x: rect.minX, y: rect.maxY),
-        end: CGPoint(x: rect.maxX, y: rect.minY), options: [])
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -side * 0.012), blur: side * 0.028,
+        color: color(0x000000, 0.45))
+    ctx.addPath(tile)
+    ctx.setFillColor(color(0x07080C))
+    ctx.fillPath()
     ctx.restoreGState()
 
-    let glyph = "</>"
-    let font = NSFont.monospacedSystemFont(ofSize: side * 0.30, weight: .bold)
-    let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
-    let string = NSAttributedString(string: glyph, attributes: attributes)
-    let textSize = string.size()
-    string.draw(at: NSPoint(x: (side - textSize.width) / 2, y: (side - textSize.height) / 2))
+    ctx.saveGState()
+    ctx.addPath(tile)
+    ctx.clip()
+    // 160° wall gradient: lighter top-left, darker bottom-right.
+    ctx.drawLinearGradient(
+        linearGradient([color(0x16171E), color(0x07080C)], [0, 1]),
+        start: CGPoint(x: 38.8, y: -3.8), end: CGPoint(x: 79.2, y: 121.8), options: [])
 
-    NSGraphicsContext.restoreGraphicsState()
-    return rep.representation(using: .png, properties: [:])!
+    if optics.detailed {
+        // The light: a blurred trapezoid of cool white fading out toward the floor.
+        let cone = CGMutablePath()
+        cone.addLines(between: [
+            CGPoint(x: 41, y: -10), CGPoint(x: 77, y: -10),
+            CGPoint(x: 134, y: 110), CGPoint(x: -16, y: 110),
+        ])
+        cone.closeSubpath()
+        let coneImage = drawn(pixels) { lc in
+            toDesign(lc, side: side)
+            lc.addPath(cone)
+            lc.clip()
+            lc.drawLinearGradient(
+                linearGradient([color(0xC8D2FF, 0.4), color(0xC8D2FF, 0)], [0, 0.8]),
+                start: CGPoint(x: mid, y: -10), end: CGPoint(x: mid, y: 110), options: [])
+        }
+        ctx.saveGState()
+        ctx.concatenate(ctx.ctm.inverted())
+        ctx.draw(
+            blur(coneImage, radius: 5 * unit),
+            in: CGRect(x: 0, y: 0, width: side, height: side))
+        ctx.restoreGState()
+
+        // The floor the case stands on.
+        ctx.setFillColor(color(0xFFFFFF, 0.35))
+        ctx.fill(CGRect(x: 22, y: 95, width: 74, height: 0.75))
+    }
+
+    // Glass edge: a 1-unit highlight along the tile's top.
+    ctx.addPath(tile)
+    var down = CGAffineTransform(translationX: 0, y: 1)
+    ctx.addPath(tile.copy(using: &down)!)
+    ctx.setFillColor(color(0xFFFFFF, 0.18))
+    ctx.fillPath(using: .evenOdd)
+    ctx.restoreGState()
+
+    // The case: the signature gradient, the only colour in the icon.
+    let grow = optics.caseGrow
+    let caseRect = CGRect(x: mid, y: mid, width: 0, height: 0)
+        .insetBy(dx: -37 * grow, dy: -25 * grow)
+    let casePath = continuous(caseRect, 8 * grow)
+    ctx.saveGState()
+    ctx.setShadow(
+        offset: CGSize(width: 0, height: -8 * unit), blur: 18 * unit,
+        color: color(0x000000, 0.5))
+    ctx.addPath(casePath)
+    ctx.setFillColor(color(0x4F46E5))
+    ctx.fillPath()
+    ctx.restoreGState()
+    ctx.saveGState()
+    ctx.addPath(casePath)
+    ctx.clip()
+    ctx.drawLinearGradient(
+        linearGradient([color(0x4F46E5), color(0x06B6D4)], [0, 1]),
+        start: CGPoint(x: caseRect.minX, y: caseRect.minY),
+        end: CGPoint(x: caseRect.maxX, y: caseRect.maxY), options: [])
+    ctx.restoreGState()
+
+    if optics.pixelChevrons {
+        ctx.saveGState()
+        ctx.concatenate(ctx.ctm.inverted())
+        ctx.setFillColor(color(0xFFFFFF))
+        for (x, y) in [(6, 6), (5, 7), (5, 8), (6, 9), (9, 6), (10, 7), (10, 8), (9, 9)] {
+            ctx.fill(CGRect(x: x, y: pixels - 1 - y, width: 1, height: 1))
+        }
+        ctx.restoreGState()
+    } else {
+        // Chevrons: a 30-unit glyph on a 24 grid with 2.4 strokes, as drawn on the board.
+        let g = 30 * grow * optics.glyphGrow / 24
+        let origin = mid - 12 * g
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: origin + x * g, y: origin + y * g)
+        }
+        ctx.addLines(between: [point(9, 7), point(4, 12), point(9, 17)])
+        ctx.addLines(between: [point(15, 7), point(20, 12), point(15, 17)])
+        ctx.setStrokeColor(color(0xFFFFFF))
+        ctx.setLineWidth(2.4 * g * optics.strokeGrow)
+        ctx.setLineCap(.round)
+        ctx.setLineJoin(.round)
+        ctx.strokePath()
+    }
+}
+
+/// Maps a pixel context onto design units: y-down, origin at the tile's top-left corner.
+func toDesign(_ ctx: CGContext, side: CGFloat) {
+    let tileSide = side * 824 / 1024
+    ctx.translateBy(x: 0, y: side)
+    ctx.scaleBy(x: 1, y: -1)
+    ctx.translateBy(x: (side - tileSide) / 2, y: (side - tileSide) / 2)
+    ctx.scaleBy(x: tileSide / design, y: tileSide / design)
+}
+
+func drawn(_ pixels: Int, _ draw: (CGContext) -> Void) -> CGImage {
+    let ctx = CGContext(
+        data: nil, width: pixels, height: pixels, bitsPerComponent: 8, bytesPerRow: 0,
+        space: CGColorSpace(name: CGColorSpace.sRGB)!,
+        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    draw(ctx)
+    return ctx.makeImage()!
+}
+
+func blur(_ image: CGImage, radius: CGFloat) -> CGImage {
+    let input = CIImage(cgImage: image)
+    let output = input.clampedToExtent()
+        .applyingGaussianBlur(sigma: Double(radius) / 2)
+        .cropped(to: input.extent)
+    return CIContext().createCGImage(output, from: input.extent)!
 }
 
 let files: [(pixels: Int, name: String)] = [
@@ -57,8 +193,13 @@ let files: [(pixels: Int, name: String)] = [
 
 try? FileManager.default.createDirectory(atPath: outDir, withIntermediateDirectories: true)
 for file in files {
-    try! render(file.pixels).write(to: URL(fileURLWithPath: "\(outDir)/\(file.name)"))
+    let png = render(file.pixels)
+    try! png.write(to: URL(fileURLWithPath: "\(outDir)/\(file.name)"))
     print("• \(file.name) (\(file.pixels)px)")
+    if file.pixels == 512 {
+        try! png.write(to: URL(fileURLWithPath: "site/public/vitrine-icon.png"))
+        print("• site/public/vitrine-icon.png")
+    }
 }
 
 let images: [[String: String]] = [

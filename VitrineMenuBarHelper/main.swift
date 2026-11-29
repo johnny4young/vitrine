@@ -41,7 +41,7 @@ private final class MenuBarHelperDelegate: NSObject, NSApplicationDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.autosaveName = Self.statusItemAutosaveName
         item.behavior = []
-        item.button?.image = menuBarImage()
+        item.button?.image = BrandMarkGeometry.templateImage()
         item.button?.imagePosition = .imageOnly
         item.button?.toolTip = "Vitrine"
         item.button?.setAccessibilityLabel("Vitrine")
@@ -67,18 +67,6 @@ private final class MenuBarHelperDelegate: NSObject, NSApplicationDelegate {
             self?.statusItem?.button?.window?.frame
         }
         if !placed { exit(MenuBarHelperContract.unplacedExitStatus) }
-    }
-
-    private func menuBarImage() -> NSImage {
-        let image =
-            NSImage(named: "vitrine-menubar")
-            ?? NSImage(
-                systemSymbolName: "camera.viewfinder",
-                accessibilityDescription: "Vitrine")
-            ?? NSImage()
-        image.size = NSSize(width: 18, height: 18)
-        image.isTemplate = true
-        return image
     }
 
     @objc private func togglePanel() {
