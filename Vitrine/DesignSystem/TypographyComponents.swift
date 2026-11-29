@@ -21,11 +21,12 @@ struct MeasureText: View {
     let text: Text
     var size: CGFloat = VitrineTokens.FontSize.subhead
     var weight: VitrineTokens.Typography.MeasureWeight = .regular
+    var color = VitrineTokens.Text.secondary
 
     var body: some View {
         text
             .font(VitrineTokens.Typography.measure(size: size, weight: weight))
-            .foregroundStyle(VitrineTokens.Text.secondary)
+            .foregroundStyle(color)
             .lineLimit(1)
     }
 }

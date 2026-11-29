@@ -3,7 +3,7 @@ import VitrineDomain
 import VitrineRendering
 
 /// What the mark's toolbar is placed against: the selected mark, reported from inside the
-/// scaled preview, and stage chrome it must not cover, such as the status capsule.
+/// scaled preview, and stage chrome it must not cover, such as the stage caption.
 struct MarkToolbarAnchors {
     var mark: Anchor<CGRect>?
     var avoiding: [Anchor<CGRect>] = []

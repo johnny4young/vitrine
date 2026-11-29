@@ -97,6 +97,10 @@ struct EditorInspectorView: View {
                     switch request?.target {
                     case .header where !showHeader: showHeader = true
                     case .header: reveal("inspector-disclosure-header", when: true, proxy)
+                    case .lines where !showLines: showLines = true
+                    case .lines: reveal("inspector-disclosure-lines", when: true, proxy)
+                    case .output where !showOutput: showOutput = true
+                    case .output: reveal("inspector-disclosure-output", when: true, proxy)
                     case .pane(let pane):
                         reveal("inspector-section-\(pane.rawValue)", when: true, proxy)
                     case nil: break
@@ -125,7 +129,7 @@ struct EditorInspectorView: View {
                 if settings.style.usesImageContent {
                     frameSection.id("inspector-section-frame")
                 } else {
-                    themeSection
+                    themeSection.id("inspector-section-theme")
                     typographySection.id("inspector-section-typography")
                     if settings.style.language == .terminal {
                         terminalSection

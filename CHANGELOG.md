@@ -31,6 +31,11 @@ can never drift.
   on a dark tile. The menu-bar icon and the mark in empty states share one drawing, code
   chevrons inside the four corners of the case, and in-app marks use the text colour instead
   of the brand gradient.
+- A caption under the piece replaces the editor's status pill. It names the capture in a large
+  italic, states its language, line count, theme and background, and checks it for secrets and
+  alternative text; the theme, background and check results open their settings. The size row
+  under it keeps the destination menu and shows the output size, format, scale and an estimated
+  file size. The fit percentage moves to the stage's top-left corner.
 
 ### Fixed
 

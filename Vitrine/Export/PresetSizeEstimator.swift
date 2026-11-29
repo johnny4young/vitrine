@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import VitrineDomain
 import VitrineRendering
@@ -17,6 +18,8 @@ final class PresetSizeEstimator {
     /// Render cost grows faster than the document: one preset blocks 44 ms at 1.3 KB and
     /// 176 ms at 3.4 KB, so this stays below the point where a block is noticeable.
     static let maximumMeasuredBytes = 2 * 1024
+    /// The same block from a large beautified image, whose text length says nothing.
+    static let maximumMeasuredPixels: CGFloat = 8_000_000
 
     private var input: Input?
     private var measuredBytes: [String: Int] = [:]

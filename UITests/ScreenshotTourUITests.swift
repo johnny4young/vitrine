@@ -808,15 +808,47 @@ final class ScreenshotTourUITests: XCTestCase {
             let toggle = element("conceal-clipboard-toggle", in: app)
             XCTAssertTrue(toggle.waitForExistence(timeout: 3))
             XCTAssertEqual(toggle.value as? Int, 0, "Clipboard privacy must be opt-in")
-            let slug = "confidential-clipboard-en-\(appearance)"
-            guard assertVitrineIsFrontmost(for: slug) else { return }
-            if !waitUntilStill(pane, timeout: 2) { log("\(slug) — captured while still moving") }
-            let attachment = XCTAttachment(screenshot: pane.screenshot())
-            attachment.name = slug
-            attachment.lifetime = .keepAlways
-            add(attachment)
+            attach(pane, as: "confidential-clipboard-en-\(appearance)")
             app.terminate()
         }
+    }
+
+    /// Review-only evidence of the stage caption: both appearances, Spanish, and the
+    /// minimum and a wider window. It stays out of the manifest.
+    @MainActor
+    func testStageCaptionTour() throws {
+        let variants:
+            [(slug: String, appearance: String, locale: VitrineLocaleOverride, viewport: String)] =
+                [
+                    ("stage-caption-dark", "dark", .english, "1180x760"),
+                    ("stage-caption-light", "light", .english, "1180x760"),
+                    ("stage-caption-es", "dark", .spanish, "1180x760"),
+                    ("stage-caption-min", "dark", .english, "minimum"),
+                    ("stage-caption-mid", "dark", .english, "1060x700"),
+                    ("stage-caption-es-mid", "dark", .spanish, "1060x700"),
+                ]
+        for variant in variants {
+            let app = VitrineAppRobot(testCase: self, suitePrefix: "VitrineScreenshotTour").launch(
+                arguments: VitrineLaunchArguments.editorTour + [
+                    "--appearance-\(variant.appearance)"
+                ],
+                locale: variant.locale,
+                environment: ["VITRINE_UI_TEST_EDITOR_VIEWPORT": variant.viewport],
+                requireForeground: true)
+            defer { app.terminate() }
+            XCTAssertTrue(element("editor-caption-secrets", in: app).waitForExistence(timeout: 8))
+            attach(EditorRobot(testCase: self, app: app).window, as: variant.slug)
+        }
+    }
+
+    @MainActor
+    private func attach(_ element: XCUIElement, as slug: String) {
+        guard assertVitrineIsFrontmost(for: slug) else { return }
+        if !waitUntilStill(element, timeout: 2) { log("\(slug) — captured while still moving") }
+        let attachment = XCTAttachment(screenshot: element.screenshot())
+        attachment.name = slug
+        attachment.lifetime = .keepAlways
+        add(attachment)
     }
 
     // MARK: - Harness

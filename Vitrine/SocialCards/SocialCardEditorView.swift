@@ -239,14 +239,11 @@ struct SocialCardEditorView: View {
         .accessibilityIdentifier("social-card-preview-stage")
     }
 
-    /// The output size and format, in the editor status capsule's style.
+    /// The output size and format, as a capsule.
     private var sizeCapsule: some View {
         let width = Int(SocialCardModel.defaultSize.width)
         let height = Int(SocialCardModel.defaultSize.height)
-        let format = settings.export.format
-        // A PDF is vector, so it has no pixel multiplier to report.
-        let output =
-            format == .pdf ? format.displayName : "\(format.displayName) \(settings.export.scale)×"
+        let output = ExportOutputLabel.format(settings.export.format, scale: settings.export.scale)
         return Text(verbatim: "OG · \(width) × \(height) · \(output)")
             .font(.system(size: VitrineTokens.FontSize.caption))
             .monospacedDigit()

@@ -146,6 +146,7 @@ struct ChromeContrastTests {
                 ("inset", VitrineTokens.Surface.inset),
                 ("row", VitrineTokens.Surface.row),
                 ("status", VitrineTokens.Chrome.statusCapsule),
+                ("stage", VitrineTokens.Surface.stage),
             ]
             for (_, background) in surfaces {
                 #expect(NSColor(background).alphaComponent == 1)
@@ -183,6 +184,17 @@ struct ChromeContrastTests {
                     #expect(high >= normal)
                 }
             }
+        }
+    }
+
+    /// Check glyphs sit beside their words on the stage, so they need the 3:1 of a graphic.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func checkGlyphsReadOnTheStage(scheme: ColorScheme, highContrast: Bool) {
+        let stage = Brand.Palette.stage.resolved(scheme: scheme, highContrast: highContrast)
+        for palette in [VitrineTokens.Status.okPalette, VitrineTokens.Status.warningPalette] {
+            let glyph = palette.resolved(scheme: scheme, highContrast: highContrast)
+            let ratio = Brand.Contrast.ratio(glyph, on: stage)
+            #expect(ratio >= Brand.Contrast.aaLarge, "\(ratio):1 in \(scheme), \(highContrast)")
         }
     }
 
