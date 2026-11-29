@@ -399,18 +399,13 @@ private struct SocialCardInspector: View {
             Spacer(minLength: 0)
         }
         .font(.system(size: VitrineTokens.FontSize.subhead, weight: .medium))
-        .foregroundStyle(VitrineTokens.Accent.systemText)
+        .foregroundStyle(VitrineTokens.Text.primary)
         .padding(.horizontal, VitrineTokens.Spacing.sm)
         .padding(.vertical, VitrineTokens.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
-                .fill(VitrineTokens.Accent.system.opacity(0.10))
-        )
         .overlay(
             RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
-                .strokeBorder(
-                    VitrineTokens.Accent.system.opacity(0.30), lineWidth: Brand.Stroke.hairline)
+                .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
         )
         .contentShape(RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous))
         .proGated(.brandKit, entitlements: entitlements) { applyBrandKit() }

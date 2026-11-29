@@ -232,11 +232,11 @@ struct AnnotationToolbar: View {
         } label: {
             Image(systemName: activeTool.systemImage)
                 .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(VitrineTokens.Accent.systemContrast)
+                .foregroundStyle(VitrineTokens.Chrome.selectedLabel)
                 .frame(width: 30, height: 25)
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
-                        .fill(VitrineTokens.Accent.system)
+                        .fill(VitrineTokens.Chrome.selectionInk)
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .padding(3)
@@ -276,7 +276,7 @@ struct AnnotationToolbar: View {
     }
 }
 
-/// One tool in the row: accent fill when selected, a tint under the pointer.
+/// One tool in the row: the selection ink when selected, a tint under the pointer.
 private struct AnnotationToolButton: View {
     let tool: AnnotationTool
     @Binding var activeTool: AnnotationTool
@@ -295,14 +295,14 @@ private struct AnnotationToolButton: View {
                 .frame(width: 28, height: 25)
                 .foregroundStyle(
                     isActive
-                        ? VitrineTokens.Accent.systemContrast
+                        ? VitrineTokens.Chrome.selectedLabel
                         : (isHovered ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary)
                 )
                 .background(
                     RoundedRectangle(cornerRadius: 7, style: .continuous)
                         .fill(
                             isActive
-                                ? VitrineTokens.Accent.system
+                                ? VitrineTokens.Chrome.selectionInk
                                 : (isHovered ? VitrineTokens.Chrome.toolHoverFill : Color.clear))
                 )
                 .overlay(alignment: .bottomTrailing) {
@@ -311,7 +311,7 @@ private struct AnnotationToolButton: View {
                             .font(.system(size: 7.5, weight: .heavy))
                             .foregroundStyle(
                                 isActive
-                                    ? VitrineTokens.Accent.systemContrast
+                                    ? VitrineTokens.Chrome.selectedLabel
                                     : (isHovered
                                         ? VitrineTokens.Text.secondary
                                         : VitrineTokens.Text.tertiary)
@@ -399,7 +399,7 @@ private struct StickerSwatchButton: View {
                                 RoundedRectangle(cornerRadius: 6, style: .continuous)
                                     .fill(
                                         choice == glyph
-                                            ? VitrineTokens.Accent.system.opacity(0.25)
+                                            ? VitrineTokens.Chrome.toolHoverFill
                                             : Color.clear)
                             )
                     }
@@ -509,12 +509,9 @@ struct ColorSwatchButton: View {
                         Circle()
                             .fill(swatch)
                             .frame(width: 22, height: 22)
-                            .overlay(
-                                Circle().strokeBorder(
-                                    swatch.isApproximately(color)
-                                        ? VitrineTokens.Accent.system
-                                        : VitrineTokens.Chrome.paletteDotEdge,
-                                    lineWidth: swatch.isApproximately(color) ? 2.5 : 1))
+                            .selectionRing(
+                                swatch.isApproximately(color), in: Circle(),
+                                rest: VitrineTokens.Chrome.paletteDotEdge)
                     }
                     .buttonStyle(.plain)
                 }

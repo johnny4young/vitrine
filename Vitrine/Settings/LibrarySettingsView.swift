@@ -91,7 +91,6 @@ struct StylePresetsSection: View {
                         saveName = settings.config.theme.displayName
                         showSavePrompt = true
                     }
-                    .accentProminentButtonStyle()
                     .help("Save the default style as a new named preset you can reuse.")
                     .accessibilityIdentifier("save-style-preset-button")
 
@@ -99,7 +98,7 @@ struct StylePresetsSection: View {
                         .help("Add presets from a Vitrine preset file (.json).")
                         .accessibilityIdentifier("import-presets-button")
                 }
-                .buttonStyle(.bordered)
+                .neutralBorderedButtonStyle()
                 .fixedSize()
             }
         }
@@ -371,7 +370,6 @@ struct CustomThemesSection: View {
     private var themeActionButtons: some View {
         HStack(spacing: VitrineTokens.Spacing.xs) {
             Button("New Theme…") { editorDraft = CustomThemeDraft() }
-                .accentProminentButtonStyle()
                 .help("Create a custom syntax theme with a live preview.")
                 .accessibilityIdentifier("new-custom-theme-button")
 
@@ -389,7 +387,7 @@ struct CustomThemesSection: View {
             )
             .accessibilityIdentifier("export-themes-button")
         }
-        .buttonStyle(.bordered)
+        .neutralBorderedButtonStyle()
         .fixedSize()
     }
 
@@ -433,7 +431,7 @@ struct CustomThemesSection: View {
                 .disabled(theme == nil)
                 .accessibilityIdentifier("delete-custom-theme-button")
             }
-            .buttonStyle(.bordered)
+            .neutralBorderedButtonStyle()
             .fixedSize()
         }
     }

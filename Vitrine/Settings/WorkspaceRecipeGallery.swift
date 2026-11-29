@@ -254,12 +254,10 @@ private struct RecipeCard: View {
             .background(Self.shape.fill(VitrineTokens.Surface.card))
             .overlay(
                 Self.shape
-                    .strokeBorder(
-                        isSelected ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                        lineWidth: isSelected ? 2 : Brand.Stroke.hairline
-                    )
+                    .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
                     .allowsHitTesting(false)
             )
+            .selectionOutline(isSelected, cornerRadius: 10)
             .contentShape(Self.shape)
         }
         .buttonStyle(.plain)

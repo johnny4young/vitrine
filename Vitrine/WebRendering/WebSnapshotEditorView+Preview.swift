@@ -115,9 +115,9 @@ extension WebSnapshotEditorView {
                     .overlay(
                         RoundedRectangle(cornerRadius: VitrineTokens.Radius.sm, style: .continuous)
                             .strokeBorder(
-                                isSelected
-                                    ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                                lineWidth: isSelected ? 2 : Brand.Stroke.hairline))
+                                VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    )
+                    .selectionOutline(isSelected, cornerRadius: VitrineTokens.Radius.sm)
                 label
                     .font(
                         .system(
@@ -129,7 +129,7 @@ extension WebSnapshotEditorView {
                     )
                     .lineLimit(1)
             }
-            .frame(width: Self.tileSize.width + VitrineTokens.Spacing.xxs)
+            .frame(width: Self.tileSize.width + 2 * SelectionMetrics.outset)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)

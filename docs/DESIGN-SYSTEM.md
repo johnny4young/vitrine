@@ -47,17 +47,18 @@ Every `Brand.BrandColor` carries explicit **light**, **dark**, **light high-cont
 and **dark high-contrast** variants. Use `.color` in views — it resolves the right
 variant for the current appearance automatically. The accent and neutral stage are also
 mirrored in the asset catalog (`AccentColor`, `BrandStage`) with the same four variants.
-For native chrome that should follow the user's macOS accent, use
-`VitrineTokens.Accent.system` (and `systemContrast` for text on that fill), not
-`Color.accentColor` — Vitrine's `AccentColor` asset is the brand violet. The label
-resolves to black or white against the actual opaque fill at draw time; native
-`selectedControlTextColor` is not a contrast guarantee for custom flat controls.
-Keep selected labels opaque; fading the label invalidates its measured contrast.
+Chrome carries no brand colour: the user's capture is the only coloured thing on screen.
+Selection is neutral (see Controls), and the signature gradient appears only on the one
+filled button of a window. The user's macOS accent stays where macOS puts it: keyboard
+focus rings, native controls (switches, sliders) and text links, through
+`VitrineTokens.Accent.system` and `systemText`, not `Color.accentColor`, which is the
+brand violet asset. Overlays drawn over the capture (safe-area and snap guides, drag
+handles) keep their guide colours.
 
 | Token | Role |
 | --- | --- |
 | `accent` / `accentSecondary` | brand accent + gradient far stop |
-| `system` / `systemContrast` | user's macOS accent + readable selected-control text |
+| `system` / `systemText` | user's macOS accent, for focus and native controls; its legible text tint |
 | `stage` | the neutral backdrop behind previews (the "display case") |
 | `wall` | the gallery wall: the darkest chrome surface, so the stage recedes |
 | `panel` | panels on the wall: inspector, sheets, grouped controls |
@@ -98,12 +99,21 @@ bundled code font.
 ## Controls
 
 - **One filled button per window:** `GradientCTAButton`. Everything else is an outline:
-  `OutlineButton` (with a destructive role) and `GlassIconButton`.
-- **Selection is an outline**, `Chrome.swatchSelectedBorder` (white over the dark stage), and
-  keyboard focus is a separate accent ring or halo, so a focused selected item shows both.
+  `OutlineButton` (with a destructive role) and `GlassIconButton`. Native bordered buttons
+  use `neutralBorderedButtonStyle()`, so the window's accent tint reaches only switches,
+  sliders and links; `accentProminentButtonStyle()` is kept for the default action of a
+  sheet or dialog, as macOS draws it.
+- **Selection is neutral, never a colour.** `Chrome.selectionInk` is white in dark and ink
+  #1A1B22 in Daylight. `Selection.swift` draws it three ways: `selectionOutline` a gap
+  outside tiles, cards and slides (space reserved in every state), `selectionRing` on the
+  edge of chips and dots, and `insetSelection` for swatches, whose fill shrinks inside the
+  ring. Selected segments, sidebar rows and tools fill with the ink behind
+  `Chrome.selectedLabel`. Keyboard focus is a separate accent ring or halo, so a focused
+  selected item shows both. Tests keep both tokens hue-free and measure the label (4.5:1)
+  and the outline (3:1) in all four appearances.
 - **Style choices are miniatures of the capture**, never a word in a grey box:
-  `MiniatureTile` draws rest (hairline), hover (lifted, brighter hairline), selected (white
-  outline with a gap) and keyboard focus (accent halo outside the outline). Its footprint is
+  `MiniatureTile` draws rest (hairline), hover (lifted, brighter hairline), selected (the
+  selection outline with a gap) and keyboard focus (accent halo outside the outline). Its footprint is
   the same in every state, and hover lift is dropped under Reduce Motion.
 
 ## Do / Don't

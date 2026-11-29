@@ -80,7 +80,7 @@ enum ThemeChipColors {
 }
 
 /// One selectable theme chip: a small card in the theme's background with
-/// three palette dots, the name underneath, and the accent ring when selected.
+/// three palette dots, the name underneath, and the selection outline when selected.
 /// Sized 50×32 in Settings and 52×34 in the editor inspector.
 struct ThemeChip: View {
     let theme: Theme
@@ -96,9 +96,7 @@ struct ThemeChip: View {
         let colors = ThemeChipColors.colors(for: theme)
         Button(action: action) {
             VStack(spacing: 5) {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(colors.bg)
-                    .frame(width: chipSize.width, height: chipSize.height)
+                colors.bg
                     .overlay(
                         HStack(spacing: 4) {
                             ForEach(Array(colors.dots.enumerated()), id: \.offset) { _, dot in
@@ -106,20 +104,8 @@ struct ThemeChip: View {
                             }
                         }
                     )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(
-                                isSelected
-                                    ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                                lineWidth: isSelected ? 2 : Brand.Stroke.hairline
-                            )
-                    )
-                    .background(
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .inset(by: -1.5)
-                            .stroke(
-                                isSelected ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
-                    )
+                    .insetSelection(isSelected, cornerRadius: 8)
+                    .frame(width: chipSize.width, height: chipSize.height)
                     .modifier(
                         DecorativeScaleEffect(
                             isActive: isHovered, scale: DecorativeScaleEffect.hoverScale,

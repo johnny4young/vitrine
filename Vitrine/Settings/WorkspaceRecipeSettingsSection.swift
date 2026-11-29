@@ -49,7 +49,6 @@ struct WorkspaceRecipeSettingsSection: View {
             ) {
                 HStack(spacing: VitrineTokens.Spacing.xs) {
                     Button("Add…", action: addAssociation)
-                        .accentProminentButtonStyle()
                         .help("Choose one folder and one existing Vitrine recipe file.")
                         .accessibilityIdentifier("add-workspace-recipe-button")
                     Button("Apply to Default", action: applySelected)
@@ -64,7 +63,7 @@ struct WorkspaceRecipeSettingsSection: View {
                         .help("Remove only the local association. The recipe file is not deleted.")
                         .accessibilityIdentifier("remove-workspace-recipe-button")
                 }
-                .buttonStyle(.bordered)
+                .neutralBorderedButtonStyle()
                 .fixedSize()
             }
 
@@ -76,7 +75,7 @@ struct WorkspaceRecipeSettingsSection: View {
                     exportName = settings.config.metadata.title ?? "Workspace"
                     showExportPrompt = true
                 }
-                .buttonStyle(.bordered)
+                .neutralBorderedButtonStyle()
                 .help(
                     "Export style, safe metadata, and output defaults without source or workspace paths."
                 )

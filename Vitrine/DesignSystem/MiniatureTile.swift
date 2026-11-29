@@ -31,16 +31,12 @@ struct MiniatureTile<Miniature: View>: View {
 
 enum MiniatureTileMetrics {
     static let size = CGSize(width: 64, height: 42)
-    /// The space between the miniature and its selection outline.
-    static let selectionGap: CGFloat = 3
-    static let selectionWidth: CGFloat = 2
     static let focusWidth: CGFloat = 2.5
-    static var outset: CGFloat { selectionGap + selectionWidth }
     /// Reserved around the tile so a clipping container keeps the focus halo.
-    static var margin: CGFloat { outset + focusWidth }
+    static var margin: CGFloat { SelectionMetrics.outset + focusWidth }
 }
 
-/// The tile's look for one combination of states. Selection is the white outline,
+/// The tile's look for one combination of states. Selection is the selection outline,
 /// keyboard focus an accent halo outside it, and hover a lifted hairline.
 struct MiniatureTileChrome<Miniature: View>: View {
     let isSelected: Bool
@@ -51,12 +47,11 @@ struct MiniatureTileChrome<Miniature: View>: View {
 
     @ReducesMotion private var reduceMotion
 
-    private var outset: CGFloat { MiniatureTileMetrics.outset }
     private var tileShape: RoundedRectangle {
         RoundedRectangle(cornerRadius: Brand.Radius.sm, style: .continuous)
     }
     private var outlineShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Brand.Radius.sm + outset, style: .continuous)
+        SelectionMetrics.outlineShape(cornerRadius: Brand.Radius.sm)
     }
 
     var body: some View {
@@ -74,13 +69,7 @@ struct MiniatureTileChrome<Miniature: View>: View {
                     isHovered ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border,
                     lineWidth: Brand.Stroke.hairline)
             )
-            // Reserved in every state so selecting a tile never moves its neighbours.
-            .padding(outset)
-            .overlay(
-                outlineShape.strokeBorder(
-                    isSelected ? VitrineTokens.Chrome.swatchSelectedBorder : .clear,
-                    lineWidth: MiniatureTileMetrics.selectionWidth)
-            )
+            .selectionOutline(isSelected, cornerRadius: Brand.Radius.sm)
             .background(
                 outlineShape
                     .inset(by: -MiniatureTileMetrics.focusWidth / 2)

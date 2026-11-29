@@ -60,7 +60,7 @@ struct AboutSettingsView: View {
                     Button("Check for Updates…") {
                         SoftwareUpdater.shared.checkForUpdates()
                     }
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .accessibilityIdentifier("about-check-for-updates-button")
                     .padding(.top, 14)
                 }
@@ -70,7 +70,7 @@ struct AboutSettingsView: View {
                         diagnosticsExportFailed = true
                     }
                 }
-                .buttonStyle(.bordered)
+                .neutralBorderedButtonStyle()
                 .accessibilityIdentifier("export-diagnostics-button")
                 .help(
                     "Save a privacy-safe report (no code or clipboard contents) to a file you choose."
@@ -143,7 +143,7 @@ struct AboutSettingsView: View {
                     Button("Deactivate This Mac…") {
                         showsDeactivationConfirmation = true
                     }
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .disabled(entitlements.isDeactivatingLicense)
                     .accessibilityIdentifier("deactivate-license-button")
                     deactivationProgress
@@ -160,7 +160,7 @@ struct AboutSettingsView: View {
                     Button("Release Recorded Seat…") {
                         showsDeactivationConfirmation = true
                     }
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .disabled(entitlements.isDeactivatingLicense)
                     .accessibilityIdentifier("deactivate-license-button")
                     deactivationProgress
@@ -240,7 +240,7 @@ struct AboutSettingsView: View {
                         entitlements: entitlements, isWorking: $isRestoring,
                         notice: $restoreMessage
                     )
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .accessibilityIdentifier("store-restore-button")
                 }
                 if let restoreMessage {

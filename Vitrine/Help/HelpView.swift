@@ -137,7 +137,7 @@ struct HelpView: View {
                         .accessibilityIdentifier(topic.identifier(for: action))
                     }
                 }
-                .buttonStyle(.bordered)
+                .neutralBorderedButtonStyle()
                 .controlSize(.small)
             }
         }

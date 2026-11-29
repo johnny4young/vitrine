@@ -279,9 +279,9 @@ private struct CarouselSlideTile: View {
                 }
                 .clipShape(shape)
                 .overlay(
-                    shape.strokeBorder(
-                        isCurrent ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                        lineWidth: isCurrent ? 2 : Brand.Stroke.hairline))
+                    shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                )
+                .selectionOutline(isCurrent, cornerRadius: 7)
             HStack(spacing: 4) {
                 caption
                     .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
@@ -291,7 +291,7 @@ private struct CarouselSlideTile: View {
                 // Filled when the page has its text, hollow while it is empty.
                 if marksText {
                     Circle()
-                        .fill(lacksText ? Color.clear : VitrineTokens.Accent.system)
+                        .fill(lacksText ? Color.clear : VitrineTokens.Text.primary)
                         .overlay {
                             Circle().strokeBorder(
                                 lacksText ? VitrineTokens.Text.tertiary : Color.clear,

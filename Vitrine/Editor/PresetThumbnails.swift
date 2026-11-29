@@ -320,15 +320,14 @@ private struct PresetThumbnailTile: View {
                     .overlay(
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
                             .strokeBorder(
-                                isSelected
-                                    ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                                lineWidth: isSelected ? 2 : Brand.Stroke.hairline)
+                                VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
                     )
+                    .selectionOutline(isSelected, cornerRadius: 8)
                 Text(verbatim: name)
                     .font(.system(size: VitrineTokens.FontSize.caption))
                     .fontWeight(isSelected ? .semibold : .regular)
                     .foregroundStyle(
-                        isSelected ? VitrineTokens.Accent.systemText : VitrineTokens.Text.secondary
+                        isSelected ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
                     )
                     .lineLimit(1)
                     .truncationMode(.tail)

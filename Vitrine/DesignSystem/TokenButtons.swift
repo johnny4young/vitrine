@@ -11,9 +11,11 @@ import VitrineRendering
 
 /// The signature gradient call-to-action (`.cta`): white semibold
 /// label on the brand gradient, accent halo, a contrast-bounded brightness lift on hover and a
-/// 0.98 press scale. Shared by the editor toolbar, the menu-bar panel, and the
-/// Welcome window.
+/// 0.98 press scale. The one filled button of a window; every other action is an
+/// ``OutlineButton``.
 struct GradientCTAButton<Label: View>: View {
+    var fillsWidth = false
+    var verticalPadding = VitrineTokens.Spacing.xs
     @ViewBuilder var label: Label
     let action: () -> Void
 
@@ -30,12 +32,12 @@ struct GradientCTAButton<Label: View>: View {
             .foregroundStyle(.white)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.vertical, VitrineTokens.Spacing.xs)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .padding(.vertical, verticalPadding)
             .padding(.horizontal, 18)
             .background(
                 RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
-                    .fill(
-                        VitrineTokens.Gradients.callToAction)
+                    .fill(VitrineTokens.Gradients.callToAction)
             )
             // Keyboard focus ring (Full Keyboard Access): an accent halo shown only
             // while focused, so the unfocused CTA is unchanged.
@@ -183,6 +185,14 @@ extension View {
     func accentProminentButtonStyle() -> some View {
         buttonStyle(.borderedProminent)
             .tint(VitrineTokens.Accent.systemProminentFill)
+    }
+}
+
+extension View {
+    /// A native bordered button without the window's accent tint, which is meant for
+    /// switches and sliders: chrome actions stay neutral.
+    func neutralBorderedButtonStyle() -> some View {
+        buttonStyle(.bordered).tint(nil)
     }
 }
 

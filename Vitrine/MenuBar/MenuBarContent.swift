@@ -119,28 +119,15 @@ struct MenuBarContent: View {
     /// The full-width gradient capture action — the panel's primary command.
     @ViewBuilder private var captureCTA: some View {
         let command = VitrineCommand.newCapture
-        let button = Button {
+        let button = GradientCTAButton(fillsWidth: true, verticalPadding: 10) {
+            Image(systemName: command.systemImageName)
+                .font(.system(size: 12, weight: .semibold))
+            Text(command.title)
+        } action: {
             dismiss.thenRun {
                 QuickCapture.perform(environment: environment, feedback: feedback)
             }
-        } label: {
-            HStack(spacing: VitrineTokens.Spacing.xs) {
-                Image(systemName: command.systemImageName)
-                    .font(.system(size: 12, weight: .semibold))
-                Text(command.title)
-            }
-            .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 10)
-            .background(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .fill(VitrineTokens.Gradients.signature)
-            )
-            .brandShadow(VitrineTokens.Chrome.ctaShadow)
-            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         }
-        .buttonStyle(PressScaleButtonStyle())
         .accessibilityIdentifier(command.accessibilityIdentifier)
 
         if let shortcut = command.swiftUIShortcut {
@@ -310,7 +297,7 @@ struct MenuBarContent: View {
         }
     }
 
-    /// One named theme chip (`.tchip`): accent-filled when active.
+    /// One named theme chip (`.tchip`): the selection outline when active.
     private func themeChip(for theme: Theme) -> some View {
         let isSelected = settings.config.theme.id == theme.id
         return Button {
@@ -319,23 +306,13 @@ struct MenuBarContent: View {
             Text(verbatim: theme.displayName)
                 .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
                 .foregroundStyle(
-                    isSelected ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.secondary
+                    isSelected ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
                 )
                 .lineLimit(1)
                 .fixedSize()
                 .padding(.vertical, 4)
                 .padding(.horizontal, 10)
-                .background(
-                    Capsule(style: .continuous)
-                        .fill(isSelected ? VitrineTokens.Accent.system : .clear)
-                )
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            isSelected ? .clear : VitrineTokens.Line.border,
-                            lineWidth: Brand.Stroke.hairline
-                        )
-                )
+                .selectionRing(isSelected, in: Capsule(style: .continuous))
                 .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
@@ -599,8 +576,8 @@ private struct RecentCaptureRow: View {
     }
 }
 
-/// One explicit command row (`.mrow`): icon + label + shortcut, washed with
-/// the accent on hover like a native menu item.
+/// One explicit command row (`.mrow`): icon + label + shortcut, with a neutral
+/// wash under the pointer.
 private struct MenuPanelRow: View {
     let title: String
     let systemImage: String
@@ -615,35 +592,25 @@ private struct MenuPanelRow: View {
                 Image(systemName: systemImage)
                     .font(.system(size: 12))
                     .foregroundStyle(
-                        isHovered
-                            ? VitrineTokens.Accent.systemContrast
-                            : VitrineTokens.Text.secondary
+                        isHovered ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
                     )
                     .frame(width: 15)
                 Text(title)
                     .font(.system(size: VitrineTokens.FontSize.body))
-                    .foregroundStyle(
-                        isHovered ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.primary
-                    )
+                    .foregroundStyle(VitrineTokens.Text.primary)
                 Spacer(minLength: 0)
                 if let shortcutGlyphs {
                     Text(verbatim: shortcutGlyphs)
                         .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
                         .foregroundStyle(
-                            isHovered
-                                ? VitrineTokens.Accent.systemContrast
-                                : VitrineTokens.Text.tertiary
+                            isHovered ? VitrineTokens.Text.secondary : VitrineTokens.Text.tertiary
                         )
                         .padding(.vertical, 2)
                         .padding(.horizontal, 7)
                         .overlay(
                             RoundedRectangle(cornerRadius: 6, style: .continuous)
                                 .strokeBorder(
-                                    isHovered
-                                        ? VitrineTokens.Accent.systemContrast.opacity(0.3)
-                                        : VitrineTokens.Line.border,
-                                    lineWidth: Brand.Stroke.hairline
-                                )
+                                    VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
                         )
                 }
             }
@@ -651,7 +618,7 @@ private struct MenuPanelRow: View {
             .padding(.horizontal, VitrineTokens.Spacing.xs)
             .background(
                 RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    .fill(isHovered ? VitrineTokens.Accent.system : .clear)
+                    .fill(isHovered ? VitrineTokens.Chrome.toolHoverFill : .clear)
             )
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }

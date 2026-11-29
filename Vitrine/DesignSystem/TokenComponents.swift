@@ -133,7 +133,7 @@ struct TokenRow<Content: View>: View {
 }
 
 /// The pill segmented control: a capsule track of small
-/// capsule buttons; the selected one lifts onto a card-colored pill.
+/// capsule buttons; the selected one lifts onto the neutral selection pill.
 struct TokenSegmentedPicker<Value: Hashable>: View {
     /// The selectable values, in display order, each with its visible label.
     let options: [(value: Value, label: Text)]
@@ -223,18 +223,15 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(
-                    isSelected ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.secondary
+                    isSelected ? VitrineTokens.Chrome.selectedLabel : VitrineTokens.Text.secondary
                 )
                 .padding(.vertical, 4)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .background {
                     if isSelected {
-                        // The selected segment lifts onto a system-accent pill so the
-                        // control follows the user's macOS accent like the rest of the
-                        // chrome (selection/links/chips), instead of a neutral white card.
                         Capsule(style: .continuous)
-                            .fill(VitrineTokens.Accent.system)
+                            .fill(VitrineTokens.Chrome.selectionInk)
                             .brandShadow(VitrineTokens.Chrome.segmentShadow)
                     }
                 }
