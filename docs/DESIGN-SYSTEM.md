@@ -59,12 +59,52 @@ Keep selected labels opaque; fading the label invalidates its measured contrast.
 | `accent` / `accentSecondary` | brand accent + gradient far stop |
 | `system` / `systemContrast` | user's macOS accent + readable selected-control text |
 | `stage` | the neutral backdrop behind previews (the "display case") |
+| `wall` | the gallery wall: the darkest chrome surface, so the stage recedes |
+| `panel` | panels on the wall: inspector, sheets, grouped controls |
 | `textPrimary` / `textSecondary` | body and caption text on app surfaces |
 | `border` | hairline border for cards and previews |
 
 Contrast is enforced by tests (`Tests/DesignTokenTests.swift`): primary text on the stage
 clears WCAG **AA (4.5:1)** and secondary text clears **AA (4.5:1)** in all
 four appearances, and high-contrast never lowers the ratio.
+
+| Surface | Dark | Light (Daylight) | Increased contrast |
+| --- | --- | --- | --- |
+| `wall` | #07080C | #ECEDF2 | dark deepens to #000000 |
+| `panel` | #101116 | #FFFFFF | unchanged |
+
+The wall and panel mirror into `BrandWall` / `BrandPanel` in the asset catalog. Every text
+tier (primary, secondary, tertiary) clears 4.5:1 on both in all four appearances, and the
+published pairs are tested as floors: light text on the dark panel 17.3:1, secondary
+8.3:1, tertiary 7.0:1; ink on the light wall 14.7:1, secondary 5.6:1.
+
+## Typography
+
+Three voices, as `VitrineTokens.Typography`:
+
+| Role | Face | Use |
+| --- | --- | --- |
+| Controls | SF Pro (system), 17 / 15 / 13 | every control and label |
+| Display | Bodoni Moda Italic 500 | the caption that names the piece, window titles, big numerals; never under 22 pt (`display(size:)` clamps) |
+| Measure | Geist Mono 400 / 500 | dimensions, file sizes, shortcuts (`measure(size:weight:)`) |
+
+`CaptionTitle` and `MeasureText` apply the display and measure roles. The chrome faces
+(Bodoni Moda Italic, Geist Mono Medium) live in `Vitrine/Resources/ChromeFonts/`, outside
+the `Fonts/` folder that `ATSApplicationFontsPath` registers (subfolders included) and the
+CLI stages. `ChromeFont` builds them straight from their files and never registers them, so
+no font name resolves to them and a chrome face never reaches an exported image. Regular Geist Mono is the
+bundled code font.
+
+## Controls
+
+- **One filled button per window:** `GradientCTAButton`. Everything else is an outline:
+  `OutlineButton` (with a destructive role) and `GlassIconButton`.
+- **Selection is an outline**, `Chrome.swatchSelectedBorder` (white over the dark stage), and
+  keyboard focus is a separate accent ring or halo, so a focused selected item shows both.
+- **Style choices are miniatures of the capture**, never a word in a grey box:
+  `MiniatureTile` draws rest (hairline), hover (lifted, brighter hairline), selected (white
+  outline with a gap) and keyboard focus (accent halo outside the outline). Its footprint is
+  the same in every state, and hover lift is dropped under Reduce Motion.
 
 ## Do / Don't
 

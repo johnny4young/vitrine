@@ -388,7 +388,7 @@ struct WelcomeView: View {
 
     private var footer: some View {
         HStack(spacing: VitrineTokens.Spacing.sm) {
-            GhostPillButton(title: Text("Skip")) { finish() }
+            OutlineButton(title: Text("Skip")) { finish() }
                 .accessibilityIdentifier("welcome-skip-button")
             Spacer()
             GradientCTAButton {

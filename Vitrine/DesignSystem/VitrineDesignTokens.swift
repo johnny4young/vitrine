@@ -166,6 +166,10 @@ enum VitrineTokens {
     enum Surface {
         /// `--stage` — preview stage + window wash (re-exported brand stage).
         static let stage = Brand.Palette.stage.color
+        /// The gallery wall behind the stage (re-exported).
+        static let wall = Brand.Palette.wall.color
+        /// Panels on the wall (re-exported).
+        static let panel = Brand.Palette.panel.color
         /// `--window` — the macOS window chrome base.
         static let window = Brand.BrandColor(
             light: Color(hex: "#ECECEE"),
@@ -228,6 +232,8 @@ enum VitrineTokens {
         static var focusRing: Color { Accent.system }
         /// `--ring-focus` — the soft outer glow behind the focus stroke.
         static var focusGlow: Color { Accent.system.opacity(0.35) }
+        /// The keyboard-focus halo outside a miniature tile's white selection outline.
+        static var focusHalo: Color { Accent.system.opacity(0.55) }
     }
 
     // MARK: - Gradients (135°, topLeading → bottomTrailing)
@@ -269,6 +275,8 @@ enum VitrineTokens {
         static let xl = Brand.Radius.xl
         /// The exported code-card corner radius.
         static let card = Brand.Radius.card
+        /// Buttons and icon buttons.
+        static let control: CGFloat = 9
     }
 
     // MARK: - Chrome component fills
@@ -367,6 +375,8 @@ enum VitrineTokens {
     enum FontSize {
         /// 28 — welcome / about hero.
         static let largeTitle: CGFloat = 28
+        /// 17 — the largest control label.
+        static let title: CGFloat = 17
         /// 15 — group headers, emphasized labels.
         static let headline: CGFloat = 15
         /// 13 — the macOS control body size.
@@ -375,5 +385,41 @@ enum VitrineTokens {
         static let subhead: CGFloat = 12
         /// 11 — captions, badges, footnotes.
         static let caption: CGFloat = 11
+    }
+
+    // MARK: - Typography roles
+
+    /// Three voices: SF Pro for every control, Bodoni Moda Italic for the caption that
+    /// names the piece, Geist Mono for every measure.
+    enum Typography {
+        /// Bodoni's hairlines break up below this size.
+        static let displayMinimumSize: CGFloat = 22
+
+        static func displaySize(_ size: CGFloat) -> CGFloat { max(size, displayMinimumSize) }
+
+        /// The caption voice, never under ``displayMinimumSize``.
+        static func display(size: CGFloat) -> Font {
+            let size = displaySize(size)
+            return ChromeFont.font(
+                ChromeFont.display, size: size,
+                fallback: .system(size: size, weight: .medium, design: .serif).italic())
+        }
+
+        /// The measure voice: sizes, file sizes, shortcuts.
+        static func measure(size: CGFloat, weight: MeasureWeight = .regular) -> Font {
+            switch weight {
+            case .regular:
+                NSFont(name: ChromeFont.measureRegular, size: size).map { Font($0) }
+                    ?? .system(size: size, design: .monospaced)
+            case .medium:
+                ChromeFont.font(
+                    ChromeFont.measureMedium, size: size,
+                    fallback: .system(size: size, weight: .medium, design: .monospaced))
+            }
+        }
+
+        enum MeasureWeight {
+            case regular, medium
+        }
     }
 }
