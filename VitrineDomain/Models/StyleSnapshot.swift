@@ -37,7 +37,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
     public var showChrome: Bool
     /// Whether the drop shadow is drawn.
     public var showShadow: Bool
-    /// Drop-shadow blur radius in points ("Shadow depth"), clamped to its documented
+    /// Drop-shadow blur radius in points (the Shadow slider), clamped to its documented
     /// range. Part of the shadow look alongside `showShadow`; presets saved before this
     /// field existed decode to the type default.
     public var shadowRadius: Double

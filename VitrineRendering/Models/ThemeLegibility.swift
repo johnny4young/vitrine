@@ -65,7 +65,7 @@ public struct ThemeLegibility: Equatable {
                 theme: config.theme, language: config.language, palette: config.terminalPalette)
             let isOpaque = (card?.alphaComponent ?? 0) >= 1
             backdrop = isOpaque ? nil : config.background
-            showsShadow = !isOpaque && config.showShadow
+            showsShadow = !isOpaque && config.drawsShadow
         }
     }
 

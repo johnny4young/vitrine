@@ -42,7 +42,7 @@ enum StageRegion: String, CaseIterable, Identifiable {
             code && config.showChrome ? .chrome : nil,
             code && !config.metadata.isEmpty ? .header : nil,
             .content,
-            config.showShadow ? .shadow : nil,
+            config.drawsShadow ? .shadow : nil,
             .background,
         ].compactMap { $0 }
     }
@@ -152,7 +152,7 @@ struct StageRegionRouting: ViewModifier {
                         chrome: anchors[.chrome].map { proxy[$0] },
                         header: anchors[.header].map { proxy[$0] },
                         code: anchors[.code].map { proxy[$0] },
-                        shadow: config.showShadow ? shadowStyle : nil)
+                        shadow: config.drawsShadow ? shadowStyle : nil)
                     ZStack {
                         Color.clear.onChange(of: layout, initial: true) { model.layout = layout }
                         StageRegionOutline(

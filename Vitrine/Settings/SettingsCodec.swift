@@ -21,7 +21,7 @@ enum SettingsCodec {
         static let padding = "padding"
         static let paddingMode = "paddingMode"
         static let cornerRadius = "cornerRadius"
-        /// The drop-shadow blur radius ("Shadow depth" in the inspector). Added late:
+        /// The drop-shadow blur radius (the Shadow slider). Added late:
         /// the slider shipped without a codec key, so the value silently reset to the
         /// default in new windows and after relaunch while every neighboring slider
         /// persisted — the window-restoration blob carried it all along.

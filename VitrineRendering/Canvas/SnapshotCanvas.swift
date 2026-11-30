@@ -590,13 +590,7 @@ public struct SnapshotCanvas: View, Equatable {
         config.code.isEmpty ? TerminalCrop() : config.activeTerminalCrop
     }
 
-    /// The card fill: the syntax theme's background, or the terminal palette's
-    /// background (theme-matched) when rendering ANSI terminal output.
-    private var cardBackgroundColor: Color {
-        config.language == .terminal
-            ? Color(nsColor: terminalPalette.defaultBackground)
-            : HighlightManager.shared.backgroundColor(for: config.theme)
-    }
+    private var cardBackgroundColor: Color { config.cardBackgroundColor }
 
     private var highlightedCode: AttributedString {
         let placeholder = "// Paste or type code…"
@@ -704,5 +698,21 @@ private struct CardShadow: ViewModifier {
         } else {
             content.brandShadow(shadow)
         }
+    }
+}
+
+extension SnapshotConfig {
+    /// The code card's fill: the syntax theme's background, or the terminal palette's
+    /// background (theme-matched) when rendering ANSI terminal output.
+    public var cardBackgroundColor: Color {
+        language == .terminal
+            ? Color(
+                nsColor: ANSIPalette.resolved(for: theme, mode: terminalPalette).defaultBackground)
+            : HighlightManager.shared.backgroundColor(for: theme)
+    }
+
+    /// Whether the card carries window dots: the code chrome, or a window or browser frame.
+    public var drawsWindowChrome: Bool {
+        usesImageContent ? imageFrame.hasWindowChrome : showChrome
     }
 }

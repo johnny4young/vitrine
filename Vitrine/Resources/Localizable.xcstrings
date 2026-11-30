@@ -10020,17 +10020,6 @@
         }
       }
     },
-    "Drop shadow" : {
-      "comment" : "Style control toggle: drop shadow.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sombra paralela"
-          }
-        }
-      }
-    },
     "Drop to load" : {
       "comment" : "Editor drop affordance label shown while dragging a file.",
       "extractionState" : "stale",
@@ -14265,24 +14254,68 @@
         }
       }
     },
-    "Corner radius" : {
+    "%lld at the sides, %lld at the top, %lld at the bottom, corners %lld" : {
+      "comment" : "Editor canvas: VoiceOver value of the frame diagram, the padding on each edge as rendered.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld a los lados, %lld arriba, %lld abajo, esquinas %lld"
+          }
+        }
+      }
+    },
+    "Balanced" : {
+      "comment" : "Editor canvas: section summary while Balance is on.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrado"
+          }
+        }
+      }
+    },
+    "Corners" : {
       "comment" : "Editor canvas: corner-radius slider label.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Radio de esquina"
+            "value" : "Esquinas"
           }
         }
       }
     },
-    "Shadow depth" : {
-      "comment" : "Editor canvas: shadow-radius slider label.",
+    "No shadow" : {
+      "comment" : "VoiceOver value of the Shadow slider at zero, where the shadow is off.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profundidad de sombra"
+            "value" : "Sin sombra"
+          }
+        }
+      }
+    },
+    "Padding on each edge" : {
+      "comment" : "Editor canvas: VoiceOver label of the frame diagram.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relleno en cada borde"
+          }
+        }
+      }
+    },
+    "Shadow" : {
+      "comment" : "Canvas: shadow-depth slider label, where zero turns the shadow off.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombra"
           }
         }
       }

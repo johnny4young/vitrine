@@ -219,9 +219,9 @@ struct StyleSettingsView: View {
                     )
                     .accessibilityIdentifier("settings-padding-balance-toggle")
             }
-            TokenRow(label: Text("Corner radius")) {
+            TokenRow(label: Text("Corners")) {
                 ValueSlider(
-                    label: "Corner radius", value: $settings.config.cornerRadius,
+                    label: "Corners", value: $settings.config.cornerRadius,
                     range: Self.cornerRadiusRange, step: 2, identifier: "corner-radius-slider")
             }
             TokenRow(label: Text("Window chrome")) {
@@ -246,19 +246,11 @@ struct StyleSettingsView: View {
                     .accessibilityIdentifier("window-title-field")
                 }
             }
-            TokenRow(label: Text("Drop shadow")) {
-                Toggle("Drop shadow", isOn: $settings.config.showShadow)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityIdentifier("drop-shadow-toggle")
-            }
-            if settings.config.showShadow {
-                TokenRow(label: Text("Shadow depth")) {
-                    ValueSlider(
-                        label: "Shadow depth", value: $settings.config.shadowRadius,
-                        range: Self.shadowRadiusRange, step: 2,
-                        identifier: "shadow-radius-slider")
-                }
+            TokenRow(label: Text("Shadow")) {
+                ValueSlider(
+                    label: "Shadow", value: $settings.config.shadowDepth,
+                    range: Self.shadowRadiusRange, step: 2,
+                    identifier: "shadow-radius-slider", zeroValue: "No shadow")
             }
         }
     }

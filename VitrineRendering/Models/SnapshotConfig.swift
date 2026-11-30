@@ -211,6 +211,19 @@ public struct SnapshotConfig: Equatable {
     /// The shadow radius to draw, honoring the `showShadow` toggle.
     public var effectiveShadowRadius: Double { showShadow ? shadowRadius : 0 }
 
+    /// Whether a shadow shows: on, with some depth.
+    public var drawsShadow: Bool { effectiveShadowRadius > 0 }
+
+    /// The shadow as one value, for a single slider: zero is off, and any depth turns it on
+    /// at that depth. Off keeps the last non-zero depth the setter received.
+    public var shadowDepth: Double {
+        get { effectiveShadowRadius }
+        set {
+            showShadow = newValue > 0
+            if newValue > 0 { shadowRadius = newValue }
+        }
+    }
+
     /// Whether the canvas renders a beautified image (the "beautify any image" path)
     /// instead of code. When true, the code-only controls (theme, fonts, line marks)
     /// don't apply and the canvas draws the framed image as the card body.

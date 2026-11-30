@@ -66,6 +66,11 @@ extension Brand {
         }
     }
 
+    /// The window chrome's close, minimize and zoom dots, in order.
+    public static let windowDotColors = [
+        Color(hex: "#FF5F56"), Color(hex: "#FFBD2E"), Color(hex: "#27C93F"),
+    ]
+
     /// The Vitrine brand palette. The signature accent is a violet→azure
     /// identity shared by the app accent, focus rings, and the brand gradient.
     public enum Palette {
