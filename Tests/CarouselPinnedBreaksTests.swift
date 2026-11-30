@@ -111,6 +111,22 @@ struct CarouselPinnedBreaksTests {
         #expect(document.replacingContent(with: "other").carouselBreaks.isEmpty)
     }
 
+    @Test func movingABreakIsOneUndoableEdit() {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.style.carouselBreaks = [5]
+        let undo = UndoManager()
+        undo.groupsByEvent = false
+        undo.beginUndoGrouping()
+        EditorView.setCarouselBreaks([9], in: settings, undoManager: undo)
+        undo.endUndoGrouping()
+        #expect(settings.style.carouselBreaks == [9])
+        #expect(undo.undoActionName == String(localized: "Move Break"))
+        undo.undo()
+        #expect(settings.style.carouselBreaks == [5])
+        undo.redo()
+        #expect(settings.style.carouselBreaks == [9])
+    }
+
     @Test func dividersMarkThePinnedOnes() async throws {
         let model = CarouselSplitModel()
         model.split.linesPerSlide = 8

@@ -119,7 +119,7 @@ struct CarouselExportView: View {
 
     private var pages: [CarouselPaginator.Slide] { outcome?.slides(for: request.code) ?? [] }
 
-    /// Read off the settled split, so a handle never offers lines of an older one.
+    /// Read off the settled split, so a handle never offers lines of another document.
     private var breaks: [CarouselPaginator.SlideBreak] {
         guard let outcome, outcome.code == request.code else { return [] }
         return CarouselPaginator.breaks(
@@ -127,6 +127,8 @@ struct CarouselExportView: View {
     }
 
     private func moveBreak(_ slideBreak: CarouselPaginator.SlideBreak, to line: Int?) {
+        // Until the last move settles, the handles still show the split before it.
+        guard outcome?.split == request.split else { return }
         let pins = CarouselPaginator.pins(
             baseConfig.carouselBreaks, moving: slideBreak, to: line, in: request.code)
         if pins != baseConfig.carouselBreaks { pinBreaks(pins) }

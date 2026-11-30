@@ -463,7 +463,6 @@ struct CarouselBreakHandle: View {
                 .pointerStyle(.default)
                 .foregroundStyle(VitrineTokens.Text.tertiary)
                 .help(String(localized: "Unpin this break"))
-                .accessibilityIdentifier("carousel-break-unpin-\(slideBreak.index)")
             } else {
                 GripDots()
                     .foregroundStyle(VitrineTokens.Text.tertiary)

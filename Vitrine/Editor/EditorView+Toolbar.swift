@@ -364,6 +364,18 @@ extension EditorView {
 
     /// Terminal transcripts can't be cut by raw lines, and blur boxes are placed against
     /// the whole canvas, so neither can be carried onto slides safely.
+    /// Moves the document's pinned carousel breaks as one undoable edit.
+    static func setCarouselBreaks(
+        _ pins: [Int], in settings: AppSettings, undoManager: UndoManager?
+    ) {
+        let previous = settings.style.carouselBreaks
+        undoManager?.registerUndo(withTarget: settings) { settings in
+            setCarouselBreaks(previous, in: settings, undoManager: undoManager)
+        }
+        undoManager?.setActionName(String(localized: "Move Break"))
+        settings.style.carouselBreaks = pins
+    }
+
     static func carouselAccepts(_ style: SnapshotConfig) -> Bool {
         carouselRule(for: style) == nil
     }
@@ -444,7 +456,9 @@ extension EditorView {
                 presentation: session.presentation.batchExport,
                 splitModel: session.carouselSplit,
                 documentGeneration: settings.documentGeneration,
-                pinBreaks: { [settings] in settings.style.carouselBreaks = $0 })
+                pinBreaks: { [settings, undoManager] in
+                    Self.setCarouselBreaks($0, in: settings, undoManager: undoManager)
+                })
         case .carouselPaywall:
             PaywallSheet(feature: .carouselExport, entitlements: entitlements)
         case .automationPaywall:

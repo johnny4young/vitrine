@@ -2284,6 +2284,17 @@
         }
       }
     },
+    "Move Break" : {
+      "comment" : "Undo action name for moving or unpinning a carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover corte"
+          }
+        }
+      }
+    },
     "Unpin this break" : {
       "comment" : "Tooltip on the pin of a moved carousel break.",
       "localizations" : {
