@@ -10,14 +10,42 @@
     function apply(mode) {
       var isDark = mode === "dark";
       document.body.classList.toggle("vitrine-dark", isDark);
+      if (typeof document.documentElement !== "undefined" && document.documentElement && document.documentElement.dataset) {
+        document.documentElement.dataset.tone = isDark ? "dark" : "light";
+      }
       light.classList.toggle("active", !isDark);
       dark.classList.toggle("active", isDark);
       light.setAttribute("aria-pressed", String(!isDark));
       dark.setAttribute("aria-pressed", String(isDark));
     }
-    apply(lsGet(KEY) || "light");
+    var prefersDark = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    apply(lsGet(KEY) || (prefersDark ? "dark" : "light"));
     light.onclick = function () { lsSet(KEY, "light"); apply("light"); };
     dark.onclick = function () { lsSet(KEY, "dark"); apply("dark"); };
+  })();
+
+  /* active section tracking for anchor links */
+  (function () {
+    if (typeof IntersectionObserver === "undefined" || typeof document.querySelectorAll !== "function") return;
+    var links = Array.prototype.slice.call(document.querySelectorAll('.nav__links a[href*="#"]'));
+    var sections = Array.prototype.slice.call(document.querySelectorAll("main > section[id]"));
+    if (!links.length || !sections.length) return;
+    var setCurrent = function (id) {
+      links.forEach(function (link) {
+        var href = link.getAttribute("href") || "";
+        var match = href.slice(href.indexOf("#") + 1) === id;
+        if (match) link.setAttribute("aria-current", "location");
+        else if (link.getAttribute("aria-current") === "location") link.removeAttribute("aria-current");
+      });
+    };
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        if (entry.isIntersecting && entry.target && entry.target.id) {
+          setCurrent(entry.target.id);
+        }
+      });
+    }, { rootMargin: "-40% 0px -50% 0px" });
+    sections.forEach(function (sec) { io.observe(sec); });
   })();
 
   /* ---------- style bench ---------- */
@@ -28,9 +56,9 @@
     var nameEl = document.getElementById("benchName");
 
     var THEMES = {
-      "one-dark":  { bg: "#1c1d24", fg: "#c8cad6", k:"#c792ea", t:"#82aaff", n:"#f78c6c", s:"#c3e88d", f:"#82aaff", c:"#6b6a86" },
-      "one-light": { bg: "#fafafa", fg: "#383a42", k:"#a626a4", t:"#4078f2", n:"#986801", s:"#50a14f", f:"#4078f2", c:"#a0a1a7" },
-      "dracula":   { bg: "#282a36", fg: "#f8f8f2", k:"#ff79c6", t:"#8be9fd", n:"#bd93f9", s:"#f1fa8c", f:"#50fa7b", c:"#6272a4" }
+      "one-dark":  { bg: "#1c1d24", fg: "#c8cad6", k:"#c792ea", t:"#82aaff", n:"#f78c6c", s:"#c3e88d", f:"#82aaff", c:"#8584a3" },
+      "one-light": { bg: "#fafafa", fg: "#383a42", k:"#a626a4", t:"#1d4ed8", n:"#986801", s:"#2f7a2d", f:"#1d4ed8", c:"#5f626e" },
+      "dracula":   { bg: "#282a36", fg: "#f8f8f2", k:"#ff79c6", t:"#8be9fd", n:"#bd93f9", s:"#f1fa8c", f:"#50fa7b", c:"#8c9cd4" }
     };
     var SNIPPETS = {
       swift: { name: "Counter.swift", html:
