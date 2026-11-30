@@ -1714,6 +1714,21 @@ final class VitrineUITests: XCTestCase {
         clearFocalPoint.click()
         XCTAssertTrue(clearFocalPoint.waitForNonExistence(timeout: 3))
 
+        // Option-click crops one size on its own, leaving the shared point unset; its tag resets it.
+        let openGraph = element("multi-size-tile-opengraph", in: app)
+        assertExists(openGraph, in: app, timeout: 20)
+        XCUIElement.perform(withKeyModifiers: .option) { openGraph.click() }
+        let ownCrop = element("multi-size-own-crop-opengraph", in: app)
+        assertExists(ownCrop, in: app, timeout: 3)
+        XCTAssertFalse(element("multi-size-focal-value", in: app).exists)
+        let own = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value BEGINSWITH %@", "Own crop"), object: openGraph)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [own], timeout: 3), .completed,
+            "It reads \(String(describing: openGraph.value))")
+        ownCrop.click()
+        XCTAssertTrue(ownCrop.waitForNonExistence(timeout: 3))
+
         // With nothing selected there is nothing to estimate or export.
         element("multi-size-select-none", in: app).click()
         let cleared = XCTNSPredicateExpectation(

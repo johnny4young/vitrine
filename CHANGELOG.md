@@ -24,6 +24,13 @@ can never drift.
 - The carousel sheet warns under the filmstrip when a slide holds less than half the lines of
   the fullest one, names it, and suggests a nearby lines-per-slide count that evens the
   slides out. The warning follows every break you move, and VoiceOver reads it out.
+- Export Sizes can crop one size on its own: Option-drag on it, or choose Crop This Size on Its
+  Own from its menu, and that size keeps its own focal point while every other size follows
+  the shared one. The size is tagged Own crop; click the tag, press Delete, or choose Use the
+  Shared Crop to hand it back, and Clear resets every size. Arrow keys move the focal point the
+  size uses, and Option-arrow gives it its own. Only the size you crop is measured again.
+  `vitrine multi-size --focal-point x,y` sets the shared point from the command line, and
+  `--focal-point <id>=x,y` crops one size.
 
 ### Changed
 

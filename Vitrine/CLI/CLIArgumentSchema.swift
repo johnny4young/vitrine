@@ -23,6 +23,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case language
     case preset
     case presets
+    case focalPoint
     case stylePreset
     case recipe
     case canvasSize
@@ -230,6 +231,12 @@ nonisolated enum CLIArgumentSchema {
             .presets, ["--presets"], .value("ids"), synopsis: "--presets <ids>",
             description:
                 "Multi-size only: comma-separated destination ids, or all (the default). Use `vitrine list presets`.",
+            validationGroup: .multiSizeOnly),
+        definition(
+            .focalPoint, ["--focal-point"], .value("[id=]x,y"),
+            synopsis: "--focal-point <[id=]x,y>",
+            description:
+                "Multi-size only: what a size too small for the capture keeps in view (0-1 across, down). Prefix an id to crop one size on its own; repeatable.",
             validationGroup: .multiSizeOnly),
         definition(
             .stylePreset, ["--style-preset"], .value("id"), synopsis: "--style-preset <id>",

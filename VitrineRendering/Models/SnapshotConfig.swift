@@ -148,6 +148,9 @@ public struct SnapshotConfig: Equatable {
     /// What an overflowing fixed frame keeps in view, normalized over the padded content.
     public var focalPoint: CGPoint?
 
+    /// A destination's own focal point, by preset id. Sizes without one use `focalPoint`.
+    public var presetFocalPoints: [String: CGPoint] = [:]
+
     /// The "beautify any image" content: when set, the canvas renders this image —
     /// wrapped in `imageFrame` — as the card body instead of code, on the same
     /// background / padding / shadow. Stored *by reference* (a file in the app container,

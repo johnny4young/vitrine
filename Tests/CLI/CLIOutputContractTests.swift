@@ -495,6 +495,33 @@ struct CLIOutputContractTests: CLITestSupport {
         }
     }
 
+    @Test func multiSizeCropsEachSizeAroundItsFocalPoint() throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        let code = (1...60).map { "let value\($0) = compute(\($0))" }.joined(separator: "\n")
+        let input = try writeInput(code, named: "Tall.swift", in: directory)
+        func render(_ name: String, _ focal: [String]) throws -> [String: Data] {
+            let output = directory.appendingPathComponent(name, isDirectory: true)
+            let focalArguments = focal.flatMap { ["--focal-point", $0] }
+            try CLIRenderer.runMultiSize(
+                try CLIArguments.parse(
+                    ["multi-size", input, "--out", output.path, "--presets", "linkedin,opengraph"]
+                        + focalArguments))
+            return try Dictionary(
+                uniqueKeysWithValues: ["linkedin", "opengraph"].map {
+                    ($0, try Data(contentsOf: output.appendingPathComponent("vitrine-\($0).png")))
+                })
+        }
+
+        let top = try render("top", ["0.5,0"])
+        let bottom = try render("bottom", ["0.5,1"])
+        let mixed = try render("mixed", ["0.5,0", "linkedin=0.5,1"])
+        #expect(top["linkedin"] != bottom["linkedin"])
+        #expect(mixed["linkedin"] == bottom["linkedin"])
+        #expect(mixed["opengraph"] == top["opengraph"])
+    }
+
     @Test func multiSizeNoOverwritePreflightsEveryTargetBeforeRendering() throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

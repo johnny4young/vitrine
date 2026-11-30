@@ -413,6 +413,11 @@ extension CLIArgumentParser {
                 multiSizePresetIDs.isEmpty || multiSizePresetIDs.contains($0.id)
             }.map(\.id)
             : []
+        if let unexported = presetFocalPoints.keys.sorted().first(where: {
+            !resolvedMultiSizePresetIDs.contains($0)
+        }) {
+            throw CLIError.invalidValue(flag: "--focal-point", value: unexported)
+        }
 
         return CLIOptions(
             command: mode,
@@ -427,6 +432,8 @@ extension CLIArgumentParser {
                 ? .terminal : languageID.flatMap(Language.init(rawValue:)),
             presetID: resolvedPresetID,
             multiSizePresetIDs: resolvedMultiSizePresetIDs,
+            focalPoint: focalPoint,
+            presetFocalPoints: presetFocalPoints,
             stylePresetID: stylePresetID,
             recipe: recipe,
             canvasSize: resolvedCanvasSize,

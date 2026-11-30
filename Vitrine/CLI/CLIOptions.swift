@@ -106,6 +106,10 @@ struct CLIOptions: Equatable {
     /// Canonically ordered destination preset ids selected by `multi-size`. Empty for
     /// other commands; the parser expands an omitted `--presets` to the full catalog.
     var multiSizePresetIDs: [String] = []
+    /// What a `multi-size` image too small for its capture keeps in view, normalized over
+    /// the padded content; a size listed in `presetFocalPoints` uses its own.
+    var focalPoint: CGPoint?
+    var presetFocalPoints: [String: CGPoint] = [:]
     /// An immutable built-in style preset id (e.g. `builtin.midnight`), or `nil`
     /// to preserve the app/destination-preset presentation. The CLI deliberately
     /// excludes user presets so automation never depends on machine-local defaults.
@@ -449,8 +453,10 @@ struct CLIOptions: Equatable {
         code: String, language: Language, backgroundImageReference: ImageReference? = nil,
         watermarkLogoData: Data? = nil
     ) -> SnapshotConfig {
-        var config = SnapshotConfig().styled(
-            presetID: presetID, themeID: nil, transparent: false)
+        var base = SnapshotConfig()
+        base.focalPoint = focalPoint
+        base.presetFocalPoints = presetFocalPoints
+        var config = base.styled(presetID: presetID, themeID: nil, transparent: false)
         if let recipe {
             recipe.style.apply(to: &config, resolvingThemeWith: recipe.theme(withID:))
             // Only the window title lands here; the header metadata merges once, at the

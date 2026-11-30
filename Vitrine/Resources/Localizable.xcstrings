@@ -16075,19 +16075,155 @@
         }
       }
     },
-    "Drag on any size to choose what stays in view" : {
-      "comment" : "Multi-size export: how to set the focal point every size keeps in view.",
+    "Drag on any size to choose what stays in view. Option-drag crops one size." : {
+      "comment" : "Multi-size export: how to set the focal point every size keeps in view, or one size's own.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Drag on any size to choose what stays in view"
+            "value" : "Drag on any size to choose what stays in view. Option-drag crops one size."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arrastra sobre cualquier tamaño para elegir qué queda a la vista"
+            "value" : "Arrastra sobre un tamaño para elegir qué se ve. Con Opción, solo ese."
+          }
+        }
+      }
+    },
+    "Own crop" : {
+      "comment" : "Multi-size export: tag on a size cropped around its own focal point instead of the shared one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio"
+          }
+        }
+      }
+    },
+    "Own crop. Click to use the shared crop." : {
+      "comment" : "Multi-size export: tooltip of the tag on a size cropped on its own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop. Click to use the shared crop."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio. Haz clic para usar el recorte compartido."
+          }
+        }
+      }
+    },
+    "Use the shared crop for %@" : {
+      "comment" : "Multi-size export: VoiceOver label of the tag that hands a size back to the shared focal point. The argument is the size's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the shared crop for %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido en %@"
+          }
+        }
+      }
+    },
+    "Own crop, %@" : {
+      "comment" : "Multi-size export: VoiceOver value of a size cropped on its own. The argument is its focal point, such as 62% across, 48% down.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio, %@"
+          }
+        }
+      }
+    },
+    "Crop This Size on Its Own" : {
+      "comment" : "Multi-size export: context menu item that gives a size its own focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop This Size on Its Own"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar este tamaño por separado"
+          }
+        }
+      }
+    },
+    "Use the shared crop" : {
+      "comment" : "Multi-size export: VoiceOver action that hands a size back to the shared focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the shared crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido"
+          }
+        }
+      }
+    },
+    "Crop this size on its own" : {
+      "comment" : "Multi-size export: VoiceOver action that gives a size its own focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop this size on its own"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar este tamaño por separado"
+          }
+        }
+      }
+    },
+    "Use the Shared Crop" : {
+      "comment" : "Multi-size export: context menu item that hands a size back to the shared focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Shared Crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido"
           }
         }
       }

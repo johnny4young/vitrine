@@ -8,7 +8,8 @@ import VitrineRendering
 /// ``maximumMeasuredBytes`` are not measured at all.
 @Observable
 final class PresetSizeEstimator {
-    /// The inputs that change a file's bytes. Any change discards every measurement.
+    /// The inputs that change a file's bytes. A change keeps only the measurements of
+    /// presets that render the same file under it, such as sizes another size's crop skips.
     struct Input: Equatable {
         var config: SnapshotConfig
         var format: ExportFormat
@@ -62,9 +63,11 @@ final class PresetSizeEstimator {
         currentRun += 1
         let run = currentRun
         if self.input != input {
+            let previous = self.input
             self.input = input
-            measuredBytes = [:]
-            failedPresets = []
+            let unchanged = { (id: String) in Self.rendersAlike(id, previous, input) }
+            measuredBytes = measuredBytes.filter { unchanged($0.key) }
+            failedPresets = failedPresets.filter(unchanged)
         }
         guard input.config.code.utf8.count <= Self.maximumMeasuredBytes else { return }
         let missing = presets.filter {
@@ -88,6 +91,16 @@ final class PresetSizeEstimator {
             }
             await Task.yield()
         }
+    }
+
+    private static func rendersAlike(_ id: String, _ old: Input?, _ new: Input) -> Bool {
+        guard let old, let preset = ExportPreset.preset(withID: id) else { return false }
+        func resolved(_ input: Input) -> Input {
+            var input = input
+            preset.apply(to: &input.config)
+            return input
+        }
+        return resolved(old) == resolved(new)
     }
 
     func stop() {

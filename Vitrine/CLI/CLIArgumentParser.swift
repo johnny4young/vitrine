@@ -16,6 +16,8 @@ struct CLIArgumentParser {
     var languageID: String?
     var presetID: String?
     var multiSizePresetIDs: Set<String> = []
+    var focalPoint: CGPoint?
+    var presetFocalPoints: [String: CGPoint] = [:]
     var stylePresetID: String?
     var recipePath: String?
     var canvasSize: CGSize?
@@ -184,6 +186,13 @@ struct CLIArgumentParser {
             presetID = try resolvePreset(value)
         case .presets:
             multiSizePresetIDs.formUnion(try resolvePresetList(value, flag: token))
+        case .focalPoint:
+            let focal = try resolveFocalPoint(value, flag: token)
+            if let presetID = focal.presetID {
+                presetFocalPoints[presetID] = focal.point
+            } else {
+                focalPoint = focal.point
+            }
         case .stylePreset:
             stylePresetID = try resolveStylePreset(value)
         case .recipe:

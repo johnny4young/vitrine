@@ -127,6 +127,45 @@ struct CLIArgumentParsingTests: CLITestSupport {
         }
     }
 
+    @Test func multiSizeFocalPointsAreSharedOrPerSize() throws {
+        let options = try CLIArguments.parse([
+            "multi-size", "input.swift", "--out", "cards",
+            "--focal-point", "0.5,0.8", "--focal-point", "instagram-story=0.25, 0",
+        ])
+        #expect(options.focalPoint == CGPoint(x: 0.5, y: 0.8))
+        #expect(options.presetFocalPoints == ["instagram-story": CGPoint(x: 0.25, y: 0)])
+
+        var story = options
+        story.presetID = "instagram-story"
+        #expect(story.makeConfig(code: "x", language: .swift).focalPoint == CGPoint(x: 0.25, y: 0))
+        var twitter = options
+        twitter.presetID = "twitter"
+        let config = twitter.makeConfig(code: "x", language: .swift)
+        #expect(config.focalPoint == CGPoint(x: 0.5, y: 0.8))
+        #expect(config.presetFocalPoints.isEmpty)
+
+        for raw in ["0.5", "0.5,1.2", "a,b", "0.5,0.5,0.5", "unknown=0.5,0.5", "=0.5,0.5"] {
+            #expect(throws: CLIError.invalidValue(flag: "--focal-point", value: raw)) {
+                try CLIArguments.parse([
+                    "multi-size", "input.swift", "--out", "cards", "--focal-point", raw,
+                ])
+            }
+        }
+        #expect(throws: CLIError.invalidValue(flag: "--focal-point", value: "linkedin")) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--presets", "twitter",
+                "--focal-point", "linkedin=0.5,0.5",
+            ])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine render with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "render", "input.swift", "--out", "card.png", "--focal-point", "0.5,0.5",
+            ])
+        }
+    }
+
     @Test func multiSizeRejectsAmbiguousGeometryAndNonFanoutControls() {
         #expect(
             throws: CLIError.incompatibleOptions(
