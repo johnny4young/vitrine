@@ -43,11 +43,6 @@ extension EditorView {
                             .padding(.horizontal, 18)
                             .padding(.vertical, VitrineTokens.Spacing.xs)
                     }
-                    if !settings.style.codeSteps.isEmpty {
-                        codeStepStrip
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, VitrineTokens.Spacing.xs)
-                    }
                     livingSnapshotNotice
                     LargeDocumentHighlightNotice(settings: settings)
                     CodeDocumentEditor(
@@ -62,6 +57,7 @@ extension EditorView {
                         isCollapsed: isCanvasMode)
                 }
             }
+            codeColumnFooter
         }
         .background(.ultraThinMaterial)
         .overlay(alignment: .trailing) {
@@ -83,6 +79,26 @@ extension EditorView {
         }
         .overlay { dropAffordance }
         .accessibilityContainerIdentifier("editor-drop-target")
+    }
+
+    /// The capture's description under its source, then the code's steps.
+    private var codeColumnFooter: some View {
+        VStack(alignment: .leading, spacing: VitrineTokens.Spacing.md) {
+            AlternativeTextField(
+                settings: settings, altText: settings.style.altText,
+                usesImageContent: settings.style.usesImageContent,
+                foregroundImage: settings.style.foregroundImage, stageRegions: stageRegions)
+            if !settings.style.usesImageContent, !settings.style.codeSteps.isEmpty {
+                VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+                    TokenGroupLabel(title: Text("Steps"))
+                        .accessibilityHidden(true)
+                    codeStepStrip
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, VitrineTokens.Spacing.sm)
+        .padding(.bottom, 18)
     }
 
     static let droppableTypes: [UTType] = [.image, .fileURL, .text]

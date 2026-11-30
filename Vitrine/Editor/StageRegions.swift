@@ -48,13 +48,16 @@ enum StageRegion: String, CaseIterable, Identifiable {
     }
 }
 
-/// A stage click's request to open a section; the generation repeats a request for the same one.
+/// A click's request to open a section or focus the alt-text field; the generation repeats a
+/// request for the same one.
 struct InspectorReveal: Equatable {
     enum Target: Equatable {
         case pane(InspectorPane)
-        case header, lines, output
+        case header, lines
+        /// The description field under the code.
+        case altText
 
-        /// Canvas mode hides the inspector; its dock opens only the panes.
+        /// Canvas mode hides the inspector and the code column; its dock opens only the panes.
         func isReachable(isCanvasMode: Bool) -> Bool {
             if case .pane = self { return true }
             return !isCanvasMode

@@ -69,14 +69,11 @@ final class DocumentationExportUITests: XCTestCase {
                         timeout: 5), .completed,
                     "Requested viewport was ignored or clipped: \(window.frame)")
             }
-            let output = element("inspector-disclosure-output", in: app)
-            XCTAssertTrue(output.waitForExistence(timeout: 8), app.debugDescription)
-            reveal("inspector-disclosure-output", in: app)
-            output.click()
-            recordSegment("navigation")
             let description = element("alternative-text-field", in: app)
-            XCTAssertTrue(description.waitForExistence(timeout: 3), app.debugDescription)
-            reveal("alternative-text-field", in: app)
+            XCTAssertTrue(description.waitForExistence(timeout: 8), app.debugDescription)
+            assertHittable(
+                "alternative-text-field", in: app, "Documentation control is not reachable")
+            recordSegment("navigation")
             description.click()
             description.typeText("Documentation example")
             let descriptionAccepted = NSPredicate { _, _ in
@@ -173,11 +170,5 @@ final class DocumentationExportUITests: XCTestCase {
         XCTAssertTrue(
             element("documentation-cancel", in: app).waitForExistence(timeout: 3),
             app.debugDescription)
-    }
-
-    @MainActor
-    private func reveal(_ identifier: String, in app: XCUIApplication) {
-        revealInInspector(identifier, in: app)
-        assertHittable(identifier, in: app, "Documentation control is not reachable")
     }
 }

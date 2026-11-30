@@ -125,7 +125,7 @@ struct InspectorRow<Content: View>: View {
 
 /// A collapsed-by-default disclosure: hairline on top, a
 /// rotating chevron, and a semibold body label.
-struct InspectorDisclosure<Content: View>: View {
+struct InspectorDisclosure<Content: View, Accessory: View>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let label: Text
@@ -134,15 +134,20 @@ struct InspectorDisclosure<Content: View>: View {
     let identifier: String
     @Binding var isExpanded: Bool
     @ViewBuilder var content: Content
+    /// A control at the trailing end of the header, outside its toggle.
+    @ViewBuilder var accessory: Accessory
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Divider()
                 .overlay(VitrineTokens.Line.separator)
-            if let summary {
-                header.accessibilityHint(Text(verbatim: summary))
-            } else {
-                header
+            HStack(alignment: .firstTextBaseline, spacing: VitrineTokens.Spacing.xs) {
+                if let summary {
+                    header.accessibilityHint(Text(verbatim: summary))
+                } else {
+                    header
+                }
+                accessory
             }
 
             if isExpanded {
@@ -185,5 +190,16 @@ struct InspectorDisclosure<Content: View>: View {
         .buttonStyle(.plain)
         .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
         .accessibilityIdentifier(identifier)
+    }
+}
+
+extension InspectorDisclosure where Accessory == EmptyView {
+    init(
+        label: Text, summary: String? = nil, identifier: String, isExpanded: Binding<Bool>,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.init(
+            label: label, summary: summary, identifier: identifier, isExpanded: isExpanded,
+            content: content, accessory: { EmptyView() })
     }
 }

@@ -414,7 +414,7 @@ final class VitrineUITests: XCTestCase {
         }
         assertExists(element("inspector-privacy-footer", in: app), in: app)
 
-        // The caption names the piece and checks it; its alt-text state opens Output.
+        // The caption names the piece and checks it; its alt-text state focuses the field.
         for part in [
             "editor-caption-title", "editor-caption-facts", "editor-caption-theme",
             "editor-caption-check", "editor-caption-output",
@@ -427,8 +427,18 @@ final class VitrineUITests: XCTestCase {
         assertHittable(
             "editor-caption-alt-text", in: app, "The alt-text state must open its field")
         hittableElement("editor-caption-alt-text", in: app).click()
-        assertExists(element("alternative-text-field", in: app), in: app, timeout: 3)
+        let altText = element("alternative-text-field", in: app)
+        XCTAssertTrue(
+            hasKeyboardFocus(altText),
+            "The caption's alt-text state focuses the field under the code")
+        // Output lists the description and links back to its one field.
+        revealInInspector("inspector-disclosure-output", in: app)
+        element("inspector-disclosure-output", in: app).click()
         assertExists(element("editor-destination-preset-picker", in: app), in: app, timeout: 3)
+        XCTAssertFalse(
+            element("editor-inspector", in: app).descendants(matching: .any)
+                .matching(identifier: "alternative-text-field").firstMatch.exists,
+            "Output must not hold a second alt-text editor")
         assertExists(element("inspector-resolution-picker", in: app), in: app)
         assertExists(element("inspector-format-picker", in: app), in: app)
 
@@ -2908,17 +2918,15 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
-    func testAlternativeTextDraftFillsAnEmptyFieldOnly() throws {
+    func testAlternativeTextDraftsUnderTheCodeAndOutputLinksToIt() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()
         let app = launch(arguments: VitrineLaunchArguments.editor)
         defer { app.terminate() }
-        assertExists(element("inspector-disclosure-output", in: app), in: app, timeout: 8)
-        revealInInspector("inspector-disclosure-output", in: app)
-        element("inspector-disclosure-output", in: app).click()
 
         let draft = element("alternative-text-draft-button", in: app)
-        assertExists(draft, in: app, timeout: 3)
+        assertExists(draft, in: app, timeout: 8)
+        XCTAssertTrue(draft.label.hasPrefix("Draft"), draft.label)
         draft.click()
         let field = element("alternative-text-field", in: app)
         let filled = NSPredicate { _, _ in !((field.value as? String) ?? "").isEmpty }
@@ -2926,9 +2934,15 @@ final class VitrineUITests: XCTestCase {
             XCTWaiter.wait(
                 for: [XCTNSPredicateExpectation(predicate: filled, object: nil)], timeout: 3),
             .completed)
+        waitForLabel(of: draft, toContain: "Redraft")
+
+        revealInInspector("inspector-output-alt-text-link", in: app)
+        assertHittable(
+            "inspector-output-alt-text-link", in: app, "Output must link to the alt-text field")
+        hittableElement("inspector-output-alt-text-link", in: app).click()
         XCTAssertTrue(
-            draft.waitForNonExistence(timeout: 3),
-            "A filled field must not offer to replace its text")
+            hasKeyboardFocus(field),
+            "The Output link focuses the one alt-text field")
     }
 
     // MARK: - Localization smoke

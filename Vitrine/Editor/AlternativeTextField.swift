@@ -2,13 +2,29 @@ import SwiftUI
 import VitrineDomain
 import VitrineRendering
 
-/// Content metadata stays in the editor, not the reusable Settings header controls.
+/// The capture's one description, edited under its source; Output and the caption link here.
+/// Style values arrive as inputs so a slider tick that leaves them alone skips this body.
 struct AlternativeTextField: View {
-    @Bindable var settings: AppSettings
+    let settings: AppSettings
+    let altText: SnapshotAltText?
+    let usesImageContent: Bool
+    let foregroundImage: ImageReference?
+    let stageRegions: StageRegionModel
     @State private var draft = AlternativeTextDraft()
+    @FocusState private var isFocused: Bool
+    @Environment(\.undoManager) private var undoManager
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+            HStack(alignment: .firstTextBaseline) {
+                TokenGroupLabel(title: Text("Alternative text"))
+                    .accessibilityHidden(true)
+                Spacer(minLength: VitrineTokens.Spacing.sm)
+                // An image's pixels say nothing to the drafter, so it offers no draft.
+                if !usesImageContent {
+                    draftButton
+                }
+            }
             TextField(
                 "Alternative text",
                 text: Binding(
@@ -19,44 +35,72 @@ struct AlternativeTextField: View {
                         } catch {
                             // Keep the last accepted model value; feedback explains rejection.
                         }
-                    }), axis: .vertical
+                    }), prompt: Text(verbatim: ""), axis: .vertical
             )
+            .textFieldStyle(.plain)
+            .labelsHidden()
+            .focused($isFocused)
             .lineLimit(2...4)
+            .font(.system(size: VitrineTokens.FontSize.subhead))
+            .foregroundStyle(VitrineTokens.Text.primary)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 10)
+            .tokenFieldChrome(isFocused: isFocused, isInvalid: draft.rejected)
+            .help("Describes this image in Markdown and HTML; not drawn on the image.")
             .accessibilityIdentifier("alternative-text-field")
-            HStack(alignment: .firstTextBaseline) {
-                Text(
-                    draft.rejected
-                        ? String(
-                            localized: "Alternative text must contain at most 1024 characters.")
-                        : String(
-                            localized:
-                                "Describes this image in Markdown and HTML; not drawn on the image."
-                        )
-                )
-                .font(.caption)
-                .foregroundStyle(draft.rejected ? .red : .secondary)
-                .accessibilityIdentifier("alternative-text-feedback")
-                Spacer(minLength: 0)
-                // Only an empty field offers a draft, so typed text is never replaced.
-                if draft.input.isEmpty, !settings.style.usesImageContent {
-                    Button("Draft") {
-                        settings.style.altText = AlternativeTextDrafter.draft(for: settings.config)
-                    }
-                    .controlSize(.small)
-                    .disabled(settings.documentIsEmpty)
-                    .accessibilityIdentifier("alternative-text-draft-button")
-                }
+            if draft.rejected {
+                Text("Alternative text must contain at most 1024 characters.")
+                    .font(.system(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Accent.destructiveText)
+                    .accessibilityIdentifier("alternative-text-feedback")
             }
         }
-        .onAppear { draft.restore(settings.style.altText) }
-        .onChange(of: settings.style.altText) { _, value in draft.synchronize(value) }
-        // The generation, not the text, so typing never re-evaluates the inspector.
-        .onChange(of: settings.documentGeneration) { _, _ in
-            draft.contentChanged(settings.style.altText)
+        .onAppear { draft.restore(altText) }
+        .onChange(of: altText) { _, value in draft.synchronize(value) }
+        // The generation, not the text, so typing never re-evaluates the column.
+        .onChange(of: settings.documentGeneration) { _, _ in draft.contentChanged(altText) }
+        .onChange(of: foregroundImage) { _, _ in draft.contentChanged(altText) }
+        .onChange(of: draft.rejected) { _, rejected in
+            guard rejected else { return }
+            AccessibilityNotification.Announcement(
+                String(localized: "Alternative text must contain at most 1024 characters.")
+            ).post()
         }
-        .onChange(of: settings.style.foregroundImage) { _, _ in
-            draft.contentChanged(settings.style.altText)
+        .onChange(of: stageRegions.reveal) { _, request in
+            guard request?.target == .altText else { return }
+            // A focus request in the same pass as the click that made it is dropped.
+            Task {
+                await Task.yield()
+                isFocused = true
+            }
         }
+    }
+
+    private var draftButton: some View {
+        let redrafts = altText != nil
+        return Button {
+            AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        } label: {
+            Label {
+                redrafts ? Text("Redraft") : Text("Draft")
+            } icon: {
+                Image(systemName: "wand.and.stars")
+            }
+            .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
+            .foregroundStyle(VitrineTokens.Text.secondary)
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .disabled(settings.documentIsEmpty)
+        .help(
+            redrafts
+                ? "Replace the text with a new draft from the code."
+                : "Describe the code from its language, length and header."
+        )
+        .accessibilityLabel(
+            redrafts ? Text("Redraft Alternative Text") : Text("Draft Alternative Text")
+        )
+        .accessibilityIdentifier("alternative-text-draft-button")
     }
 }
 
@@ -111,6 +155,31 @@ enum AlternativeTextDrafter {
         // Long header text must not cost the description itself.
         return (try? SnapshotAltText.normalized(detailed))
             ?? (try? SnapshotAltText.normalized(summary))
+    }
+
+    /// Replaces the description with a fresh draft as one undoable edit, so a redraft never
+    /// costs typed text for good.
+    static func redraft(in settings: AppSettings, undoManager: UndoManager?) {
+        let current = settings.style.altText
+        guard let next = draft(for: settings.config), next != current else { return }
+        let name =
+            current == nil
+            ? String(localized: "Draft Alternative Text")
+            : String(localized: "Redraft Alternative Text")
+        set(next, named: name, in: settings, undoManager: undoManager)
+    }
+
+    /// Registers its own inverse, so undo and redo both work.
+    private static func set(
+        _ value: SnapshotAltText?, named name: String, in settings: AppSettings,
+        undoManager: UndoManager?
+    ) {
+        let current = settings.style.altText
+        undoManager?.registerUndo(withTarget: settings) { settings in
+            set(current, named: name, in: settings, undoManager: undoManager)
+        }
+        undoManager?.setActionName(name)
+        settings.style.altText = value
     }
 
     private static func subject(for language: Language) -> String {
