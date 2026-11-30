@@ -998,7 +998,9 @@ Vitrine/
 │   ├── BatchOutputFiles.swift # non-replacing batch file-name plan
 │   ├── BatchExportPresentation.swift # directory UI + completion policy
 │   ├── ShareManager.swift     # NSSharingService
-│   ├── MultiSizeExportView.swift # multi-size export sheet (PRO)
+│   ├── MultiSizeExportView.swift # multi-size export sheet (PRO): the size wall
+│   ├── MultiSizeExportRail.swift # its totals, output settings and pre-flight facts
+│   ├── SizeWallLayout.swift   # every size on two rails at one common scale
 │   ├── CarouselExportView.swift # multi-slide export sheet
 │   ├── CarouselFilmstrip.swift # slide tiles and the window's split and editor dividers
 │   ├── CarouselCaptions.swift # per-slide captions, cover and closing card pages

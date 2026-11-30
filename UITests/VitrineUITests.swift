@@ -1703,9 +1703,13 @@ final class VitrineUITests: XCTestCase {
         clearFocalPoint.click()
         XCTAssertTrue(clearFocalPoint.waitForNonExistence(timeout: 3))
 
-        // With nothing selected there is nothing to estimate.
+        // With nothing selected there is nothing to estimate or export.
         element("multi-size-select-none", in: app).click()
-        XCTAssertTrue(estimate.waitForNonExistence(timeout: 3))
+        let cleared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "NOT (value CONTAINS %@)", "about"), object: estimate)
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 3), .completed)
+        assertExists(element("multi-size-select-all", in: app), in: app, timeout: 3)
+        XCTAssertFalse(element("multi-size-export-confirm", in: app).isEnabled)
     }
 
     /// One license round trip: activation dismisses the paywall and unlocks Brand Kit,

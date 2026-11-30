@@ -343,16 +343,38 @@ struct CaptionLink: View {
     }
 }
 
-/// Marks a check as passed or worth a look; the words beside it carry the meaning.
-private struct CheckGlyph: View {
-    let passed: Bool
+/// Marks a check as passed, worth a look, or a plain note; the words beside it carry the
+/// meaning.
+struct CheckGlyph: View {
+    enum Kind { case passed, warning, note }
+
+    let kind: Kind
+
+    init(kind: Kind) { self.kind = kind }
+    init(passed: Bool) { kind = passed ? .passed : .warning }
 
     var body: some View {
-        Image(systemName: passed ? "checkmark" : "exclamationmark.triangle")
+        Image(systemName: symbol)
             .font(.system(size: VitrineTokens.FontSize.caption, weight: .semibold))
-            .foregroundStyle(passed ? VitrineTokens.Status.ok : VitrineTokens.Status.warning)
+            .foregroundStyle(color)
             .padding(.trailing, 2)
             .accessibilityHidden(true)
+    }
+
+    private var symbol: String {
+        switch kind {
+        case .passed: "checkmark"
+        case .warning: "exclamationmark.triangle"
+        case .note: "info.circle"
+        }
+    }
+
+    private var color: Color {
+        switch kind {
+        case .passed: VitrineTokens.Status.ok
+        case .warning: VitrineTokens.Status.warning
+        case .note: VitrineTokens.Text.tertiary
+        }
     }
 }
 

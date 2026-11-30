@@ -3228,7 +3228,7 @@
       }
     },
     "Existing files are kept" : {
-      "comment" : "Carousel sheet output line: an export never replaces a file.",
+      "comment" : "Carousel and multi-size export sheets: an export never replaces a file.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -15794,19 +15794,254 @@
         }
       }
     },
-    "Write one image per platform size into a folder." : {
-      "comment" : "Multi-size export subtitle.",
+    "%lld files" : {
+      "comment" : "Multi-size export: how many files the export writes; the number is drawn larger.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Export %lld sizes" : {
+      "comment" : "Multi-size export: the button that writes the selected sizes.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Export %lld size"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Export %lld sizes"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exportar %lld tamaño"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exportar %lld tamaños"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All at one scale · %@" : {
+      "comment" : "Multi-size export: every size is drawn at the same scale; the argument is a percentage.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write one image per platform size into a folder."
+            "value" : "All at one scale · %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe una imagen por cada tamaño de plataforma en una carpeta."
+            "value" : "Todos a la misma escala · %@"
+          }
+        }
+      }
+    },
+    "not selected" : {
+      "comment" : "Multi-size export: a size that will not be written.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin seleccionar"
+          }
+        }
+      }
+    },
+    "Drag on any size to choose what stays in view" : {
+      "comment" : "Multi-size export: how to set the focal point every size keeps in view.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag on any size to choose what stays in view"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra sobre cualquier tamaño para elegir qué queda a la vista"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "comment" : "Multi-size export: the folder the files are written to.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
+          }
+        }
+      }
+    },
+    "Names" : {
+      "comment" : "Multi-size export: the names the files are written with.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Names"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres"
+          }
+        }
+      }
+    },
+    "Choose a folder" : {
+      "comment" : "Multi-size export: help for the folder link.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una carpeta"
+          }
+        }
+      }
+    },
+    "Some legend entries won't fit" : {
+      "comment" : "Multi-size export: a size too small for the whole counter legend.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some legend entries won't fit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas entradas de la leyenda no cabrán"
+          }
+        }
+      }
+    },
+    "A .txt goes beside each image" : {
+      "comment" : "Multi-size export: a plain-text file is written next to each image.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A .txt goes beside each image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto a cada imagen va un .txt"
+          }
+        }
+      }
+    },
+    "PDF keeps every size centered" : {
+      "comment" : "Multi-size export: PDF ignores the focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF keeps every size centered"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF mantiene cada tamaño centrado"
+          }
+        }
+      }
+    },
+    "Marks keep every size centered" : {
+      "comment" : "Multi-size export: annotations or slide badges keep the focal point out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marks keep every size centered"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las marcas mantienen cada tamaño centrado"
           }
         }
       }

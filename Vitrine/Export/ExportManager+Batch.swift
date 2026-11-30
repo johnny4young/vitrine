@@ -16,6 +16,11 @@ extension ExportManager {
         case renderFailed(RenderBudgetError)
     }
 
+    /// The file a preset is written to before any suffix for a name already taken.
+    static func presetFilename(_ preset: ExportPreset, format: ExportFormat) -> String {
+        "vitrine-\(preset.id).\(format.fileExtension)"
+    }
+
     /// Renders `baseConfig` once per preset and writes one file per preset into
     /// `directory` — the PRO multi-size one-pass export.
     ///
@@ -45,7 +50,7 @@ extension ExportManager {
         let outputs: [BatchOutputFiles.Item]
         do {
             outputs = try BatchOutputFiles.plan(
-                filenames: presets.map { "vitrine-\($0.id).\(format.fileExtension)" },
+                filenames: presets.map { presetFilename($0, format: format) },
                 in: directory, textSidecars: textSidecar)
         } catch {
             onProgress?(total, total)

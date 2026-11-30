@@ -234,13 +234,13 @@ struct ExportSizeEstimateTests {
     @Test(arguments: ["en", "es"])
     func voiceOverHearsTheSameSizeWithoutSymbols(language: String) throws {
         let bundle = try localization(language)
-        let summary = ExportSizeEstimate.summary(format: .heic, bytes: 1_400_000, bundle: bundle)
+        let summary = MultiSizeExportText.output(format: .heic, bytes: 1_400_000, bundle: bundle)
         let size = Int64(1_400_000).formatted(.byteCount(style: .file))
-        #expect(summary.text == "HEIC · ~\(size)")
-        #expect(summary.spokenText.hasPrefix("HEIC, "))
-        #expect(summary.spokenText.hasSuffix(size))
-        #expect(!summary.spokenText.contains("~"))
-        #expect(!summary.spokenText.contains("·"))
+        #expect(summary.shown == "~\(size) · HEIC 1×")
+        #expect(summary.spoken.hasSuffix(", HEIC 1×"))
+        #expect(summary.spoken.contains(size))
+        #expect(!summary.spoken.contains("~"))
+        #expect(!summary.spoken.contains("·"))
     }
 
     @Test func theReservedSizeIsAsWideAsAnyEstimate() {

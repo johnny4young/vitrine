@@ -216,7 +216,7 @@ enum StageDestinationLayout {
     /// Labels are a handful of fixed strings, so each is measured once.
     private static var textWidths: [String: CGFloat] = [:]
 
-    private static func textWidth(_ text: String, font: NSFont) -> CGFloat {
+    static func textWidth(_ text: String, font: NSFont) -> CGFloat {
         let key = "\(font.fontName) \(font.pointSize) \(text)"
         if let width = textWidths[key] { return width }
         let width = (text as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
