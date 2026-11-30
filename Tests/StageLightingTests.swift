@@ -21,6 +21,7 @@ struct StageLightingTests {
             StageLayout.cardFrame(card: CGSize(width: 400, height: 300), in: stage)
                 == CGRect(x: 200, y: 150, width: 400, height: 300))
         #expect(StageLayout.cardFrame(card: .zero, in: stage) == nil)
+        #expect(StageLayout.cardFrame(card: CGSize(width: 400, height: 300), in: .zero) == nil)
     }
 
     @Test func floorAndReflectionEndBeforeTheCaption() {
@@ -28,6 +29,8 @@ struct StageLightingTests {
             StageLayout.floorOffset + StageLayout.reflectionHeight(cardHeight: 10_000)
                 < StageLayout.captionGap)
         #expect(StageLayout.reflectionHeight(cardHeight: 200) == 20)
+        #expect(StageLayout.reflectionHeight(cardHeight: 600, room: 17) == 17)
+        #expect(StageLayout.reflectionHeight(cardHeight: 600, room: -4) == 0)
     }
 
     @Test(arguments: [CGFloat(280), 640, 1400])

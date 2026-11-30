@@ -10,9 +10,9 @@ enum StageLayout {
     /// From the card's bottom edge to the caption, clear of the floor and reflection.
     static let captionGap: CGFloat = 48
 
-    /// A tenth of the card, kept short enough to end above the caption.
-    static func reflectionHeight(cardHeight: CGFloat) -> CGFloat {
-        min(max(cardHeight * 0.1, 12), 26)
+    /// A tenth of the card, kept short enough to end above the caption and within `room`.
+    static func reflectionHeight(cardHeight: CGFloat, room: CGFloat = .infinity) -> CGFloat {
+        max(min(max(cardHeight * 0.1, 12), 26, room), 0)
     }
 
     /// The scale that keeps a card of size `card` fully visible in `stage` with
@@ -30,6 +30,8 @@ enum StageLayout {
     static func cardFrame(card: CGSize, in stage: CGSize) -> CGRect? {
         guard card.width > 0, card.height > 0 else { return nil }
         let scale = fitScale(card: card, in: stage)
+        // A stage narrower than the margin, such as the unmeasured zero size, fits nothing.
+        guard scale > 0 else { return nil }
         let size = CGSize(width: card.width * scale, height: card.height * scale)
         return CGRect(
             x: (stage.width - size.width) / 2, y: (stage.height - size.height) / 2,
@@ -126,7 +128,11 @@ struct StageLighting: View {
             }
         }
         .clipped()
-        .motionSensitiveAnimation(.easeInOut(duration: 0.25), value: card)
+        // Eases only when the card's fit does, as the card does, so the floor never trails it.
+        .motionSensitiveAnimation(
+            .easeInOut(duration: 0.25),
+            value: StageLayout.fitScale(card: geometry.size, in: stageSize)
+        )
         .motionSensitiveAnimation(.easeInOut(duration: 0.6), value: tint)
     }
 
@@ -172,7 +178,9 @@ struct StageLighting: View {
     private func reflection(
         under card: CGRect, floorY: CGFloat, tint: StageTint, style: VitrineTokens.StageLight
     ) -> some View {
-        let height = StageLayout.reflectionHeight(cardHeight: card.height)
+        // A card fitted by height leaves the caption closer than `captionGap`; stop above it.
+        let height = StageLayout.reflectionHeight(
+            cardHeight: card.height, room: stageSize.height - floorY - 1)
         return LinearGradient(
             colors: [tint.leading, tint.trailing], startPoint: .leading, endPoint: .trailing
         )
