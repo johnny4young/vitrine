@@ -130,18 +130,25 @@ enum CarouselPaginator {
         /// The nearest lines per slide that leaves no slide short, when one is close by and no
         /// pin made the slide short.
         var suggestedLinesPerSlide: Int?
+        /// Whether `suggestedLinesPerSlide` was looked for. The sheet's first, synchronous split
+        /// skips the search, which re-splits the document, and the next split off the main actor
+        /// fills it in.
+        var searchedSuggestion: Bool
 
-        init(split: CarouselSplit, code: String) {
-            self.split = split
-            self.code = code
-            slides = split.slides(of: code)
-            shortSlides = CarouselPaginator.shortSlides(slides)
-            let pinned = shortSlides.contains { index in
+        init(split: CarouselSplit, code: String, suggests: Bool = true) {
+            let slides = split.slides(of: code)
+            let short = CarouselPaginator.shortSlides(slides)
+            let pinned = short.contains { index in
                 slides[index].opensOnPin
                     || (slides.indices.contains(index + 1) && slides[index + 1].opensOnPin)
             }
+            self.split = split
+            self.code = code
+            self.slides = slides
+            shortSlides = short
+            searchedSuggestion = suggests
             suggestedLinesPerSlide =
-                shortSlides.isEmpty || pinned
+                short.isEmpty || pinned || !suggests
                 ? nil : CarouselPaginator.linesPerSlideFixingShortSlides(split, code)
         }
 
@@ -172,12 +179,15 @@ enum CarouselPaginator {
         shortSlides: [Int], suggestedLinesPerSlide: Int?
     ) -> String? {
         guard let first = shortSlides.first else { return nil }
-        let short =
-            shortSlides.count == 1
-            ? String(localized: "Slide \(first + 1) is short.")
-            : String(localized: "\(shortSlides.count) slides are short.")
-        guard let lines = suggestedLinesPerSlide else { return short }
-        return short + " " + String(localized: "Try \(lines) lines per slide.")
+        let count = shortSlides.count
+        switch (count == 1, suggestedLinesPerSlide) {
+        case (true, nil): return String(localized: "Slide \(first + 1) is short.")
+        case (false, nil): return String(localized: "\(count) slides are short.")
+        case (true, let lines?):
+            return String(localized: "Slide \(first + 1) is short. Try \(lines) lines per slide.")
+        case (false, let lines?):
+            return String(localized: "\(count) slides are short. Try \(lines) lines per slide.")
+        }
     }
 
     /// How far from the chosen lines per slide a suggestion may reach before it stops helping.
@@ -297,7 +307,17 @@ enum CarouselPaginator {
             if index > 0, !run.isEmpty { run[0].opensOnPin = true }
             slides += run
         }
-        return slides.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        // A dropped all-blank slide hands its pin to the next slide kept.
+        var kept: [Slide] = []
+        var pending = false
+        for var slide in slides {
+            pending = pending || slide.opensOnPin
+            guard !slide.text.allSatisfy(\.isWhitespace) else { continue }
+            slide.opensOnPin = pending && !kept.isEmpty
+            pending = false
+            kept.append(slide)
+        }
+        return kept
     }
 
     /// One run of lines split into balanced slides, numbered from the run's place in the document.

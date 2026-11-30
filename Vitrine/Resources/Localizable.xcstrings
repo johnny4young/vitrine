@@ -2251,13 +2251,24 @@
         }
       }
     },
-    "Try %lld lines per slide." : {
-      "comment" : "Follows the short-slide warning in the carousel export sheet: the lines per slide that leaves no slide short.",
+    "Slide %lld is short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: which slide holds few lines compared with the others, then the lines per slide that leaves no slide short.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prueba con %lld líneas por diapositiva."
+            "value" : "La diapositiva %1$lld es corta. Prueba con %2$lld líneas por diapositiva."
+          }
+        }
+      }
+    },
+    "%lld slides are short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: how many slides hold few lines compared with the others, then the lines per slide that leaves no slide short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld diapositivas son cortas. Prueba con %2$lld líneas por diapositiva."
           }
         }
       }

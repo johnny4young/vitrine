@@ -31,6 +31,13 @@ struct CarouselPinnedBreaksTests {
         #expect(split[2].text.hasPrefix("line 17"))
     }
 
+    @Test func aPinOnABlankRunMarksTheFirstSlideItKeeps() {
+        // The pin's first slide is lines 9–16, all blank, so it is dropped; 17–24 opens on the pin.
+        let split = slides(code(lines: 24, blankAt: Set(9...16)), cap: 8, pins: [9])
+        #expect(split.map(\.firstLine) == [1, 17])
+        #expect(split.map(\.opensOnPin) == [false, true])
+    }
+
     @Test func pinsOutliveAnotherLinesPerSlide() {
         for cap in [4, 6, 12, 30] {
             let split = slides(code(lines: 28), cap: cap, pins: [11])

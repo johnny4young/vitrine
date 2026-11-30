@@ -219,13 +219,15 @@ struct CarouselExportView: View {
         .interactiveDismissDisabled(isExporting)
         // Synchronously, so the sheet doesn't open on an empty strip and a zero count.
         .onAppear {
-            outcome = CarouselPaginator.Outcome(split: request.split, code: request.code)
+            outcome = CarouselPaginator.Outcome(
+                split: request.split, code: request.code, suggests: false)
             splitModel.adoptDocument(generation: documentGeneration)
             refreshFit()
         }
         .task(id: request) { await refreshSplit() }
         // A break moved from the keyboard or VoiceOver changes no tile under the pointer.
-        .onChange(of: shortWarning) { _, warning in
+        // Read off the latest split, which never blanks out while another document settles.
+        .onChange(of: outcome?.shortWarning) { _, warning in
             if let warning { AccessibilityNotification.Announcement(warning).post() }
         }
         // A fit is several layouts on the main actor, so a stepper run settles first.
@@ -506,7 +508,10 @@ struct CarouselExportView: View {
 
     private func refreshSplit() async {
         let request = request
-        guard outcome?.split != request.split || outcome?.code != request.code else { return }
+        guard
+            outcome?.split != request.split || outcome?.code != request.code
+                || outcome?.searchedSuggestion == false
+        else { return }
         let finished = await request.split.outcome(of: request.code)
         guard !Task.isCancelled else { return }
         outcome = finished

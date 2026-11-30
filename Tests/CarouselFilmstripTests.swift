@@ -125,14 +125,21 @@ struct CarouselFilmstripTests {
     @Test func theSuggestionIsTheNearestLinesPerSlideWithoutAShortSlide() throws {
         let code = document(lines: 8) + "\nlast\n\n\n\n\n\n\n"
         let split = CarouselSplit(linesPerSlide: 8, prefersBlankLineBreaks: false)
+        let quick = CarouselPaginator.Outcome(split: split, code: code, suggests: false)
+        #expect(quick.shortSlides == [1])
+        #expect(quick.suggestedLinesPerSlide == nil && !quick.searchedSuggestion)
         let suggestion = try #require(split.outcome(code).suggestedLinesPerSlide)
         let distance = abs(suggestion - split.linesPerSlide)
         #expect((1...CarouselPaginator.suggestionReach).contains(distance))
         var trial = split
         trial.linesPerSlide = suggestion
         #expect(trial.outcome(code).shortSlides.isEmpty)
-        for closer in [split.linesPerSlide - distance + 1, split.linesPerSlide + distance - 1]
-        where closer != split.linesPerSlide {
+        // Every nearer count, and the fewer one at the same distance, still leaves a slide short.
+        let nearer = (1..<distance).flatMap {
+            [split.linesPerSlide - $0, split.linesPerSlide + $0]
+        }
+        let tie = suggestion > split.linesPerSlide ? [split.linesPerSlide - distance] : []
+        for closer in nearer + tie where CarouselPaginator.linesPerSlideRange.contains(closer) {
             trial.linesPerSlide = closer
             #expect(!trial.outcome(code).shortSlides.isEmpty)
         }
@@ -146,6 +153,9 @@ struct CarouselFilmstripTests {
         #expect(
             CarouselPaginator.shortWarning(shortSlides: [0, 3], suggestedLinesPerSlide: nil)
                 == "2 slides are short.")
+        #expect(
+            CarouselPaginator.shortWarning(shortSlides: [0, 3], suggestedLinesPerSlide: 9)
+                == "2 slides are short. Try 9 lines per slide.")
     }
 
     @Test func aLoneSlideIsNeverShort() {
