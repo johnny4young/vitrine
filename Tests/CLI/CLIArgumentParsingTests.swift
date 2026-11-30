@@ -158,6 +158,22 @@ struct CLIArgumentParsingTests: CLITestSupport {
             ])
         }
         #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine PDF output with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--format", "pdf",
+                "--focal-point", "0.5,0.5",
+            ])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine annotations with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--arrow", "0.1,0.1,0.5,0.5",
+                "--focal-point", "linkedin=0.5,0.5",
+            ])
+        }
+        #expect(
             throws: CLIError.incompatibleOptions("Cannot combine render with --focal-point.")
         ) {
             try CLIArguments.parse([

@@ -83,6 +83,8 @@ struct MultiSizeExportView: View {
     @State private var ownFocalPoints: [String: CGPoint] = [:]
     /// The point under a drag, shown on the tiles it moves before they re-render.
     @GestureState private var drag: FocalDrag?
+    /// The mode a drag chose as it began; gesture state is already reset when it ends.
+    @State private var dragStart: FocalDragStart?
 
     init(
         baseConfig: SnapshotConfig, format: ExportFormat, profile: ColorProfile,
@@ -472,8 +474,19 @@ struct MultiSizeExportView: View {
                         FocalDrag(presetID: presetID, point: $0)
                     }
                 }
+                .onChanged { value in
+                    if dragStart?.began(on: preset.id, at: value.startLocation) != true {
+                        dragStart = FocalDragStart(
+                            presetID: preset.id, location: value.startLocation,
+                            own: cropsOnItsOwn(preset))
+                    }
+                }
                 .onEnded { value in
-                    let own = drag.map { $0.presetID != nil } ?? cropsOnItsOwn(preset)
+                    let own =
+                        dragStart.flatMap {
+                            $0.began(on: preset.id, at: value.startLocation) ? $0.own : nil
+                        } ?? cropsOnItsOwn(preset)
+                    dragStart = nil
                     if let point = focal(at: value.location, on: tile, scale: scale) {
                         setFocalPoint(point, of: preset, own: own)
                     }
@@ -517,16 +530,16 @@ struct MultiSizeExportView: View {
         // A click places the point; without a role the value never reaches assistive apps.
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text("Move focal point up")) {
-            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: -1) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: -1, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point down")) {
-            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: 1) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: 1, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point left")) {
-            if canFocus { nudgeFocalPoint(of: preset, dx: -1, dy: 0) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: -1, dy: 0, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point right")) {
-            if canFocus { nudgeFocalPoint(of: preset, dx: 1, dy: 0) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 1, dy: 0, option: false) }
         }
         .accessibilityAction(
             named: ownFocalPoints[preset.id] == nil
@@ -594,8 +607,7 @@ struct MultiSizeExportView: View {
 
     /// Steps of a tenth, starting from what the size shows, or the center.
     private func nudgeFocalPoint(
-        of preset: ExportPreset, dx: CGFloat, dy: CGFloat,
-        option: Bool = NSEvent.modifierFlags.contains(.option)
+        of preset: ExportPreset, dx: CGFloat, dy: CGFloat, option: Bool
     ) {
         let own = cropsOnItsOwn(preset, option: option)
         let current = (own ? ownFocalPoints[preset.id] : nil) ?? focalPoint ?? Self.center
@@ -803,6 +815,17 @@ private struct WallBackdrop: View {
 private struct FocalDrag: Equatable {
     var presetID: String?
     var point: CGPoint
+}
+
+/// Where a drag began and whether it moves that size's own crop.
+private struct FocalDragStart: Equatable {
+    var presetID: String
+    var location: CGPoint
+    var own: Bool
+
+    func began(on id: String, at start: CGPoint) -> Bool {
+        presetID == id && location == start
+    }
 }
 
 /// Marks a size cropped on its own; a click hands it back to the shared point.

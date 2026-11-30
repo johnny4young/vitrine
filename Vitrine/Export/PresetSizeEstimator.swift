@@ -82,8 +82,11 @@ final class PresetSizeEstimator {
                 continue
             }
             let bytes = await measurePreset(preset, input)
-            // A result stays valid for its input, even if the run that asked was replaced.
-            guard self.input == input else { return }
+            // A result stays valid for every input that renders this preset alike, even if
+            // the run that asked was replaced.
+            guard self.input == input || Self.rendersAlike(preset.id, self.input, input) else {
+                return
+            }
             if let bytes {
                 measuredBytes[preset.id] = bytes
             } else {

@@ -30,7 +30,8 @@ can never drift.
   Shared Crop to hand it back, and Clear resets every size. Arrow keys move the focal point the
   size uses, and Option-arrow gives it its own. Only the size you crop is measured again.
   `vitrine multi-size --focal-point x,y` sets the shared point from the command line, and
-  `--focal-point <id>=x,y` crops one size.
+  `--focal-point <id>=x,y` crops one size; it is refused with PDF output or marks, which keep
+  every size centered.
 
 ### Changed
 

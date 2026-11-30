@@ -418,6 +418,15 @@ extension CLIArgumentParser {
         }) {
             throw CLIError.invalidValue(flag: "--focal-point", value: unexported)
         }
+        // PDF pages are drawn centered and marks sit at fixed canvas positions, so neither crops.
+        if focalPoint != nil || !presetFocalPoints.isEmpty {
+            if resolvedFormat == .pdf {
+                throw CLIError.incompatibleOptions("Cannot combine PDF output with --focal-point.")
+            }
+            if annotations.hasContent {
+                throw CLIError.incompatibleOptions("Cannot combine annotations with --focal-point.")
+            }
+        }
 
         return CLIOptions(
             command: mode,
