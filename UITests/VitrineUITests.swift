@@ -1441,10 +1441,24 @@ final class VitrineUITests: XCTestCase {
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 3)
         assertHittable(
             "preset-thumbnail-builtin.sunset", in: app, "A preset tile must be reachable")
-        element("preset-thumbnail-builtin.sunset", in: app).click()
+        let sunset = element("preset-thumbnail-builtin.sunset", in: app)
         let theme = element("inspector-value-theme", in: app)
+        let themeBefore = theme.value as? String
+        let preview = element("editor-stage-preview", in: app)
+
+        // Resting on a tile previews it on the stage without applying it.
+        sunset.hover()
+        assertExists(preview, in: app, timeout: 3)
+        XCTAssertEqual(theme.value as? String, themeBefore, "A hover must not change the style")
+        editor.hover()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "Moving away ends the preview")
+
+        sunset.hover()
+        assertExists(preview, in: app, timeout: 3)
+        sunset.click()
         let applied = NSPredicate(format: "value == %@", "Dracula")
         wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "A click applies the preview")
     }
 
     @MainActor

@@ -987,6 +987,7 @@ Vitrine/
 │   ├── EditorExportSheet.swift # one export/paywall presentation destination
 │   ├── EditorView+Toolbar/Stage/Annotations/DragDrop.swift
 │   │                         # focused editor regions and interactions
+│   ├── StagePreview.swift     # hovered preset/theme shown on the stage only, never in the document
 │   ├── CodeEditorView.swift   # NSViewRepresentable over NSTextView
 │   ├── LivingSnapshotSession.swift # volatile explicit-file refresh + conflict policy
 │   └── CodeFormatOperation.swift # editor-side formatting command

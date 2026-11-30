@@ -68,6 +68,7 @@ import VitrineRendering
         /// `--open-menu-panel` opens the real panel at a deterministic automation anchor;
         /// `--copy-preview-stays` keeps the copy preview until it is dismissed, and
         /// `--demo-copy-preview` shows one of the current document without copying;
+        /// `--demo-stage-preview` previews the Sunset preset on the stage as a hover would;
         /// `--show-help` / `--show-welcome` force those windows open past their gates;
         /// `--seen-old-version` seeds an older last-seen version and then presents What's
         /// New through its real version gate; `--skip-onboarding` just marks the
@@ -264,6 +265,14 @@ import VitrineRendering
             if arguments.contains("--open-editor") {
                 EditorWindowController.shared.show()
                 didOpenWindow = true
+            }
+            if arguments.contains("--demo-stage-preview") {
+                let editor = EditorWindowController.shared
+                editor.show()
+                didOpenWindow = true
+                editor.session(for: .primary).stagePreview.present(
+                    StagePreviewLook(
+                        preset: .sunset, themes: environment.customThemes, keeping: nil))
             }
             if arguments.contains("--copy-preview-stays") {
                 CopyPreviewController.shared.holdsUntilDismissed = true

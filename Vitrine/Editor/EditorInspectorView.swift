@@ -54,6 +54,7 @@ struct EditorInspectorView: View {
     @State private var secretScan: SecretScanReport?
     @Environment(\.foregroundImageStore) private var foregroundImageStore
     @Environment(\.undoManager) private var environmentUndoManager
+    @Environment(StagePreviewModel.self) private var stagePreview: StagePreviewModel?
 
     var body: some View {
         if let pane {
@@ -429,7 +430,16 @@ struct EditorInspectorView: View {
             ThemeChipPicker(
                 settings: settings, themes: themes,
                 chipSize: CGSize(width: 52, height: 34), dotSize: 6,
-                topPadding: 5, bottomPadding: 6
+                topPadding: 5, bottomPadding: 6,
+                onHoverTheme: stagePreview.map { model in
+                    { [settings, themes] theme, isInside in
+                        model.pointer(
+                            StagePreviewLook(
+                                change: .theme(themes.theme(withID: theme.id)),
+                                keeping: settings.style.theme.displayName),
+                            isInside: isInside)
+                    }
+                }
             )
             .accessibilityIdentifier("style-theme-picker")
         }
