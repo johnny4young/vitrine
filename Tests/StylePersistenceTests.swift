@@ -76,6 +76,7 @@ struct StyleCodecCompletenessTests {
         config.focalPoint = CGPoint(x: 0.25, y: 0.75)
         config.codeSteps = ["print('hi')", "print('hello')"]
         config.activeCodeStep = 1
+        config.carouselBreaks = [2]
         return config
     }
 
@@ -113,6 +114,7 @@ struct StyleCodecCompletenessTests {
         expected.focalPoint = nil  // chosen on the multi-size board for its export
         expected.codeSteps = []  // states of one document's code, like its text
         expected.activeCodeStep = nil
+        expected.carouselBreaks = []  // lines of one document, like its redactions
         return expected
     }
 

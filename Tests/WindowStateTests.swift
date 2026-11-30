@@ -131,6 +131,7 @@ struct EditorWindowStateTests {
         config.imageFrameAppearance = .dark
         config.codeSteps = ["let answer = 41", "let answer = 42\nprint(answer)"]
         config.activeCodeStep = 0
+        config.carouselBreaks = [2]
         // Not carried by the bridge. They hold non-default values so `expectedAfterRestore`
         // actually asserts the omission instead of comparing two type defaults.
         config.watermark = Watermark(text: "@vitrine")
@@ -187,6 +188,7 @@ struct EditorWindowStateTests {
         #expect(restored.annotations == original.annotations)
         #expect(restored.codeSteps == original.codeSteps)
         #expect(restored.activeCodeStep == original.activeCodeStep)
+        #expect(restored.carouselBreaks == original.carouselBreaks)
     }
 
     /// Restoration is wholesale — `config()` starts from a fresh `SnapshotConfig` — so a
@@ -820,5 +822,27 @@ struct SecureRestorationTests {
         // is asserted directly so a regression that disabled it would fail here.
         let delegate = AppDelegate()
         #expect(delegate.applicationSupportsSecureRestorableState(.shared))
+    }
+
+    @Test func pinnedBreaksRestoreOnlyOnLinesTheDocumentStillHas() throws {
+        var config = SnapshotConfig()
+        config.code = "a\nb\nc\n"
+        config.carouselBreaks = [3, 2]
+        #expect(EditorWindowState(config: config).config().carouselBreaks == [2, 3])
+
+        let damaged = try #require(
+            EditorWindowState.decoded(
+                from: Data(#"{"code":"a\nb\nc","carouselBreaks":[1,3,9,3,-2]}"#.utf8)))
+        #expect(damaged.config().carouselBreaks == [3])
+        let wrongType = try #require(
+            EditorWindowState.decoded(from: Data(#"{"code":"a\nb","carouselBreaks":"2"}"#.utf8)))
+        #expect(wrongType.config().carouselBreaks.isEmpty)
+    }
+
+    @Test func aDocumentWithoutPinsArchivesNoPinField() throws {
+        var config = SnapshotConfig()
+        config.code = "a\nb"
+        let data = try #require(EditorWindowState(config: config).encoded())
+        #expect(!String(decoding: data, as: UTF8.self).contains("carouselBreaks"))
     }
 }

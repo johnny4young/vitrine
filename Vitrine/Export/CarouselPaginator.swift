@@ -8,11 +8,20 @@ nonisolated struct CarouselSplit: Equatable, Sendable {
     /// The default reads well on a 1080×1350 slide at the default font size.
     var linesPerSlide = 12
     var prefersBlankLineBreaks = true
+    /// The document's pins, which outlast any change to the two choices above. The window's
+    /// own split holds none: a reader adds the document's with `pinning(_:)`.
+    var pinnedBreaks: [Int] = []
 
     func slides(of code: String) -> [CarouselPaginator.Slide] {
         CarouselPaginator.slides(
             for: code, maxLinesPerSlide: linesPerSlide,
-            preferBlankLineBreaks: prefersBlankLineBreaks)
+            preferBlankLineBreaks: prefersBlankLineBreaks, pinnedBreaks: pinnedBreaks)
+    }
+
+    func pinning(_ pins: [Int]) -> CarouselSplit {
+        var split = self
+        split.pinnedBreaks = pins
+        return split
     }
 
     /// Off the main actor: a pass over a long document outlasts a frame.
@@ -32,6 +41,7 @@ nonisolated struct SlideDivider: Equatable, Sendable {
     var slideNumber: Int
     var lineRange: String
     var isSingleLine = false
+    var isPinned = false
 
     /// Where this divider belongs after an edit, until the settled split replaces it. `nil`
     /// when the edit removed its position. Text typed at a slide's start stays on its line.
@@ -79,6 +89,8 @@ enum CarouselPaginator {
         var text: String
         var firstLine: Int
         var lineCount: Int
+        /// The slide starts where the user moved a break.
+        var opensOnPin = false
 
         /// The document lines this slide holds, as the editor counts them.
         var lineRange: String {
@@ -151,17 +163,67 @@ enum CarouselPaginator {
             dividers.append(
                 SlideDivider(
                     offset: offset + 1, slideNumber: index + 2, lineRange: slide.lineRange,
-                    isSingleLine: slide.lineCount == 1))
+                    isSingleLine: slide.lineCount == 1, isPinned: slide.opensOnPin))
             next = pending.next()
         }
         return dividers
     }
 
+    /// The boundary that opens `slides[index + 1]`, as the filmstrip shows and moves it.
+    nonisolated struct SlideBreak: Equatable, Sendable {
+        /// The slide before it.
+        var index: Int
+        /// The document line that opens the next slide.
+        var line: Int
+        var lastLineBefore: Int
+        /// Where a drag may take it: neither slide grows past the cap or loses its last line.
+        var range: ClosedRange<Int>
+        var isPinned: Bool
+
+        /// `6 | 7`: the line each side of the break.
+        var label: String { Self.label(line: line, lastLineBefore: lastLineBefore) }
+
+        func clamp(_ target: Int) -> Int {
+            min(max(target, range.lowerBound), range.upperBound)
+        }
+
+        static func label(line: Int, lastLineBefore: Int) -> String {
+            "\(lastLineBefore) | \(line)"
+        }
+    }
+
+    nonisolated static func breaks(of slides: [Slide], linesPerSlide: Int) -> [SlideBreak] {
+        let cap = max(1, linesPerSlide)
+        return slides.indices.dropLast().map { index in
+            let before = slides[index]
+            let after = slides[index + 1]
+            let nextEnd = after.firstLine + after.lineCount - 1
+            let lowest = max(before.firstLine + 1, nextEnd - cap + 1)
+            let highest = min(nextEnd, before.firstLine + cap)
+            let line = after.firstLine
+            return SlideBreak(
+                index: index, line: line, lastLineBefore: before.firstLine + before.lineCount - 1,
+                range: min(lowest, line)...max(highest, line), isPinned: after.opensOnPin)
+        }
+    }
+
+    /// The document's pins after a break moves to `line`, or after it is unpinned with `nil`.
+    nonisolated static func pins(
+        _ pins: [Int], moving slideBreak: SlideBreak, to line: Int?, in code: String
+    ) -> [Int] {
+        var updated = pins.filter { $0 != slideBreak.line }
+        if let line { updated.append(slideBreak.clamp(line)) }
+        return PinnedBreaks.normalized(updated, in: code)
+    }
+
     /// With `preferBlankLineBreaks`, each boundary moves to a nearby blank line and that
     /// separator is left out of both slides, so a snippet without usable blank lines splits
     /// exactly as the balanced default. The cap always holds, and an all-blank slide is dropped.
+    /// Each line in `pinnedBreaks` opens a slide, and the lines between two pins balance on
+    /// their own; a pin past the end, or on the first line, changes nothing.
     nonisolated static func slides(
-        for code: String, maxLinesPerSlide: Int, preferBlankLineBreaks: Bool = false
+        for code: String, maxLinesPerSlide: Int, preferBlankLineBreaks: Bool = false,
+        pinnedBreaks: [Int] = []
     ) -> [Slide] {
         let cap = max(1, maxLinesPerSlide)
         let lines = code.components(separatedBy: "\n")
@@ -169,29 +231,52 @@ enum CarouselPaginator {
         // final empty component so it never opens a blank slide.
         let trimmed = lines.last == "" ? Array(lines.dropLast()) : lines
         guard !trimmed.isEmpty, trimmed.contains(where: { !$0.isEmpty }) else { return [] }
+        let isBlank = preferBlankLineBreaks ? trimmed.map { $0.allSatisfy(\.isWhitespace) } : []
 
-        let slideCount = Int((Double(trimmed.count) / Double(cap)).rounded(.up))
-        let isBlank =
-            preferBlankLineBreaks
-            ? trimmed.map { $0.allSatisfy(\.isWhitespace) } : []
+        let starts =
+            [0]
+            + PinnedBreaks.normalized(pinnedBreaks, lineCount: trimmed.count).map {
+                $0 - 1
+            }
+        var slides: [Slide] = []
+        for (index, start) in starts.enumerated() {
+            var end = index + 1 < starts.count ? starts[index + 1] : trimmed.count
+            // A pinned break is a separator like a blank-line one: blank rows above it stay out.
+            if !isBlank.isEmpty, index + 1 < starts.count {
+                while end > start + 1, isBlank[end - 1] { end -= 1 }
+            }
+            var run = balancedSlides(trimmed[start..<end], cap: cap, isBlank: isBlank)
+            if index > 0, !run.isEmpty { run[0].opensOnPin = true }
+            slides += run
+        }
+        return slides.filter { !$0.text.allSatisfy(\.isWhitespace) }
+    }
 
+    /// One run of lines split into balanced slides, numbered from the run's place in the document.
+    nonisolated private static func balancedSlides(
+        _ lines: ArraySlice<String>, cap: Int, isBlank: [Bool]
+    ) -> [Slide] {
+        guard !lines.isEmpty else { return [] }
+        let slideCount = Int((Double(lines.count) / Double(cap)).rounded(.up))
+        let blank = isBlank.isEmpty ? [] : Array(isBlank[lines.indices])
         var slides: [Slide] = []
         var index = 0
         for slide in 0..<slideCount {
             // Rebalancing what is left keeps counts within one line of each other.
             let slidesLeft = slideCount - slide
-            let balanced = (trimmed.count - index + slidesLeft - 1) / slidesLeft
+            let balanced = (lines.count - index + slidesLeft - 1) / slidesLeft
             let bounds =
                 blankLineBreak(
                     from: index, balanced: balanced, slidesAfter: slidesLeft - 1, cap: cap,
-                    isBlank: isBlank) ?? (end: index + balanced, next: index + balanced)
+                    isBlank: blank) ?? (end: index + balanced, next: index + balanced)
+            let first = lines.startIndex + index
             slides.append(
                 Slide(
-                    text: trimmed[index..<bounds.end].joined(separator: "\n"),
-                    firstLine: index + 1, lineCount: bounds.end - index))
+                    text: lines[first..<(lines.startIndex + bounds.end)].joined(separator: "\n"),
+                    firstLine: first + 1, lineCount: bounds.end - index))
             index = bounds.next
         }
-        return slides.filter { !$0.text.allSatisfy(\.isWhitespace) }
+        return slides
     }
 
     /// The blank run nearest the balanced boundary (earliest on a tie): where this slide

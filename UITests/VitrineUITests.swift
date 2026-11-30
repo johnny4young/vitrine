@@ -1637,6 +1637,12 @@ final class VitrineUITests: XCTestCase {
         ] {
             assertExists(element(identifier, in: app), in: app, timeout: 3)
         }
+        // The demo fits one slide; fewer lines per slide put a break between two.
+        XCTAssertFalse(element("carousel-break-0", in: app).exists)
+        let fewerLines = element("carousel-lines-stepper", in: app).decrementArrows.firstMatch
+        for _ in 0..<6 { fewerLines.click() }
+        assertExists(element("carousel-break-0", in: app), in: app, timeout: 3)
+        assertExists(element("carousel-break-hint", in: app), in: app, timeout: 3)
         XCTAssertFalse(element("carousel-cover-tile", in: app).exists)
         element("carousel-cover-toggle", in: app).click()
         assertExists(element("carousel-cover-tile", in: app), in: app, timeout: 3)

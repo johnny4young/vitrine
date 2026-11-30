@@ -101,3 +101,39 @@ struct LineMarksTests {
         #expect(LineHighlight.label(4...6) == "4–6")
     }
 }
+
+@Suite("Pinned carousel breaks")
+struct PinnedBreaksTests {
+    private func edit(
+        line: Int, removed: Int = 0, inserted: Int = 0, atStart: Bool = false, atEnd: Bool = false
+    ) -> LineEdit {
+        LineEdit(
+            line: line, removedBreaks: removed, insertedBreaks: inserted,
+            startsAtLineStart: atStart, endsAtLineEnd: atEnd)
+    }
+
+    @Test func normalizedKeepsOnlyLinesThatCanOpenASlide() {
+        #expect(PinnedBreaks.normalized([9, 1, 4, 4, -3, 2], lineCount: 8) == [2, 4])
+        #expect(PinnedBreaks.normalized([2], lineCount: 1).isEmpty)
+        #expect(
+            PinnedBreaks.normalized(Array(2...1_000), lineCount: 1_000).count
+                == PinnedBreaks.limit)
+    }
+
+    @Test func linesAddedAboveCarryThePinDown() {
+        #expect(PinnedBreaks.adjusted([5, 9], for: edit(line: 2, inserted: 2)) == [7, 11])
+        // Return at the start of the pinned line pushes its text, and the pin, down.
+        #expect(PinnedBreaks.adjusted([5], for: edit(line: 5, inserted: 1, atStart: true)) == [6])
+        // Return in the middle of the pinned line leaves where that line starts alone.
+        #expect(PinnedBreaks.adjusted([5], for: edit(line: 5, inserted: 1)) == [5])
+        #expect(PinnedBreaks.adjusted([5], for: edit(line: 7, inserted: 3)) == [5])
+    }
+
+    @Test func aPinGoesAwayWithItsLine() {
+        // Joining line 5 onto line 4 removes the line the pin opened.
+        #expect(PinnedBreaks.adjusted([3, 5, 8], for: edit(line: 4, removed: 1)) == [3, 7])
+        // Deleting lines 2–3 whole moves the pins below them up.
+        #expect(
+            PinnedBreaks.adjusted([2, 6], for: edit(line: 2, removed: 2, atStart: true)) == [4])
+    }
+}

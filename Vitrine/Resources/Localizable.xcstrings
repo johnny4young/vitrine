@@ -2240,6 +2240,116 @@
         }
       }
     },
+    "slide %lld · line %@ · pinned" : {
+      "comment" : "Label on a pinned slide boundary drawn in the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diapositiva %1$lld · línea %2$@ · fijada"
+          }
+        }
+      }
+    },
+    "slide %lld · lines %@ · pinned" : {
+      "comment" : "Label on a pinned slide boundary drawn in the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diapositiva %1$lld · líneas %2$@ · fijada"
+          }
+        }
+      }
+    },
+    "Drag a break to move lines between slides; a moved break is pinned." : {
+      "comment" : "Hint under the carousel filmstrip.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra un corte para pasar líneas entre diapositivas; un corte movido queda fijado."
+          }
+        }
+      }
+    },
+    "Drag to move lines between slides, or select a slide and press ⌥← or ⌥→" : {
+      "comment" : "Tooltip on a break between two carousel slides.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra para pasar líneas entre diapositivas, o elige una diapositiva y pulsa ⌥← o ⌥→"
+          }
+        }
+      }
+    },
+    "Move Break" : {
+      "comment" : "Undo action name for moving or unpinning a carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover corte"
+          }
+        }
+      }
+    },
+    "Unpin this break" : {
+      "comment" : "Tooltip on the pin of a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de fijar este corte"
+          }
+        }
+      }
+    },
+    "Unpin" : {
+      "comment" : "Accessibility action that unpins a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de fijar"
+          }
+        }
+      }
+    },
+    "Break between slides %lld and %lld" : {
+      "comment" : "Accessibility label of a break between two carousel slides.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte entre las diapositivas %1$lld y %2$lld"
+          }
+        }
+      }
+    },
+    "Before line %lld" : {
+      "comment" : "Accessibility value of a carousel break: the line that opens the next slide.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de la línea %lld"
+          }
+        }
+      }
+    },
+    "Before line %lld, pinned" : {
+      "comment" : "Accessibility value of a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de la línea %lld, fijado"
+          }
+        }
+      }
+    },
     "Conflict: %@ is also a macOS shortcut" : {
       "comment" : "Settings notice under the global hotkey recorder. %@ is the shortcut, such as ⇧⌘3.",
       "localizations" : {

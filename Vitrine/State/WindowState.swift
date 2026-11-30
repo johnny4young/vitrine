@@ -143,6 +143,8 @@ struct EditorWindowState: Codable, Equatable {
     var annotations: [Annotation]
     var codeSteps: [String]
     var activeCodeStep: Int?
+    /// Absent when nothing is pinned, and in older archives.
+    var carouselBreaks: [Int]?
     /// The window's destination and per-capture output, absent in older archives.
     var destinationID: String?
     var exportScale: Int?
@@ -191,6 +193,7 @@ struct EditorWindowState: Codable, Equatable {
         annotations = config.annotations
         codeSteps = config.codeSteps
         activeCodeStep = config.activeCodeStep
+        carouselBreaks = config.carouselBreaks.isEmpty ? nil : config.carouselBreaks
     }
 
     /// Captures a window's document together with its destination and output choices.
@@ -269,6 +272,7 @@ struct EditorWindowState: Codable, Equatable {
         config.activeCodeStep =
             activeCodeStep.flatMap { codeSteps.indices.contains($0) ? $0 : nil }
             ?? codeSteps.firstIndex(of: code) ?? codeSteps.indices.last
+        config.carouselBreaks = PinnedBreaks.normalized(carouselBreaks ?? [], in: code)
         return config
     }
 
@@ -278,7 +282,7 @@ struct EditorWindowState: Codable, Equatable {
         case showLineNumbers, highlightedLines, redactedLines, background, metadata, altText
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
         case windowTitle, wrapColumns, focusHighlightedLines, diffDecorations, annotations
-        case codeSteps, activeCodeStep
+        case codeSteps, activeCodeStep, carouselBreaks
         case showDiffStats, diffContextLines, diffView, diffWordMarks, diffHunks, diffLineNumbers
         case diffSource
         case terminalPalette, terminalCursor, terminalCrop
@@ -357,6 +361,7 @@ struct EditorWindowState: Codable, Equatable {
             .compactMap(\.value).cappingMagnifiers() ?? fallback.annotations
         codeSteps = (try? container.decode([String].self, forKey: .codeSteps)) ?? fallback.codeSteps
         activeCodeStep = try? container.decodeIfPresent(Int.self, forKey: .activeCodeStep)
+        carouselBreaks = try? container.decodeIfPresent([Int].self, forKey: .carouselBreaks)
         destinationID = try? container.decodeIfPresent(String.self, forKey: .destinationID)
         exportScale = try? container.decodeIfPresent(Int.self, forKey: .exportScale)
         exportFormatID = try? container.decodeIfPresent(String.self, forKey: .exportFormatID)

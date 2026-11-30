@@ -12,6 +12,16 @@ can never drift.
 
 ## [Unreleased]
 
+### Added
+
+- The carousel filmstrip shows a handle between slides. Drag it, or select a slide and press
+  ⌥← or ⌥→, to move lines from one slide to the next; the break you moved stays pinned to its
+  line through edits, other lines-per-slide counts and blank-line breaks, and the code pane's
+  dividers mark it. Click the pin, choose Unpin from its menu, or press Delete to let the break
+  move again; Undo takes back a move. Pins are saved with the window and travel in share
+  links; a pin goes away when its line is deleted. A watched file that changes now waits for
+  you to load it while a break is pinned, as it does for other marks.
+
 ### Changed
 
 - The filled call-to-action button (such as Copy image and Get Started) is a rounded

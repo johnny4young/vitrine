@@ -31,6 +31,7 @@ extension SnapshotConfig {
         let shifted = lineMarks.adjusted(for: edit)
         highlightedLineRanges = shifted.highlighted
         redactedLineRanges = shifted.redacted
+        carouselBreaks = PinnedBreaks.adjusted(carouselBreaks, for: edit)
     }
 }
 
