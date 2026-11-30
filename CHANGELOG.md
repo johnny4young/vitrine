@@ -49,9 +49,17 @@ can never drift.
   show the output width and height, and count to the new size as the piece eases to another
   destination, or change at once with Reduce Motion. The piece keeps a little more room around
   it for them, and exports never include them.
+- The inspector's Canvas section draws the frame beside its sliders: a small diagram labels the
+  padding at the side and top as it renders and the corner radius, and follows Window chrome and
+  Shadow. With Balance on, it shows the card lifted and the shadow counted in the padding, and
+  the section header reads Balanced.
+- Corner radius is named Corners, and one Shadow slider replaces the Drop shadow switch and
+  Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off, and
+  the last depth comes back when you raise it.
 
 ### Fixed
 
+- A shadow set to zero depth no longer draws a sharp copy of the card below it.
 - The menu bar's New Capture from Clipboard label is readable over the whole button: it used
   the lighter brand gradient, where white text fell below normal-text contrast.
 - Reach the style pickers in a selected mark's toolbar from the keyboard when macOS keyboard

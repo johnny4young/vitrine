@@ -109,6 +109,12 @@ move with the card's spring and the numbers count to the new size; other refits 
 with the card's ease and set the numbers at once, as Reduce Motion does for both. Increase
 Contrast draws the lines at tick strength and the numbers in primary text.
 
+The inspector's Canvas section repeats that drawing in miniature (`FrameDiagram`): the card in
+its own fill (`cardBackgroundColor`) on a neutral chrome canvas, so every label sits on chrome,
+with the side and top padding from `canvasInsets` and the corner radius in the measure voice,
+which follows the same Increase Contrast rule. Insets draw at half size between 14 pt and a
+cap, so a label always fits and the card never vanishes.
+
 ## Typography
 
 Three voices, as `VitrineTokens.Typography`:

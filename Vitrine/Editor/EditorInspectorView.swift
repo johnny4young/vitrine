@@ -405,7 +405,7 @@ struct EditorInspectorView: View {
                 }
             }
             // The title/address applies only to the window and browser chrome.
-            if settings.style.imageFrame == .macOSWindow || settings.style.imageFrame == .browser {
+            if settings.style.imageFrame.hasWindowChrome {
                 InspectorRow(label: Text("Title")) {
                     TokenTextField(
                         prompt: Text(verbatim: "vitrineframe.app"),
@@ -517,34 +517,50 @@ struct EditorInspectorView: View {
     }
 
     private var canvasSection: some View {
-        InspectorSection(title: Text("Canvas")) {
-            InspectorRow(label: Text("Padding")) {
-                ValueSlider(
-                    label: "Padding", value: $settings.style.padding,
-                    range: SettingsDefaults.paddingRange,
-                    step: 4, identifier: "padding-slider", width: 92)
+        InspectorSection(
+            title: Text("Canvas"),
+            value: InspectorReadout.canvas(settings.style.paddingMode).map {
+                ($0, "inspector-value-canvas")
             }
-            InspectorRow(label: Text("Balance")) {
-                Toggle("Balance", isOn: $settings.style.balancesPadding)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .disabled(settings.style.locksPaddingMode)
-                    .help(
-                        settings.style.locksPaddingMode
-                            ? Text(
-                                "Remove the blur boxes first: they would slide off what they hide.")
-                            : Text(
-                                "Counts the shadow in the padding and sets the card a little above center."
-                            )
-                    )
-                    .accessibilityIdentifier("padding-balance-toggle")
+        ) {
+            HStack(alignment: .center, spacing: 14) {
+                FrameDiagram(style: settings.style)
+                VStack(alignment: .leading, spacing: 11) {
+                    InspectorRow(label: Text("Padding")) {
+                        ValueSlider(
+                            label: "Padding", value: $settings.style.padding,
+                            range: SettingsDefaults.paddingRange,
+                            step: 4, identifier: "padding-slider", width: Self.diagramSliderWidth)
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                    InspectorRow(label: Text("Balance")) {
+                        Toggle("Balance", isOn: $settings.style.balancesPadding)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .disabled(settings.style.locksPaddingMode)
+                            .help(balanceHelp)
+                            .accessibilityIdentifier("padding-balance-toggle")
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                    InspectorRow(label: Text("Corners")) {
+                        ValueSlider(
+                            label: "Corners", value: $settings.style.cornerRadius,
+                            range: SettingsDefaults.cornerRadiusRange,
+                            step: 2, identifier: "corner-radius-slider",
+                            width: Self.diagramSliderWidth)
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                    InspectorRow(label: Text("Shadow")) {
+                        ValueSlider(
+                            label: "Shadow", value: $settings.style.shadowDepth,
+                            range: SettingsDefaults.shadowRadiusRange,
+                            step: 2, identifier: "shadow-radius-slider",
+                            width: Self.diagramSliderWidth, zeroValue: "No shadow")
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                }
             }
-            InspectorRow(label: Text("Corner radius")) {
-                ValueSlider(
-                    label: "Corner radius", value: $settings.style.cornerRadius,
-                    range: SettingsDefaults.cornerRadiusRange,
-                    step: 2, identifier: "corner-radius-slider", width: 92)
-            }
+            .padding(.bottom, VitrineTokens.Spacing.xxs)
             // The code card's macOS chrome. For a beautified image the Frame section
             // owns the window/browser chrome, so these rows are hidden there.
             if !settings.style.usesImageContent {
@@ -568,21 +584,18 @@ struct EditorInspectorView: View {
                     }
                 }
             }
-            InspectorRow(label: Text("Drop shadow")) {
-                Toggle("Drop shadow", isOn: $settings.style.showShadow)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityIdentifier("drop-shadow-toggle")
-            }
-            if settings.style.showShadow {
-                InspectorRow(label: Text("Shadow depth")) {
-                    ValueSlider(
-                        label: "Shadow depth", value: $settings.style.shadowRadius,
-                        range: SettingsDefaults.shadowRadiusRange,
-                        step: 2, identifier: "shadow-radius-slider", width: 92)
-                }
-            }
         }
+    }
+
+    /// The sliders beside the frame diagram share its row with it.
+    private static let diagramSliderWidth: CGFloat = 72
+    /// A switch is taller than a slider; one row height keeps the gaps even.
+    private static let diagramRowHeight: CGFloat = 22
+
+    private var balanceHelp: Text {
+        settings.style.locksPaddingMode
+            ? Text("Remove the blur boxes first: they would slide off what they hide.")
+            : Text("Counts the shadow in the padding and sets the card a little above center.")
     }
 
     /// The Output disclosure: destination segments in two rows,
@@ -673,6 +686,11 @@ enum InspectorReadout {
     static func background(_ background: VitrineDomain.BackgroundStyle) -> String? {
         guard case .gradient(let preset) = background else { return nil }
         return preset.rawValue
+    }
+
+    /// Manual padding is the default and needs no name.
+    static func canvas(_ mode: PaddingMode) -> String? {
+        mode == .balanced ? String(localized: "Balanced") : nil
     }
 
     static func typography(fontName: String, fontSize: Double) -> String {

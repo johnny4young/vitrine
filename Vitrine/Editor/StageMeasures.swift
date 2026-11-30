@@ -7,6 +7,10 @@ enum StageMeasureLayout {
     /// The tick across each end of a line.
     nonisolated static let tick: CGFloat = 7
     static let labelSize = VitrineTokens.FontSize.caption
+    /// Measure numbers step up to primary text under Increase Contrast.
+    static func labelColor(_ contrast: ColorSchemeContrast) -> Color {
+        contrast == .increased ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
+    }
     /// The line breaks around its label by this much on each side.
     static let gap = EdgeInsets(top: 4, leading: 8, bottom: 4, trailing: 8)
 
@@ -52,7 +56,7 @@ struct StageMeasures: View {
             let style = VitrineTokens.StageLight.resolved(for: colorScheme)
             let pixel = 1 / max(displayScale, 1)
             let increased = contrast == .increased
-            let labelColor = increased ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
+            let labelColor = StageMeasureLayout.labelColor(contrast)
             let centers = StageMeasureLayout.labelCenters(around: card)
             let gap = StageMeasureLayout.gap
             let lines = DimensionLines(
