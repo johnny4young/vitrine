@@ -88,6 +88,19 @@ tier (primary, secondary, tertiary) clears 4.5:1 on both in all four appearances
 published pairs are tested as floors: light text on the dark panel 17.3:1, secondary
 8.3:1, tertiary 7.0:1; ink on the light wall 14.7:1, secondary 5.6:1.
 
+### The lit stage
+
+The editor draws its stage as a lit case (`StageLighting`, values in
+`VitrineTokens.StageLight`): the dark `wall`, one light cone from a lamp at the top,
+a floor line just under the card with a short reflection in the background's colours, and a
+glow of those colours around the card. Everything is a gradient behind the stage, so no
+export, share link or CLI render draws it. Light appearance keeps the shipped #ECEDF2 stage
+under a white cone with no lamp. Reduce Transparency or Increase Contrast show the flat
+`stage` token instead. A successful copy brightens the cone over 320 ms beside the Copy
+button's check and dims it when the check clears; under Reduce Motion it lands at once.
+`StageLayout` places the floor and the caption from the same fitted card frame, and a test
+keeps caption text at 4.5:1 and check glyphs at 3:1 on the wall and floor.
+
 ## Typography
 
 Three voices, as `VitrineTokens.Typography`:

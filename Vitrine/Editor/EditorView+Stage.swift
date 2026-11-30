@@ -455,11 +455,9 @@ extension EditorView {
 
     // MARK: - Stage
 
-    /// The stage: the preview card floating in ambient light "cast" by the
-    /// selected background, always scaled to fit. Two radial
-    /// glows tint the neutral stage from the background's stop colors, the
-    /// card throws a matching tinted shadow, and a caption under it names the piece
-    /// and reports its destination, output size, format, and checks.
+    /// The stage: the preview card in a lit case, always scaled to fit. The card throws a
+    /// shadow tinted by its background, and a caption under it names the piece and reports
+    /// its destination, output size, format, and checks.
     var previewStage: some View {
         @Bindable var brandKit = brandKit
         return GeometryReader { proxy in
@@ -614,7 +612,11 @@ extension EditorView {
             perform: acceptDrop
         )
         .overlay { if isCanvasMode { dropAffordance } }
-        .background(stageBackground)
+        .background {
+            StageLighting(
+                geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
+                confirmation: session.copyConfirmation)
+        }
         .overlay(alignment: .top) {
             RecipeAppliedBar(session: session, settings: settings)
         }
@@ -666,55 +668,20 @@ extension EditorView {
         }
     }
 
-    /// The scale that keeps a card of size `card` fully visible in `stage` with a 72 pt
-    /// margin, never upscaling past its natural size.
-    static func fitScale(card: CGSize, in stage: CGSize) -> CGFloat {
-        guard card.width > 0, card.height > 0 else { return 1 }
-        return min(
-            1,
-            (stage.width - 72) / card.width,
-            (stage.height - 72) / card.height)
-    }
-
-    /// The neutral stage washed by two radial glows in the background's stop
-    /// colors, cross-fading over 0.6 s when the background changes.
-    var stageBackground: some View {
-        GeometryReader { proxy in
-            ZStack {
-                VitrineTokens.Surface.stage
-                if let glow = glowColors {
-                    RadialGradient(
-                        colors: [glow.0.opacity(0.22), .clear],
-                        center: UnitPoint(x: 0.38, y: 0.38),
-                        startRadius: 0,
-                        endRadius: max(proxy.size.width, proxy.size.height) * 0.62)
-                    RadialGradient(
-                        colors: [glow.1.opacity(0.16), .clear],
-                        center: UnitPoint(x: 0.68, y: 0.62),
-                        startRadius: 0,
-                        endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
-                }
-            }
-            .motionSensitiveAnimation(.easeInOut(duration: 0.6), value: settings.style.background)
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// The two ambient colors the stage catches from the current background:
-    /// the gradient's stop colors, a solid's own color twice, or none for an
-    /// image/transparent background (the stage stays neutral).
-    var glowColors: (Color, Color)? {
+    /// The two colors the stage catches from the current background: the gradient's end
+    /// stops, a solid's own color twice, or none for an image or transparent background.
+    var stageTint: StageTint? {
         switch settings.style.background {
         case .gradient(let preset):
             let colors = preset.colors
             guard let first = colors.first, let last = colors.last else { return nil }
-            return (first, last)
+            return StageTint(leading: first, trailing: last)
         case .customGradient(let gradient):
-            let stops = gradient.stops.sorted { $0.location < $1.location }
+            let stops = gradient.sortedStops
             guard let first = stops.first?.color, let last = stops.last?.color else { return nil }
-            return (first.color, last.color)
+            return StageTint(leading: first, trailing: last)
         case .solid(let color):
-            return (color.color, color.color)
+            return StageTint(leading: color.color, trailing: color.color)
         case .image, .transparent:
             return nil
         }
@@ -725,7 +692,7 @@ extension EditorView {
     /// a transparent capture must not show one around its checker.
     var ambientShadowColor: Color {
         if case .transparent = settings.style.background { return .clear }
-        return (glowColors?.0 ?? .black).opacity(0.28)
+        return (stageTint?.leading ?? .black).opacity(0.28)
     }
 
     /// The focused inspector column with progressive disclosure for advanced
@@ -908,7 +875,7 @@ struct PreviewCardStage<Content: View>: View {
 
     var body: some View {
         let cardSize = geometry.size
-        let scale = EditorView.fitScale(card: cardSize, in: stageSize)
+        let scale = StageLayout.fitScale(card: cardSize, in: stageSize)
         let morph = geometry.morph
         content(geometry.canvasSize)
             // A drag on a card still changing shape would place a mark away from the pointer.
@@ -963,7 +930,7 @@ private struct StageFitLabel: View {
     private var line: String? {
         var parts: [String] = []
         if stageSize.width > 0 {
-            let fit = EditorView.fitScale(card: geometry.size, in: stageSize)
+            let fit = StageLayout.fitScale(card: geometry.size, in: stageSize)
             let zoom = Int((fit * 100).rounded())
             if zoom < 100 { parts.append(String(localized: "fit \(zoom)%")) }
         }

@@ -36,6 +36,10 @@ can never drift.
   alternative text; the theme, background and check results open their settings. The size row
   under it keeps the destination menu and shows the output size, format, scale and an estimated
   file size. The fit percentage moves to the stage's top-left corner.
+- The editor's stage is a lit case: a darker wall, one light from the top, a floor under the
+  piece with a short reflection, and a glow in the background's colours. Copying an image
+  brightens the light beside the button's check. Reduce Transparency and Increase Contrast keep
+  the flat stage, and exports never include any of it.
 
 ### Fixed
 

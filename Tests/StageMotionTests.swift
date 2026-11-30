@@ -233,7 +233,7 @@ struct StageMotionTests {
         let new = CGSize(width: 1600, height: 900)
         let start = StageFitMorph(generation: 1, previousCard: old)
             .startingScale(to: new, in: stage)
-        let fit = EditorView.fitScale(card: new, in: stage)
+        let fit = StageLayout.fitScale(card: new, in: stage)
         #expect(abs(new.width * fit * start.width - old.width) < 0.001)
         #expect(abs(new.height * fit * start.height - old.height) < 0.001)
     }
