@@ -12,31 +12,17 @@ const cli = locale === 'es' ? '/es/cli' : '/cli';
 const labels = content[locale].ui;
 ---
 
-<footer class="footer-basic ground-surface">
+<footer>
   <div class="wrap">
-    <div class="footer-row">
-      <a class="brand footer__brand" href={`${home}#top`}>
-        <ResponsiveImage src="/vitrine-icon.png" alt="" sizes="24px" width={24} height={24} loading="lazy" />
-        <span>Vitrine</span>
-      </a>
-      <div class="flinks">
-        <a class="flink" href={cli}>CLI</a>
-        <a class="flink" href="https://github.com/johnny4young/vitrine">GitHub</a>
-        <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">{labels.changelog}</a>
-        <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/docs/PERMISSIONS.md">{labels.privacy}</a>
-        <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/LICENSE">{labels.license}</a>
-      </div>
-      <span class="pill">
-        <span>{labels.pill}</span>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <rect x="5" y="10.5" width="14" height="9" rx="2"></rect>
-          <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path>
-        </svg>
-      </span>
+    <a class="brand" href={`${home}#top`}><ResponsiveImage src="/vitrine-icon.png" alt="" sizes="24px" width={24} height={24} loading="eager" />Vitrine</a>
+    <div class="flinks">
+      <a class="flink" href={cli}>CLI</a>
+      <a class="flink" href="https://github.com/johnny4young/vitrine">GitHub</a>
+      <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">{labels.changelog}</a>
+      <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/docs/PERMISSIONS.md">{labels.privacy}</a>
+      <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/LICENSE">{labels.license}</a>
     </div>
-    <p class="note">
-      <span>{labels.prefix} </span>
-      <a class="ly-link" href="https://github.com/johnny4young">johnny4young</a>.
-    </p>
+    <span class="pill" style="margin-left:auto"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="10.5" width="14" height="9" rx="2"></rect><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path></svg> <span>{labels.pill}</span></span>
+    <p class="note"><span>{labels.prefix} </span><a href="https://github.com/johnny4young" style="color:var(--accent)">johnny4young</a>.</p>
   </div>
 </footer>

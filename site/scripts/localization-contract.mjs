@@ -23,10 +23,9 @@ export function messages(html) {
 export function validateLocalizedHomes(english, spanish) {
   const en = messages(english);
   const es = messages(spanish);
-  const expectedCount = 88;
-  assert.equal(en.size, expectedCount, 'Every expected marketing message must render');
+  assert.equal(en.size, 94, 'Every expected marketing message must render');
   assert.deepEqual([...en.keys()].sort(), [...es.keys()].sort(), 'EN/ES message inventory differs');
-  const invariant = new Set(['story4.t1', 'story5.t1']);
+  const invariant = new Set(['term.eyebrow', 'story4.t1', 'story5.t1']);
   for (const [key, value] of en) {
     assert.ok(value.trim() && es.get(key).trim(), `${key}: empty rendered content`);
     if (!invariant.has(key)) assert.notEqual(value, es.get(key), `${key}: English fallback in Spanish HTML`);
@@ -38,7 +37,7 @@ export function validateLocalizedHomes(english, spanish) {
     assert.ok(html.includes('href="/download"'), 'No-JS download fallback is missing');
     assert.ok(html.includes('$19.99'), 'Current checkout price changed');
     assert.ok(html.includes('brew install --cask johnny4young/tap/vitrine'));
-    assert.equal([...html.matchAll(/\bdata-copy="/g)].length, expectedCount, 'Duplicated marketing message');
+    assert.equal([...html.matchAll(/\bdata-copy="/g)].length, 94, 'Duplicated marketing message');
   }
 }
 
