@@ -2943,6 +2943,16 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(
             hasKeyboardFocus(field),
             "The Output link focuses the one alt-text field")
+
+        // Text over the limit never reaches the model, so a draft must not replace it.
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        defer { pasteboard.clearContents() }
+        pasteboard.setString(String(repeating: "x", count: 1_025), forType: .string)
+        app.typeKey("a", modifierFlags: [.command])
+        app.typeKey("v", modifierFlags: [.command])
+        assertExists(element("alternative-text-feedback", in: app), in: app, timeout: 3)
+        XCTAssertFalse(draft.isEnabled, "A rejected description can't be replaced by a draft")
     }
 
     // MARK: - Localization smoke

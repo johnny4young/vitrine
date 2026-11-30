@@ -11,9 +11,31 @@ extension EditorView {
     // MARK: - Columns
 
     /// The code-input column on glass: a "CODE" header with the line count and
-    /// the format action, then the live-highlighted editor. Carries the
-    /// empty-state affordance and the drop target.
+    /// the format action, the live-highlighted editor, then the alt text and steps.
     var codeColumn: some View {
+        VStack(spacing: 0) {
+            codeColumnSource
+            codeColumnFooter
+        }
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(VitrineTokens.Line.border)
+                .frame(width: Brand.Stroke.hairline)
+        }
+        .onChange(of: settings.style.foregroundImage) { _, _ in
+            imageProcessing.cancel()
+        }
+        .onDisappear {
+            dropTask?.cancel()
+            dropTask = nil
+            imageProcessing.cancel()
+        }
+    }
+
+    /// The header and the code or image: the drop target, so text dropped on the alt-text
+    /// field below never replaces the document.
+    private var codeColumnSource: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 TokenGroupLabel(
@@ -57,26 +79,11 @@ extension EditorView {
                         isCollapsed: isCanvasMode)
                 }
             }
-            codeColumnFooter
-        }
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
         }
         // Accept a dropped source file or selected text. `.onDrop` with UTType
         // payloads is the current API; the bounded item-provider bridge runs in one
         // owned task so a replacement drop or disappearing editor cancels it.
         .onDrop(of: Self.droppableTypes, isTargeted: $isDropTargeted, perform: acceptDrop)
-        .onChange(of: settings.style.foregroundImage) { _, _ in
-            imageProcessing.cancel()
-        }
-        .onDisappear {
-            dropTask?.cancel()
-            dropTask = nil
-            imageProcessing.cancel()
-        }
         .overlay { dropAffordance }
         .accessibilityContainerIdentifier("editor-drop-target")
     }

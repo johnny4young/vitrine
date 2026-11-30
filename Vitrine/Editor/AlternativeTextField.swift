@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 import VitrineDomain
 import VitrineRendering
@@ -77,8 +78,10 @@ struct AlternativeTextField: View {
     }
 
     private var draftButton: some View {
-        let redrafts = altText != nil
+        let redrafts = !draft.input.isEmpty
         return Button {
+            // Ending the edit first keeps the field's typing undo off the replaced text.
+            if isFocused { NSApp.keyWindow?.makeFirstResponder(nil) }
             AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
         } label: {
             Label {
@@ -91,7 +94,8 @@ struct AlternativeTextField: View {
             .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
-        .disabled(settings.documentIsEmpty)
+        // Rejected input never reached the model, so undo could not bring it back.
+        .disabled(settings.documentIsEmpty || draft.rejected)
         .help(
             redrafts
                 ? "Replace the text with a new draft from the code."
@@ -175,7 +179,7 @@ enum AlternativeTextDrafter {
         undoManager: UndoManager?
     ) {
         let current = settings.style.altText
-        undoManager?.registerUndo(withTarget: settings) { settings in
+        undoManager?.registerUndo(withTarget: settings) { [weak undoManager] settings in
             set(current, named: name, in: settings, undoManager: undoManager)
         }
         undoManager?.setActionName(name)
