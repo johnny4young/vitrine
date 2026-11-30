@@ -1039,17 +1039,6 @@
         }
       }
     },
-    "Adaptive tints the shadow with the background’s color." : {
-      "comment" : "Help for the Shadow picker (off, soft, adaptive).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adaptativa tiñe la sombra con el color del fondo."
-          }
-        }
-      }
-    },
     "Depth" : {
       "comment" : "Inspector and Settings: label of the shadow depth slider.",
       "localizations" : {

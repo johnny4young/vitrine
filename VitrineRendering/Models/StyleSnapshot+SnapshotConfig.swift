@@ -15,7 +15,8 @@ extension StyleSnapshot {
             showChrome: config.showChrome,
             showShadow: config.showShadow,
             shadowRadius: config.shadowRadius,
-            adaptiveShadow: config.adaptiveShadow,
+            // A hidden shadow's tint doesn't render, so presets and recipes don't carry it.
+            adaptiveShadow: config.shadowMode == .adaptive,
             showLineNumbers: config.showLineNumbers,
             wrapColumns: config.wrapColumns,
             // A non-terminal document doesn't show these, so its preset must not carry them.

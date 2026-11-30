@@ -99,37 +99,61 @@ struct AdaptiveShadowRenderTests {
         #expect(mean.green < 0.05)
     }
 
-    @Test func anAdaptiveExportTintsTheShadowAndASoftOneDoesNot() throws {
-        func pixel(_ mode: ShadowMode) throws -> NSColor {
-            let image = try #require(
-                ExportManager.renderCGImage(
-                    Self.config(mode, background: .solid(RGBAColor(hex: "#FF6A00")!)), scale: 1,
-                    fixedSize: CGSize(width: 480, height: 320)))
-            let rep = NSBitmapImageRep(cgImage: image)
-            // Just below the card's bottom edge, inside the shadow.
-            var darkest = try #require(rep.colorAt(x: 240, y: 0)?.usingColorSpace(.sRGB))
-            for y in 160..<320 {
-                guard let color = rep.colorAt(x: 240, y: y)?.usingColorSpace(.sRGB) else {
-                    continue
-                }
-                if color.redComponent + color.greenComponent + color.blueComponent
-                    < darkest.redComponent + darkest.greenComponent + darkest.blueComponent,
-                    color.redComponent > color.blueComponent + 0.05
-                {
-                    darkest = color
-                }
-            }
-            return darkest
+    @Test func anAdaptiveExportCastsARicherShadeThanBlack() throws {
+        // A backdrop with every channel lit: black only darkens it, the adaptive shade
+        // also saturates it.
+        let backdrop = VitrineDomain.BackgroundStyle.solid(RGBAColor(hex: "#C08060")!)
+        func render(_ mode: ShadowMode) throws -> NSBitmapImageRep {
+            NSBitmapImageRep(
+                cgImage: try #require(
+                    ExportManager.renderCGImage(
+                        Self.config(mode, background: backdrop), scale: 1,
+                        fixedSize: CGSize(width: 480, height: 320))))
         }
-        let soft = try pixel(.soft)
-        let adaptive = try pixel(.adaptive)
-        // Over orange, the adaptive shade keeps more of the hue than black does.
         func saturation(_ color: NSColor) -> CGFloat {
             let high = max(color.redComponent, color.greenComponent, color.blueComponent)
             let low = min(color.redComponent, color.greenComponent, color.blueComponent)
             return high > 0 ? (high - low) / high : 0
         }
-        #expect(saturation(adaptive) >= saturation(soft))
-        #expect(adaptive != soft)
+        let soft = try render(.soft)
+        let adaptive = try render(.adaptive)
+        var gains: [CGFloat] = []
+        for y in stride(from: 0, to: 320, by: 2) {
+            for x in stride(from: 0, to: 480, by: 2) {
+                guard let a = adaptive.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                    let b = soft.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                    abs(a.redComponent - b.redComponent) + abs(a.greenComponent - b.greenComponent)
+                        + abs(a.blueComponent - b.blueComponent) > 0.05
+                else { continue }
+                gains.append(saturation(a) - saturation(b))
+            }
+        }
+        #expect(!gains.isEmpty)
+        #expect(gains.reduce(0, +) / CGFloat(max(gains.count, 1)) > 0.02)
+    }
+
+    @Test func aMissingImageTintsLikeTheAuroraItFallsBackTo() throws {
+        let missing = VitrineDomain.BackgroundStyle.image(
+            ImageBackground(reference: ImageReference(fileName: "missing.png")))
+        let config = Self.config(.adaptive, background: missing)
+        let aurora = try #require(VitrineDomain.BackgroundStyle.gradient(.aurora).meanColor)
+        #expect(
+            config.renderedCardShadow(backgroundImages: Self.store).color
+                == AdaptiveShadow.tone(over: aurora).color)
+    }
+
+    @Test func aCroppedSizeStillTintsFromTheBackgroundBehindIt() {
+        let config = Self.config(.adaptive, background: .gradient(.sunset))
+        let content = FocalCroppedCanvas.content(of: config)
+        #expect(content.background == .transparent)
+        #expect(content.shadowTintSource == .gradient(.sunset))
+    }
+
+    @Test func aHiddenTintStaysOutOfPresetsAndRecipes() {
+        var config = Self.config(.adaptive, background: .gradient(.sunset))
+        config.shadowMode = .off
+        #expect(StyleSnapshot(capturing: config).adaptiveShadow == nil)
+        config.shadowMode = .adaptive
+        #expect(StyleSnapshot(capturing: config).adaptiveShadow == true)
     }
 }

@@ -5,7 +5,7 @@ import VitrineDomain
 extension SnapshotConfig {
     /// The background an adaptive shadow takes its color from; `nil` for a neutral shadow.
     public var shadowTintSource: VitrineDomain.BackgroundStyle? {
-        shadowMode == .adaptive ? background : nil
+        shadowMode == .adaptive ? shadowBackdrop ?? background : nil
     }
 
     /// `cardShadow` with its color resolved.
@@ -45,6 +45,10 @@ enum AdaptiveShadowSampler {
         of background: VitrineDomain.BackgroundStyle, in store: BackgroundImageStore
     ) -> RGBAColor? {
         guard case .image(let image) = background else { return background.meanColor }
+        // A missing file renders the Aurora fallback, so the shade follows it.
+        guard store.url(for: image.reference) != nil else {
+            return VitrineDomain.BackgroundStyle.gradient(.aurora).meanColor
+        }
         guard let mean = mean(of: image.reference, in: store) else { return nil }
         let kept = 1 - image.dimming
         return RGBAColor(

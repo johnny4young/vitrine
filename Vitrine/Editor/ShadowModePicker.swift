@@ -23,7 +23,6 @@ struct ShadowModePicker: View {
             selection: $mode,
             optionIdentifiers: ShadowMode.allCases.map { "shadow-mode-\($0.rawValue)" }
         )
-        .help("Adaptive tints the shadow with the background’s color.")
         .accessibilityLabel("Shadow")
         .accessibilityIdentifier("shadow-mode-picker")
     }
@@ -39,7 +38,7 @@ struct ShadowDepthSlider: View {
         // A stored zero (from a hand-edited file or `--shadow-radius 0`) reads as the floor.
         ValueSlider(
             label: "Shadow depth",
-            value: Binding(get: { max(depth, Self.range.lowerBound) }, set: { depth = $0 }),
+            value: Binding(get: { depth > 0 ? depth : Self.range.lowerBound }, set: { depth = $0 }),
             range: Self.range, step: 2, identifier: "shadow-radius-slider", width: width
         )
         .accessibilityInputLabels([Text("Depth"), Text("Shadow depth")])

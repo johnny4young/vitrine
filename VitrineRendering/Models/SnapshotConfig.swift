@@ -147,6 +147,10 @@ public struct SnapshotConfig: Equatable {
     /// seam and never persisted, so `nil` keeps every other render unchanged.
     public var slideCue: SlideCue?
 
+    /// The background drawn behind a canvas rendered transparent (a cropped size, a
+    /// captioned slide), so an adaptive shadow still takes its color. Invocation-only.
+    public var shadowBackdrop: BackgroundStyle?
+
     /// What an overflowing fixed frame keeps in view, normalized over the padded content.
     public var focalPoint: CGPoint?
 

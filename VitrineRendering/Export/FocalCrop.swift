@@ -60,6 +60,7 @@ struct FocalCroppedCanvas: View {
 
     static func content(of config: SnapshotConfig) -> SnapshotConfig {
         var content = config.unfocused
+        content.shadowBackdrop = config.background
         content.background = .transparent
         content.watermark = nil
         return content
