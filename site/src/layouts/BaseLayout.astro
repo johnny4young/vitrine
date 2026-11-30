@@ -1,10 +1,6 @@
 ---
 import type { SiteMetadata } from '~/i18n/content';
 import { currentVersion } from '~/lib/project';
-import '~/styles/taste/system.css';
-import '~/styles/taste/layout.css';
-import '~/styles/taste/motion.css';
-import '~/styles/taste/word-highlight.css';
 import '~/styles/global.css';
 
 interface Props {
@@ -60,23 +56,16 @@ const productSchema = {
   codeRepository: 'https://github.com/johnny4young/vitrine',
   license: 'https://github.com/johnny4young/vitrine/blob/main/LICENSE',
 };
+
 ---
 
 <!doctype html>
-<html lang={copy.locale} data-motion={includeMarketingInteractions ? 'editorial' : undefined}>
+<html lang={copy.locale}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    {includeMarketingInteractions && (
-      <script is:inline>
-        if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
-          document.documentElement.classList.add('m-enter');
-        }
-      </script>
-    )}
+    <meta name="theme-color" content="#11121a" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
     <title>{copy.meta.title}</title>
     <meta name="description" content={copy.meta.description} />
     {noindex && <meta name="robots" content="noindex, nofollow" />}
@@ -108,15 +97,8 @@ const productSchema = {
 
     {!noindex && <script is:inline type="application/ld+json" set:html={JSON.stringify(productSchema)} />}
   </head>
-  <body class="ground-base">
+  <body>
     <slot />
-    <script is:inline type="module" src="/assets/system.js"></script>
-    {includeMarketingInteractions && (
-      <>
-        <script is:inline type="module" src="/assets/motion/motion.js"></script>
-        <script is:inline type="module" src="/assets/moments/moments.js"></script>
-        <script is:inline src="/scripts/site.js" defer></script>
-      </>
-    )}
+    {includeMarketingInteractions && <script is:inline src="/scripts/site.js" defer></script>}
   </body>
 </html>

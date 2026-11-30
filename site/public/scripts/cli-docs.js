@@ -14,17 +14,13 @@
   function applyAppearance(mode) {
     var isDark = mode === 'dark';
     document.body.classList.toggle('vitrine-dark', isDark);
-    if (document.documentElement && document.documentElement.dataset) {
-      document.documentElement.dataset.tone = isDark ? 'dark' : 'light';
-    }
     light.classList.toggle('active', !isDark);
     dark.classList.toggle('active', isDark);
     light.setAttribute('aria-pressed', String(!isDark));
     dark.setAttribute('aria-pressed', String(isDark));
   }
 
-  var prefersDark = typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-  applyAppearance(getPreference(appearanceKey) || (prefersDark ? 'dark' : 'light'));
+  applyAppearance(getPreference(appearanceKey) || 'light');
   light.addEventListener('click', function () { setPreference(appearanceKey, 'light'); applyAppearance('light'); });
   dark.addEventListener('click', function () { setPreference(appearanceKey, 'dark'); applyAppearance('dark'); });
 
