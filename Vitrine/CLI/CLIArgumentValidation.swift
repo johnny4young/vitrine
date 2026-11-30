@@ -413,6 +413,20 @@ extension CLIArgumentParser {
                 multiSizePresetIDs.isEmpty || multiSizePresetIDs.contains($0.id)
             }.map(\.id)
             : []
+        if let unexported = presetFocalPoints.keys.sorted().first(where: {
+            !resolvedMultiSizePresetIDs.contains($0)
+        }) {
+            throw CLIError.invalidValue(flag: "--focal-point", value: unexported)
+        }
+        // PDF pages are drawn centered and marks sit at fixed canvas positions, so neither crops.
+        if focalPoint != nil || !presetFocalPoints.isEmpty {
+            if resolvedFormat == .pdf {
+                throw CLIError.incompatibleOptions("Cannot combine PDF output with --focal-point.")
+            }
+            if annotations.hasContent {
+                throw CLIError.incompatibleOptions("Cannot combine annotations with --focal-point.")
+            }
+        }
 
         return CLIOptions(
             command: mode,
@@ -427,6 +441,8 @@ extension CLIArgumentParser {
                 ? .terminal : languageID.flatMap(Language.init(rawValue:)),
             presetID: resolvedPresetID,
             multiSizePresetIDs: resolvedMultiSizePresetIDs,
+            focalPoint: focalPoint,
+            presetFocalPoints: presetFocalPoints,
             stylePresetID: stylePresetID,
             recipe: recipe,
             canvasSize: resolvedCanvasSize,

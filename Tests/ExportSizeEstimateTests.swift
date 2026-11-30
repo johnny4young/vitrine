@@ -113,6 +113,18 @@ struct ExportSizeEstimateTests {
         #expect(estimator.total(of: twoIDs, for: differentFormat) == 200)
     }
 
+    @Test func aSizesOwnCropRemeasuresOnlyThatSize() async {
+        let fake = FakeMeasure()
+        let estimator = estimator(fake)
+        await estimator.measure(two, for: input())
+
+        var cropped = input()
+        cropped.config.presetFocalPoints = [ExportPreset.linkedIn.id: CGPoint(x: 0.5, y: 1)]
+        await estimator.measure(two, for: cropped)
+        #expect(fake.requested == two.map(\.id) + [ExportPreset.linkedIn.id])
+        #expect(estimator.total(of: twoIDs, for: cropped) == 200)
+    }
+
     @Test func cancellingKeepsTheResultInFlightAndMeasuresNoMore() async {
         let fake = FakeMeasure()
         fake.isHeld = true

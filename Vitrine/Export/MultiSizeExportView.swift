@@ -79,8 +79,12 @@ struct MultiSizeExportView: View {
 
     @State private var board = EverySizeBoardModel(renderer: .sized(longestSide: 440))
     @State private var focalPoint: CGPoint?
-    /// The focal point under a drag, shown on every tile before the tiles re-render.
-    @GestureState private var draggedFocalPoint: CGPoint?
+    /// Sizes cropped on their own, by preset id.
+    @State private var ownFocalPoints: [String: CGPoint] = [:]
+    /// The point under a drag, shown on the tiles it moves before they re-render.
+    @GestureState private var drag: FocalDrag?
+    /// The mode a drag chose as it began; gesture state is already reset when it ends.
+    @State private var dragStart: FocalDragStart?
 
     init(
         baseConfig: SnapshotConfig, format: ExportFormat, profile: ColorProfile,
@@ -96,7 +100,8 @@ struct MultiSizeExportView: View {
         _format = State(initialValue: format)
     }
 
-    private static let presets = ExportPreset.all.filter { $0.sizing.fixedSize != nil }
+    private static let presets = ExportPreset.fixedSizes
+    private static let center = CGPoint(x: 0.5, y: 0.5)
     private static let wallInsets = EdgeInsets(top: 52, leading: 32, bottom: 24, trailing: 32)
 
     /// Whether an export is in flight — disables the buttons so the batch can't be
@@ -149,8 +154,8 @@ struct MultiSizeExportView: View {
             dropsLegendAtSomeSize = dropsLegend(selectedPresets)
         }
         // A point chosen on other content would aim at something else.
-        .onChange(of: baseConfig.code) { focalPoint = nil }
-        .onChange(of: baseConfig.foregroundImage) { focalPoint = nil }
+        .onChange(of: baseConfig.code) { clearFocalPoints() }
+        .onChange(of: baseConfig.foregroundImage) { clearFocalPoints() }
         .onAppear(perform: seedDemoFocalPoint)
     }
 
@@ -158,6 +163,7 @@ struct MultiSizeExportView: View {
         #if DEBUG
             if ProcessInfo.processInfo.arguments.contains("--demo-focal-point") {
                 focalPoint = CGPoint(x: 0.5, y: 0.85)
+                ownFocalPoints = [ExportPreset.keynote.id: CGPoint(x: 0.5, y: 0.1)]
             }
         #endif
     }
@@ -172,8 +178,16 @@ struct MultiSizeExportView: View {
 
     private func focused(_ config: SnapshotConfig) -> SnapshotConfig {
         var config = config
-        if acceptsFocalPoint { config.focalPoint = focalPoint }
+        if acceptsFocalPoint {
+            config.focalPoint = focalPoint
+            config.presetFocalPoints = ownFocalPoints
+        }
         return config
+    }
+
+    private func clearFocalPoints() {
+        focalPoint = nil
+        ownFocalPoints = [:]
     }
 
     private var boardRequest: BoardRequest {
@@ -211,23 +225,29 @@ struct MultiSizeExportView: View {
     private var focalHint: some View {
         HStack(spacing: VitrineTokens.Spacing.xs) {
             FocalDot(diameter: 10)
-            Text("Drag on any size to choose what stays in view")
+            let hint = Text(
+                "Drag on any size to choose what stays in view. Option-drag crops one size.")
+            hint
                 .font(.system(size: VitrineTokens.FontSize.subhead))
                 .foregroundStyle(VitrineTokens.Text.secondary)
                 .lineLimit(1)
                 .truncationMode(.tail)
+                .help(hint)
             if focalPoint != nil {
                 MeasureText(
-                    text: focalPointValue, size: VitrineTokens.FontSize.subhead,
+                    text: focalValue(focalPoint), size: VitrineTokens.FontSize.subhead,
                     color: VitrineTokens.Text.primary
                 )
                 .fixedSize()
                 .accessibilityIdentifier("multi-size-focal-value")
                 .padding(.trailing, VitrineTokens.Spacing.xxs)
+            }
+            // Clears own crops too, so one action resets every size.
+            if focalPoint != nil || !ownFocalPoints.isEmpty {
                 CaptionLink(
                     text: String(localized: "Clear"), help: Text("Clear focal point"),
                     identifier: "multi-size-focal-clear",
-                    action: isExporting ? nil : { focalPoint = nil }
+                    action: isExporting ? nil : { clearFocalPoints() }
                 )
                 .font(.system(size: VitrineTokens.FontSize.subhead))
                 .fixedSize()
@@ -329,10 +349,7 @@ struct MultiSizeExportView: View {
                 }
                 .zIndex(1)
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: preset.localizedShortName())
-                    .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
-                    .foregroundStyle(
-                        isSelected ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary)
+                nameRow(preset, isSelected: isSelected)
                 measure(
                     ExportOutputLabel.dimensions(preset.sizing.fixedSize ?? .zero),
                     detail: isSelected
@@ -353,6 +370,36 @@ struct MultiSizeExportView: View {
         // The check reads the selection; the tile reads and moves the focal point.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("multi-size-slot-\(preset.id)")
+    }
+
+    /// The size's name, then its own-crop tag, shortened to a glyph where the slot is narrow.
+    @ViewBuilder
+    private func nameRow(_ preset: ExportPreset, isSelected: Bool) -> some View {
+        let name = Text(verbatim: preset.localizedShortName())
+            .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
+            .foregroundStyle(isSelected ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary)
+        if acceptsFocalPoint, ownFocalPoints[preset.id] != nil {
+            let tag = { (compact: Bool) in
+                OwnCropTag(name: preset.localizedShortName(), compact: compact) {
+                    ownFocalPoints[preset.id] = nil
+                }
+                .disabled(isExporting || !isSelected)
+                .accessibilityIdentifier("multi-size-own-crop-\(preset.id)")
+            }
+            let row = { (fitted: Bool, compact: Bool) in
+                HStack(spacing: 6) {
+                    name.fixedSize(horizontal: fitted, vertical: false)
+                    tag(compact)
+                }
+            }
+            ViewThatFits(in: .horizontal) {
+                row(true, false)
+                row(true, true)
+                row(false, true)
+            }
+        } else {
+            name
+        }
     }
 
     /// "1920 × 1080 · ~388 KB" on one line, or the detail under the size on every slot
@@ -405,7 +452,7 @@ struct MultiSizeExportView: View {
             } else {
                 shape.fill(VitrineTokens.Surface.inset)
             }
-            if let tile, canFocus, let focal = draggedFocalPoint ?? focalPoint {
+            if let tile, canFocus, let focal = shownFocalPoint(for: preset.id) {
                 let point = tile.geometry.point(for: focal)
                 FocalDot(diameter: 12)
                     .position(x: point.x * scale, y: point.y * scale)
@@ -419,49 +466,86 @@ struct MultiSizeExportView: View {
         .contentShape(shape)
         .gesture(
             DragGesture(minimumDistance: 0)
-                .updating($draggedFocalPoint) { value, state, _ in
-                    state = focal(at: value.location, on: tile, scale: scale)
+                .updating($drag) { value, state, _ in
+                    // The mode is chosen when the drag starts, so Option can't switch it midway.
+                    let presetID =
+                        state.map(\.presetID) ?? (cropsOnItsOwn(preset) ? preset.id : nil)
+                    state = focal(at: value.location, on: tile, scale: scale).map {
+                        FocalDrag(presetID: presetID, point: $0)
+                    }
+                }
+                .onChanged { value in
+                    if dragStart?.began(on: preset.id, at: value.startLocation) != true {
+                        dragStart = FocalDragStart(
+                            presetID: preset.id, location: value.startLocation,
+                            own: cropsOnItsOwn(preset))
+                    }
                 }
                 .onEnded { value in
+                    let own =
+                        dragStart.flatMap {
+                            $0.began(on: preset.id, at: value.startLocation) ? $0.own : nil
+                        } ?? cropsOnItsOwn(preset)
+                    dragStart = nil
                     if let point = focal(at: value.location, on: tile, scale: scale) {
-                        focalPoint = point
+                        setFocalPoint(point, of: preset, own: own)
                     }
                 },
             including: canFocus ? .all : .none
         )
+        .contextMenu {
+            if canFocus {
+                Button {
+                    toggleOwnCrop(preset)
+                } label: {
+                    ownCropTitle(preset)
+                }
+            }
+        }
         .focusable(canFocus, interactions: .activate)
         .onKeyPress(keys: [.upArrow, .downArrow, .leftArrow, .rightArrow]) { press in
             guard canFocus else { return .ignored }
+            let option = press.modifiers.contains(.option)
             switch press.key {
-            case .upArrow: nudgeFocalPoint(dx: 0, dy: -1)
-            case .downArrow: nudgeFocalPoint(dx: 0, dy: 1)
-            case .leftArrow: nudgeFocalPoint(dx: -1, dy: 0)
-            default: nudgeFocalPoint(dx: 1, dy: 0)
+            case .upArrow: nudgeFocalPoint(of: preset, dx: 0, dy: -1, option: option)
+            case .downArrow: nudgeFocalPoint(of: preset, dx: 0, dy: 1, option: option)
+            case .leftArrow: nudgeFocalPoint(of: preset, dx: -1, dy: 0, option: option)
+            default: nudgeFocalPoint(of: preset, dx: 1, dy: 0, option: option)
             }
             return .handled
         }
+        // A size's own crop goes first, then the shared point.
         .onKeyPress(.delete) {
-            guard canFocus, focalPoint != nil else { return .ignored }
-            focalPoint = nil
+            guard canFocus else { return .ignored }
+            if ownFocalPoints.removeValue(forKey: preset.id) == nil {
+                guard focalPoint != nil else { return .ignored }
+                focalPoint = nil
+            }
             return .handled
         }
         .accessibilityElement()
         .accessibilityLabel(Text("Focal point"))
         .accessibilityHidden(!isSelected)
-        .accessibilityValue(focalPointValue)
+        .accessibilityValue(tileFocalValue(preset))
         // A click places the point; without a role the value never reaches assistive apps.
         .accessibilityAddTraits(.isButton)
         .accessibilityAction(named: Text("Move focal point up")) {
-            if canFocus { nudgeFocalPoint(dx: 0, dy: -1) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: -1, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point down")) {
-            if canFocus { nudgeFocalPoint(dx: 0, dy: 1) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 0, dy: 1, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point left")) {
-            if canFocus { nudgeFocalPoint(dx: -1, dy: 0) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: -1, dy: 0, option: false) }
         }
         .accessibilityAction(named: Text("Move focal point right")) {
-            if canFocus { nudgeFocalPoint(dx: 1, dy: 0) }
+            if canFocus { nudgeFocalPoint(of: preset, dx: 1, dy: 0, option: false) }
+        }
+        .accessibilityAction(
+            named: ownFocalPoints[preset.id] == nil
+                ? Text("Crop this size on its own") : Text("Use the shared crop")
+        ) {
+            if canFocus { toggleOwnCrop(preset) }
         }
         // Set once the tile shows its render, so a test can wait for something to click.
         .accessibilityIdentifier(
@@ -483,20 +567,69 @@ struct MultiSizeExportView: View {
         return tile.geometry.focal(at: CGPoint(x: location.x / scale, y: location.y / scale))
     }
 
-    private var focalPointValue: Text {
-        guard let focalPoint, acceptsFocalPoint else { return Text("None") }
-        let across = Int((focalPoint.x * 100).rounded())
-        let down = Int((focalPoint.y * 100).rounded())
+    private func focalValue(_ point: CGPoint?) -> Text {
+        guard let point, acceptsFocalPoint else { return Text("None") }
+        let across = Int((point.x * 100).rounded())
+        let down = Int((point.y * 100).rounded())
         return Text("\(across)% across, \(down)% down")
     }
 
-    /// Steps of a tenth, starting from the center when no point is set yet.
-    private func nudgeFocalPoint(dx: CGFloat, dy: CGFloat) {
-        let current = focalPoint ?? CGPoint(x: 0.5, y: 0.5)
+    private func tileFocalValue(_ preset: ExportPreset) -> Text {
+        guard acceptsFocalPoint, let own = ownFocalPoints[preset.id] else {
+            return focalValue(focalPoint)
+        }
+        return Text("Own crop, \(focalValue(own))")
+    }
+
+    /// A size with its own crop keeps moving it; Option gives any other size one.
+    private func cropsOnItsOwn(
+        _ preset: ExportPreset,
+        option: Bool = NSEvent.modifierFlags.contains(.option)
+    ) -> Bool {
+        ownFocalPoints[preset.id] != nil || option
+    }
+
+    /// What a size shows, with a drag in progress ahead of the stored points.
+    private func shownFocalPoint(for id: String) -> CGPoint? {
+        if let drag, drag.presetID == id { return drag.point }
+        if let own = ownFocalPoints[id] { return own }
+        if let drag, drag.presetID == nil { return drag.point }
+        return focalPoint
+    }
+
+    private func setFocalPoint(_ point: CGPoint, of preset: ExportPreset, own: Bool) {
+        if own {
+            ownFocalPoints[preset.id] = point
+        } else {
+            focalPoint = point
+        }
+    }
+
+    /// Steps of a tenth, starting from what the size shows, or the center.
+    private func nudgeFocalPoint(
+        of preset: ExportPreset, dx: CGFloat, dy: CGFloat, option: Bool
+    ) {
+        let own = cropsOnItsOwn(preset, option: option)
+        let current = (own ? ownFocalPoints[preset.id] : nil) ?? focalPoint ?? Self.center
         func step(_ value: CGFloat, _ delta: CGFloat) -> CGFloat {
             min(max(((value + delta / 10) * 10).rounded() / 10, 0), 1)
         }
-        focalPoint = CGPoint(x: step(current.x, dx), y: step(current.y, dy))
+        setFocalPoint(
+            CGPoint(x: step(current.x, dx), y: step(current.y, dy)), of: preset, own: own)
+    }
+
+    /// A new own crop starts where the size looks now.
+    private func toggleOwnCrop(_ preset: ExportPreset) {
+        if ownFocalPoints[preset.id] == nil {
+            ownFocalPoints[preset.id] = focalPoint ?? Self.center
+        } else {
+            ownFocalPoints[preset.id] = nil
+        }
+    }
+
+    private func ownCropTitle(_ preset: ExportPreset) -> Text {
+        ownFocalPoints[preset.id] == nil
+            ? Text("Crop This Size on Its Own") : Text("Use the Shared Crop")
     }
 
     // MARK: - Rail
@@ -675,6 +808,66 @@ private struct WallBackdrop: View {
         } else {
             VitrineTokens.Surface.stage
         }
+    }
+}
+
+/// A drag on a tile: the shared point when `presetID` is `nil`, or that size's own.
+private struct FocalDrag: Equatable {
+    var presetID: String?
+    var point: CGPoint
+}
+
+/// Where a drag began and whether it moves that size's own crop.
+private struct FocalDragStart: Equatable {
+    var presetID: String
+    var location: CGPoint
+    var own: Bool
+
+    func began(on id: String, at start: CGPoint) -> Bool {
+        presetID == id && location == start
+    }
+}
+
+/// Marks a size cropped on its own; a click hands it back to the shared point.
+private struct OwnCropTag: View {
+    let name: String
+    let compact: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 4) {
+                if compact {
+                    Image(systemName: "crop")
+                        .font(.system(size: 10, weight: .medium))
+                        .imageScale(.small)
+                        .foregroundStyle(VitrineTokens.Text.secondary)
+                } else {
+                    MeasureText(
+                        text: Text("Own crop"), size: 10, weight: .medium,
+                        color: VitrineTokens.Text.secondary
+                    )
+                    .textCase(.uppercase)
+                    .tracking(0.6)
+                }
+                Image(systemName: "xmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .imageScale(.small)
+                    .foregroundStyle(VitrineTokens.Text.secondary)
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 1)
+            .overlay(
+                RoundedRectangle(cornerRadius: 5, style: .continuous)
+                    .strokeBorder(VitrineTokens.Text.tertiary, lineWidth: 1)
+            )
+            // A larger target than the chip it draws.
+            .contentShape(Rectangle().inset(by: -4))
+        }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .help(Text("Own crop. Click to use the shared crop."))
+        .accessibilityLabel(Text("Use the shared crop for \(name)"))
     }
 }
 

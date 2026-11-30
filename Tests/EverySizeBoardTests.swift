@@ -172,6 +172,49 @@ struct EverySizeBoardTests {
                 == png(focused, preset))
     }
 
+    @Test func aSizesOwnCropOverridesTheSharedPointForThatSizeOnly() async throws {
+        let plain = config(lines: 60)
+        var top = plain
+        top.focalPoint = CGPoint(x: 0.5, y: 0)
+        var bottom = plain
+        bottom.focalPoint = CGPoint(x: 0.5, y: 1)
+        var mixed = top
+        mixed.presetFocalPoints = [ExportPreset.linkedIn.id: CGPoint(x: 0.5, y: 1)]
+
+        #expect(try png(mixed, .linkedIn) == png(bottom, .linkedIn))
+        #expect(try png(mixed, .openGraph) == png(top, .openGraph))
+
+        let dir = try tempDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        _ = await ExportManager.exportPresetSizes(mixed, presets: [.linkedIn, .openGraph], to: dir)
+        for (preset, expected) in [(ExportPreset.linkedIn, bottom), (.openGraph, top)] {
+            #expect(
+                try Data(contentsOf: dir.appendingPathComponent("vitrine-\(preset.id).png"))
+                    == png(expected, preset))
+        }
+    }
+
+    @Test func applyingAPresetSettlesItsFocalPoint() {
+        var config = config(lines: 2)
+        config.focalPoint = CGPoint(x: 0.5, y: 0.5)
+        config.presetFocalPoints = ["linkedin": CGPoint(x: 0.1, y: 0.9)]
+
+        var linkedIn = config
+        ExportPreset.linkedIn.apply(to: &linkedIn)
+        #expect(linkedIn.focalPoint == CGPoint(x: 0.1, y: 0.9))
+        #expect(linkedIn.presetFocalPoints.isEmpty)
+
+        var story = config
+        ExportPreset.instagramStory.apply(to: &story)
+        #expect(story.focalPoint == CGPoint(x: 0.5, y: 0.5))
+
+        // With no shared point, a size without its own crop stays centered.
+        config.focalPoint = nil
+        ExportPreset.instagramStory.apply(to: &config)
+        #expect(config.focalPoint == nil)
+        #expect(config.unfocused == config)
+    }
+
     @Test func boardTilesUseTheExportCrop() async throws {
         var focused = config(lines: 60)
         focused.focalPoint = CGPoint(x: 0.5, y: 1)
@@ -255,6 +298,28 @@ struct EverySizeBoardTests {
         await model.render(presets, for: moved)
         #expect(drawn == [linkedIn, story, linkedIn])
         #expect(measured == 2)
+    }
+
+    @Test func aSizesOwnCropRedrawsOnlyThatSize() async {
+        var drawn: [CGSize] = []
+        let model = EverySizeBoardModel(
+            debounce: .zero,
+            renderer: renderer(drawn: { frame in
+                drawn.append(frame)
+                return Self.stubImage()
+            }))
+        let linkedIn = CGSize(width: 1200, height: 628)
+        let presets = [ExportPreset.linkedIn, .openGraph, .instagramStory]
+        var base = config(lines: 2)
+        base.focalPoint = CGPoint(x: 0.5, y: 0.2)
+        await model.render(presets, for: base)
+        drawn = []
+
+        var own = base
+        own.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.9)]
+        await model.render(presets, for: own)
+        #expect(drawn == [linkedIn])
+        #expect(model.tiles["linkedin"]?.geometry.crop?.origin.y ?? 0 > 0)
     }
 
     @Test func aFailedRenderRemovesTheStaleTile() async {

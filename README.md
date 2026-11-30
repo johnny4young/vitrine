@@ -656,6 +656,9 @@ vitrine multi-size launch.swift --out launch-assets \
   --recipe launch.vitrine-recipe.json
 ```
 
+A capture taller than a size is cropped around `--focal-point x,y` (0–1 across and down);
+`--focal-point instagram-story=0.5,0.2` gives one size its own crop.
+
 **Make a documentation batch strict enough for CI.** Dry-run first, require at least one
 matching input, fail when anything is skipped, and retain machine-readable evidence.
 

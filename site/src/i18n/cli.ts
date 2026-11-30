@@ -392,6 +392,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
     intro: both('Use stable destination sets and make partial work visible to CI.', 'Usa destinos estables y haz visible cualquier resultado parcial en CI.'),
     options: [
       { flags: '--presets', value: '<ids|all>', description: both('Multi-size destination ids, comma-separated; all is the default.', 'Destinos de multi-size separados por comas; all es el valor predeterminado.') },
+      { flags: '--focal-point', value: '<[id=]x,y>', description: both('What sizes too small for the capture keep in view, from 0 to 1 across and down; prefix an id to crop one size on its own.', 'Lo que conservan a la vista los tamaños más pequeños que la captura, de 0 a 1 a lo ancho y a lo alto; antepón un id para recortar un solo tamaño.') },
       { flags: '--recursive', description: both('Walk nested batch folders and preserve relative paths.', 'Recorre subcarpetas y conserva rutas relativas.') },
       { flags: '--dry-run', description: both('Discover and load batch inputs without writing artifacts.', 'Descubre y carga entradas sin escribir artefactos.') },
       { flags: '--include-ext', value: '<list>', description: both('Only consider comma-separated extensions.', 'Considera solo las extensiones indicadas.') },

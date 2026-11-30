@@ -59,11 +59,26 @@ struct FocalCroppedCanvas: View {
     }
 
     static func content(of config: SnapshotConfig) -> SnapshotConfig {
-        var content = config
+        var content = config.unfocused
         content.background = .transparent
         content.watermark = nil
-        content.focalPoint = nil
         return content
+    }
+}
+
+extension SnapshotConfig {
+    /// Settles the point one size keeps in view: its own, or else the shared one.
+    public mutating func focus(on presetID: String) {
+        focalPoint = presetFocalPoints[presetID] ?? focalPoint
+        presetFocalPoints = [:]
+    }
+
+    /// The config without any focal point, as content that fits its frame renders.
+    public var unfocused: SnapshotConfig {
+        var config = self
+        config.focalPoint = nil
+        config.presetFocalPoints = [:]
+        return config
     }
 }
 

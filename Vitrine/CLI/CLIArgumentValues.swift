@@ -316,10 +316,20 @@ extension CLIArgumentParser {
     func resolveNormalizedSegment(
         _ raw: String, flag: String
     ) throws -> (start: CGPoint, end: CGPoint) {
-        let components = raw.split(separator: ",", omittingEmptySubsequences: false)
-        guard components.count == 4 else {
+        let values = try normalizedValues(raw, count: 4, flag: flag, reported: raw)
+        let start = CGPoint(x: values[0], y: values[1])
+        let end = CGPoint(x: values[2], y: values[3])
+        guard start != end else {
             throw CLIError.invalidValue(flag: flag, value: raw)
         }
+        return (start, end)
+    }
+
+    /// `count` comma-separated values, each within 0...1; errors quote `reported`.
+    private func normalizedValues(
+        _ raw: some StringProtocol, count: Int, flag: String, reported: String
+    ) throws -> [Double] {
+        let components = raw.split(separator: ",", omittingEmptySubsequences: false)
         let values = components.compactMap { component -> Double? in
             let trimmed = component.trimmingCharacters(in: .whitespacesAndNewlines)
             guard let value = Double(trimmed), value.isFinite, (0...1).contains(value) else {
@@ -327,15 +337,28 @@ extension CLIArgumentParser {
             }
             return value
         }
-        guard values.count == 4 else {
-            throw CLIError.invalidValue(flag: flag, value: raw)
+        guard components.count == count, values.count == count else {
+            throw CLIError.invalidValue(flag: flag, value: reported)
         }
-        let start = CGPoint(x: values[0], y: values[1])
-        let end = CGPoint(x: values[2], y: values[3])
-        guard start != end else {
-            throw CLIError.invalidValue(flag: flag, value: raw)
+        return values
+    }
+
+    /// `x,y` for every size, or `id=x,y` for one destination preset's own crop.
+    func resolveFocalPoint(
+        _ raw: String, flag: String
+    ) throws -> (presetID: String?, point: CGPoint) {
+        var presetID: String?
+        var coordinates = raw[...]
+        if let separator = raw.firstIndex(of: "=") {
+            let id = raw[..<separator].trimmingCharacters(in: .whitespacesAndNewlines)
+            guard ExportPreset.fixedSizes.contains(where: { $0.id == id }) else {
+                throw CLIError.invalidValue(flag: flag, value: raw)
+            }
+            presetID = id
+            coordinates = raw[raw.index(after: separator)...]
         }
-        return (start, end)
+        let values = try normalizedValues(coordinates, count: 2, flag: flag, reported: raw)
+        return (presetID, CGPoint(x: values[0], y: values[1]))
     }
 
     /// Parses opposite region corners and rejects collapsed width or height.

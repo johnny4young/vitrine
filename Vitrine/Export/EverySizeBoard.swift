@@ -7,7 +7,7 @@ import VitrineRendering
 /// size row.
 /// Renders run on the main actor like the export, one preset per turn after a quiet window,
 /// and stop at the next preset once their task is cancelled. A tile is redrawn only when its
-/// content or its crop changes, so moving the focal point skips every size it doesn't reframe.
+/// content or its crop changes, so moving a focal point skips every size it doesn't reframe.
 @Observable
 final class EverySizeBoardModel {
     struct Tile: Equatable {
@@ -61,16 +61,14 @@ final class EverySizeBoardModel {
         try? await Task.sleep(for: debounce)
         for preset in presets {
             guard !Task.isCancelled, run == currentRun else { return }
-            var content = config
-            content.focalPoint = nil
-            preset.apply(to: &content)
+            var focused = config
+            preset.apply(to: &focused)
+            let content = focused.unfocused
             // A preset without a fixed size has no frame of its own to show.
             guard let frame = preset.sizing.fixedSize, frame.width > 0, frame.height > 0 else {
                 continue
             }
             let natural = naturalSize(of: content, id: preset.id)
-            var focused = content
-            focused.focalPoint = config.focalPoint
             let crop = ExportManager.focalCrop(focused, fixedSize: frame, natural: natural)
             draw(focused, key: Key(content: content, crop: crop), id: preset.id) {
                 FocalTileGeometry(
@@ -80,8 +78,7 @@ final class EverySizeBoardModel {
             await Task.yield()
         }
         guard fittingContent, !Task.isCancelled, run == currentRun else { return }
-        var content = config
-        content.focalPoint = nil
+        let content = config.unfocused
         let natural = naturalSize(of: content, id: Self.fittedContentID)
         guard natural.width > 0, natural.height > 0 else { return }
         draw(content, key: Key(content: content, crop: nil), id: Self.fittedContentID) {
