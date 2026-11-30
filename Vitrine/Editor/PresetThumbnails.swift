@@ -32,6 +32,17 @@ final class PresetThumbnailModel {
                 id: Self.presetID(associationID), name: recipe.name, style: recipe.style)
         }
 
+        /// The recipe as a look to match the current style against, under the theme id a
+        /// click leaves behind when its embedded theme was adopted as a copy.
+        func look(resolvingWith themes: CustomThemeStore) -> StylePreset {
+            guard let embedded = recipe.customTheme, embedded.id == preset.style.themeID,
+                let adopted = themes.adoptedTheme(embedded), adopted.id != embedded.id
+            else { return preset }
+            var look = preset
+            look.style.themeID = adopted.id
+            return look
+        }
+
         static func presetID(_ associationID: UUID) -> String {
             "recipe.\(associationID.uuidString)"
         }
@@ -209,8 +220,8 @@ final class PresetThumbnailModel {
     func requestSave() { saveRequests += 1 }
 
     /// Every look the strip can show: built-ins, saved presets, then the folder recipe.
-    func looks(_ presets: PresetStore) -> [StylePreset] {
-        presets.allPresets + (folderRecipe.map { [$0.preset] } ?? [])
+    func looks(_ presets: PresetStore, themes: CustomThemeStore) -> [StylePreset] {
+        presets.allPresets + (folderRecipe.map { [$0.look(resolvingWith: themes)] } ?? [])
     }
 
     /// Reads the folder's recipe off the main actor, without writing back to the store.
@@ -265,7 +276,7 @@ struct PresetThumbnailSection: View {
     @Binding var isExpanded: Bool
 
     private var currentPresetName: String? {
-        model.currentPreset(in: model.looks(presets))?.name
+        model.currentPreset(in: model.looks(presets, themes: themes))?.name
     }
 
     var body: some View {
@@ -276,7 +287,8 @@ struct PresetThumbnailSection: View {
             PresetThumbnailGrid(settings: settings, themes: themes, presets: presets, model: model)
         }
         .background {
-            PresetSelectionTracker(settings: settings, presets: presets, model: model)
+            PresetSelectionTracker(
+                settings: settings, themes: themes, presets: presets, model: model)
         }
         .task(id: folderRecipe) { await model.loadFolderRecipe(folderRecipe) }
     }
@@ -285,12 +297,13 @@ struct PresetThumbnailSection: View {
 /// Childless, so style ticks that re-evaluate it cost almost nothing.
 private struct PresetSelectionTracker: View {
     let settings: AppSettings
+    let themes: CustomThemeStore
     let presets: PresetStore
     let model: PresetThumbnailModel
 
     var body: some View {
         let selection = PresetThumbnailModel.selection(
-            style: settings.style, presets: model.looks(presets))
+            style: settings.style, presets: model.looks(presets, themes: themes))
         Color.clear
             .frame(width: 0, height: 0)
             .onChange(of: selection, initial: true) { model.selectedPresetIDs = selection }
@@ -367,7 +380,8 @@ private struct PresetThumbnailGrid: View {
                 .previewsOnStage {
                     StagePreviewLook(
                         change: .preset(tile.preset, theme: tile.theme),
-                        keeping: model.currentPreset(in: model.looks(presets))?.name)
+                        keeping: model.currentPreset(in: model.looks(presets, themes: themes))?.name
+                    )
                 }
                 .accessibilityIdentifier(
                     tile.recipe == nil ? "preset-thumbnail-\(tile.id)" : "preset-folder-recipe")

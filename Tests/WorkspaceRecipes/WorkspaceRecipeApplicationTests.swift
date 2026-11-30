@@ -152,6 +152,28 @@ struct WorkspaceRecipeApplicationTests {
         #expect(settings.selectedPresetID == destination)
     }
 
+    @Test func theFolderRecipeStaysSelectedWhenItsThemeIsAdoptedAsACopy() throws {
+        let defaults = try isolatedDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let themes = CustomThemeStore(defaults: defaults)
+        let local = themes.addTheme(named: "Local", palette: ThemeTestFixtures.samplePalette())
+        var other = ThemeTestFixtures.samplePalette()
+        other.background = HexColor("#102030")!
+        let embedded = StoredCustomTheme(id: local.id, name: "Team", palette: other)
+        let recipe = WorkspaceRecipe(
+            name: "Team", style: StyleSnapshot(themeID: embedded.id, background: .gradient(.ocean)),
+            customTheme: embedded)
+        let folderRecipe = PresetThumbnailModel.FolderRecipe(
+            associationID: UUID(), folder: "docs", recipe: recipe)
+
+        settings.applyRecipeStyle(recipe, themes: themes)
+
+        #expect(settings.config.theme.id != local.id)
+        let look = folderRecipe.look(resolvingWith: themes)
+        #expect(
+            PresetThumbnailModel.selection(style: settings.style, presets: [look]) == [look.id])
+    }
+
     @Test func embeddedThemeNeverReplacesADifferentLocalTheme() throws {
         let defaults = try isolatedDefaults()
         let settings = AppSettings(defaults: defaults)

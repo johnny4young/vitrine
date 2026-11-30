@@ -1437,7 +1437,9 @@ final class VitrineUITests: XCTestCase {
         let recipe = element("preset-folder-recipe", in: app)
         let inspector = element("editor-inspector", in: app)
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 8)
-        for _ in 0..<5 where !recipe.isHittable {
+        // The recipe tile appears only once its file loads, so wait instead of reading it.
+        for _ in 0..<5
+        where !waitForHittableElement("preset-folder-recipe", in: app, timeout: 1) {
             inspector.swipeUp()
         }
         assertHittable("preset-folder-recipe", in: app, "The folder's recipe must be reachable")
