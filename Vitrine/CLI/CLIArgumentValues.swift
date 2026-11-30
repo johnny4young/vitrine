@@ -431,6 +431,13 @@ extension CLIArgumentParser {
         return value
     }
 
+    func resolveOtherLines(_ raw: String, flag: String) throws -> OtherLinesMode {
+        guard let value = OtherLinesMode(rawValue: raw.lowercased()) else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
+        }
+        return value
+    }
+
     func resolveShadowMode(_ raw: String, flag: String) throws -> ShadowMode {
         guard let value = ShadowMode(rawValue: raw.lowercased()) else {
             throw CLIError.invalidValue(flag: flag, value: raw)

@@ -621,6 +621,14 @@ struct PresetThumbnailTests {
                 "builtin.aurora"
             ])
 
+        // Built-ins leave other lines alone, so a focused document still shows its look.
+        style.otherLines = .grey
+        #expect(
+            PresetThumbnailModel.selection(style: style, presets: StylePreset.builtIns) == [
+                "builtin.aurora"
+            ])
+        style.otherLines = .normal
+
         style.padding += 4
         #expect(PresetThumbnailModel.selection(style: style, presets: StylePreset.builtIns).isEmpty)
 

@@ -101,6 +101,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case redactLines
     case redactSecrets
     case focusLines
+    case otherLines
     case diffBands
     case diffStats
     case diffContext
@@ -533,7 +534,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .focusLines, ["--focus-lines", "--no-focus-lines"], .flag,
             synopsis: "--focus-lines / --no-focus-lines",
-            description: "Dim or undim non-highlighted rows."),
+            description: "Dim or undim non-highlighted rows (--other-lines dim or normal)."),
+        definition(
+            .otherLines, ["--other-lines"], .value("normal|dim|blur|grey"),
+            synopsis: "--other-lines <normal|dim|blur|grey>",
+            description: "Draw non-highlighted rows as they are, faded, blurred or grey."),
         definition(
             .diffBands, ["--diff-bands", "--no-diff-bands"], .flag,
             synopsis: "--diff-bands / --no-diff-bands",

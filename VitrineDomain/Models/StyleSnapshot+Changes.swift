@@ -4,8 +4,8 @@ extension StyleSnapshot {
     /// One setting a person reads as a single control, grouping the stored keys that move
     /// together (font name and size, the shadow toggle, mode and depth, padding and its mode).
     public enum Field: String, CaseIterable, Hashable, Sendable {
-        case theme, font, ligatures, padding, corners, windowChrome, shadow, lineNumbers, wrap
-        case terminalPalette, terminalCursor, background
+        case theme, font, ligatures, padding, corners, windowChrome, shadow, lineNumbers
+        case otherLines, wrap, terminalPalette, terminalCursor, background
 
         /// The field as it renders, so an inert difference (the depth of a hidden shadow)
         /// is not a change.
@@ -20,6 +20,7 @@ extension StyleSnapshot {
             case .shadow:
                 .shadow(style.shadowMode, depth: style.shadowMode == .off ? 0 : style.shadowRadius)
             case .lineNumbers: .toggle(style.showLineNumbers)
+            case .otherLines: .otherLines(style.otherLines ?? .normal)
             case .wrap: .wrap(columns: style.wrapColumns)
             case .terminalPalette: .terminalPalette(style.terminalPalette ?? .theme)
             case .terminalCursor: .terminalCursor(style.terminalCursor ?? .hidden)
@@ -37,6 +38,7 @@ extension StyleSnapshot {
         case points(Double)
         /// Off always carries zero depth.
         case shadow(ShadowMode, depth: Double)
+        case otherLines(OtherLinesMode)
         /// `nil` is no wrapping.
         case wrap(columns: Int?)
         case terminalPalette(TerminalPaletteMode)

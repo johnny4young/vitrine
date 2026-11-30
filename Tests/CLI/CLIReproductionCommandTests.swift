@@ -172,7 +172,7 @@ struct CLIReproductionCommandTests: CLITestSupport {
             showLanguageBadge: true)
         style.highlightedLineRanges = [3...3, 7...9]
         style.redactedLineRanges = [12...12]
-        style.focusHighlightedLines = true
+        style.otherLines = .blur
         style.diffDecorations = true
         style.terminalColumns = 100
         let watermark = Watermark(
@@ -180,6 +180,15 @@ struct CLIReproductionCommandTests: CLITestSupport {
             freePosition: CGPoint(x: 0.25, y: 0.75))
         try expectRoundTrip(
             command(style, scale: 3, format: .pdf, profile: .displayP3, watermark: watermark))
+    }
+
+    @Test func otherLinesCarryTheirModeOnlyWhenChosen() throws {
+        var style = SnapshotConfig()
+        style.highlightedLineRanges = [2...2]
+        #expect(try !line(command(style).outcome()).contains("--other-lines"))
+        style.otherLines = .grey
+        #expect(try line(command(style).outcome()).contains("--other-lines grey"))
+        try expectRoundTrip(command(style))
     }
 
     @Test func aSplitDiffCarriesItsLayout() throws {

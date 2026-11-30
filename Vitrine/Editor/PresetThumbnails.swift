@@ -117,7 +117,7 @@ final class PresetThumbnailModel {
         source.terminalCrop = style.terminalCrop
         source.highlightedLineRanges = style.highlightedLineRanges
         source.redactedLineRanges = style.redactedLineRanges
-        source.focusHighlightedLines = style.focusHighlightedLines
+        source.otherLines = style.otherLines
         source.diffDecorations = style.diffDecorations
         source.foregroundImage = style.foregroundImage
         source.imageFrame = style.imageFrame
@@ -143,7 +143,7 @@ final class PresetThumbnailModel {
             excerpt.language = .plaintext
             excerpt.terminalColumns = nil
             excerpt.highlightedLineRanges = []
-            excerpt.focusHighlightedLines = false
+            excerpt.otherLines = .normal
             excerpt.diffDecorations = false
             excerpt.redactedLineRanges = [1...3]
             excerpt.code = Array(repeating: SnapshotConfig.redactedLinePlaceholder, count: 3)
@@ -247,7 +247,7 @@ final class PresetThumbnailModel {
         let current = StyleSnapshot(capturing: style)
         // Capturing swaps an image background for a gradient, which a preset could then match.
         let selected = presets.filter {
-            $0.style == current && $0.style.background == style.background
+            $0.style.matches(current) && $0.style.background == style.background
         }
         return Set(selected.map(\.id))
     }

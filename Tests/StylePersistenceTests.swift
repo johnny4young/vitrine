@@ -43,7 +43,7 @@ struct StyleCodecCompletenessTests {
         config.terminalPalette = .raw
         config.terminalCursor = .bar
         config.highlightedLineRanges = [1...1, 3...5]
-        config.focusHighlightedLines = true
+        config.otherLines = .grey
         config.diffDecorations = true
         config.showDiffStats = true
         config.diffContextLines = 2
@@ -185,6 +185,25 @@ struct StyleCodecCompletenessTests {
             """)
     }
 
+    @Test(arguments: OtherLinesMode.allCases)
+    func otherLinesRoundTripAndOlderBuildsReadTheFocusSwitch(mode: OtherLinesMode) {
+        let defaults = freshDefaults()
+        var config = SnapshotConfig()
+        config.otherLines = mode
+        SettingsCodec.persistStyle(config, to: defaults)
+        #expect(SettingsCodec.readConfig(from: defaults).otherLines == mode)
+        #expect(
+            defaults.object(forKey: SettingsCodec.Keys.focusHighlightedLines) as? Bool
+                == mode.focusesHighlighted)
+    }
+
+    @Test func aFocusSwitchSavedBeforeTheModesReadsAsDim() {
+        let defaults = freshDefaults()
+        defaults.set(true, forKey: SettingsCodec.Keys.focusHighlightedLines)
+        #expect(SettingsCodec.readConfig(from: defaults).otherLines == .dim)
+        #expect(SettingsCodec.Keys.all.contains(SettingsCodec.Keys.otherLines))
+    }
+
     @Test func shadowRadiusRoundTripsAndClampsThroughTheCodec() {
         let defaults = freshDefaults()
 
@@ -224,6 +243,18 @@ struct StyleSnapshotShadowRadiusTests {
         var target = SnapshotConfig()
         StyleSnapshot(capturing: config).apply(to: &target)
         #expect(target.shadowRadius == 34)
+    }
+
+    @Test func aPresetCarriesAChosenModeAndLeavesTheDocumentsOtherwise() {
+        var focused = SnapshotConfig()
+        focused.otherLines = .blur
+        var target = SnapshotConfig()
+        StyleSnapshot(capturing: focused).apply(to: &target)
+        #expect(target.otherLines == .blur)
+
+        // A look saved without a mode keeps the document's focus.
+        StyleSnapshot(capturing: SnapshotConfig()).apply(to: &target)
+        #expect(target.otherLines == .blur)
     }
 
     @Test func aPresetSavedBeforeTheFieldExistedAppliesItsOriginalLook() throws {

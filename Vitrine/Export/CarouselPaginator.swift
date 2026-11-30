@@ -404,9 +404,6 @@ enum CarouselPaginator {
         config.code = slide.text
         config.highlightedLineRanges = slide.localRanges(base.highlightedLineRanges)
         config.redactedLineRanges = slide.localRanges(base.redactedLineRanges)
-        // Focus dims every row outside a highlight, which is all of them without one.
-        config.focusHighlightedLines =
-            base.focusHighlightedLines && !config.highlightedLineRanges.isEmpty
         config.fontSize = fontSize ?? max(config.fontSize, ExportManager.carouselMinimumFontSize)
         // A diff's stats and context fold describe the whole patch, not one slide.
         config.showDiffStats = false

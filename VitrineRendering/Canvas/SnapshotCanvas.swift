@@ -497,7 +497,7 @@ public struct SnapshotCanvas: View, Equatable {
                 codeColumnWidth: wrapWidth,
                 textColor: HighlightManager.shared.gutterForegroundColor(for: config.theme),
                 highlightColor: HighlightManager.shared.lineHighlightColor(for: config.theme),
-                dimsUnfocused: config.focusHighlightedLines,
+                otherLines: config.effectiveOtherLines,
                 diffDecorations: config.diffDecorations,
                 wordMarks: wordMarks(rows: rows, diff: diff),
                 gutterLabels: gutter?.labels,

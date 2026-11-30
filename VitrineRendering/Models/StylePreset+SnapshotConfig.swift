@@ -9,7 +9,7 @@ extension StylePreset {
     /// Returns the next curated built-in style for a deterministic visual refresh.
     public static func surprise(after config: SnapshotConfig) -> StylePreset {
         let current = StyleSnapshot(capturing: config)
-        guard let index = builtIns.firstIndex(where: { $0.style == current }) else {
+        guard let index = builtIns.firstIndex(where: { $0.style.matches(current) }) else {
             return .sunset
         }
         return builtIns[(index + 1) % builtIns.count]

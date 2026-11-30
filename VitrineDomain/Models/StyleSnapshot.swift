@@ -46,6 +46,9 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
     public var adaptiveShadow: Bool?
     /// Whether a line-number gutter is drawn.
     public var showLineNumbers: Bool
+    /// How lines outside a highlight are drawn. `nil` leaves the document's choice, so
+    /// styles that never chose a mode encode as before and keep a focused document focused.
+    public var otherLines: OtherLinesMode?
     /// Optional code soft-wrap column count; `nil` keeps the card size-to-content.
     public var wrapColumns: Int?
     /// The terminal palette and cursor, `nil` at their defaults so existing presets and
@@ -72,6 +75,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         shadowRadius: Double = SettingsDefaults.shadowRadius,
         adaptiveShadow: Bool = false,
         showLineNumbers: Bool = false,
+        otherLines: OtherLinesMode? = nil,
         wrapColumns: Int? = nil,
         terminalPalette: TerminalPaletteMode? = nil,
         terminalCursor: TerminalCursorStyle? = nil,
@@ -89,6 +93,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         self.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
         self.adaptiveShadow = adaptiveShadow ? true : nil
         self.showLineNumbers = showLineNumbers
+        self.otherLines = otherLines?.stored
         self.wrapColumns = wrapColumns.map(SettingsDefaults.clampWrapColumns)
         self.terminalPalette = terminalPalette == .theme ? nil : terminalPalette
         self.terminalCursor = terminalCursor == .hidden ? nil : terminalCursor
@@ -106,8 +111,8 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case themeID, fontName, fontSize, fontLigatures, padding, paddingMode, cornerRadius
-        case showChrome, showShadow, shadowRadius, adaptiveShadow, showLineNumbers, wrapColumns
-        case background
+        case showChrome, showShadow, shadowRadius, adaptiveShadow, showLineNumbers, otherLines
+        case wrapColumns, background
         case terminalPalette, terminalCursor
     }
 
@@ -144,6 +149,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
             try value(Double.self, .shadowRadius) ?? SettingsDefaults.shadowRadius)
         adaptiveShadow = try value(Bool.self, .adaptiveShadow) == true ? true : nil
         showLineNumbers = try value(Bool.self, .showLineNumbers) ?? false
+        otherLines = try value(OtherLinesMode.self, .otherLines)?.stored
         wrapColumns = try value(Int.self, .wrapColumns).map(SettingsDefaults.clampWrapColumns)
         let palette = try value(TerminalPaletteMode.self, .terminalPalette)
         terminalPalette = palette == .theme ? nil : palette
@@ -157,6 +163,14 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
 }
 
 extension StyleSnapshot {
+    /// Whether `current` already looks like this style: a style that leaves other lines
+    /// alone matches whatever mode the document chose.
+    public func matches(_ current: StyleSnapshot) -> Bool {
+        var current = current
+        if otherLines == nil { current.otherLines = nil }
+        return self == current
+    }
+
     /// The shadow as it renders: off when hidden or without depth.
     public var shadowMode: ShadowMode {
         ShadowMode(showShadow: showShadow, radius: shadowRadius, adaptive: adaptiveShadow == true)

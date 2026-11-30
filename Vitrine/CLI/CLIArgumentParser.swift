@@ -74,6 +74,7 @@ struct CLIArgumentParser {
     var redactedLineRanges: [ClosedRange<Int>]?
     var redactSecrets = false
     var focusHighlightedLines: Bool?
+    var otherLines: OtherLinesMode?
     var diffDecorations: Bool?
     var showDiffStats: Bool?
     var diffContextLines: Int?
@@ -220,6 +221,8 @@ struct CLIArgumentParser {
             shadowRadius = try resolveShadowRadius(value, flag: token)
         case .shadowMode:
             shadowMode = try resolveShadowMode(value, flag: token)
+        case .otherLines:
+            otherLines = try resolveOtherLines(value, flag: token)
         case .terminalWidth:
             terminalColumns = try resolveColumns(value, flag: token)
         case .terminalPalette:

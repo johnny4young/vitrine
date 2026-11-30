@@ -18,6 +18,7 @@ extension StyleSnapshot {
             // A hidden shadow's tint doesn't render, so presets and recipes don't carry it.
             adaptiveShadow: config.shadowMode == .adaptive,
             showLineNumbers: config.showLineNumbers,
+            otherLines: config.otherLines,
             wrapColumns: config.wrapColumns,
             // A non-terminal document doesn't show these, so its preset must not carry them.
             terminalPalette: config.language == .terminal ? config.terminalPalette : nil,
@@ -43,6 +44,7 @@ extension StyleSnapshot {
         config.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
         config.adaptiveShadow = adaptiveShadow == true
         config.showLineNumbers = showLineNumbers
+        if let otherLines { config.otherLines = otherLines }
         config.wrapColumns = wrapColumns.map(SettingsDefaults.clampWrapColumns)
         config.terminalPalette = terminalPalette ?? .theme
         config.terminalCursor = terminalCursor ?? .hidden

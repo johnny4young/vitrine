@@ -110,7 +110,7 @@ struct EditorWindowStateTests {
         config.terminalPalette = .raw
         config.terminalCursor = .bar
         config.terminalCrop = TerminalCrop(rows: 2...9, columns: 3...40)
-        config.focusHighlightedLines = true
+        config.otherLines = .grey
         config.diffDecorations = true
         config.showDiffStats = true
         config.diffContextLines = 2
@@ -182,7 +182,7 @@ struct EditorWindowStateTests {
         #expect(restored.metadata == original.metadata)
         #expect(restored.windowTitle == original.windowTitle)
         #expect(restored.wrapColumns == original.wrapColumns)
-        #expect(restored.focusHighlightedLines == original.focusHighlightedLines)
+        #expect(restored.otherLines == original.otherLines)
         #expect(restored.diffDecorations == original.diffDecorations)
         #expect(restored.showDiffStats == original.showDiffStats)
         #expect(restored.diffContextLines == original.diffContextLines)
@@ -362,6 +362,21 @@ struct EditorWindowStateTests {
         #expect(config.padding == fallback.padding)
         #expect(config.background == fallback.background)
         #expect(config.codeSteps.isEmpty)
+    }
+
+    @Test(arguments: OtherLinesMode.allCases)
+    func otherLinesRestoreAndOlderBlobsStillFocus(mode: OtherLinesMode) throws {
+        var config = SnapshotConfig()
+        config.otherLines = mode
+        let state = EditorWindowState(config: config)
+        // Older builds read the focus switch, so blur and grey come back dimmed there.
+        #expect(state.focusHighlightedLines == mode.focusesHighlighted)
+        #expect(state.otherLines == (mode == .blur || mode == .grey ? mode : nil))
+        #expect(state.config().otherLines == mode)
+
+        let legacy = #"{"code":"x","focusHighlightedLines":true}"#
+        let restored = try #require(EditorWindowState.decoded(from: Data(legacy.utf8)))
+        #expect(restored.config().otherLines == .dim)
     }
 
     @Test func aMalformedStepListRestoresWithoutSteps() throws {

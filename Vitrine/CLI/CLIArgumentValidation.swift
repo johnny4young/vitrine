@@ -236,7 +236,8 @@ extension CLIArgumentParser {
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
             || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
-            || redactSecrets || focusHighlightedLines != nil || diffDecorations != nil
+            || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+            || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
             || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
 
@@ -262,7 +263,8 @@ extension CLIArgumentParser {
                 || metadataFilename != nil || metadataTitle != nil
                 || metadataCaption != nil || showLanguageBadge != nil || showLineNumbers != nil
                 || showChrome != nil || highlightedLineRanges != nil || redactedLineRanges != nil
-                || redactSecrets || focusHighlightedLines != nil || diffDecorations != nil
+                || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+                || diffDecorations != nil
                 || showDiffStats != nil || diffContextLines != nil || diffView != nil
                 || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
                 || textSidecar || markdownSidecar || htmlSidecar || sourceLines != nil
@@ -394,6 +396,10 @@ extension CLIArgumentParser {
             resolvedOutput = outputPath
         }
 
+        if otherLines != nil, focusHighlightedLines != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --other-lines with --focus-lines or --no-focus-lines.")
+        }
         if shadowMode != nil, showShadow != nil {
             throw CLIError.incompatibleOptions(
                 "Cannot combine --shadow-mode with --shadow or --no-shadow.")
@@ -513,7 +519,8 @@ extension CLIArgumentParser {
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,
-            focusHighlightedLines: focusHighlightedLines,
+            otherLines: otherLines
+                ?? focusHighlightedLines.map(OtherLinesMode.init(focusesHighlighted:)),
             diffDecorations: diffDecorations,
             showDiffStats: showDiffStats,
             diffContextLines: diffContextLines,

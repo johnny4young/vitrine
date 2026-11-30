@@ -7,7 +7,7 @@ import VitrineRendering
 enum CodeLaneAction: Equatable {
     case toggle(LineMark, ClosedRange<Int>)
     case clear(ClosedRange<Int>)
-    case toggleFocus
+    case otherLines(OtherLinesMode)
 }
 
 extension SnapshotConfig {
@@ -20,7 +20,7 @@ extension SnapshotConfig {
         switch action {
         case .toggle(let mark, let range): marks.toggle(mark, on: range)
         case .clear(let range): marks.clear(range)
-        case .toggleFocus: focusHighlightedLines.toggle()
+        case .otherLines(let mode): otherLines = mode
         }
         highlightedLineRanges = marks.highlighted
         redactedLineRanges = marks.redacted
@@ -81,7 +81,7 @@ enum CodeLines {
 /// left inset, and a click target that edits them. ⇧-click extends from the last clicked line.
 final class CodeLaneGutter {
     var marks = LineMarks()
-    var focusesHighlighted = false
+    var otherLines = OtherLinesMode.normal
     var ink: NSColor = .secondaryLabelColor
     var highlightTint: NSColor = .selectedTextBackgroundColor
     var onAction: ((CodeLaneAction) -> Void)?
@@ -200,7 +200,7 @@ final class CodeLaneGutter {
             ).fill()
         }
         guard showsNumber else { return }
-        let dimmed = focusesHighlighted && !marks.highlighted.isEmpty && !isHighlighted
+        let dimmed = otherLines != .normal && !marks.highlighted.isEmpty && !isHighlighted
         let number = NSAttributedString(
             string: "\(line)",
             attributes: [
@@ -273,12 +273,25 @@ final class CodeLaneGutter {
                 id: "code-lane-clear",
                 isEnabled: marks.touches(range), action: .clear(range)))
         menu.addItem(.separator())
-        menu.addItem(
-            item(
-                String(localized: "Focus highlighted"), id: "code-lane-focus",
-                isOn: focusesHighlighted, isEnabled: !marks.highlighted.isEmpty,
-                action: .toggleFocus))
+        menu.addItem(otherLinesItem())
         return menu
+    }
+
+    /// The inspector's Other lines choice, which only draws while something is highlighted.
+    private func otherLinesItem() -> NSMenuItem {
+        let parent = NSMenuItem(title: OtherLinesText.label(), action: nil, keyEquivalent: "")
+        parent.setAccessibilityIdentifier("code-lane-other-lines")
+        parent.isEnabled = !marks.highlighted.isEmpty
+        let submenu = NSMenu(title: OtherLinesText.label())
+        submenu.autoenablesItems = false
+        for mode in OtherLinesMode.allCases {
+            submenu.addItem(
+                item(
+                    OtherLinesText.name(mode), id: "code-lane-other-lines-\(mode.rawValue)",
+                    isOn: mode == otherLines, action: .otherLines(mode)))
+        }
+        parent.submenu = submenu
+        return parent
     }
 
     private func item(

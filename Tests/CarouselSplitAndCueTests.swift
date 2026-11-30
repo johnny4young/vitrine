@@ -176,18 +176,18 @@ struct CarouselSplitAndCueTests {
         #expect(range(nil, gutter: false) == "9–16")
     }
 
-    @Test func focusModeOnlySurvivesOnSlidesWithAHighlight() {
+    @Test func otherLinesOnlyRenderOnSlidesWithAHighlight() {
         var base = SnapshotConfig()
         base.showLineNumbers = true
-        base.focusHighlightedLines = true
+        base.otherLines = .blur
         base.highlightedLineRanges = [2...2]
         let first = CarouselPaginator.Slide(text: "a\nb", firstLine: 1, lineCount: 2)
         let second = CarouselPaginator.Slide(text: "c\nd", firstLine: 3, lineCount: 2)
         func config(_ slide: CarouselPaginator.Slide, at index: Int) -> SnapshotConfig {
             CarouselPaginator.slideConfig(base, slide: slide, at: index, of: 2, cues: .none)
         }
-        #expect(config(first, at: 0).focusHighlightedLines)
-        #expect(!config(second, at: 1).focusHighlightedLines)
+        #expect(config(first, at: 0).effectiveOtherLines == .blur)
+        #expect(config(second, at: 1).effectiveOtherLines == .normal)
     }
 
     @Test func redactionFollowsItsLineAcrossABlankLineBreak() {

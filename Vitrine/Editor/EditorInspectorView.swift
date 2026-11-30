@@ -188,17 +188,8 @@ struct EditorInspectorView: View {
                             InspectorRow(label: Text("Highlight lines")) {
                                 HighlightedLinesField(settings: settings)
                             }
-                            InspectorRow(label: Text("Focus highlighted")) {
-                                Toggle(
-                                    "Focus highlighted",
-                                    isOn: $settings.style.focusHighlightedLines
-                                )
-                                .toggleStyle(.switch)
-                                .labelsHidden()
+                            OtherLinesRow(mode: $settings.style.otherLines)
                                 .disabled(settings.style.highlightedLineRanges.isEmpty)
-                                .help("Dim the lines outside the highlight so it stands out.")
-                                .accessibilityIdentifier("focus-lines-toggle")
-                            }
                             InspectorRow(label: Text("Diff bands")) {
                                 Toggle("Diff bands", isOn: $settings.style.diffDecorations)
                                     .toggleStyle(.switch)

@@ -144,7 +144,7 @@ import VitrineRendering
             if arguments.contains("--demo-line-marks") {
                 settings.style.highlightedLineRanges = [7...9]
                 settings.style.redactedLineRanges = [4...4]
-                settings.style.focusHighlightedLines = true
+                settings.style.otherLines = .dim
             }
             if arguments.contains("--demo-adaptive-shadow") {
                 settings.style.background = .gradient(.sunset)

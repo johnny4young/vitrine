@@ -216,7 +216,7 @@ struct CLIReproductionCommand {
         label("--redact-lines", lineSpec(style.redactedLineRanges), "")
         // Line numbers fail open on a different file, so the scan runs as well.
         if !style.redactedLineRanges.isEmpty { flags.append("--redact-secrets") }
-        toggle("--focus-lines", "--no-focus-lines", style.focusHighlightedLines, false)
+        label("--other-lines", style.otherLines.rawValue, base.otherLines.rawValue)
         toggle("--diff-bands", "--no-diff-bands", style.diffDecorations, false)
         if style.diffOptionsApply {
             toggle("--diff-stats", "--no-diff-stats", style.showDiffStats, base.showDiffStats)

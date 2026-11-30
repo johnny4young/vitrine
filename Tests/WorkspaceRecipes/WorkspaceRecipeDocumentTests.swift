@@ -101,6 +101,7 @@ struct WorkspaceRecipeDocumentTests {
         ("showLineNumbers", #""true""#, "has the wrong value type."),
         ("background", #"{"kind":"gradiant","preset":"Ocean"}"#, "contains an invalid value."),
         ("background", #"{"kind":"gradient","preset":"Ocen"}"#, "contains an invalid value."),
+        ("otherLines", #""sepia""#, "contains an invalid value."),
     ])
     func rejectsMistypedStyleValues(_ key: String, _ json: String, _ problem: String) throws {
         let value = try JSONSerialization.jsonObject(
@@ -121,6 +122,13 @@ struct WorkspaceRecipeDocumentTests {
             #expect(message.hasPrefix("The field \"recipe.style.\(key)"))
             #expect(message.hasSuffix(problem))
         }
+    }
+
+    @Test func aRecipeCarriesItsOtherLinesMode() throws {
+        var recipe = sampleRecipe()
+        recipe.style.otherLines = .blur
+        let data = try WorkspaceRecipeDocument(recipe: recipe).jsonData()
+        #expect(try WorkspaceRecipeDocument.recipe(from: data).style.otherLines == .blur)
     }
 
     /// Presets and preferences keep the tolerant decoder.

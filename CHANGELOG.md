@@ -14,6 +14,13 @@ can never drift.
 
 ### Added
 
+- Lines in the inspector replaces the Focus highlighted switch with Other lines: Normal, Dim,
+  Blur or Grey. Blur softens the lines outside the highlight out of focus and Grey takes their
+  syntax colors away; Dim fades them as Focus highlighted did. The same choice sits under a
+  line number's menu in the code pane. Presets and folder recipes (`otherLines`) that chose a
+  mode bring it along, while built-in looks leave yours as it is; share links and the window
+  remember it, and the CLI takes `--other-lines normal|dim|blur|grey` beside `--focus-lines`.
+  Documents and settings saved with Focus highlighted on open as Dim.
 - Shadow in the inspector and in Settings › Style is now Off, Soft or Adaptive. Adaptive
   tints the shadow with a deep shade of the background (the average of a gradient, a color
   or a photo, under its dimming), so it keeps the background's color instead of going grey;
@@ -109,6 +116,9 @@ can never drift.
 
 ### Fixed
 
+- Turning on line numbers no longer fades every line when Focus highlighted stayed on after the
+  highlight was cleared; the lines outside a highlight only change while something is
+  highlighted.
 - Copy Command no longer references a folder's recipe after another document replaced the
   file that recipe styled.
 - A shadow set to zero depth no longer draws a sharp copy of the card below it.

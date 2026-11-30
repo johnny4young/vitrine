@@ -26,7 +26,7 @@ struct SnapshotShareLinkTests {
         config.shadowRadius = 34
         config.adaptiveShadow = true
         config.highlightedLineRanges = [1...1]
-        config.focusHighlightedLines = true
+        config.otherLines = .blur
         config.diffDecorations = true
         config.showDiffStats = true
         config.diffContextLines = 2
@@ -70,7 +70,7 @@ struct SnapshotShareLinkTests {
         #expect(target.shadowRadius == source.shadowRadius)
         #expect(target.shadowMode == .adaptive)
         #expect(target.highlightedLineRanges == source.highlightedLineRanges)
-        #expect(target.focusHighlightedLines == source.focusHighlightedLines)
+        #expect(target.otherLines == source.otherLines)
         #expect(target.diffDecorations == source.diffDecorations)
         #expect(target.showDiffStats == source.showDiffStats)
         #expect(target.diffContextLines == source.diffContextLines)
@@ -79,6 +79,28 @@ struct SnapshotShareLinkTests {
         #expect(target.diffLineNumbers == source.diffLineNumbers)
         #expect(target.terminalColumns == source.terminalColumns)
         #expect(target.annotations == source.annotations)
+    }
+
+    @Test func otherLinesTravelAndOlderLinksStillFocus() throws {
+        var source = sampleConfig()
+        source.highlightedLineRanges = [1...1]
+        source.otherLines = .grey
+        let data = try JSONEncoder().encode(SharedSnapshot(capturing: source))
+        var object = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        // Builds without the mode read the focus switch, so they dim the link instead.
+        #expect(object["focusHighlightedLines"] as? Bool == true)
+
+        var target = SnapshotConfig()
+        try JSONDecoder().decode(SharedSnapshot.self, from: data).apply(to: &target)
+        #expect(target.otherLines == .grey)
+
+        // A link from before the mode carries only the switch, which reads as dim.
+        var style = try #require(object["style"] as? [String: Any])
+        style["otherLines"] = nil
+        object["style"] = style
+        let legacy = try JSONSerialization.data(withJSONObject: object)
+        try JSONDecoder().decode(SharedSnapshot.self, from: legacy).apply(to: &target)
+        #expect(target.otherLines == .dim)
     }
 
     @Test func redactedSourceNeverTravelsInTheLink() throws {

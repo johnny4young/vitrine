@@ -4462,6 +4462,45 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Suave" } }
       }
     },
+    "Other lines" : {
+      "comment" : "Editor lines: how the lines outside the highlight are drawn (row label, gutter menu, recipe field).",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Other lines" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Otras líneas" } }
+      }
+    },
+    "other-lines.normal" : {
+      "comment" : "Other lines picker: the lines outside the highlight are drawn as they are.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Normal" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Normales" } }
+      }
+    },
+    "other-lines.dim" : {
+      "comment" : "Other lines picker: the lines outside the highlight are faded.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Dim" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tenues" } }
+      }
+    },
+    "other-lines.blur" : {
+      "comment" : "Other lines picker: the lines outside the highlight are blurred.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Blur" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Borrosas" } }
+      }
+    },
+    "other-lines.grey" : {
+      "comment" : "Other lines picker: the lines outside the highlight lose their colors.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Grey" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Grises" } }
+      }
+    },
     "panel.prompt.export" : {
       "comment" : "Save and folder panel button that exports (a verb, unlike the Export pane title).",
       "extractionState" : "manual",
@@ -14865,29 +14904,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sombra"
-          }
-        }
-      }
-    },
-    "Focus highlighted" : {
-      "comment" : "Editor lines: focus-mode toggle (dim non-highlighted rows).",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enfocar resaltadas"
-          }
-        }
-      }
-    },
-    "Dim the lines outside the highlight so it stands out." : {
-      "comment" : "Editor lines: focus-mode toggle help.",
-      "extractionState" : "stale",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Atenúa las líneas fuera del resaltado para que destaque."
           }
         }
       }

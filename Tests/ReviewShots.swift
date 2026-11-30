@@ -103,7 +103,7 @@ struct ReviewShotsGeneratorTests {
         var focus = base()
         focus.showLineNumbers = true
         focus.highlightedLineRanges = [4...6]
-        focus.focusHighlightedLines = true
+        focus.otherLines = .dim
         shots.append(("05-focus-mode", focus, nil, 2))
 
         // Diff bands.
