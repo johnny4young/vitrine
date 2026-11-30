@@ -3857,6 +3857,17 @@
         }
       }
     },
+    "Output size, %@" : {
+      "comment" : "VoiceOver label for the editor stage's dimension lines; the argument reads like 1600 by 900.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño de salida, %@"
+          }
+        }
+      }
+    },
     "The editor has no code to use" : {
       "comment" : "Message shown when Use editor code finds an empty editor.",
       "localizations" : {
