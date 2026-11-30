@@ -54,14 +54,19 @@ extension ExportPreset {
     }
 
     /// The name under a destination's miniature, where its size is shown beside it.
-    var localizedShortName: String {
+    func localizedShortName(bundle: Bundle = .main) -> String {
         switch id {
         case "twitter": "X"
-        case "docs": String(localized: "Docs", comment: "Destination: images for docs and blogs.")
-        case "transparent-slide": String(localized: "Transparent")
+        case "docs":
+            String(
+                localized: "Docs", bundle: bundle,
+                comment: "Destination: images for docs and blogs.")
+        case "transparent-slide": String(localized: "Transparent", bundle: bundle)
         case "opengraph": "Open Graph"
         case "instagram-story":
-            String(localized: "Story", comment: "Destination: a vertical Instagram story.")
+            String(
+                localized: "Story", bundle: bundle,
+                comment: "Destination: a vertical Instagram story.")
         case "github-banner": "GitHub"
         default: displayName
         }

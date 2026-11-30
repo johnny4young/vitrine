@@ -22,12 +22,18 @@ struct StageDestinationTests {
         let story = try #require(
             StageDestination.all(customShape: nil).first { $0.id == "instagram-story" })
         #expect(story.detail == "1080 × 1920")
-        #expect(story.spokenName == "Instagram Story")
         #expect(story.name == "Story")
         #expect(story.tileSize(height: 60) == CGSize(width: 41, height: 72))
         let x = try #require(StageDestination.all(customShape: nil).first)
         #expect(x.name == "X")
         #expect(x.tileSize(height: 54) == CGSize(width: 96, height: 54))
+    }
+
+    @Test func everyNameIsShortAndLeavesTheSizeToItsOwnLine() {
+        for destination in StageDestination.all(customShape: nil) {
+            let hasDigit = destination.name.contains { $0.isNumber }
+            #expect(!hasDigit, "\(destination.id)")
+        }
     }
 
     @Test func customTakesTheContentShapeOnceKnown() {
@@ -61,6 +67,14 @@ struct StageDestinationTests {
         #expect(StageDestinationLayout.fittedTileHeight(for: destinations, in: 380) == nil)
     }
 
+    @Test func theCaptionsMinimumWidthFitsAnyCustomShape() {
+        let width = StageDestinationLayout.minimumRowWidth()
+        for shape in [CGSize(width: 2000, height: 100), CGSize(width: 100, height: 2000), nil] {
+            let destinations = StageDestination.all(customShape: shape)
+            #expect(StageDestinationLayout.fittedTileHeight(for: destinations, in: width) != nil)
+        }
+    }
+
     @Test func spanishNamesComeFromTheCatalog() throws {
         let spanish = try #require(
             Bundle.main.path(forResource: "es", ofType: "lproj").flatMap(Bundle.init(path:)))
@@ -70,6 +84,7 @@ struct StageDestinationTests {
         let story = try #require(
             StageDestination.all(customShape: nil, bundle: spanish)
                 .first { $0.id == "instagram-story" })
+        #expect(story.name == "Historia")
         #expect(story.spokenDetail.contains(" por "))
     }
 }

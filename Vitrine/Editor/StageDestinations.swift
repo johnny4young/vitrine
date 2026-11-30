@@ -109,7 +109,6 @@ struct StageDestination: Identifiable {
     let preset: ExportPreset?
     let name: String
     let detail: String
-    let spokenName: String
     let spokenDetail: String
     /// Width over height; `nil` while Custom's shape is unknown.
     let aspectRatio: CGFloat?
@@ -119,8 +118,8 @@ struct StageDestination: Identifiable {
         ExportPreset.all.compactMap { preset in
             guard let size = preset.sizing.fixedSize else { return nil }
             return StageDestination(
-                id: preset.id, preset: preset, name: preset.localizedShortName,
-                detail: ExportOutputLabel.dimensions(size), spokenName: preset.displayName,
+                id: preset.id, preset: preset, name: preset.localizedShortName(bundle: bundle),
+                detail: ExportOutputLabel.dimensions(size),
                 spokenDetail: ExportOutputLabel.spokenDimensions(size, bundle: bundle),
                 aspectRatio: size.width / size.height)
         } + [custom(shape: customShape, bundle: bundle)]
@@ -134,13 +133,17 @@ struct StageDestination: Identifiable {
         let ratio = shape.flatMap { $0.width > 0 && $0.height > 0 ? $0.width / $0.height : nil }
         return StageDestination(
             id: EverySizeBoardModel.fittedContentID, preset: nil, name: name, detail: detail,
-            spokenName: name, spokenDetail: detail, aspectRatio: ratio)
+            spokenDetail: detail, aspectRatio: ratio)
     }
 
-    /// The miniature for a row of `height`, never narrower than a story nor wider than a
-    /// banner. A portrait shape stands a fifth taller, so it reads as upright.
+    /// The miniature for a row of `height`, its shape clamped to
+    /// ``StageDestinationLayout/aspectRatios``. A portrait shape stands a fifth taller, so
+    /// it reads as upright.
     func tileSize(height: CGFloat) -> CGSize {
-        let ratio = min(max(aspectRatio ?? StageDestinationLayout.unknownAspectRatio, 0.5), 2.4)
+        let range = StageDestinationLayout.aspectRatios
+        let ratio = min(
+            max(aspectRatio ?? StageDestinationLayout.unknownAspectRatio, range.lowerBound),
+            range.upperBound)
         let height = ratio < 1 ? (height * 1.2).rounded() : height
         return CGSize(width: (height * ratio).rounded(), height: height)
     }
@@ -153,8 +156,10 @@ enum StageDestinationLayout {
     /// Added to the room each tile keeps for its outline and focus halo.
     static let spacing: CGFloat = 2
     static let unknownAspectRatio: CGFloat = 1.6
+    /// The shapes a miniature can take, width over height.
+    static let aspectRatios: ClosedRange<CGFloat> = 0.5...2.4
     /// The longest tile side in pixels: the widest miniature on a Retina display.
-    static let renderedPixels: CGFloat = 2 * 2.4 * maximumTileHeight
+    static let renderedPixels: CGFloat = 2 * aspectRatios.upperBound * maximumTileHeight
     static let nameSize = VitrineTokens.FontSize.subhead
     static let detailSize: CGFloat = 10
     /// Keeps neighbouring labels apart where they are wider than their tiles.
@@ -181,9 +186,12 @@ enum StageDestinationLayout {
         return low.rounded(.down)
     }
 
-    /// The narrowest row that shows every destination without scrolling.
-    static func minimumRowWidth(for destinations: [StageDestination]) -> CGFloat {
-        rowWidth(
+    /// The narrowest row that shows every destination without scrolling, whatever shape
+    /// Custom takes once its tile is drawn.
+    static func minimumRowWidth(bundle: Bundle = .main) -> CGFloat {
+        let widestCustom = CGSize(width: aspectRatios.upperBound, height: 1)
+        let destinations = StageDestination.all(customShape: widestCustom, bundle: bundle)
+        return rowWidth(
             destinations, labels: destinations.map(labelWidth), tileHeight: minimumTileHeight)
     }
 
@@ -257,7 +265,7 @@ private struct StageDestinationTile: View {
         .focusable(false)
         .onHover { isHovered = $0 }
         .help(ExportPreset.localizedHelp(for: destination.preset))
-        .accessibilityLabel(Text(verbatim: destination.spokenName))
+        .accessibilityLabel(Text(verbatim: destination.name))
         .accessibilityValue(Text(verbatim: destination.spokenDetail))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier("editor-destination-\(destination.id)")

@@ -42,8 +42,9 @@ can never drift.
   the flat stage, and exports never include any of it.
 - The editor picks a destination from miniatures instead of a menu. Under the caption, every
   destination shows the current capture at its true shape with its pixel size, and Custom
-  shows it at its own size; clicking one applies it. The arrow keys move along the row, and
-  when the stage is too narrow for every size, the row scrolls to keep the chosen one in view.
+  shows it at its own size; clicking one applies it. Documents over 2 KB show the shapes
+  without a picture. The arrow keys move along the row, and when the stage is too narrow for
+  every size, the row scrolls to keep the chosen one in view.
 
 ### Fixed
 

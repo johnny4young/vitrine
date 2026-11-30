@@ -83,8 +83,7 @@ struct StageCaption: View {
     private var width: CGFloat {
         let available = max(stageSize.width - 48, 0)
         let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
-        let destinations = StageDestinationLayout.minimumRowWidth(
-            for: StageDestination.all(customShape: geometry.size))
+        let destinations = StageDestinationLayout.minimumRowWidth()
         return min(available, max(card?.width ?? 0, 320, destinations))
     }
 

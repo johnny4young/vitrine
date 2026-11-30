@@ -344,6 +344,9 @@ struct EverySizeBoardTests {
         // Without the flag, or with unchanged input, nothing more is drawn.
         await model.render([.linkedIn], fittingContent: true, for: styled)
         #expect(frames.count == 2)
+        styled.padding = 20
+        await model.render([], for: styled)
+        #expect(frames.count == 2)
     }
 
     @Test func aLiveFittedTileKeepsTheContentShape() async throws {
