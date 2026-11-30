@@ -391,7 +391,8 @@ struct EditorView: View {
                     }
                     if ProcessInfo.processInfo.arguments.contains("--demo-recipe-bar") {
                         var baseline = settings.style
-                        baseline.showLineNumbers.toggle()
+                        baseline.background = .gradient(.forest)
+                        baseline.padding += 8
                         session.appliedRecipe = AppliedRecipe(
                             associationID: UUID(), name: "Documentation", workspaceName: "docs",
                             baseline: baseline, documentGeneration: settings.documentGeneration)

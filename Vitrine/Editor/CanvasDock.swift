@@ -288,6 +288,9 @@ struct CanvasModeButton: View {
     let isCanvasMode: Bool
     let toggle: () -> Void
 
+    /// The 30 pt glass button and its padding, for the stage chrome laid out beside it.
+    static let footprint: CGFloat = 30 + 2 * VitrineTokens.Spacing.sm
+
     var body: some View {
         let title =
             isCanvasMode

@@ -1696,7 +1696,7 @@
         }
       }
     },
-    "%lld changes" : {
+    "%lld fields changed" : {
       "comment" : "Editor recipe bar: how many style fields differ from the applied recipe.",
       "localizations" : {
         "en" : {
@@ -1705,13 +1705,13 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld change"
+                    "value" : "%lld field changed"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld changes"
+                    "value" : "%lld fields changed"
                   }
                 }
             }
@@ -1723,16 +1723,201 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambio"
+                    "value" : "%lld campo cambiado"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambios"
+                    "value" : "%lld campos cambiados"
                   }
                 }
             }
+          }
+        }
+      }
+    },
+    "%lld columns" : {
+      "comment" : "Recipe changes: the wrap width of the code, in columns.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld column"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columns"
+                  }
+                }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columna"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columnas"
+                  }
+                }
+            }
+          }
+        }
+      }
+    },
+    "from %@ to %@" : {
+      "comment" : "Recipe changes, VoiceOver: a style field's recipe value and its current value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %@ a %@"
+          }
+        }
+      }
+    },
+    "Changed since the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields edited after the recipe applied.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado desde la receta"
+          }
+        }
+      }
+    },
+    "Still from the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields that still hold the recipe's value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún de la receta"
+          }
+        }
+      }
+    },
+    "Shows what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint for the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Restore the recipe's look. Undo brings your changes back." : {
+      "comment" : "Editor recipe bar: tooltip of Revert.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaura el aspecto de la receta. Deshacer recupera tus cambios."
+          }
+        }
+      }
+    },
+    "Show what changed since the recipe" : {
+      "comment" : "Editor recipe bar: tooltip of the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Hides what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint while the changes popover is open.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Close recipe bar" : {
+      "comment" : "Editor recipe bar, VoiceOver label of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar la barra de receta"
+          }
+        }
+      }
+    },
+    "Recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver name of the bar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receta"
+          }
+        }
+      }
+    },
+    "Close. Your changes stay." : {
+      "comment" : "Editor recipe bar: tooltip of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar. Tus cambios se quedan."
+          }
+        }
+      }
+    },
+    "recipe.value.on" : {
+      "comment" : "Recipe changes: a style switch that is on.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        }
+      }
+    },
+    "recipe.value.off" : {
+      "comment" : "Recipe changes: a style switch, shadow or wrap that is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         }
       }
@@ -10584,7 +10769,6 @@
     },
     "Font" : {
       "comment" : "Style control picker label: font.",
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {

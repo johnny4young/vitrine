@@ -622,9 +622,6 @@ extension EditorView {
             if applied { session.stagePreview.present(nil) }
         }
         .background { StagePreviewInactiveWatcher(model: session.stagePreview) }
-        .overlay(alignment: .topLeading) {
-            StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
-        }
         // An inset, so the card fits above the caption instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StageCaption(
@@ -635,9 +632,6 @@ extension EditorView {
                 watchedFile: session.livingSnapshot.isActive
                     ? session.livingSnapshot.displayName : nil,
                 stageRegions: stageRegions, isCanvasMode: isCanvasMode)
-        }
-        .overlay(alignment: .topTrailing) {
-            CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
         }
         // An inset, not an overlay, so the card fits above the dock instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -663,8 +657,17 @@ extension EditorView {
                 geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
                 confirmation: session.copyConfirmation)
         }
+        // One strip, so the fit readout, the recipe bar and the canvas button make room for
+        // each other; the readout keeps the button's width so the bar stays centered.
         .overlay(alignment: .top) {
-            RecipeAppliedBar(session: session, settings: settings)
+            HStack(alignment: .top, spacing: 0) {
+                StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+                    .frame(minWidth: CanvasModeButton.footprint, alignment: .leading)
+                Spacer(minLength: VitrineTokens.Spacing.xs)
+                RecipeAppliedBar(session: session, settings: settings)
+                Spacer(minLength: VitrineTokens.Spacing.xs)
+                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+            }
         }
         // Last, outside the preview's scale: it keeps its size and never reaches an export.
         // Stage chrome joins `MarkToolbarAnchors.avoiding` to keep the toolbar off it.
