@@ -393,7 +393,11 @@ public struct SnapshotCanvas: View, Equatable {
                         family: config.fontName, size: DiffStatsHeader.fontSize, ligatures: false),
                     textColor: HighlightManager.shared.gutterForegroundColor(for: config.theme))
             }
-            codeBody(diff: diff).canvasPart(.code)
+            codeBody(diff: diff)
+                // Code reads left to right in every locale, and selectable text has an
+                // unbounded ideal width under a right-to-left layout.
+                .environment(\.layoutDirection, .leftToRight)
+                .canvasPart(.code)
                 .reportsSnapCode(config, lineSpacing: Self.codeLineSpacing)
             if let cue = config.slideCue, cue.rangeLabel != nil || cue.continuationLabel != nil {
                 slideCueFooter(cue)
