@@ -63,7 +63,7 @@ can never drift.
   a check on each to pick it and its measured file size under it. A side panel totals the
   files with their estimated size and a bar of each size's share, picks the format and folder
   before exporting, shows the file names, and lists what the export checks: secrets, kept
-  files, legend fit and centred sizes. Its one button reads Export 6 sizes.
+  files, legend fit and centred sizes. Its one button counts the sizes, as in Export 8 sizes.
 
 ### Fixed
 

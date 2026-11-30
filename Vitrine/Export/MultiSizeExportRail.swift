@@ -115,9 +115,11 @@ struct MultiSizeExportRail: View {
 
     private var formatPicker: some View {
         TokenSegmentedPicker(
-            options: ExportFormat.allCases.map { ($0, Text(verbatim: $0.displayName)) },
+            options: ExportFormat.availableCases.map { ($0, Text(verbatim: $0.displayName)) },
             selection: $format,
-            optionIdentifiers: ExportFormat.allCases.map { "multi-size-format-\($0.rawValue)" }
+            optionIdentifiers: ExportFormat.availableCases.map {
+                "multi-size-format-\($0.rawValue)"
+            }
         )
         .fixedSize()
         .disabled(isExporting)
@@ -185,7 +187,7 @@ struct MultiSizeExportRail: View {
     }
 }
 
-/// Each selected size's share of the total, largest first in wall order, fading by place.
+/// Each selected size's share of the total in wall order, fading by place.
 private struct SizeShareBar: View {
     let bytes: [Int]
 

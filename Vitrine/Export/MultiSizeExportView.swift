@@ -26,6 +26,11 @@ struct MultiSizeExportView: View {
         var restarts: Int
     }
 
+    private struct LegendRequest: Equatable {
+        var config: SnapshotConfig
+        var selected: Set<String>
+    }
+
     /// What the secret scan reads.
     private struct ScanRequest: Equatable {
         var config: SnapshotConfig
@@ -42,6 +47,9 @@ struct MultiSizeExportView: View {
     let textSidecar: Bool
     let feedback: FeedbackDisplay
     let presentation: BatchExportPresentation
+    /// Checks the document for what this payload would expose; the config to export once
+    /// cleared (a redaction may have changed it), or `nil` when the user cancelled.
+    let preflight: (ExportPreflight.Payload) -> SnapshotConfig?
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -52,7 +60,7 @@ struct MultiSizeExportView: View {
     @State private var format: ExportFormat
     /// The selected preset ids — every preset on by default, so "Export" is one tap
     /// for the common "give me all the sizes" case.
-    @State private var selected: Set<String> = Set(ExportPreset.all.map(\.id))
+    @State private var selected: Set<String> = Set(MultiSizeExportView.presets.map(\.id))
     /// Asked for on export when none was chosen beforehand.
     @State private var directory: URL?
 
@@ -67,6 +75,7 @@ struct MultiSizeExportView: View {
     @State private var estimator = PresetSizeEstimator()
     @State private var estimateRestarts = 0
     @State private var secrets: Int?
+    @State private var dropsLegendAtSomeSize = false
 
     @State private var board = EverySizeBoardModel(renderer: .sized(longestSide: 440))
     @State private var focalPoint: CGPoint?
@@ -75,13 +84,15 @@ struct MultiSizeExportView: View {
 
     init(
         baseConfig: SnapshotConfig, format: ExportFormat, profile: ColorProfile,
-        textSidecar: Bool, feedback: FeedbackDisplay, presentation: BatchExportPresentation
+        textSidecar: Bool, feedback: FeedbackDisplay, presentation: BatchExportPresentation,
+        preflight: @escaping (ExportPreflight.Payload) -> SnapshotConfig?
     ) {
         self.baseConfig = baseConfig
         self.profile = profile
         self.textSidecar = textSidecar
         self.feedback = feedback
         self.presentation = presentation
+        self.preflight = preflight
         _format = State(initialValue: format)
     }
 
@@ -106,11 +117,8 @@ struct MultiSizeExportView: View {
                 rail.frame(width: 300)
             }
         }
-        .frame(
-            minWidth: 860, idealWidth: 1040, maxWidth: 1400, minHeight: 540, idealHeight: 640,
-            maxHeight: 900
-        )
-        .fixedSize()
+        // Narrower than the editor's minimum window, so the sheet never hangs off it.
+        .frame(width: 920, height: 640)
         .background(VitrineTokens.Surface.window)
         // A plain stack's id would clobber every child's id; `.contain` keeps them.
         .accessibilityElement(children: .contain)
@@ -137,6 +145,9 @@ struct MultiSizeExportView: View {
             await board.render(Self.presets, for: boardRequest.config)
         }
         .task(id: scanRequest) { await scan(scanRequest) }
+        .task(id: LegendRequest(config: baseConfig, selected: selected)) {
+            dropsLegendAtSomeSize = dropsLegend(selectedPresets)
+        }
         // A point chosen on other content would aim at something else.
         .onChange(of: baseConfig.code) { focalPoint = nil }
         .onChange(of: baseConfig.foregroundImage) { focalPoint = nil }
@@ -157,8 +168,10 @@ struct MultiSizeExportView: View {
         format != .pdf && !FocalCrop.isBlocked(for: baseConfig)
     }
 
-    private var exportConfig: SnapshotConfig {
-        var config = baseConfig
+    private var exportConfig: SnapshotConfig { focused(baseConfig) }
+
+    private func focused(_ config: SnapshotConfig) -> SnapshotConfig {
+        var config = config
         if acceptsFocalPoint { config.focalPoint = focalPoint }
         return config
     }
@@ -268,7 +281,7 @@ struct MultiSizeExportView: View {
     private var light: VitrineTokens.StageLight { .resolved(for: colorScheme) }
 
     private func wallBar(scale: CGFloat) -> some View {
-        let allSelected = selected.count == Self.presets.count
+        let allSelected = selectedPresets.count == Self.presets.count
         let (title, identifier) =
             allSelected
             ? (String(localized: "Select none"), "multi-size-select-none")
@@ -493,7 +506,7 @@ struct MultiSizeExportView: View {
         let input = estimateInput
         let isMeasured = estimator.total(of: selected, for: input) != nil
         return MultiSizeExportRail(
-            fileCount: selected.count,
+            fileCount: presets.count,
             measured: isMeasured
                 ? presets.compactMap { estimator.bytes(of: $0.id, for: input) } : nil,
             format: $format,
@@ -524,7 +537,7 @@ struct MultiSizeExportView: View {
             .init(
                 kind: .passed, text: String(localized: "Existing files are kept"),
                 id: "multi-size-fact-kept"))
-        if dropsLegend(presets) {
+        if dropsLegendAtSomeSize {
             facts.append(
                 .init(
                     kind: .warning, text: String(localized: "Some legend entries won't fit"),
@@ -589,6 +602,9 @@ struct MultiSizeExportView: View {
     private func exportSelected() {
         let presets = selectedPresets
         guard !presets.isEmpty else { return }
+        // The editor checked before the sheet opened, but a format picked here may expose text.
+        guard let cleared = preflight(scanRequest.payload) else { return }
+        let config = focused(cleared)
 
         // The panel runs a modal loop, and renders would keep stealing time from it.
         estimator.stop()
@@ -609,7 +625,7 @@ struct MultiSizeExportView: View {
         // between presets, so the sheet stays responsive and shows live progress.
         Task {
             let result = await ExportManager.exportPresetSizes(
-                exportConfig, presets: presets, to: directory, format: format, profile: profile,
+                config, presets: presets, to: directory, format: format, profile: profile,
                 textSidecar: textSidecar,
                 onProgress: { completed, total in progress = (completed, total) })
             progress = nil
