@@ -14310,7 +14310,7 @@
       }
     },
     "Shadow" : {
-      "comment" : "Editor canvas: drop-shadow toggle label.",
+      "comment" : "Canvas: shadow-depth slider label, where zero turns the shadow off.",
       "localizations" : {
         "es" : {
           "stringUnit" : {

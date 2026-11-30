@@ -250,7 +250,7 @@ struct StyleSettingsView: View {
                 ValueSlider(
                     label: "Shadow", value: $settings.config.shadowDepth,
                     range: Self.shadowRadiusRange, step: 2,
-                    identifier: "shadow-radius-slider")
+                    identifier: "shadow-radius-slider", zeroValue: "No shadow")
             }
         }
     }

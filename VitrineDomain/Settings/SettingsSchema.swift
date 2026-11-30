@@ -296,7 +296,7 @@ public enum SettingsDefaults {
         clamp(value, to: cornerRadiusRange, fallback: cornerRadius)
     }
 
-    /// Shadow-depth bounds, matching the "Shadow depth" sliders. Settings, presets and
+    /// Shadow-depth bounds, matching the Shadow sliders. Settings, presets and
     /// window restoration all persist it, so a corrupt or hand-edited value must never
     /// drive `.shadow(radius:)` into a pathological blur allocation.
     public static let shadowRadiusRange: ClosedRange<Double> = 0...40

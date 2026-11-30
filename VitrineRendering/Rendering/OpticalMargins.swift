@@ -36,7 +36,7 @@ extension SnapshotConfig {
     /// The exported card's drop shadow, or a true no-op when shadows are off: a zero-radius
     /// shadow with an offset would draw a crisp duplicate of the card.
     public var cardShadow: Brand.ShadowStyle {
-        guard effectiveShadowRadius > 0 else { return .none }
+        guard drawsShadow else { return .none }
         return Brand.ShadowStyle(
             color: Brand.Shadow.elevated.color,
             radius: effectiveShadowRadius,

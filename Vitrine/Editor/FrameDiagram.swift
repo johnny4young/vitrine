@@ -79,7 +79,11 @@ struct FrameDiagram: View {
                 .offset(x: card.midX + 4)
             label(style.cornerRadius, prefix: "r", color: labelColor)
                 .fixedSize()
-                .offset(x: card.maxX - 2, y: card.maxY + 4)
+                .offset(
+                    x: card.maxX - 2,
+                    y: min(
+                        card.maxY + 4,
+                        FrameDiagramLayout.size.height - FrameDiagramLayout.labelSize - 3))
         }
         .frame(width: FrameDiagramLayout.size.width, height: FrameDiagramLayout.size.height)
         .motionSensitiveAnimation(.easeOut(duration: 0.2), value: style.paddingMode)

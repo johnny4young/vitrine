@@ -211,8 +211,11 @@ public struct SnapshotConfig: Equatable {
     /// The shadow radius to draw, honoring the `showShadow` toggle.
     public var effectiveShadowRadius: Double { showShadow ? shadowRadius : 0 }
 
+    /// Whether a shadow shows: on, with some depth.
+    public var drawsShadow: Bool { effectiveShadowRadius > 0 }
+
     /// The shadow as one value, for a single slider: zero is off, and any depth turns it on
-    /// at that depth, keeping the last depth while it is off.
+    /// at that depth. Off keeps the last non-zero depth the setter received.
     public var shadowDepth: Double {
         get { effectiveShadowRadius }
         set {

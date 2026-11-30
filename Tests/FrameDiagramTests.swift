@@ -74,6 +74,8 @@ struct FrameDiagramTests {
         config.showShadow = true
         config.shadowRadius = 0
         #expect(config.cardShadow == .none)
+        #expect(!config.drawsShadow)
+        #expect(!StageRegion.drawn(by: config).contains(.shadow))
     }
 
     @Test func onlyWindowAndBrowserFramesDrawWindowDots() {

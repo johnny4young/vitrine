@@ -54,8 +54,7 @@ can never drift.
   Shadow. With Balance on, it shows the card lifted and the shadow counted in the padding, and
   the section header reads Balanced.
 - Corner radius is named Corners, and one Shadow slider replaces the Drop shadow switch and
-  Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off, and
-  the last depth comes back when you raise it.
+  Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off.
 
 ### Fixed
 
