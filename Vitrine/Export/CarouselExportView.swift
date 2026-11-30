@@ -156,7 +156,6 @@ struct CarouselExportView: View {
             rootIdentifier: "carousel-export-sheet",
             failureNote: failureNote,
             progress: progress,
-            progressIdentifier: nil,
             cancelIdentifier: "carousel-cancel",
             cancelDisabled: isExporting,
             onCancel: { dismiss() },
@@ -432,8 +431,7 @@ struct CarouselExportView: View {
     @ViewBuilder
     private var folderLabel: some View {
         if let folder {
-            let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) }
-            Text(verbatim: CarouselPaginator.displayPath(folder, home: home))
+            Text(verbatim: CarouselPaginator.displayPath(folder, home: CarouselPaginator.userHome))
                 .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
                 .foregroundStyle(VitrineTokens.Text.secondary)
                 .help(folder.path)

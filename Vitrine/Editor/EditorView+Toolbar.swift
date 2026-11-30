@@ -430,7 +430,10 @@ extension EditorView {
             MultiSizeExportView(
                 baseConfig: settings.exportConfig, format: settings.export.format,
                 profile: settings.export.colorProfile, textSidecar: settings.export.textSidecar,
-                feedback: session.feedback, presentation: session.presentation.batchExport)
+                feedback: session.feedback, presentation: session.presentation.batchExport,
+                preflight: { payload in
+                    clearsPreflight(.export, payload) ? settings.exportConfig : nil
+                })
         case .multiSizePaywall:
             PaywallSheet(feature: .multiSizeExport, entitlements: entitlements)
         case .carouselExport:

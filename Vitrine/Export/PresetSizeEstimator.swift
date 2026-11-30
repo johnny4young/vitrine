@@ -51,6 +51,11 @@ final class PresetSizeEstimator {
         return total
     }
 
+    /// One preset's measured file, once it is known for this input.
+    func bytes(of id: String, for input: Input) -> Int? {
+        self.input == input ? measuredBytes[id] : nil
+    }
+
     /// Waits out a burst of toggles, then renders what has neither a result nor a failure.
     /// Ends at the next preset once its task is cancelled or ``stop()`` is called.
     func measure(_ presets: [ExportPreset], for input: Input) async {

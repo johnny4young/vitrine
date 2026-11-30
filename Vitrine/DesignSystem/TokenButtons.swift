@@ -82,6 +82,7 @@ struct PressScaleButtonStyle: ButtonStyle {
 struct OutlineButton: View {
     let title: Text
     var role: ButtonRole?
+    var fillsWidth = false
     let action: () -> Void
 
     @Environment(\.isEnabled) private var isEnabled
@@ -102,6 +103,7 @@ struct OutlineButton: View {
                 )
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .padding(.vertical, 7)
                 .padding(.horizontal, VitrineTokens.Spacing.sm)
                 .background(

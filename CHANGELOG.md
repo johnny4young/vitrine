@@ -59,6 +59,11 @@ can never drift.
   editor's left column, above the code steps, and the inspector's Output header links to it.
   Draft becomes Redraft once the field holds text and replaces it as one undoable edit. The
   caption's alt-text check now focuses the field.
+- Export sizes hangs every size on two rails at one true scale, so they compare by area, with
+  a check on each to pick it and its measured file size under it. A side panel totals the
+  files with their estimated size and a bar of each size's share, picks the format and folder
+  before exporting, shows the file names, and lists what the export checks: secrets, kept
+  files, legend fit and centred sizes. Its one button counts the sizes, as in Export 8 sizes.
 
 ### Fixed
 

@@ -363,6 +363,11 @@ enum CarouselPaginator {
         return filenames.last?.replacingOccurrences(of: "carousel-", with: "")
     }
 
+    /// The user's home, not the sandbox container `NSHomeDirectory()` reports.
+    static var userHome: String? {
+        getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) }
+    }
+
     /// A chosen folder as the user reads it, with their home folder shortened to `~`.
     static func displayPath(_ directory: URL, home: String?) -> String {
         let path = directory.path

@@ -239,7 +239,7 @@ private struct StageLamp: View {
 }
 
 /// A trapezoid from a centered top edge `lampWidth` wide to a bottom edge `baseWidth` wide.
-nonisolated private struct ConeShape: Shape {
+nonisolated struct ConeShape: Shape {
     let lampWidth: CGFloat
     let baseWidth: CGFloat
 
