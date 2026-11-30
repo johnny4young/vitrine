@@ -81,11 +81,7 @@ extension EditorView {
                 onTitle: String(localized: "Hide drop shadow"),
                 symbol: "shadow",
                 isOn: settings.style.drawsShadow,
-                set: { on in
-                    let depth = settings.style.shadowRadius
-                    settings.style.shadowDepth =
-                        on ? (depth > 0 ? depth : SnapshotConfig.defaultShadowRadius) : 0
-                }),
+                set: { settings.style.drawsShadow = $0 }),
             toggle(
                 id: "toggle.chrome",
                 offTitle: String(localized: "Show window chrome"),

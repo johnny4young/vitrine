@@ -247,10 +247,11 @@ struct StyleSettingsView: View {
                 }
             }
             TokenRow(label: Text("Shadow")) {
-                ValueSlider(
-                    label: "Shadow", value: $settings.config.shadowDepth,
-                    range: Self.shadowRadiusRange, step: 2,
-                    identifier: "shadow-radius-slider", zeroValue: "No shadow")
+                ShadowModePicker(mode: $settings.config.shadowMode)
+            }
+            TokenRow(label: Text("Depth")) {
+                ShadowDepthSlider(
+                    depth: $settings.config.shadowRadius, mode: settings.config.shadowMode)
             }
         }
     }
@@ -259,7 +260,6 @@ struct StyleSettingsView: View {
     static let fontSizeRange = SettingsDefaults.fontSizeRange
     static let paddingRange = SettingsDefaults.paddingRange
     static let cornerRadiusRange = SettingsDefaults.cornerRadiusRange
-    static let shadowRadiusRange = SettingsDefaults.shadowRadiusRange
 
     /// Whether the selected font ships programming ligatures, gating the toggle
     /// so it reads as inert for a font that has none.

@@ -234,6 +234,7 @@ extension CLIArgumentParser {
             || watermarkContentRequested
             || annotations.hasContent
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
+            || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
             || redactSecrets || focusHighlightedLines != nil || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
@@ -393,6 +394,10 @@ extension CLIArgumentParser {
             resolvedOutput = outputPath
         }
 
+        if shadowMode != nil, showShadow != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --shadow-mode with --shadow or --no-shadow.")
+        }
         if paddingMode == .balanced, !annotations.blurBoxes.points.isEmpty {
             throw CLIError.incompatibleOptions(
                 "Cannot combine --padding-mode balanced with --blur-box.")
@@ -504,6 +509,7 @@ extension CLIArgumentParser {
                 ? inputPath.map(CLISourceOrigin.windowTitle(forFile:)) : nil,
             showChrome: showChrome,
             showShadow: showShadow,
+            shadowMode: shadowMode,
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,

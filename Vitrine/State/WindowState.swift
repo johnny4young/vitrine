@@ -117,6 +117,8 @@ struct EditorWindowState: Codable, Equatable {
     var shadowRadius: Double
     var showChrome: Bool
     var showShadow: Bool
+    /// `nil` for the neutral shadow, so a blob that never chose adaptive is unchanged.
+    var adaptiveShadow: Bool?
     var showLineNumbers: Bool
     var highlightedLines: String
     var redactedLines: String
@@ -167,6 +169,7 @@ struct EditorWindowState: Codable, Equatable {
         shadowRadius = config.shadowRadius
         showChrome = config.showChrome
         showShadow = config.showShadow
+        adaptiveShadow = config.adaptiveShadow ? true : nil
         showLineNumbers = config.showLineNumbers
         highlightedLines = LineHighlight.describe(config.highlightedLineRanges)
         redactedLines = LineHighlight.describe(config.redactedLineRanges)
@@ -241,6 +244,7 @@ struct EditorWindowState: Codable, Equatable {
         config.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
         config.showChrome = showChrome
         config.showShadow = showShadow
+        config.adaptiveShadow = adaptiveShadow == true
         config.showLineNumbers = showLineNumbers
         config.highlightedLineRanges = LineHighlight.parse(highlightedLines)
         config.redactedLineRanges = LineHighlight.parse(redactedLines)
@@ -279,6 +283,7 @@ struct EditorWindowState: Codable, Equatable {
     private enum CodingKeys: String, CodingKey {
         case code, languageID, themeID, fontName, fontSize, fontLigatures
         case padding, paddingMode, cornerRadius, shadowRadius, showChrome, showShadow
+        case adaptiveShadow
         case showLineNumbers, highlightedLines, redactedLines, background, metadata, altText
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
         case windowTitle, wrapColumns, focusHighlightedLines, diffDecorations, annotations
@@ -311,6 +316,8 @@ struct EditorWindowState: Codable, Equatable {
             (try? container.decode(Double.self, forKey: .shadowRadius)) ?? fallback.shadowRadius
         showChrome = (try? container.decode(Bool.self, forKey: .showChrome)) ?? fallback.showChrome
         showShadow = (try? container.decode(Bool.self, forKey: .showShadow)) ?? fallback.showShadow
+        adaptiveShadow =
+            (try? container.decode(Bool.self, forKey: .adaptiveShadow)) == true ? true : nil
         showLineNumbers =
             (try? container.decode(Bool.self, forKey: .showLineNumbers)) ?? fallback.showLineNumbers
         highlightedLines =

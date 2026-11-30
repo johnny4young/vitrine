@@ -36,6 +36,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case paddingMode
     case cornerRadius
     case shadowRadius
+    case shadowMode
     case terminalWidth
     case terminalPalette
     case terminalCursor
@@ -283,6 +284,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .shadowRadius, ["--shadow-radius"], .value("n"), synopsis: "--shadow-radius <n>",
             description: "Drop-shadow blur radius in points (0-40)."),
+        definition(
+            .shadowMode, ["--shadow-mode"], .value("off|soft|adaptive"),
+            synopsis: "--shadow-mode <off|soft|adaptive>",
+            description:
+                "Draw no shadow, a neutral one, or one tinted from the background."),
         definition(
             .terminalWidth, ["--terminal-width"], .value("n"), synopsis: "--terminal-width <n>",
             description:

@@ -14,6 +14,13 @@ can never drift.
 
 ### Added
 
+- Shadow in the inspector and in Settings › Style is now Off, Soft or Adaptive. Adaptive
+  tints the shadow with a deep shade of the background (the average of a gradient, a color
+  or a photo, under its dimming), so it keeps the background's color instead of going grey;
+  with a transparent background it draws the soft shadow. The Depth slider beside the canvas
+  diagram sets how far the shadow spreads in either mode. Presets, folder recipes
+  (`adaptiveShadow`), share links and the window remember the choice, and the CLI takes
+  `--shadow-mode off|soft|adaptive`. Existing documents and presets keep the soft shadow.
 - Presets in the inspector shows the built-in looks on one row and your saved presets on the
   next, ending with a Save current tile that names and saves the style you have now. When the
   open file came from a folder with a recipe, that recipe joins the saved row with a folder
@@ -89,8 +96,7 @@ can never drift.
   padding at the side and top as it renders and the corner radius, and follows Window chrome and
   Shadow. With Balance on, it shows the card lifted and the shadow counted in the padding, and
   the section header reads Balanced.
-- Corner radius is named Corners, and one Shadow slider replaces the Drop shadow switch and
-  Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off.
+- Corner radius is named Corners in the inspector and in Settings › Style.
 - Alternative text moves beside the code: its field sits under the code (or the image) in the
   editor's left column, above the code steps, and the inspector's Output header links to it.
   Draft becomes Redraft once the field holds text and replaces it as one undoable edit. The

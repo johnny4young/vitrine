@@ -24,6 +24,7 @@ struct SnapshotShareLinkTests {
             filename: "Greeter.swift", title: "Greeting", caption: "Example",
             showLanguageBadge: true)
         config.shadowRadius = 34
+        config.adaptiveShadow = true
         config.highlightedLineRanges = [1...1]
         config.focusHighlightedLines = true
         config.diffDecorations = true
@@ -67,6 +68,7 @@ struct SnapshotShareLinkTests {
         #expect(target.windowTitle == source.windowTitle)
         #expect(target.metadata == source.metadata)
         #expect(target.shadowRadius == source.shadowRadius)
+        #expect(target.shadowMode == .adaptive)
         #expect(target.highlightedLineRanges == source.highlightedLineRanges)
         #expect(target.focusHighlightedLines == source.focusHighlightedLines)
         #expect(target.diffDecorations == source.diffDecorations)

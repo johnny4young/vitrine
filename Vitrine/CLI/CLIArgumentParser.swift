@@ -29,6 +29,7 @@ struct CLIArgumentParser {
     var paddingMode: PaddingMode?
     var cornerRadius: Double?
     var shadowRadius: Double?
+    var shadowMode: ShadowMode?
     var terminalColumns: Int?
     var terminalPalette: TerminalPaletteMode?
     var terminalCursor: TerminalCursorStyle?
@@ -217,6 +218,8 @@ struct CLIArgumentParser {
             cornerRadius = try resolveCornerRadius(value, flag: token)
         case .shadowRadius:
             shadowRadius = try resolveShadowRadius(value, flag: token)
+        case .shadowMode:
+            shadowMode = try resolveShadowMode(value, flag: token)
         case .terminalWidth:
             terminalColumns = try resolveColumns(value, flag: token)
         case .terminalPalette:

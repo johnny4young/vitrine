@@ -44,7 +44,6 @@ struct SettingsPaneBehaviorTests {
 
     @Test func styleSlidersUseThePersistedRanges() {
         #expect(StyleSettingsView.cornerRadiusRange == SettingsDefaults.cornerRadiusRange)
-        #expect(StyleSettingsView.shadowRadiusRange == SettingsDefaults.shadowRadiusRange)
         #expect(StyleSettingsView.paddingRange == SettingsDefaults.paddingRange)
         #expect(StyleSettingsView.fontSizeRange == SettingsDefaults.fontSizeRange)
     }
@@ -53,8 +52,12 @@ struct SettingsPaneBehaviorTests {
         let source = try String(
             contentsOf: Self.repoFile("Vitrine", "Settings", "StyleSettingsView.swift"),
             encoding: .utf8)
-        for identifier in ["corner-radius-slider", "shadow-radius-slider", "window-title-field"] {
+        for identifier in ["corner-radius-slider", "window-title-field"] {
             #expect(source.contains("\"\(identifier)\""), "missing \(identifier)")
+        }
+        // The shadow rows are shared with the inspector, which owns their identifiers.
+        for control in ["ShadowModePicker(", "ShadowDepthSlider("] {
+            #expect(source.contains(control), "missing \(control)")
         }
     }
 

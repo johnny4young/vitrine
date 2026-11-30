@@ -94,21 +94,7 @@ public enum MagicBackground {
 
     /// Averages the image's pixels into 512 color buckets, skipping mostly transparent ones.
     nonisolated static func swatches(of image: CGImage) -> [Swatch] {
-        let side = sampleSide
-        var pixels = [UInt8](repeating: 0, count: side * side * 4)
-        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return [] }
-        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
-            guard
-                let context = CGContext(
-                    data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                    bytesPerRow: side * 4, space: space,
-                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-            else { return false }
-            context.interpolationQuality = .medium
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
-        }
-        guard drawn else { return [] }
+        guard let pixels = sampledPixels(of: image, side: sampleSide) else { return [] }
 
         var buckets: [Int: (red: Double, green: Double, blue: Double, count: Int)] = [:]
         var total = 0
@@ -267,6 +253,24 @@ public enum MagicBackground {
     nonisolated static func hueDistance(_ a: Double, _ b: Double) -> Double {
         let distance = abs(a - b)
         return min(distance, 1 - distance)
+    }
+
+    /// The image drawn into a `side` × `side` sRGB bitmap: premultiplied RGBA bytes.
+    nonisolated static func sampledPixels(of image: CGImage, side: Int) -> [UInt8]? {
+        var pixels = [UInt8](repeating: 0, count: side * side * 4)
+        guard let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard
+                let context = CGContext(
+                    data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+                    bytesPerRow: side * 4, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+            else { return false }
+            context.interpolationQuality = .medium
+            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+            return true
+        }
+        return drawn ? pixels : nil
     }
 
     /// Hue, saturation and lightness in `0...1`, so derived tones stay deterministic plain math.

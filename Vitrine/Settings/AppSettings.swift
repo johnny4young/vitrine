@@ -751,7 +751,7 @@ final class AppSettings {
             padding: config.padding,
             cornerRadius: config.cornerRadius,
             showChrome: config.showChrome,
-            showShadow: config.showShadow,
+            shadowMode: config.shadowMode,
             backgroundKind: config.background.diagnosticsKind,
             autoCopy: outputBehavior.autoCopy,
             alsoSaveToFile: outputBehavior.alsoSaveToFile,

@@ -26,11 +26,13 @@ struct PreferencesTests {
 
 @Suite("SnapshotConfig shadow")
 struct SnapshotConfigShadowTests {
-    @Test func shadowToggleZeroesRadius() {
+    @Test func turningTheShadowBackOnRestoresItsMode() {
         var config = SnapshotConfig()
-        #expect(config.effectiveShadowRadius == config.shadowRadius)
-        config.showShadow = false
-        #expect(config.effectiveShadowRadius == 0)
+        config.shadowMode = .adaptive
+        config.drawsShadow = false
+        #expect(config.cardShadow == .none)
+        config.drawsShadow = true
+        #expect(config.shadowMode == .adaptive)
     }
 }
 

@@ -58,6 +58,8 @@ public struct SnapshotConfig: Equatable {
     /// Named so persistence surfaces (`StyleSnapshot`'s pre-field decode fallback) can
     /// reference the same value the property initializes to.
     public static let defaultShadowRadius: Double = 20
+    /// Tints the shadow from the background instead of black; see `ShadowMode.adaptive`.
+    public var adaptiveShadow: Bool = false
 
     /// Draw a line-number gutter beside the code, in both preview and export.
     /// Off by default so the signature look is unchanged.
@@ -145,6 +147,10 @@ public struct SnapshotConfig: Equatable {
     /// seam and never persisted, so `nil` keeps every other render unchanged.
     public var slideCue: SlideCue?
 
+    /// The background drawn behind a canvas rendered transparent (a cropped size, a
+    /// captioned slide), so an adaptive shadow still takes its color. Invocation-only.
+    public var shadowBackdrop: BackgroundStyle?
+
     /// What an overflowing fixed frame keeps in view, normalized over the padded content.
     public var focalPoint: CGPoint?
 
@@ -215,19 +221,21 @@ public struct SnapshotConfig: Equatable {
     /// two can never drift if "off" stops meaning `nil`.
     public var wrapsLongLines: Bool { wrapColumns != nil }
 
-    /// The shadow radius to draw, honoring the `showShadow` toggle.
-    public var effectiveShadowRadius: Double { showShadow ? shadowRadius : 0 }
+    /// Whether a shadow shows: on, with some depth. Turning it back on restores its mode.
+    public var drawsShadow: Bool {
+        get { shadowMode != .off }
+        set { shadowMode = newValue ? .shown(adaptive: adaptiveShadow) : .off }
+    }
 
-    /// Whether a shadow shows: on, with some depth.
-    public var drawsShadow: Bool { effectiveShadowRadius > 0 }
-
-    /// The shadow as one value, for a single slider: zero is off, and any depth turns it on
-    /// at that depth. Off keeps the last non-zero depth the setter received.
-    public var shadowDepth: Double {
-        get { effectiveShadowRadius }
+    /// The shadow as the Shadow picker shows it. Off keeps the depth and the tint, so turning
+    /// the shadow back on restores both.
+    public var shadowMode: ShadowMode {
+        get { ShadowMode(showShadow: showShadow, radius: shadowRadius, adaptive: adaptiveShadow) }
         set {
-            showShadow = newValue > 0
-            if newValue > 0 { shadowRadius = newValue }
+            showShadow = newValue != .off
+            guard newValue != .off else { return }
+            adaptiveShadow = newValue == .adaptive
+            if shadowRadius <= 0 { shadowRadius = Self.defaultShadowRadius }
         }
     }
 
