@@ -11,9 +11,31 @@ extension EditorView {
     // MARK: - Columns
 
     /// The code-input column on glass: a "CODE" header with the line count and
-    /// the format action, then the live-highlighted editor. Carries the
-    /// empty-state affordance and the drop target.
+    /// the format action, the live-highlighted editor, then the alt text and steps.
     var codeColumn: some View {
+        VStack(spacing: 0) {
+            codeColumnSource
+            codeColumnFooter
+        }
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(VitrineTokens.Line.border)
+                .frame(width: Brand.Stroke.hairline)
+        }
+        .onChange(of: settings.style.foregroundImage) { _, _ in
+            imageProcessing.cancel()
+        }
+        .onDisappear {
+            dropTask?.cancel()
+            dropTask = nil
+            imageProcessing.cancel()
+        }
+    }
+
+    /// The header and the code or image: the drop target, so text dropped on the alt-text
+    /// field below never replaces the document.
+    private var codeColumnSource: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 TokenGroupLabel(
@@ -43,11 +65,6 @@ extension EditorView {
                             .padding(.horizontal, 18)
                             .padding(.vertical, VitrineTokens.Spacing.xs)
                     }
-                    if !settings.style.codeSteps.isEmpty {
-                        codeStepStrip
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, VitrineTokens.Spacing.xs)
-                    }
                     livingSnapshotNotice
                     LargeDocumentHighlightNotice(settings: settings)
                     CodeDocumentEditor(
@@ -63,26 +80,32 @@ extension EditorView {
                 }
             }
         }
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
         // Accept a dropped source file or selected text. `.onDrop` with UTType
         // payloads is the current API; the bounded item-provider bridge runs in one
         // owned task so a replacement drop or disappearing editor cancels it.
         .onDrop(of: Self.droppableTypes, isTargeted: $isDropTargeted, perform: acceptDrop)
-        .onChange(of: settings.style.foregroundImage) { _, _ in
-            imageProcessing.cancel()
-        }
-        .onDisappear {
-            dropTask?.cancel()
-            dropTask = nil
-            imageProcessing.cancel()
-        }
         .overlay { dropAffordance }
         .accessibilityContainerIdentifier("editor-drop-target")
+    }
+
+    /// The capture's description under its source, then the code's steps.
+    private var codeColumnFooter: some View {
+        VStack(alignment: .leading, spacing: VitrineTokens.Spacing.md) {
+            AlternativeTextField(
+                settings: settings, altText: settings.style.altText,
+                usesImageContent: settings.style.usesImageContent,
+                foregroundImage: settings.style.foregroundImage, stageRegions: stageRegions)
+            if !settings.style.usesImageContent, !settings.style.codeSteps.isEmpty {
+                VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+                    TokenGroupLabel(title: Text("Steps"))
+                        .accessibilityHidden(true)
+                    codeStepStrip
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, VitrineTokens.Spacing.sm)
+        .padding(.bottom, 18)
     }
 
     static let droppableTypes: [UTType] = [.image, .fileURL, .text]
@@ -957,6 +980,7 @@ private struct CodeDocumentEditor: View {
     let thumbnails: PresetThumbnailModel
     let entitlements: Entitlements
     let isCollapsed: Bool
+    @State private var selectionBar = CodeSelectionBarModel()
 
     var body: some View {
         CodeEditorView(
@@ -970,7 +994,8 @@ private struct CodeDocumentEditor: View {
             onReplaceAllPaste: beginPastedDocument,
             onUserEdit: leaveAnnotationContext,
             slideDividers: carouselSplit.dividerLayout,
-            isHidden: isCollapsed
+            isHidden: isCollapsed,
+            selectionBar: selectionBar
         )
         .background {
             // A collapsed editor draws no dividers, so it does not lay them out either.
@@ -979,6 +1004,9 @@ private struct CodeDocumentEditor: View {
                     settings: settings, model: carouselSplit, thumbnails: thumbnails,
                     entitlements: entitlements)
             }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !isCollapsed { CodeSelectionBar(model: selectionBar) }
         }
         .overlay {
             if settings.documentIsEmpty {

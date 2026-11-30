@@ -150,7 +150,6 @@ extension EditorView {
             .accessibilityLabel("Code Steps")
             .accessibilityIdentifier("code-steps")
             .disabled(!codeStepsAvailable)
-            Spacer(minLength: 0)
             Button(action: removeCodeStep) {
                 Image(systemName: "minus")
                     .font(.system(size: 11, weight: .medium))
@@ -162,6 +161,7 @@ extension EditorView {
             .help("Remove Step")
             .accessibilityLabel("Remove Step")
             .accessibilityIdentifier("code-step-remove")
+            Spacer(minLength: 0)
         }
     }
 

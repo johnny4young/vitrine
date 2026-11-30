@@ -1,5 +1,7 @@
+import Foundation
 import Testing
 import VitrineDomain
+import VitrineRendering
 
 @testable import Vitrine
 
@@ -48,5 +50,49 @@ struct AlternativeTextDraftTests {
         second.contentChanged(nil)
         #expect(second.input.isEmpty)
         #expect(first.input == "First window")
+    }
+}
+
+@MainActor @Suite("Redrafting alternative text")
+struct AlternativeTextRedraftTests {
+    @Test func redraftReplacesTypedTextAsOneUndoableAndRedoableEdit() throws {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.documentCode = "let a = 1\nlet b = 2\n"
+        let typed = try SnapshotAltText.normalized("Typed by hand")
+        settings.style.altText = typed
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+
+        undoManager.beginUndoGrouping()
+        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        undoManager.endUndoGrouping()
+        #expect(settings.style.altText == AlternativeTextDrafter.draft(for: settings.config))
+        #expect(undoManager.undoActionName == String(localized: "Redraft Alternative Text"))
+
+        undoManager.undo()
+        #expect(settings.style.altText == typed)
+        undoManager.redo()
+        #expect(settings.style.altText == AlternativeTextDrafter.draft(for: settings.config))
+    }
+
+    @Test func draftingAnEmptyFieldIsNamedDraft() {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.documentCode = "print(1)"
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        undoManager.endUndoGrouping()
+        #expect(settings.style.altText != nil)
+        #expect(undoManager.undoActionName == String(localized: "Draft Alternative Text"))
+    }
+
+    @Test func aDraftThatChangesNothingRecordsNoUndo() {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.documentCode = "print(1)"
+        settings.style.altText = AlternativeTextDrafter.draft(for: settings.config)
+        let undoManager = UndoManager()
+        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        #expect(!undoManager.canUndo)
     }
 }

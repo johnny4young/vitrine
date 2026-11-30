@@ -98,7 +98,7 @@ struct StageCaptionTests {
 
     @Test func canvasModeReachesOnlyPanes() {
         #expect(InspectorReveal.Target.pane(.theme).isReachable(isCanvasMode: true))
-        for target: InspectorReveal.Target in [.header, .lines, .output] {
+        for target: InspectorReveal.Target in [.header, .lines, .altText] {
             #expect(!target.isReachable(isCanvasMode: true))
             #expect(target.isReachable(isCanvasMode: false))
         }
@@ -108,8 +108,8 @@ struct StageCaptionTests {
         let model = StageRegionModel()
         model.open(.lines)
         #expect(model.reveal?.target == .lines)
-        model.open(.output)
-        #expect(model.reveal == InspectorReveal(target: .output, generation: 2))
+        model.open(.altText)
+        #expect(model.reveal == InspectorReveal(target: .altText, generation: 2))
         model.route(.background, usesImageContent: false)
         #expect(model.reveal == InspectorReveal(target: .pane(.background), generation: 3))
     }

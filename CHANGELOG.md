@@ -55,6 +55,10 @@ can never drift.
   the section header reads Balanced.
 - Corner radius is named Corners, and one Shadow slider replaces the Drop shadow switch and
   Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off.
+- Alternative text moves beside the code: its field sits under the code (or the image) in the
+  editor's left column, above the code steps, and the inspector's Output header links to it.
+  Draft becomes Redraft once the field holds text and replaces it as one undoable edit. The
+  caption's alt-text check now focuses the field.
 
 ### Fixed
 

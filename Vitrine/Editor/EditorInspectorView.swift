@@ -99,11 +99,9 @@ struct EditorInspectorView: View {
                     case .header: reveal("inspector-disclosure-header", when: true, proxy)
                     case .lines where !showLines: showLines = true
                     case .lines: reveal("inspector-disclosure-lines", when: true, proxy)
-                    case .output where !showOutput: showOutput = true
-                    case .output: reveal("inspector-disclosure-output", when: true, proxy)
                     case .pane(let pane):
                         reveal("inspector-section-\(pane.rawValue)", when: true, proxy)
-                    case nil: break
+                    case .altText, nil: break
                     }
                 }
         }
@@ -257,8 +255,9 @@ struct EditorInspectorView: View {
                         label: Text("Output"), identifier: "inspector-disclosure-output",
                         isExpanded: $showOutput
                     ) {
-                        AlternativeTextField(settings: settings)
                         outputControls
+                    } accessory: {
+                        alternativeTextLink
                     }
                     .id("inspector-disclosure-output")
 
@@ -596,6 +595,18 @@ struct EditorInspectorView: View {
         settings.style.locksPaddingMode
             ? Text("Remove the blur boxes first: they would slide off what they hide.")
             : Text("Counts the shadow in the padding and sets the card a little above center.")
+    }
+
+    /// Output lists the description it carries; the one field to edit it lives under the source.
+    private var alternativeTextLink: some View {
+        CaptionLink(
+            text: settings.style.usesImageContent
+                ? String(localized: "alt text in Image") : String(localized: "alt text in Code"),
+            help: Text("Edit alt text"), identifier: "inspector-output-alt-text-link"
+        ) { [stageRegions] in stageRegions?.open(.altText) }
+        .font(.system(size: VitrineTokens.FontSize.caption))
+        .lineLimit(1)
+        .fixedSize()
     }
 
     /// The Output disclosure: destination segments in two rows,

@@ -2996,6 +2996,94 @@
         }
       }
     },
+    "alt text in Code" : {
+      "comment" : "Output's link to the alternative text field in the Code column.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo en Código"
+          }
+        }
+      }
+    },
+    "alt text in Image" : {
+      "comment" : "Output's link to the alternative text field in the Image column.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo en Imagen"
+          }
+        }
+      }
+    },
+    "Redraft" : {
+      "comment" : "Button that replaces the alternative text with a new draft.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescribir"
+          }
+        }
+      }
+    },
+    "Steps" : {
+      "comment" : "Label over the code steps under the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos"
+          }
+        }
+      }
+    },
+    "Draft Alternative Text" : {
+      "comment" : "Undo action name and VoiceOver label for drafting alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactar texto alternativo"
+          }
+        }
+      }
+    },
+    "Redraft Alternative Text" : {
+      "comment" : "Undo action name and VoiceOver label for replacing alternative text with a new draft.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescribir texto alternativo"
+          }
+        }
+      }
+    },
+    "Replace the text with a new draft from the code." : {
+      "comment" : "Help for the Redraft button of the alternative text field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplaza el texto con un borrador nuevo a partir del código."
+          }
+        }
+      }
+    },
+    "Describe the code from its language, length and header." : {
+      "comment" : "Help for the Draft button of the alternative text field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe el código a partir de su lenguaje, su longitud y su encabezado."
+          }
+        }
+      }
+    },
     "%@ code" : {
       "comment" : "Drafted alternative text: a programming language's code.",
       "localizations" : {

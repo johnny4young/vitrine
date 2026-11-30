@@ -291,28 +291,31 @@ struct TokenTextField: View {
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
             .frame(width: width)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(VitrineTokens.Chrome.fieldFill)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        isInvalid
-                            ? VitrineTokens.Accent.destructiveText
-                            : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
-                        lineWidth: isFocused || isInvalid
-                            ? Brand.Stroke.focus : Brand.Stroke.hairline
-                    )
-            )
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .inset(by: -1.5)
-                    .stroke(
-                        isFocused ? VitrineTokens.Line.focusGlow : .clear,
-                        lineWidth: 3
-                    )
-            )
+            .tokenFieldChrome(isFocused: isFocused, isInvalid: isInvalid)
+    }
+}
+
+extension View {
+    /// The token field's fill, hairline border, and the accent focus ring and glow while editing.
+    func tokenFieldChrome(isFocused: Bool, isInvalid: Bool = false) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(VitrineTokens.Chrome.fieldFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(
+                    isInvalid
+                        ? VitrineTokens.Accent.destructiveText
+                        : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
+                    lineWidth: isFocused || isInvalid ? Brand.Stroke.focus : Brand.Stroke.hairline
+                )
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .inset(by: -1.5)
+                .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
+        )
     }
 }
 

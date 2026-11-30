@@ -193,7 +193,7 @@ struct StageCaption: View {
             CaptionLink(
                 text: StageCaptionText.altText(config.altText),
                 help: Text("Edit alt text"), identifier: "editor-caption-alt-text",
-                action: open(.output))
+                action: open(.altText))
         }
         .font(.system(size: VitrineTokens.FontSize.subhead))
         .foregroundStyle(VitrineTokens.Text.secondary)
@@ -308,7 +308,7 @@ struct StageCaption: View {
 }
 
 /// A fact that opens the section it describes; plain text where no section shows it.
-private struct CaptionLink: View {
+struct CaptionLink: View {
     let text: String
     let help: Text
     /// Read before the value, as in "Theme, One Dark", where the row does not say it.
