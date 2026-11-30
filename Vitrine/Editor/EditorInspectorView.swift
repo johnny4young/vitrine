@@ -710,8 +710,8 @@ enum InspectorReadout {
     }
 
     /// Manual padding is the default and needs no name.
-    static func canvas(_ mode: PaddingMode) -> String? {
-        mode == .balanced ? String(localized: "Balanced") : nil
+    static func canvas(_ mode: PaddingMode, bundle: Bundle = .main) -> String? {
+        mode == .balanced ? String(localized: "Balanced", bundle: bundle) : nil
     }
 
     static func typography(fontName: String, fontSize: Double) -> String {

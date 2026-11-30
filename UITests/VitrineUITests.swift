@@ -1346,7 +1346,7 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(badge.waitForNonExistence(timeout: 5))
     }
 
-    /// The recipe bar counts a style change, reverts it, and closes without restyling.
+    /// The recipe bar lists what changed, reverts it, and closes without restyling.
     @MainActor
     func testRecipeBarRevertsAndCloses() throws {
         continueAfterFailure = false
@@ -1355,10 +1355,18 @@ final class VitrineUITests: XCTestCase {
 
         let bar = element("recipe-applied-bar", in: app)
         assertExists(bar, in: app, timeout: 8)
-        assertExists(element("recipe-bar-summary", in: app), in: app)
+        let summary = element("recipe-bar-summary", in: app)
+        assertExists(summary, in: app)
+        summary.click()
+        let changed = element("recipe-change-background", in: app)
+        assertExists(changed, in: app, timeout: 3)
+        assertExists(element("recipe-change-padding", in: app), in: app)
+        assertExists(element("recipe-kept-theme", in: app), in: app)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 3))
         let revert = element("recipe-bar-revert", in: app)
         assertHittable("recipe-bar-revert", in: app, "Revert should be reachable on the stage")
-        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by one style field")
+        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by two style fields")
         revert.click()
         let disabled = NSPredicate(format: "isEnabled == false")
         expectation(for: disabled, evaluatedWith: revert)

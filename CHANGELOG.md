@@ -39,6 +39,11 @@ can never drift.
 
 ### Changed
 
+- The recipe bar shows what changed instead of only counting it. Click the recipe's name to
+  list each style field you changed since the recipe applied, its recipe value struck through
+  next to the current one, and every field that still comes from the recipe. Revert stays
+  undoable, closing the bar keeps your changes, and the bar no longer covers the canvas-mode
+  button.
 - Any carousel slide can be marked short, not only the last one, and the mark moved from a
   badge on the tile to its amber caption.
 - The filled call-to-action button (such as Copy image and Get Started) is a rounded

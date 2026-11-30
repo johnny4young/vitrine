@@ -622,9 +622,6 @@ extension EditorView {
             if applied { session.stagePreview.present(nil) }
         }
         .background { StagePreviewInactiveWatcher(model: session.stagePreview) }
-        .overlay(alignment: .topLeading) {
-            StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
-        }
         // An inset, so the card fits above the caption instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StageCaption(
@@ -636,8 +633,22 @@ extension EditorView {
                     ? session.livingSnapshot.displayName : nil,
                 stageRegions: stageRegions, isCanvasMode: isCanvasMode)
         }
-        .overlay(alignment: .topTrailing) {
-            CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+        // One strip, so the fit readout, the recipe bar and the canvas button make room for
+        // each other. The bar is sized first and the two sides split what is left, so it
+        // stays centered.
+        .overlay(alignment: .top) {
+            HStack(alignment: .top, spacing: VitrineTokens.Spacing.xs) {
+                // The spacer keeps this side when the readout has nothing to show.
+                HStack(spacing: 0) {
+                    StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                }
+                RecipeAppliedBar(session: session, settings: settings)
+                    .layoutPriority(1)
+                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         // An inset, not an overlay, so the card fits above the dock instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -662,9 +673,6 @@ extension EditorView {
             StageLighting(
                 geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
                 confirmation: session.copyConfirmation)
-        }
-        .overlay(alignment: .top) {
-            RecipeAppliedBar(session: session, settings: settings)
         }
         // Last, outside the preview's scale: it keeps its size and never reaches an export.
         // Stage chrome joins `MarkToolbarAnchors.avoiding` to keep the toolbar off it.
