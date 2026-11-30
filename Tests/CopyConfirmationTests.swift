@@ -31,6 +31,13 @@ struct CopyConfirmationTests {
         for _ in 0..<50 { await Task.yield() }
     }
 
+    private func waitUntil(_ condition: () -> Bool) async {
+        let deadline = ContinuousClock.now + .milliseconds(500)
+        while !condition(), ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+    }
+
     @Test func aSuccessShowsTheCheckUntilTheHoldEnds() async {
         let hold = ManualHold()
         let confirmation = CopyConfirmation(sleep: hold.sleep)
@@ -40,7 +47,7 @@ struct CopyConfirmationTests {
         await hold.waitForStart(of: 1)
 
         hold.release(0)
-        await settle()
+        await waitUntil { !confirmation.isShowing }
         #expect(!confirmation.isShowing)
     }
 
@@ -73,7 +80,7 @@ struct CopyConfirmationTests {
         #expect(confirmation.isShowing)
 
         hold.release(1)
-        await settle()
+        await waitUntil { !confirmation.isShowing }
         #expect(!confirmation.isShowing)
     }
 

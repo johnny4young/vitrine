@@ -579,6 +579,12 @@ schemes:
       #   - VITRINE_RECORD_SOCIAL_CARD → social-card golden recorder
       #   - VITRINE_RECORD_COMPARISON_BOARD → comparison-board evidence recorder
       environmentVariables:
+        # CoreText's typesetter is not safe under concurrent Swift Testing suites;
+        # setting this on the scheme ensures xcodebuild and Xcode actually pass it
+        # into the test host process.
+        - variable: SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+          value: "1"
+          isEnabled: true
         - variable: VITRINE_GOLDEN_MODE
           value: $(VITRINE_GOLDEN_MODE)
           isEnabled: true
@@ -624,6 +630,10 @@ schemes:
       region: US
       targets:
         - VitrineTests
+      environmentVariables:
+        - variable: SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+          value: "1"
+          isEnabled: true
 
   VitrineRendering:
     build:
@@ -634,6 +644,10 @@ schemes:
       config: Debug
       targets:
         - VitrineRenderingTests
+      environmentVariables:
+        - variable: SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH
+          value: "1"
+          isEnabled: true
 
   VitrineDomain:
     build:

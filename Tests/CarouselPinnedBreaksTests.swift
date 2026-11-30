@@ -148,6 +148,41 @@ struct CarouselPinnedBreaksTests {
         #expect(label != CodeTextView.slideDividerLabel(unpinned))
     }
 
+    @Test func dividerLabelDrawsDirectlyViaCoreTextAcrossScripts() throws {
+        for sample in [
+            "slide 2 · lines 5–8 · pinned",
+            "diapositiva 2 · líneas 5–8 · fijada",
+            "スライド 2 · 5–8",
+        ] {
+            let width = 260
+            let height = 32
+            let colorSpace = CGColorSpaceCreateDeviceRGB()
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: colorSpace,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            // Mirror NSTextView's flipped coordinate system.
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            CodeTextView.drawSlideDividerLabel(
+                sample, rightEdge: CGFloat(width - 8), ruleY: 22,
+                color: NSColor.white.withAlphaComponent(0.75).cgColor, in: context)
+            let data = try #require(context.data)
+            let bytes = UnsafeBufferPointer(
+                start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4)
+            let aboveRule = bytes.prefix(width * 22 * 4)
+            #expect(
+                aboveRule.contains { $0 > 0 }, "Expected visible pixels above rule for \(sample)")
+        }
+    }
+
+    @Test func testHostReceivesSerialSwiftTestingWidth() {
+        #expect(
+            ProcessInfo.processInfo.environment[
+                "SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH"] == "1")
+    }
+
     // MARK: - Share links
 
     @Test func aShareLinkCarriesThePins() throws {
