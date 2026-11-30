@@ -1259,8 +1259,11 @@ final class VitrineUITests: XCTestCase {
         revealToolbarAction(
             "annotation-tool-arrow", from: "annotation-tool-picker", in: app
         ).click()
-        center.withOffset(CGVector(dx: -90, dy: -55)).press(
-            forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 90, dy: -45)),
+        // A compact window draws the piece narrower than a fixed 180 pt arrow, and a drag
+        // that starts off the canvas draws nothing.
+        let reach = min(90, code.frame.width / 2 - 10)
+        center.withOffset(CGVector(dx: -reach, dy: -55)).press(
+            forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: reach, dy: -45)),
             withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.15)
         revealToolbarAction(
             "annotation-tool-select", from: "annotation-tool-picker", in: app

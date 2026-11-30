@@ -303,6 +303,38 @@ final class CodeLaneGutter {
     }
 }
 
+/// The selection the actions bar shows. The editor's coordinator writes it; the bar sits in
+/// SwiftUI over the editor, where accessibility hit testing finds it above the text.
+@Observable
+final class CodeSelectionBarModel {
+    struct Content: Equatable {
+        var lines: ClosedRange<Int>
+        var marks: LineMarks
+    }
+
+    private(set) var content: Content?
+    @ObservationIgnored var perform: (CodeLaneAction) -> Void = { _ in }
+
+    /// Writes only a change, so a keystroke with no selection invalidates nothing.
+    func show(_ next: Content?) {
+        if content != next { content = next }
+    }
+}
+
+/// The selection actions over the editor's bottom trailing corner, while a selection spans text.
+struct CodeSelectionBar: View {
+    let model: CodeSelectionBarModel
+
+    var body: some View {
+        if let content = model.content {
+            CodeSelectionActions(
+                lines: content.lines, marks: content.marks, perform: { model.perform($0) }
+            )
+            .padding(10)
+        }
+    }
+}
+
 /// The actions a text selection offers: highlight or redact the lines it touches.
 struct CodeSelectionActions: View {
     let lines: ClosedRange<Int>

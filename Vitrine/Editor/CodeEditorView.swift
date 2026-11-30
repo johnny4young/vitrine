@@ -26,6 +26,8 @@ struct CodeEditorView: NSViewRepresentable {
     /// Hidden rather than removed, so it leaves the key-view loop and VoiceOver while
     /// keeping its text, undo stack and width.
     var isHidden = false
+    /// Where the selection's line actions are published, for the bar drawn over the editor.
+    var selectionBar: CodeSelectionBarModel?
     /// The line marks the gutter and selection actions edit; absent outside an editor window.
     @Environment(AppSettings.self) private var settings: AppSettings?
 
@@ -144,8 +146,6 @@ struct CodeEditorView: NSViewRepresentable {
         private var appliedMode: HighlightMode?
         var appliedDividerRevision = 0
         let gutter = CodeLaneGutter()
-        private var selectionBar: NSHostingView<CodeSelectionActions>?
-        private var selectionBarContent: (lines: ClosedRange<Int>, marks: LineMarks)?
         private var performLaneAction: (CodeLaneAction) -> Void = { _ in }
 
         /// The inputs that decide the text view's font and tab stops.
@@ -163,6 +163,7 @@ struct CodeEditorView: NSViewRepresentable {
 
         func dismantle() {
             debouncer.cancel()
+            parent.selectionBar?.show(nil)
         }
 
         private var font: NSFont {
@@ -373,11 +374,10 @@ struct CodeEditorView: NSViewRepresentable {
             refreshSelectionBar(textView)
         }
 
-        /// Shows the selection actions while a selection spans text, pinned to the
-        /// pane's bottom edge.
+        /// Publishes the selection actions while a selection spans text.
         private func refreshSelectionBar(_ textView: NSTextView) {
+            guard let bar = parent.selectionBar else { return }
             let selection = textView.selectedRange()
-            guard let scrollView = textView.enclosingScrollView else { return }
             // An empty selection, the case on every keystroke, never reads the text.
             let lines =
                 gutter.onAction == nil || selection.length == 0
@@ -386,35 +386,11 @@ struct CodeEditorView: NSViewRepresentable {
                     CodeLines.lines(of: selection, in: $0.mutableString)
                 }
             guard let lines else {
-                selectionBar?.isHidden = true
-                selectionBarContent = nil
+                bar.show(nil)
                 return
             }
-            if let selectionBarContent, selectionBarContent == (lines, gutter.marks) {
-                return
-            }
-            selectionBarContent = (lines, gutter.marks)
-            let content = CodeSelectionActions(
-                lines: lines, marks: gutter.marks,
-                perform: { [weak self] in self?.performLaneAction($0) })
-            let bar = selectionBar ?? NSHostingView(rootView: content)
-            bar.rootView = content
-            bar.isHidden = false
-            if selectionBar == nil {
-                // Framed by hand: the scroll view tiles its subviews itself.
-                bar.sizingOptions = [.intrinsicContentSize]
-                bar.autoresizingMask = [
-                    .minXMargin, scrollView.isFlipped ? .minYMargin : .maxYMargin,
-                ]
-                scrollView.addSubview(bar)
-                selectionBar = bar
-            }
-            let size = bar.intrinsicContentSize
-            let bounds = scrollView.bounds
-            bar.frame = NSRect(
-                x: bounds.maxX - size.width - 10,
-                y: scrollView.isFlipped ? bounds.maxY - size.height - 10 : bounds.minY + 10,
-                width: size.width, height: size.height)
+            bar.perform = { [weak self] in self?.performLaneAction($0) }
+            bar.show(.init(lines: lines, marks: gutter.marks))
         }
 
         func textDidChange(_ notification: Notification) {

@@ -980,6 +980,7 @@ private struct CodeDocumentEditor: View {
     let thumbnails: PresetThumbnailModel
     let entitlements: Entitlements
     let isCollapsed: Bool
+    @State private var selectionBar = CodeSelectionBarModel()
 
     var body: some View {
         CodeEditorView(
@@ -993,7 +994,8 @@ private struct CodeDocumentEditor: View {
             onReplaceAllPaste: beginPastedDocument,
             onUserEdit: leaveAnnotationContext,
             slideDividers: carouselSplit.dividerLayout,
-            isHidden: isCollapsed
+            isHidden: isCollapsed,
+            selectionBar: selectionBar
         )
         .background {
             // A collapsed editor draws no dividers, so it does not lay them out either.
@@ -1002,6 +1004,9 @@ private struct CodeDocumentEditor: View {
                     settings: settings, model: carouselSplit, thumbnails: thumbnails,
                     entitlements: entitlements)
             }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !isCollapsed { CodeSelectionBar(model: selectionBar) }
         }
         .overlay {
             if settings.documentIsEmpty {
