@@ -567,7 +567,7 @@
       }
     },
     "Previewing %@" : {
-      "comment" : "Stage chip over a hovered preset.",
+      "comment" : "Stage chip over a hovered preset or theme.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -578,7 +578,7 @@
       }
     },
     "click to apply · move away to keep %@" : {
-      "comment" : "Stage hint while a preset is previewed; names the look that stays.",
+      "comment" : "Stage hint while a preset or theme is previewed; names the look that stays.",
       "localizations" : {
         "es" : {
           "stringUnit" : {

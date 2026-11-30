@@ -126,11 +126,27 @@ private struct StagePreviewHover: ViewModifier {
     }
 }
 
+/// Ends the preview when the window goes inactive, which sends no hover exit. Childless, so
+/// a focus change does not re-evaluate the editor.
+struct StagePreviewInactiveWatcher: View {
+    let model: StagePreviewModel
+    @Environment(\.controlActiveState) private var state
+
+    var body: some View {
+        Color.clear
+            .frame(width: 0, height: 0)
+            .onChange(of: state) { _, state in
+                if state == .inactive { model.present(nil) }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
 enum StagePreviewText {
     static func chip(_ look: StagePreviewLook, bundle: Bundle = .main) -> String {
         String(
             localized: "Previewing \(look.name)", bundle: bundle,
-            comment: "Stage chip over a hovered preset.")
+            comment: "Stage chip over a hovered preset or theme.")
     }
 
     static func hint(_ look: StagePreviewLook, bundle: Bundle = .main) -> String {
@@ -141,7 +157,7 @@ enum StagePreviewText {
         }
         return String(
             localized: "click to apply · move away to keep \(keeping)", bundle: bundle,
-            comment: "Stage hint while a preset is previewed; names the look that stays.")
+            comment: "Stage hint while a preset or theme is previewed; names the look that stays.")
     }
 }
 

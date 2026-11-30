@@ -521,7 +521,7 @@ extension EditorView {
                     }
                     // Marks the export's transparent pixels, and only those.
                     .background {
-                        if case .transparent = settings.style.background {
+                        if case .transparent = stageBackground {
                             TransparencyGrid()
                         }
                     }
@@ -621,10 +621,7 @@ extension EditorView {
         .onChange(of: previewLook == nil && session.stagePreview.look != nil) { _, applied in
             if applied { session.stagePreview.present(nil) }
         }
-        // An inactive window gets no hover exit, so the preview would outlive the pointer.
-        .onChange(of: controlActiveState) { _, state in
-            if state == .inactive { session.stagePreview.present(nil) }
-        }
+        .background { StagePreviewInactiveWatcher(model: session.stagePreview) }
         .overlay(alignment: .topLeading) {
             StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
         }
@@ -717,10 +714,16 @@ extension EditorView {
         }
     }
 
+    /// The background the card shows, the hovered look's while one is previewed.
+    var stageBackground: VitrineDomain.BackgroundStyle {
+        session.stagePreview.look?.applied(to: settings.renderConfiguration).background
+            ?? settings.style.background
+    }
+
     /// The two colors the stage catches from the current background: the gradient's end
     /// stops, a solid's own color twice, or none for an image or transparent background.
     var stageTint: StageTint? {
-        switch settings.style.background {
+        switch stageBackground {
         case .gradient(let preset):
             let colors = preset.colors
             guard let first = colors.first, let last = colors.last else { return nil }
@@ -740,7 +743,7 @@ extension EditorView {
     /// stop (`drop-shadow(0 24px 48px rgba(g1, 0.28))`). The export has no such shadow, so
     /// a transparent capture must not show one around its checker.
     var ambientShadowColor: Color {
-        if case .transparent = settings.style.background { return .clear }
+        if case .transparent = stageBackground { return .clear }
         return (stageTint?.leading ?? .black).opacity(0.28)
     }
 

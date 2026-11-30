@@ -30,16 +30,12 @@ struct StageCaption: View {
         let estimateInput = estimateInput
         VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
             if describesPiece {
+                // A preview drops its struck words before the title stacks and the caption grows.
                 ViewThatFits(in: .horizontal) {
-                    HStack(alignment: .lastTextBaseline, spacing: VitrineTokens.Spacing.md) {
-                        titleView(title, size: titleSize)
-                        Spacer(minLength: 0)
-                        VStack(alignment: .trailing, spacing: 4) {
-                            facts(content)
-                            checks
-                        }
-                        .fixedSize()
+                    if let previewedOver {
+                        sideBySide(title, content, replacing: previewedOver)
                     }
+                    sideBySide(title, content, replacing: nil)
                     VStack(alignment: .leading, spacing: 4) {
                         titleView(title, size: VitrineTokens.Typography.displayMinimumSize)
                         facts(content)
@@ -146,6 +142,21 @@ struct StageCaption: View {
         return CaptionTitle(text: Text(AttributedString(title.name) + fileExtension), size: size)
             .accessibilityLabel(Text(verbatim: title.name + title.fileExtension))
             .accessibilityIdentifier("editor-caption-title")
+    }
+
+    private func sideBySide(
+        _ title: StageCaptionText.Title, _ content: String?,
+        replacing previewedOver: SnapshotConfig?
+    ) -> some View {
+        HStack(alignment: .lastTextBaseline, spacing: VitrineTokens.Spacing.md) {
+            titleView(title, size: titleSize)
+            Spacer(minLength: 0)
+            VStack(alignment: .trailing, spacing: 4) {
+                facts(content, replacing: previewedOver)
+                checks
+            }
+            .fixedSize()
+        }
     }
 
     /// Drops the struck words of a preview before the facts would have to truncate.
