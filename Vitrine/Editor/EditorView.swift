@@ -31,6 +31,7 @@ struct EditorView: View {
     /// the app-wide default without affecting the others. Injected by
     /// `EditorWindowController` when the window is created.
     @Environment(EditorSession.self) var session
+    @Environment(\.controlActiveState) var controlActiveState
 
     /// Long-lived stores come from the same graph the AppKit window controller used
     /// to create this window's session. Reading them through the root keeps the editor

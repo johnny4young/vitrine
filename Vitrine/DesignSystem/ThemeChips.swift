@@ -87,6 +87,7 @@ struct ThemeChip: View {
     let isSelected: Bool
     var chipSize: CGSize = CGSize(width: 50, height: 32)
     var dotSize: CGFloat = 5.5
+    var onHoverChange: ((Bool) -> Void)? = nil
     let action: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -120,7 +121,10 @@ struct ThemeChip: View {
             }
         }
         .buttonStyle(.plain)
-        .onHover { isHovered = $0 }
+        .onHover {
+            isHovered = $0
+            onHoverChange?($0)
+        }
         .accessibilityLabel(Text(verbatim: theme.displayName))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
@@ -173,6 +177,9 @@ struct ThemeChipPicker: View {
     /// Show a filter field above the strip (for the roomier Settings pane).
     var searchable: Bool = false
 
+    /// The pointer entering or leaving a chip.
+    var onHoverTheme: ((Theme, Bool) -> Void)? = nil
+
     @State private var query = ""
 
     var body: some View {
@@ -199,10 +206,12 @@ struct ThemeChipPicker: View {
     private func chip(for theme: Theme) -> some View {
         ThemeChip(
             theme: theme, isSelected: settings.style.theme.id == theme.id,
-            chipSize: chipSize, dotSize: dotSize
+            chipSize: chipSize, dotSize: dotSize,
+            onHoverChange: onHoverTheme.map { onHover in { onHover(theme, $0) } }
         ) {
             settings.style.theme = themes.theme(withID: theme.id)
         }
+        .onDisappear { onHoverTheme?(theme, false) }
         .chipScrollItem(id: theme.id, isSelected: settings.style.theme.id == theme.id)
     }
 }

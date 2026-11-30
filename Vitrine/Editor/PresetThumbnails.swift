@@ -173,6 +173,10 @@ final class PresetThumbnailModel {
         renderedConfigs = [:]
     }
 
+    func currentPreset(in presets: [StylePreset]) -> StylePreset? {
+        presets.first { selectedPresetIDs.contains($0.id) }
+    }
+
     /// The presets whose style is the current one.
     static func selection(style: SnapshotConfig, presets: [StylePreset]) -> Set<String> {
         let current = StyleSnapshot(capturing: style)
@@ -202,7 +206,7 @@ struct PresetThumbnailSection: View {
     @Binding var isExpanded: Bool
 
     private var currentPresetName: String? {
-        presets.allPresets.first { model.selectedPresetIDs.contains($0.id) }?.name
+        model.currentPreset(in: presets.allPresets)?.name
     }
 
     var body: some View {
@@ -260,6 +264,11 @@ private struct PresetThumbnailGrid: View {
                     isSelected: model.selectedPresetIDs.contains(tile.id)
                 ) {
                     settings.applyStylePreset(tile.preset, themes: themes)
+                }
+                .previewsOnStage {
+                    StagePreviewLook(
+                        preset: tile.preset, themes: themes,
+                        keeping: model.currentPreset(in: presets.allPresets)?.name)
                 }
                 .accessibilityIdentifier("preset-thumbnail-\(tile.id)")
             }

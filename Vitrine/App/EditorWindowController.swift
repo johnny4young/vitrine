@@ -35,6 +35,8 @@ final class EditorSession {
     var appliedRecipe: AppliedRecipe?
     /// This window's preset thumbnails, fed from the same debounced code as the preview.
     let presetThumbnails = PresetThumbnailModel()
+    /// The preset or theme the pointer rests on, shown on this window's stage only.
+    let stagePreview = StagePreviewModel()
     let magicBackground = MagicBackgroundModel()
     let carouselSplit = CarouselSplitModel()
     /// Hides the code and inspector columns for this window only; never persisted.
@@ -571,7 +573,8 @@ extension EditorWindowController {
         let hosting = NSHostingController(
             rootView: EditorView(environment: environment)
                 .environment(session.settings)
-                .environment(session))
+                .environment(session)
+                .environment(session.stagePreview))
         hosting.sizingOptions = []
         return hosting
     }

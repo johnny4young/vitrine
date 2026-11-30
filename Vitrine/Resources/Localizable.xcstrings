@@ -555,6 +555,50 @@
         }
       }
     },
+    "currently %@" : {
+      "comment" : "Stage caption, while previewing: the value in use.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "actualmente %@"
+          }
+        }
+      }
+    },
+    "Previewing %@" : {
+      "comment" : "Stage chip over a hovered preset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa: %@"
+          }
+        }
+      }
+    },
+    "click to apply · move away to keep %@" : {
+      "comment" : "Stage hint while a preset is previewed; names the look that stays.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "haz clic para aplicar · aléjate para conservar %@"
+          }
+        }
+      }
+    },
+    "click to apply · move away to keep the current look" : {
+      "comment" : "Stage hint while a preset is previewed and no preset is applied.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "haz clic para aplicar · aléjate para conservar el aspecto actual"
+          }
+        }
+      }
+    },
     "Review secrets" : {
       "comment" : "Stage caption tooltip: the secrets result opens the section that can redact or edit them.",
       "localizations" : {

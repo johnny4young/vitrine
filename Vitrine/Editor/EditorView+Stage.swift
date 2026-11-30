@@ -483,6 +483,7 @@ extension EditorView {
     /// points, and a caption under it names the piece and reports its format and checks.
     var previewStage: some View {
         @Bindable var brandKit = brandKit
+        let previewLook = stagePreviewLook
         return GeometryReader { proxy in
             // The card's measured size reaches this content through `PreviewCardStage`,
             // which reads it in its own body. See `PreviewCardGeometry` for why the
@@ -502,7 +503,8 @@ extension EditorView {
                         canvas: SnapshotCanvas(
                             config: previewConfig, fixedSize: destination,
                             codeStepAnimation: codeStepAnimation),
-                        fadeGeneration: codeStepFade
+                        // Both only grow, so the sum changes whenever either does.
+                        fadeGeneration: codeStepFade + session.stagePreview.generation
                     )
                     .fixedSize()
                     .onGeometryChange(for: PreviewCardGeometry.Measurement.self) {
@@ -601,14 +603,37 @@ extension EditorView {
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { stageSize = $0 }
         .clipped()
-        .overlay { StageMeasures(settings: settings, geometry: cardGeometry, stageSize: stageSize) }
+        .overlay {
+            ZStack {
+                StageMeasures(settings: settings, geometry: cardGeometry, stageSize: stageSize)
+                    .opacity(previewLook == nil ? 1 : 0)
+                    .accessibilityHidden(previewLook != nil)
+                if let previewLook {
+                    StagePreviewBanner(
+                        look: previewLook, geometry: cardGeometry, stageSize: stageSize
+                    )
+                    .transition(.opacity)
+                }
+            }
+            .motionSensitiveAnimation(.easeOut(duration: 0.22), value: previewLook)
+        }
+        // Once applied, by a click or any other route, the look is no longer a preview.
+        .onChange(of: previewLook == nil && session.stagePreview.look != nil) { _, applied in
+            if applied { session.stagePreview.present(nil) }
+        }
+        // An inactive window gets no hover exit, so the preview would outlive the pointer.
+        .onChange(of: controlActiveState) { _, state in
+            if state == .inactive { session.stagePreview.present(nil) }
+        }
         .overlay(alignment: .topLeading) {
             StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
         }
         // An inset, so the card fits above the caption instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StageCaption(
-                settings: settings, config: previewConfig, geometry: cardGeometry,
+                settings: settings, config: previewConfig,
+                previewedOver: previewLook == nil ? nil : settings.renderConfiguration,
+                geometry: cardGeometry,
                 stageSize: stageSize,
                 watchedFile: session.livingSnapshot.isActive
                     ? session.livingSnapshot.displayName : nil,
@@ -741,7 +766,9 @@ extension EditorView {
         // keystrokes are observed only by PreviewCodeSynchronizer.
         let code = stagedPreviewCode ?? settings.documentCode
         var config = EditorPreview.configForPreview(
-            settings.renderConfiguration, stagedCode: code)
+            session.stagePreview.look?.applied(to: settings.renderConfiguration)
+                ?? settings.renderConfiguration,
+            stagedCode: code)
         // WYSIWYG: the preview shows the same brand watermark the export will apply,
         // resolved from the observed brand kit + entitlement so it tracks
         // changes live. Off unless the user enabled it and PRO is unlocked.
@@ -766,6 +793,13 @@ extension EditorView {
             }
         }
         return config
+    }
+
+    /// The hovered preset or theme, while it would change what the stage shows.
+    var stagePreviewLook: StagePreviewLook? {
+        guard let look = session.stagePreview.look, look.changes(settings.renderConfiguration)
+        else { return nil }
+        return look
     }
 
     /// A subtle border + label shown while a drag hovers the editor, so the editor

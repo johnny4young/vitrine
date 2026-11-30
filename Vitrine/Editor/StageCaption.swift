@@ -11,6 +11,8 @@ struct StageCaption: View {
     let settings: AppSettings
     /// The staged preview config, so a keystroke does not re-evaluate the caption.
     let config: SnapshotConfig
+    /// The live look while the stage previews another, so the facts strike what would go.
+    var previewedOver: SnapshotConfig? = nil
     let geometry: PreviewCardGeometry
     let stageSize: CGSize
     let watchedFile: String?
@@ -146,11 +148,25 @@ struct StageCaption: View {
             .accessibilityIdentifier("editor-caption-title")
     }
 
+    /// Drops the struck words of a preview before the facts would have to truncate.
+    @ViewBuilder
     private func facts(_ content: String?) -> some View {
+        if let previewedOver {
+            ViewThatFits(in: .horizontal) {
+                facts(content, replacing: previewedOver)
+                facts(content, replacing: nil)
+            }
+        } else {
+            facts(content, replacing: nil)
+        }
+    }
+
+    private func facts(_ content: String?, replacing previewedOver: SnapshotConfig?) -> some View {
         HStack(spacing: 4) {
             if let content {
                 Text(verbatim: content)
                 Text(verbatim: "·").accessibilityHidden(true)
+                replaced(previewedOver.map(\.theme.displayName), by: config.theme.displayName)
                 CaptionLink(
                     text: config.theme.displayName, help: Text("Edit theme"),
                     spokenName: String(localized: "Theme"), identifier: "editor-caption-theme"
@@ -159,6 +175,9 @@ struct StageCaption: View {
                 Text("Image")
             }
             Text(StageCaptionText.backgroundJoiner).accessibilityHidden(true)
+            replaced(
+                previewedOver.map { StageCaptionText.background($0.background) },
+                by: StageCaptionText.background(config.background))
             CaptionLink(
                 text: StageCaptionText.background(config.background),
                 help: Text("Edit background"), spokenName: String(localized: "Background"),
@@ -170,6 +189,20 @@ struct StageCaption: View {
         .lineLimit(1)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("editor-caption-facts")
+    }
+
+    /// The live value, struck through, before the previewed one that would replace it.
+    @ViewBuilder
+    private func replaced(_ live: String?, by previewed: String) -> some View {
+        if let live, live != previewed {
+            Text(verbatim: live)
+                .strikethrough()
+                .foregroundStyle(VitrineTokens.Text.tertiary)
+                .accessibilityLabel(
+                    Text(
+                        "currently \(live)",
+                        comment: "Stage caption, while previewing: the value in use."))
+        }
     }
 
     /// One check when everything passed; otherwise a warning beside each fact that failed.

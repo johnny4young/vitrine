@@ -14,6 +14,10 @@ can never drift.
 
 ### Added
 
+- Resting the pointer on a preset or theme in the inspector previews it on the stage, with a
+  Previewing chip over the card and the caption striking the theme and background it would
+  replace. Click to apply it; move away and the stage fades back to the current look. A
+  preview never changes the document, undo, Recents, exports or share links.
 - The carousel filmstrip shows a handle between slides. Drag it, or select a slide and press
   ⌥← or ⌥→, to move lines from one slide to the next; the break you moved stays pinned to its
   line through edits, other lines-per-slide counts and blank-line breaks, and the code pane's
