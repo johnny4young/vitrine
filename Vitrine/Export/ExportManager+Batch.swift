@@ -328,11 +328,21 @@ extension ExportManager {
     ) async -> Int? {
         var config = baseConfig
         preset.apply(to: &config)
-        let size = preset.sizing.fixedSize
-        if format == .pdf { return pdfData(config, fixedSize: size)?.count }
+        return await estimatedBytes(
+            config, fixedSize: preset.sizing.fixedSize, scale: CGFloat(preset.scale),
+            format: format, profile: profile)
+    }
+
+    /// The encoded size of one image of `config`, rendered as an export renders it.
+    /// Writes nothing, and `nil` means the export would fail too.
+    static func estimatedBytes(
+        _ config: SnapshotConfig, fixedSize: CGSize?, scale: CGFloat, format: ExportFormat,
+        profile: ColorProfile
+    ) async -> Int? {
+        if format == .pdf { return pdfData(config, fixedSize: fixedSize)?.count }
         guard
             let raster = try? renderCGImageChecked(
-                config, scale: CGFloat(preset.scale), fixedSize: size, profile: profile)
+                config, scale: scale, fixedSize: fixedSize, profile: profile)
         else { return nil }
         return await encodedByteCount(raster, format: format)
     }

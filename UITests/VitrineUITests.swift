@@ -333,12 +333,13 @@ final class VitrineUITests: XCTestCase {
         ).firstMatch
     }
 
-    /// The status capsule prints the fit percentage once the card is scaled down.
+    /// The stage prints the fit percentage once the card is scaled down.
     @MainActor private func previewScale(in app: XCUIApplication) -> CGFloat {
-        // The capsule's identifier can resolve to more than one element on the CI image.
-        let capsule = app.descendants(matching: .any)
-            .matching(identifier: "editor-status-capsule").firstMatch
-        let value = capsule.value as? String ?? ""
+        let fit = app.descendants(matching: .any)
+            .matching(identifier: "editor-stage-fit").firstMatch
+        guard fit.exists else { return 1 }
+        // A plain Text exposes its words as the XCUI value on macOS; the label stays empty.
+        let value = (fit.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fit.label
         guard let match = value.firstMatch(of: /(\d+)\s?%/), let zoom = Double(match.1) else {
             return 1
         }
@@ -381,17 +382,17 @@ final class VitrineUITests: XCTestCase {
         assertHittable("editor-inspector", in: app, "Inspector is not reachable")
         assertHittable("copy-button", in: app, "Export toolbar copy action is not reachable")
         assertHittable(
-            "editor-status-capsule", in: app, "The destination menu must be reachable")
-        hittableElement("editor-status-capsule", in: app).click()
+            "editor-caption-destination", in: app, "The destination menu must be reachable")
+        hittableElement("editor-caption-destination", in: app).click()
         chooseMenuItem("Docs / Blog", in: app)
         XCTAssertTrue(
             app.menuButtons.matching(
                 NSPredicate(
-                    format: "identifier == %@ AND value BEGINSWITH %@", "editor-status-capsule",
-                    "Docs / Blog")
+                    format: "identifier == %@ AND value BEGINSWITH %@",
+                    "editor-caption-destination", "Docs / Blog")
             ).firstMatch.waitForExistence(timeout: 3),
             "Choosing a destination must apply it")
-        hittableElement("editor-status-capsule", in: app).click()
+        hittableElement("editor-caption-destination", in: app).click()
         chooseMenuItem("Custom", in: app)
         assertHittable(
             "command-palette-button", in: app, "The command palette button must be reachable")
@@ -408,9 +409,20 @@ final class VitrineUITests: XCTestCase {
         }
         assertExists(element("inspector-privacy-footer", in: app), in: app)
 
-        // Advanced controls start behind the collapsed Output disclosure.
-        revealInInspector("inspector-disclosure-output", in: app)
-        element("inspector-disclosure-output", in: app).click()
+        // The caption names the piece and checks it; its alt-text state opens Output.
+        for part in [
+            "editor-caption-title", "editor-caption-facts", "editor-caption-theme",
+            "editor-caption-check", "editor-caption-output",
+        ] {
+            assertExists(element(part, in: app), in: app)
+        }
+        XCTAssertTrue(
+            element("editor-caption-secrets", in: app).waitForExistence(timeout: 3),
+            "The caption reports the secrets scan")
+        assertHittable(
+            "editor-caption-alt-text", in: app, "The alt-text state must open its field")
+        hittableElement("editor-caption-alt-text", in: app).click()
+        assertExists(element("alternative-text-field", in: app), in: app, timeout: 3)
         assertExists(element("editor-destination-preset-picker", in: app), in: app, timeout: 3)
         assertExists(element("inspector-resolution-picker", in: app), in: app)
         assertExists(element("inspector-format-picker", in: app), in: app)
@@ -973,7 +985,7 @@ final class VitrineUITests: XCTestCase {
             revealToolbarAction(
                 "annotation-tool-arrow", from: "annotation-tool-picker", in: app
             ).click()
-            // Target the synthetic demo's rendered code, not the status capsule.
+            // Target the synthetic demo's rendered code, not the stage caption.
             let stage = element("editor-preview-stage", in: app).staticTexts.matching(
                 NSPredicate(format: "value BEGINSWITH %@", "import SwiftUI")
             ).firstMatch

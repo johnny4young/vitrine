@@ -197,6 +197,26 @@ enum VitrineTokens {
         }
     }
 
+    // MARK: - Check results
+
+    /// The glyph beside a check: passed, or worth a look. The words beside it stay neutral.
+    enum Status {
+        static let okPalette = Brand.BrandColor(
+            light: Color(hex: "#1E7A4C"),
+            dark: Color(hex: "#5EE0A0"),
+            lightHighContrast: Color(hex: "#145C38"),
+            darkHighContrast: Color(hex: "#8AF0BE")
+        )
+        static let ok = okPalette.color
+        static let warningPalette = Brand.BrandColor(
+            light: Color(hex: "#8A5A00"),
+            dark: Color(hex: "#FFC857"),
+            lightHighContrast: Color(hex: "#6B4500"),
+            darkHighContrast: Color(hex: "#FFD98A")
+        )
+        static let warning = warningPalette.color
+    }
+
     // MARK: - Hairlines & separators
 
     /// Thin lines from `tokens/colors.css`. Low-opacity so they read as glass.

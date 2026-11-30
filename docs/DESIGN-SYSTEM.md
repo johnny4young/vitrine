@@ -70,6 +70,10 @@ handles) keep their guide colours.
 | `textPrimary` / `textSecondary` | body and caption text on app surfaces |
 | `border` | hairline border for cards and previews |
 
+Check glyphs (`VitrineTokens.Status.ok` / `.warning`) mark a passed or flagged check beside
+its words, as in the stage caption's secrets and alternative-text line. They are not brand
+colour, and a test keeps them at 3:1 on the stage in all four appearances.
+
 Contrast is enforced by tests (`Tests/DesignTokenTests.swift`): primary text on the stage
 clears WCAG **AA (4.5:1)** and secondary text clears **AA (4.5:1)** in all
 four appearances, and high-contrast never lowers the ratio.

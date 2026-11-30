@@ -19,9 +19,8 @@ enum StageRegion: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The dock has no header pane, so canvas mode leaves the header alone.
     func isRoutable(usesImageContent: Bool, isCanvasMode: Bool) -> Bool {
-        !isCanvasMode || target(usesImageContent: usesImageContent) != .header
+        target(usesImageContent: usesImageContent).isReachable(isCanvasMode: isCanvasMode)
     }
 
     func actionName(usesImageContent: Bool) -> String {
@@ -53,7 +52,13 @@ enum StageRegion: String, CaseIterable, Identifiable {
 struct InspectorReveal: Equatable {
     enum Target: Equatable {
         case pane(InspectorPane)
-        case header
+        case header, lines, output
+
+        /// Canvas mode hides the inspector; its dock opens only the panes.
+        func isReachable(isCanvasMode: Bool) -> Bool {
+            if case .pane = self { return true }
+            return !isCanvasMode
+        }
     }
 
     let target: Target
@@ -116,9 +121,11 @@ final class StageRegionModel {
     }
 
     func route(_ region: StageRegion, usesImageContent: Bool) {
-        reveal = InspectorReveal(
-            target: region.target(usesImageContent: usesImageContent),
-            generation: (reveal?.generation ?? 0) + 1)
+        open(region.target(usesImageContent: usesImageContent))
+    }
+
+    func open(_ target: InspectorReveal.Target) {
+        reveal = InspectorReveal(target: target, generation: (reveal?.generation ?? 0) + 1)
     }
 }
 

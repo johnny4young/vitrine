@@ -458,8 +458,8 @@ extension EditorView {
     /// The stage: the preview card floating in ambient light "cast" by the
     /// selected background, always scaled to fit. Two radial
     /// glows tint the neutral stage from the background's stop colors, the
-    /// card throws a matching tinted shadow, and a status capsule reports the
-    /// destination, output size, format, and zoom.
+    /// card throws a matching tinted shadow, and a caption under it names the piece
+    /// and reports its destination, output size, format, and checks.
     var previewStage: some View {
         @Bindable var brandKit = brandKit
         return GeometryReader { proxy in
@@ -580,8 +580,17 @@ extension EditorView {
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { stageSize = $0 }
         .clipped()
-        .overlay(alignment: .bottom) {
-            StageStatusCapsule(settings: settings, geometry: cardGeometry, stageSize: stageSize)
+        .overlay(alignment: .topLeading) {
+            StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+        }
+        // An inset, so the card fits above the caption instead of under it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            StageCaption(
+                settings: settings, config: previewConfig, geometry: cardGeometry,
+                stageSize: stageSize,
+                watchedFile: session.livingSnapshot.isActive
+                    ? session.livingSnapshot.displayName : nil,
+                stageRegions: stageRegions, isCanvasMode: isCanvasMode)
         }
         .overlay(alignment: .topTrailing) {
             CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
@@ -932,106 +941,36 @@ struct PreviewCardStage<Content: View>: View {
     }
 }
 
-/// The floating status capsule: destination · output size · format and resolution ·
-/// zoom (only when scaled down), and the one-click route to change the destination.
-///
-/// A view of its own so the card's measured size is read here, not in the editor's body.
-/// See ``PreviewCardGeometry``.
-private struct StageStatusCapsule: View {
-    let settings: AppSettings
+/// How far the card is scaled to fit, shown only when it is, and any legend entries a
+/// fixed frame had no room for.
+private struct StageFitLabel: View {
     let geometry: PreviewCardGeometry
     let stageSize: CGSize
 
     var body: some View {
-        let destinationName = destinationName
-        let details = details
-        let line = destinationName + details
-        Menu {
-            DestinationMenuOptions(settings: settings)
-        } label: {
-            HStack(spacing: 7) {
-                HStack(spacing: 0) {
-                    // Only the numbers roll. A name rolling through its letters is noise.
-                    Text(verbatim: destinationName)
-                        .contentTransition(.identity)
-                        // The new name is drawn at once, inside its width as it eases, so it
-                        // cannot run over the numbers on their way to their new place.
-                        .clipped()
-                    Text(verbatim: details)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .layoutPriority(1)
-                }
-                .font(.system(size: VitrineTokens.FontSize.caption))
-                .foregroundStyle(VitrineTokens.Text.tertiary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(VitrineTokens.Text.secondary)
-            }
-            .padding(.vertical, 4)
-            .padding(.horizontal, VitrineTokens.Spacing.sm)
-            .background(Capsule(style: .continuous).fill(VitrineTokens.Chrome.statusCapsule))
-            .contentShape(Capsule(style: .continuous))
-            // For a destination change and not for the card growing with typing.
-            .motionSensitiveAnimation(
-                .easeOut(duration: 0.24),
-                value: StageFitReadout(
-                    destination: settings.effectiveFixedSize,
-                    morph: geometry.morph.generation))
+        if let line {
+            MeasureText(
+                text: Text(verbatim: line), size: VitrineTokens.FontSize.caption,
+                color: VitrineTokens.Text.tertiary
+            )
+            .padding(.top, 14)
+            .padding(.leading, VitrineTokens.Spacing.md)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("editor-stage-fit")
         }
-        .customLabelMenu(cornerRadius: 14)
-        .frame(maxWidth: stageSize.width > 24 ? stageSize.width - 24 : nil)
-        .help("Choose a destination preset")
-        .accessibilityLabel("Destination")
-        .accessibilityValue(Text(verbatim: line))
-        .accessibilityIdentifier("editor-status-capsule")
-        .markToolbarAvoids()
-        .padding(.bottom, 14)
     }
 
-    private var destinationName: String {
-        settings.selectedPreset?.displayName ?? String(localized: "Custom")
-    }
-
-    /// Everything after the name, with its leading separator.
-    private var details: String {
-        let cardSize = geometry.size
-        let size = settings.effectiveFixedSize ?? cardSize
-        let dimensions = "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
-        let output = "\(settings.export.format.displayName) \(settings.effectiveExportScale)×"
-        var line = " · \(dimensions) · \(output)"
+    private var line: String? {
+        var parts: [String] = []
         if stageSize.width > 0 {
-            let zoom = Int((EditorView.fitScale(card: cardSize, in: stageSize) * 100).rounded())
-            if zoom < 100 { line += " · \(zoom)%" }
+            let fit = EditorView.fitScale(card: geometry.size, in: stageSize)
+            let zoom = Int((fit * 100).rounded())
+            if zoom < 100 { parts.append(String(localized: "fit \(zoom)%")) }
         }
         if geometry.legendDropped > 0 {
-            line += " · " + String(localized: "Legend: \(geometry.legendDropped) hidden")
+            parts.append(String(localized: "Legend: \(geometry.legendDropped) hidden"))
         }
-        return line
-    }
-}
-
-private struct StageFitReadout: Equatable {
-    let destination: CGSize?
-    let morph: Int
-}
-
-/// Every destination by its full name. A view of its own so the capsule's size changes
-/// do not rebuild the options.
-private struct DestinationMenuOptions: View {
-    let settings: AppSettings
-
-    var body: some View {
-        Picker("Destination", selection: settings.destinationSelection) {
-            Text("Custom").tag(String?.none)
-            ForEach(ExportPreset.all) { preset in
-                Text(verbatim: preset.displayName).tag(String?.some(preset.id))
-            }
-        }
-        .pickerStyle(.inline)
-        .labelsHidden()
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 

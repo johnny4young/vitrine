@@ -10,11 +10,16 @@ import VitrineRendering
 /// The uppercase, letter-spaced group label above a tile.
 struct TokenGroupLabel: View {
     let title: Text
+    /// Leads a row on the stage, where it is the brightest word rather than a quiet header.
+    var isProminent = false
 
     var body: some View {
         title
-            .font(.system(size: VitrineTokens.FontSize.caption, weight: .semibold))
-            .foregroundStyle(VitrineTokens.Text.tertiary)
+            .font(
+                .system(
+                    size: VitrineTokens.FontSize.caption, weight: isProminent ? .bold : .semibold)
+            )
+            .foregroundStyle(isProminent ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary)
             .textCase(.uppercase)
             .tracking(VitrineTokens.FontSize.caption * 0.07)
     }

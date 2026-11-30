@@ -470,6 +470,190 @@
         }
       }
     },
+    "%lld possible secrets" : {
+      "comment" : "Stage caption check line: how many likely secrets the scan found.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld possible secret"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld possible secrets"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posible secreto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posibles secretos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Edit theme" : {
+      "comment" : "Stage caption tooltip: the theme name opens the Theme section.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar tema"
+          }
+        }
+      }
+    },
+    "Review secrets" : {
+      "comment" : "Stage caption tooltip: the secrets result opens the section that can redact or edit them.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar secretos"
+          }
+        }
+      }
+    },
+    "Edit alt text" : {
+      "comment" : "Stage caption tooltip: the alt text state opens its field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar texto alternativo"
+          }
+        }
+      }
+    },
+    "Edit background" : {
+      "comment" : "Stage caption tooltip: the background name opens the Background section.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar fondo"
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "comment" : "Stage caption title when the capture has no file name or title.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin título"
+          }
+        }
+      }
+    },
+    "on" : {
+      "comment" : "Stage caption: joins the theme to the background, as in One Dark on Aurora.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobre"
+          }
+        }
+      }
+    },
+    "a solid color" : {
+      "comment" : "Stage caption: a solid background, as in One Dark on a solid color.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un color sólido"
+          }
+        }
+      }
+    },
+    "a custom gradient" : {
+      "comment" : "Stage caption: a custom gradient background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un degradado personalizado"
+          }
+        }
+      }
+    },
+    "an image" : {
+      "comment" : "Stage caption: an image background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una imagen"
+          }
+        }
+      }
+    },
+    "transparent" : {
+      "comment" : "Stage caption: a transparent background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transparente"
+          }
+        }
+      }
+    },
+    "alt text missing" : {
+      "comment" : "Stage caption check line: the capture has no alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta el texto alternativo"
+          }
+        }
+      }
+    },
+    "alt text drafted" : {
+      "comment" : "Stage caption check line: the capture has alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo redactado"
+          }
+        }
+      }
+    },
+    "fit %lld%%" : {
+      "comment" : "Stage readout: the preview is scaled down to this percentage to fit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ajuste %lld%%"
+          }
+        }
+      }
+    },
     "Size" : {
       "comment" : "Label of the carousel slide size picker.",
       "localizations" : {
@@ -3355,7 +3539,7 @@
       }
     },
     "Legend: %lld hidden" : {
-      "comment" : "Status capsule: how many legend entries a fixed frame had no room for.",
+      "comment" : "Editor stage readout: how many legend entries a fixed frame had no room for.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3399,7 +3583,7 @@
       }
     },
     "Choose a destination preset" : {
-      "comment" : "Editor status capsule tooltip: opens the destination menu.",
+      "comment" : "Stage caption tooltip: opens the destination menu.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
