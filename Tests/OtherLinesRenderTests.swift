@@ -69,6 +69,15 @@ struct OtherLinesRenderTests {
         #expect(try edgeEnergy(config(.blur)) < edgeEnergy(config(.normal)))
     }
 
+    @Test func aHighlightCroppedOutOfATerminalLeavesTheOtherLinesAlone() {
+        var config = SnapshotConfig(code: "a\nb\nc", language: .terminal)
+        config.highlightedLineRanges = [1...1]
+        config.otherLines = .blur
+        #expect(config.effectiveOtherLines == .blur)
+        config.terminalCrop = TerminalCrop(rows: 2...3, columns: nil)
+        #expect(config.effectiveOtherLines == .normal)
+    }
+
     @Test(arguments: [OtherLinesMode.dim, .blur, .grey])
     func nothingHighlightedLeavesEveryLineAsItIs(mode: OtherLinesMode) throws {
         let plain = try pixels(config(.normal, highlighted: [])).data

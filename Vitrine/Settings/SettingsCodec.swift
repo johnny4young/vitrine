@@ -227,10 +227,12 @@ enum SettingsCodec {
         {
             config.terminalCursor = value
         }
-        if let value = defaults.object(forKey: Keys.focusHighlightedLines) as? Bool {
-            config.otherLines = OtherLinesMode(focusesHighlighted: value)
-        }
-        if let value = defaults.string(forKey: Keys.otherLines).flatMap(OtherLinesMode.init) {
+        let focus = defaults.object(forKey: Keys.focusHighlightedLines) as? Bool
+        if let focus { config.otherLines = OtherLinesMode(focusesHighlighted: focus) }
+        // A build without the modes leaves this key behind when it turns the switch off.
+        if focus != false,
+            let value = defaults.string(forKey: Keys.otherLines).flatMap(OtherLinesMode.init)
+        {
             config.otherLines = value
         }
         if let value = defaults.object(forKey: Keys.diffDecorations) as? Bool {

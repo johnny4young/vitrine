@@ -12,10 +12,12 @@ struct AppliedRecipe {
     var baseline: SnapshotConfig
     var documentGeneration: Int
 
-    /// Judged under the current language, so switching it alone is not a style change.
+    /// Judged under the current language and highlight, so switching either alone is not a
+    /// style change (other lines only render while something is highlighted).
     func changes(in style: SnapshotConfig) -> [StyleSnapshot.Change] {
         var reference = baseline
         reference.language = style.language
+        reference.highlightedLineRanges = style.highlightedLineRanges
         let old = Values(reference)
         let new = Values(style)
         return StyleSnapshot.changes(old: { old[$0] }, new: { new[$0] })

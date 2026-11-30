@@ -86,9 +86,10 @@ public struct SnapshotConfig: Equatable {
     /// Normal by default; see `effectiveOtherLines` for what renders.
     public var otherLines: OtherLinesMode = .normal
 
-    /// `otherLines` as it renders: without a highlight every line is the subject.
+    /// `otherLines` as it renders: without a visible highlight (none, or all cropped away)
+    /// every line is the subject.
     public var effectiveOtherLines: OtherLinesMode {
-        highlightedLineRanges.isEmpty ? .normal : otherLines
+        activeTerminalCrop.localRanges(highlightedLineRanges).isEmpty ? .normal : otherLines
     }
 
     /// Paint added (`+`) lines green and removed (`-`) lines red, GitHub-style, for

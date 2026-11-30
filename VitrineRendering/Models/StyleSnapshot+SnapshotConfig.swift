@@ -18,7 +18,9 @@ extension StyleSnapshot {
             // A hidden shadow's tint doesn't render, so presets and recipes don't carry it.
             adaptiveShadow: config.shadowMode == .adaptive,
             showLineNumbers: config.showLineNumbers,
-            otherLines: config.otherLines,
+            // Only while it draws, so a focus left on without a highlight doesn't reach files
+            // that older builds reject for the unknown key.
+            otherLines: config.effectiveOtherLines,
             wrapColumns: config.wrapColumns,
             // A non-terminal document doesn't show these, so its preset must not carry them.
             terminalPalette: config.language == .terminal ? config.terminalPalette : nil,

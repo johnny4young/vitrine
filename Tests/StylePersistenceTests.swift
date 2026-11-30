@@ -204,6 +204,16 @@ struct StyleCodecCompletenessTests {
         #expect(SettingsCodec.Keys.all.contains(SettingsCodec.Keys.otherLines))
     }
 
+    @Test func aFocusSwitchTurnedOffElsewhereWinsOverAStaleMode() {
+        let defaults = freshDefaults()
+        var config = SnapshotConfig()
+        config.otherLines = .blur
+        SettingsCodec.persistStyle(config, to: defaults)
+        // A build without the modes turns the switch off and leaves the mode behind.
+        defaults.set(false, forKey: SettingsCodec.Keys.focusHighlightedLines)
+        #expect(SettingsCodec.readConfig(from: defaults).otherLines == .normal)
+    }
+
     @Test func shadowRadiusRoundTripsAndClampsThroughTheCodec() {
         let defaults = freshDefaults()
 
@@ -248,6 +258,9 @@ struct StyleSnapshotShadowRadiusTests {
     @Test func aPresetCarriesAChosenModeAndLeavesTheDocumentsOtherwise() {
         var focused = SnapshotConfig()
         focused.otherLines = .blur
+        // Nothing highlighted draws nothing, so the look doesn't carry the mode.
+        #expect(StyleSnapshot(capturing: focused).otherLines == nil)
+        focused.highlightedLineRanges = [1...1]
         var target = SnapshotConfig()
         StyleSnapshot(capturing: focused).apply(to: &target)
         #expect(target.otherLines == .blur)
