@@ -633,6 +633,23 @@ extension EditorView {
                     ? session.livingSnapshot.displayName : nil,
                 stageRegions: stageRegions, isCanvasMode: isCanvasMode)
         }
+        // One strip, so the fit readout, the recipe bar and the canvas button make room for
+        // each other. The bar is sized first and the two sides split what is left, so it
+        // stays centered.
+        .overlay(alignment: .top) {
+            HStack(alignment: .top, spacing: VitrineTokens.Spacing.xs) {
+                // The spacer keeps this side when the readout has nothing to show.
+                HStack(spacing: 0) {
+                    StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                }
+                RecipeAppliedBar(session: session, settings: settings)
+                    .layoutPriority(1)
+                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
         // An inset, not an overlay, so the card fits above the dock instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if isCanvasMode {
@@ -656,18 +673,6 @@ extension EditorView {
             StageLighting(
                 geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
                 confirmation: session.copyConfirmation)
-        }
-        // One strip, so the fit readout, the recipe bar and the canvas button make room for
-        // each other; the readout keeps the button's width so the bar stays centered.
-        .overlay(alignment: .top) {
-            HStack(alignment: .top, spacing: 0) {
-                StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
-                    .frame(minWidth: CanvasModeButton.footprint, alignment: .leading)
-                Spacer(minLength: VitrineTokens.Spacing.xs)
-                RecipeAppliedBar(session: session, settings: settings)
-                Spacer(minLength: VitrineTokens.Spacing.xs)
-                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
-            }
         }
         // Last, outside the preview's scale: it keeps its size and never reaches an export.
         // Stage chrome joins `MarkToolbarAnchors.avoiding` to keep the toolbar off it.

@@ -58,10 +58,18 @@ extension StyleSnapshot {
 
     /// The fields that render differently from `baseline`, in `Field` order.
     public func changes(from baseline: StyleSnapshot) -> [Change] {
+        Self.changes(old: { $0.value(in: baseline) }, new: { $0.value(in: self) })
+    }
+
+    /// The fields whose values differ, in `Field` order, for a caller that reads some
+    /// values from elsewhere (an image background a snapshot cannot carry).
+    public static func changes(
+        old: (Field) -> Value, new: (Field) -> Value
+    ) -> [Change] {
         Field.allCases.compactMap { field in
-            let old = field.value(in: baseline)
-            let new = field.value(in: self)
-            return old == new ? nil : Change(field: field, old: old, new: new)
+            let was = old(field)
+            let now = new(field)
+            return was == now ? nil : Change(field: field, old: was, new: now)
         }
     }
 }

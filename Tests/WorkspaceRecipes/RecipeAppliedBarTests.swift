@@ -193,6 +193,9 @@ struct RecipeAppliedBarTests {
             RecipeFieldText.chip(
                 .font, .font(name: "JetBrains Mono", size: 14), themes: names)
                 == "JetBrains Mono 14")
+        #expect(
+            RecipeFieldText.value(.font(name: "JetBrains Mono", size: 12.5), themes: names)
+                == "JetBrains Mono 12.5")
         #expect(RecipeFieldText.count(1) == "1 field changed")
         #expect(RecipeFieldText.count(2) == "2 fields changed")
     }

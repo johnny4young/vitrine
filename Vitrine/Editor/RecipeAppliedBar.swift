@@ -18,11 +18,7 @@ struct AppliedRecipe {
         reference.language = style.language
         let old = Values(reference)
         let new = Values(style)
-        return StyleSnapshot.Field.allCases.compactMap { field in
-            let was = old[field]
-            let now = new[field]
-            return was == now ? nil : .init(field: field, old: was, new: now)
-        }
+        return StyleSnapshot.changes(old: { old[$0] }, new: { new[$0] })
     }
 
     /// The fields that still hold the recipe's value and that this content draws.
@@ -163,6 +159,8 @@ struct RecipeAppliedBar: View {
                 // Opaque, so the chips keep their contrast over a bright card.
                 .presentationBackground(VitrineTokens.Surface.panel)
         }
+        // The bar's state outlives it, so the next recipe must not open the popover.
+        .onDisappear { isShowingChanges = false }
         #if DEBUG
             .task {
                 isShowingChanges = ProcessInfo.processInfo.arguments.contains(
@@ -462,7 +460,8 @@ enum RecipeFieldText {
     ) -> String {
         switch value {
         case .theme(let id): themes.name(id)
-        case .font(let name, let size): InspectorReadout.typography(fontName: name, fontSize: size)
+        // Unrounded, so a fractional size change never reads as the same value twice.
+        case .font(let name, let size): "\(name) \(size.formatted())"
         case .toggle(let isOn): isOn ? on(bundle) : off(bundle)
         case .padding(let points, let balanced):
             balanced
