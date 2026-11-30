@@ -178,7 +178,7 @@ struct CarouselPinnedBreaksTests {
         let moved: (CarouselPaginator.SlideBreak, Int?) -> Void
         var body: some View {
             CarouselFilmstrip(
-                input: input, hasShortTail: false, model: model, breaks: breaks,
+                input: input, model: model, breaks: breaks,
                 moveBreak: moved, focusInteractions: .edit)
         }
     }

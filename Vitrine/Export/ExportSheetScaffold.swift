@@ -47,6 +47,7 @@ struct ExportSheetScaffold<Body: View>: View {
                     Text(subtitle)
                         .font(.system(size: VitrineTokens.FontSize.subhead))
                         .foregroundStyle(VitrineTokens.Text.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 

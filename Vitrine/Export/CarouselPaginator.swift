@@ -73,7 +73,7 @@ nonisolated struct SlideDividerLayout: Equatable, Sendable {
 enum CarouselPaginator {
     /// The lines-per-slide bounds offered by the export sheet. The floor keeps a slide
     /// from degenerating into a caption; the ceiling keeps 4:5 slides legible.
-    static let linesPerSlideRange: ClosedRange<Int> = 4...30
+    nonisolated static let linesPerSlideRange: ClosedRange<Int> = 4...30
 
     /// Splits `code` into slides of at most `maxLinesPerSlide` consecutive lines,
     /// **balanced**: the slide count is fixed by the cap, then lines are distributed
@@ -126,13 +126,28 @@ enum CarouselPaginator {
         var split: CarouselSplit
         var code: String
         var slides: [Slide]
-        var hasShortTail: Bool
+        var shortSlides: [Int]
+        /// The nearest lines per slide that leaves no slide short, when one is close by and no
+        /// pin made the slide short.
+        var suggestedLinesPerSlide: Int?
 
         init(split: CarouselSplit, code: String) {
             self.split = split
             self.code = code
             slides = split.slides(of: code)
-            hasShortTail = CarouselPaginator.hasShortTail(slides)
+            shortSlides = CarouselPaginator.shortSlides(slides)
+            let pinned = shortSlides.contains { index in
+                slides[index].opensOnPin
+                    || (slides.indices.contains(index + 1) && slides[index + 1].opensOnPin)
+            }
+            suggestedLinesPerSlide =
+                shortSlides.isEmpty || pinned
+                ? nil : CarouselPaginator.linesPerSlideFixingShortSlides(split, code)
+        }
+
+        var shortWarning: String? {
+            CarouselPaginator.shortWarning(
+                shortSlides: shortSlides, suggestedLinesPerSlide: suggestedLinesPerSlide)
         }
 
         /// Empty until the split of `code` has finished: another document's slides with this
@@ -142,12 +157,45 @@ enum CarouselPaginator {
         }
     }
 
-    /// Balancing keeps counts close, but a blank-line break or trailing blank rows can still
-    /// leave a last slide with under half the visible lines of the fullest one.
-    nonisolated static func hasShortTail(_ slides: [Slide]) -> Bool {
-        guard slides.count > 1, let last = slides.last else { return false }
-        let fullest = slides.dropLast().map(\.visibleLineCount).max() ?? 0
-        return last.visibleLineCount * 2 < fullest
+    /// Slides with under half the visible lines of the fullest one. Balancing keeps
+    /// counts close, but a moved break, a blank-line break or trailing blank rows can still
+    /// leave one anywhere.
+    nonisolated static func shortSlides(_ slides: [Slide]) -> [Int] {
+        guard slides.count > 1 else { return [] }
+        let counts = slides.map(\.visibleLineCount)
+        let fullest = counts.max() ?? 0
+        return counts.indices.filter { counts[$0] * 2 < fullest }
+    }
+
+    /// The sheet's warning: which slide is short and, when one helps, the lines per slide to try.
+    nonisolated static func shortWarning(
+        shortSlides: [Int], suggestedLinesPerSlide: Int?
+    ) -> String? {
+        guard let first = shortSlides.first else { return nil }
+        let short =
+            shortSlides.count == 1
+            ? String(localized: "Slide \(first + 1) is short.")
+            : String(localized: "\(shortSlides.count) slides are short.")
+        guard let lines = suggestedLinesPerSlide else { return short }
+        return short + " " + String(localized: "Try \(lines) lines per slide.")
+    }
+
+    /// How far from the chosen lines per slide a suggestion may reach before it stops helping.
+    nonisolated static let suggestionReach = 3
+
+    /// The closest lines per slide (fewer first on a tie) that leaves no slide short.
+    nonisolated static func linesPerSlideFixingShortSlides(
+        _ split: CarouselSplit, _ code: String
+    ) -> Int? {
+        for distance in 1...suggestionReach {
+            for candidate in [split.linesPerSlide - distance, split.linesPerSlide + distance]
+            where linesPerSlideRange.contains(candidate) {
+                var trial = split
+                trial.linesPerSlide = candidate
+                if shortSlides(trial.slides(of: code)).isEmpty { return candidate }
+            }
+        }
+        return nil
     }
 
     /// One divider per slide after the first, at the character that opens it.

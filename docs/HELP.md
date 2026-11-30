@@ -82,7 +82,8 @@ The current source bundle's newest note is **Made for code review and storytelli
   can take a hand-drawn stroke from the toolbar beside them;
 - code steps store versions of the code and animate the preview between them;
 - carousels preview their real slides, come in four sizes, take captions plus cover and
-  closing slides, and keep any break you drag to another line pinned there;
+  closing slides, keep any break you drag to another line pinned there, and warn when a
+  slide comes out short;
 - comparison boards gain a Slider layout, theme variants, and scenes exported as PNGs or a PDF;
 - Export Sizes renders every selected platform size at once, with a focal point;
 - canvas mode (⇧⌘F) hides the code and inspector columns, and clicking a part of the preview

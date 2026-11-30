@@ -21,9 +21,14 @@ can never drift.
   move again; Undo takes back a move. Pins are saved with the window and travel in share
   links; a pin goes away when its line is deleted. A watched file that changes now waits for
   you to load it while a break is pinned, as it does for other marks.
+- The carousel sheet warns under the filmstrip when a slide holds less than half the lines of
+  the fullest one, names it, and suggests a nearby lines-per-slide count that evens the
+  slides out. The warning follows every break you move, and VoiceOver reads it out.
 
 ### Changed
 
+- Any carousel slide can be marked short, not only the last one, and the mark moved from a
+  badge on the tile to its amber caption.
 - The filled call-to-action button (such as Copy image and Get Started) is a rounded
   rectangle instead of a capsule, and the Welcome window's Skip button is an outline button.
 - Selection no longer takes your macOS accent or the brand violet. Selected presets, themes,

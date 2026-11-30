@@ -1640,7 +1640,12 @@ final class VitrineUITests: XCTestCase {
         // The demo fits one slide; fewer lines per slide put a break between two.
         XCTAssertFalse(element("carousel-break-0", in: app).exists)
         let fewerLines = element("carousel-lines-stepper", in: app).decrementArrows.firstMatch
-        for _ in 0..<6 { fewerLines.click() }
+        // At 7 lines the blank-line break leaves a slide short; at 6 the warning goes.
+        for _ in 0..<5 { fewerLines.click() }
+        let shortWarning = element("carousel-short-warning", in: app)
+        assertExists(shortWarning, in: app, timeout: 3)
+        fewerLines.click()
+        XCTAssertTrue(shortWarning.waitForNonExistence(timeout: 3))
         assertExists(element("carousel-break-0", in: app), in: app, timeout: 3)
         assertExists(element("carousel-break-hint", in: app), in: app, timeout: 3)
         XCTAssertFalse(element("carousel-cover-tile", in: app).exists)
