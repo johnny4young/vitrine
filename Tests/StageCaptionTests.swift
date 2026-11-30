@@ -78,14 +78,14 @@ struct StageCaptionTests {
         #expect(StageCaptionText.altText(drafted, bundle: english) == "alt text drafted")
     }
 
-    @Test func outputLineCarriesSizeFormatAndScale() {
+    @Test func outputLabelsRoundTheSizeAndDropScaleForVectors() {
         let size = CGSize(width: 1200.4, height: 629.6)
-        #expect(
-            ExportOutputLabel.shown(size: size, format: .png, scale: 2) == "1200 × 630 · PNG 2×")
-        #expect(ExportOutputLabel.shown(size: size, format: .pdf, scale: 2) == "1200 × 630 · PDF")
+        #expect(ExportOutputLabel.dimensions(size) == "1200 × 630")
+        #expect(ExportOutputLabel.format(.png, scale: 2) == "PNG 2×")
+        #expect(ExportOutputLabel.format(.pdf, scale: 2) == "PDF")
         // Spoken numbers take the locale's grouping, as VoiceOver reads them.
-        let spoken = ExportOutputLabel.spoken(size: size, format: .png, scale: 2, bundle: english)
-        #expect(spoken.contains(" by ") && spoken.hasSuffix("630, PNG 2×"))
+        let spoken = ExportOutputLabel.spokenDimensions(size, bundle: english)
+        #expect(spoken.contains(" by ") && spoken.hasSuffix("630"))
     }
 
     @Test func secretsOpenTheSectionThatCanDealWithThem() {

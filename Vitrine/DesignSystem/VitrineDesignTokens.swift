@@ -190,6 +190,9 @@ enum VitrineTokens {
         let contactShadow: Color
         let haloOpacity: Double
         let reflectionOpacity: Double
+        /// The stage's dimension lines, and the brighter ticks that end them.
+        let measureLine: Color
+        let measureTick: Color
 
         /// Dark: the gallery wall under a cool lamp.
         static let gallery = StageLight(
@@ -202,7 +205,9 @@ enum VitrineTokens {
             floorLine: .white.opacity(0.2),
             contactShadow: .black.opacity(0.75),
             haloOpacity: 0.1,
-            reflectionOpacity: 0.24)
+            reflectionOpacity: 0.24,
+            measureLine: .white.opacity(0.28),
+            measureTick: .white.opacity(0.45))
 
         /// Light: the shipped light stage under daylight, with no lamp.
         static let daylight = StageLight(
@@ -215,7 +220,9 @@ enum VitrineTokens {
             floorLine: Brand.Palette.textPrimary.light.opacity(0.1),
             contactShadow: .black.opacity(0.16),
             haloOpacity: 0.06,
-            reflectionOpacity: 0.18)
+            reflectionOpacity: 0.18,
+            measureLine: Brand.Palette.textPrimary.light.opacity(0.28),
+            measureTick: Brand.Palette.textPrimary.light.opacity(0.45))
 
         static func resolved(for scheme: ColorScheme) -> StageLight {
             scheme == .dark ? gallery : daylight

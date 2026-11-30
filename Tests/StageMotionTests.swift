@@ -472,8 +472,8 @@ struct StageMotionTests {
         #expect(abs(rect.height - height) <= 4, comment)
     }
 
-    private static let oldFit = (width: 528.0, height: 211.2)
-    private static let newFit = (width: 365.0, height: 328.0)
+    private static let oldFit = (width: 472.0, height: 188.8)
+    private static let newFit = (width: 346.7, height: 312.0)
 
     /// The card grows without a destination change, limited by the stage on both sides.
     @Test func aFitAnimationKeepsTheCardCentered() async throws {

@@ -456,8 +456,8 @@ extension EditorView {
     // MARK: - Stage
 
     /// The stage: the preview card in a lit case, always scaled to fit. The card throws a
-    /// shadow tinted by its background, and a caption under it names the piece and reports
-    /// its destination, output size, format, and checks.
+    /// shadow tinted by its background, its top and right edges are measured in output
+    /// points, and a caption under it names the piece and reports its format and checks.
     var previewStage: some View {
         @Bindable var brandKit = brandKit
         return GeometryReader { proxy in
@@ -578,6 +578,7 @@ extension EditorView {
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { stageSize = $0 }
         .clipped()
+        .overlay { StageMeasures(settings: settings, geometry: cardGeometry, stageSize: stageSize) }
         .overlay(alignment: .topLeading) {
             StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
         }
@@ -802,8 +803,8 @@ extension EditorView {
 /// The preview card's measured, unscaled size.
 ///
 /// An observable reference the editor holds instead of `@State`, so only the views that
-/// read the size in their own bodies depend on it: `PreviewCardStage` and the status
-/// capsule. The size changes whenever the preview does — a padding or font-size step, a
+/// read the size in their own bodies depend on it: `PreviewCardStage` and the stage chrome
+/// around the card. The size changes whenever the preview does — a padding or font-size step, a
 /// staged document — and as editor state, read while laying out the stage, every such
 /// change evaluated the whole editor a second time.
 @Observable
@@ -862,7 +863,7 @@ struct PreviewCardStage<Content: View>: View {
 
     init(
         geometry: PreviewCardGeometry, stageSize: CGSize,
-        fitAnimation: Animation = .easeInOut(duration: 0.25),
+        fitAnimation: Animation = StageLayout.fitAnimation,
         morphSpring: Spring = StageFitMorph.spring,
         @ViewBuilder content: @escaping (CGSize) -> Content
     ) {

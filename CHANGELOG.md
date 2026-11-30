@@ -34,8 +34,8 @@ can never drift.
 - A caption under the piece replaces the editor's status pill. It names the capture in a large
   italic, states its language, line count, theme and background, and checks it for secrets and
   alternative text; the theme, background and check results open their settings. The size row
-  under it keeps the destination menu and shows the output size, format, scale and an estimated
-  file size. The fit percentage moves to the stage's top-left corner.
+  under it shows the format, scale and an estimated file size. The fit percentage moves to the
+  stage's top-left corner.
 - The editor's stage is a lit case: a darker wall, one light from the top, a floor under the
   piece with a short reflection, and a glow in the background's colours. Copying an image
   brightens the light beside the button's check. Reduce Transparency and Increase Contrast keep
@@ -45,6 +45,10 @@ can never drift.
   shows it at its own size; clicking one applies it. Documents over 2 KB show the shapes
   without a picture. The arrow keys move along the row, and when the stage is too narrow for
   every size, the row scrolls to keep the chosen one in view.
+- The stage measures the piece like a drawing: dimension lines along its top and right edges
+  show the output width and height, and count to the new size as the piece eases to another
+  destination, or change at once with Reduce Motion. The piece keeps a little more room around
+  it for them, and exports never include them.
 
 ### Fixed
 

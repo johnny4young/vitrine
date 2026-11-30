@@ -393,10 +393,10 @@ final class VitrineUITests: XCTestCase {
                     format: "identifier == %@ AND selected == true", "editor-destination-docs")
             ).firstMatch.waitForExistence(timeout: 3),
             "Choosing a destination must apply it")
-        let output = element("editor-caption-output", in: app)
+        let measures = element("editor-stage-measures", in: app)
         XCTAssertTrue(
-            "\(output.label) \(output.value ?? "")".contains("by 800"),
-            "The output line follows the destination")
+            "\(measures.label) \(measures.value ?? "")".contains("by 800"),
+            "The stage's measures follow the destination")
         hittableElement("editor-destination-fits-content", in: app).click()
         assertHittable(
             "command-palette-button", in: app, "The command palette button must be reachable")

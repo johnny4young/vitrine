@@ -101,6 +101,14 @@ button's check and dims it when the check clears; under Reduce Motion it lands a
 `StageLayout` places the floor and the caption from the same fitted card frame, and a test
 keeps caption text at 4.5:1 and check glyphs at 3:1 on the wall and floor.
 
+The card's top and right edges are measured (`StageMeasures`): a one-pixel line 20 pt off
+each edge in `measureLine`, ticks across its ends in `measureTick`, broken around the output
+width or height in the medium measure voice. The fit keeps 64 pt beside the card and 44 pt
+above and below it so the labels stay on the stage. When a destination changes the lines
+move with the card's spring and the numbers count to the new size; other refits move them
+with the card's ease and set the numbers at once, as Reduce Motion does for both. Increase
+Contrast draws the lines at tick strength and the numbers in primary text.
+
 ## Typography
 
 Three voices, as `VitrineTokens.Typography`:

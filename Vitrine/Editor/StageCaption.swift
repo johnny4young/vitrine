@@ -92,7 +92,7 @@ struct StageCaption: View {
     private var titleSize: CGFloat {
         let card = geometry.size.width
         guard card > 0 else { return 30 }
-        let widthFit = min(1, (stageSize.width - StageLayout.fitMargin) / card)
+        let widthFit = min(1, (stageSize.width - StageLayout.fitMargin.width) / card)
         return card * widthFit >= 560 ? 40 : 30
     }
 
@@ -210,7 +210,7 @@ struct StageCaption: View {
 
     // MARK: - Size
 
-    /// The output on one line, then every destination as a miniature to pick from.
+    /// The format and file size on one line, then every destination as a miniature to pick from.
     private func sizeRow(_ output: (shown: String, spoken: String), width: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
             ViewThatFits(in: .horizontal) {
@@ -224,11 +224,6 @@ struct StageCaption: View {
                     measure(output)
                 }
             }
-            // For a destination change and not for the card growing with typing.
-            .motionSensitiveAnimation(
-                .easeOut(duration: 0.24),
-                value: StageFitReadout(
-                    destination: settings.effectiveFixedSize, morph: geometry.morph.generation))
             StageDestinationRow(
                 settings: settings, config: config, cardSize: geometry.size, width: width)
         }
@@ -244,25 +239,20 @@ struct StageCaption: View {
         MeasureText(
             text: Text(verbatim: output.shown), size: VitrineTokens.FontSize.subhead
         )
-        .monospacedDigit()
-        .contentTransition(.numericText())
         .fixedSize()
         .accessibilityLabel(Text(verbatim: output.spoken))
         .accessibilityIdentifier("editor-caption-output")
     }
 
-    private var outputSize: CGSize { settings.effectiveFixedSize ?? geometry.size }
-
-    /// An estimate counts only for the output it was measured for.
+    /// The format and scale; the stage's measures give the dimensions. An estimate counts
+    /// only for the output it was measured for.
     private func output(for shape: EstimateInput.Shape) -> (shown: String, spoken: String) {
-        let (format, scale) = (shape.format, shape.scale)
-        let shown = ExportOutputLabel.shown(size: outputSize, format: format, scale: scale)
-        let spoken = ExportOutputLabel.spoken(size: outputSize, format: format, scale: scale)
-        guard let estimate, estimate.shape == shape else { return (shown, spoken) }
+        let format = ExportOutputLabel.format(shape.format, scale: shape.scale)
+        guard let estimate, estimate.shape == shape else { return (format, format) }
         let bytes = estimate.bytes
         return (
-            shown + " · " + ExportSizeEstimate.shown(bytes),
-            spoken + ", " + ExportSizeEstimate.spoken(bytes)
+            format + " · " + ExportSizeEstimate.shown(bytes),
+            format + ", " + ExportSizeEstimate.spoken(bytes)
         )
     }
 
@@ -315,11 +305,6 @@ struct StageCaption: View {
         guard !Task.isCancelled else { return }
         estimate = bytes.map { SizeEstimate(shape: input.shape, bytes: $0) }
     }
-}
-
-private struct StageFitReadout: Equatable {
-    let destination: CGSize?
-    let morph: Int
 }
 
 /// A fact that opens the section it describes; plain text where no section shows it.

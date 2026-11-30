@@ -3,8 +3,11 @@ import SwiftUI
 /// Where the card, its floor and its caption sit on the stage, shared by the lighting and
 /// the caption so the two never disagree.
 enum StageLayout {
-    /// The room the fitted card keeps from the stage's edges, across both sides.
-    static let fitMargin: CGFloat = 72
+    /// The room the fitted card keeps from the stage's edges, across both sides: enough for
+    /// the measures along its top and right edges and their labels.
+    static let fitMargin = CGSize(width: 128, height: 88)
+    /// How the card and everything placed around it ease to a new fit.
+    static let fitAnimation = Animation.easeInOut(duration: 0.25)
     /// From the card's bottom edge to the floor line.
     static let floorOffset: CGFloat = 18
     /// From the card's bottom edge to the caption, clear of the floor and reflection.
@@ -21,8 +24,8 @@ enum StageLayout {
         guard card.width > 0, card.height > 0 else { return 1 }
         return min(
             1,
-            (stage.width - fitMargin) / card.width,
-            (stage.height - fitMargin) / card.height)
+            (stage.width - fitMargin.width) / card.width,
+            (stage.height - fitMargin.height) / card.height)
     }
 
     /// The fitted card's frame in the stage's coordinates, centered; nil until the card is
@@ -130,7 +133,7 @@ struct StageLighting: View {
         .clipped()
         // Eases only when the card's fit does, as the card does, so the floor never trails it.
         .motionSensitiveAnimation(
-            .easeInOut(duration: 0.25),
+            StageLayout.fitAnimation,
             value: StageLayout.fitScale(card: geometry.size, in: stageSize)
         )
         .motionSensitiveAnimation(.easeInOut(duration: 0.6), value: tint)

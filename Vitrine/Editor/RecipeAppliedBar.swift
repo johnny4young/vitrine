@@ -108,7 +108,7 @@ struct RecipeAppliedBar: View {
         )
         .markToolbarAvoids()
         .padding(.horizontal, 12)
-        // 6 + 26 stays inside the 36 pt the stage keeps above a height-fitted card.
+        // 6 + 26 stays inside the 44 pt the stage keeps above a height-fitted card.
         .padding(.top, 6)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("recipe-applied-bar")

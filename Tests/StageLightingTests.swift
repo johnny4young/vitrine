@@ -16,7 +16,7 @@ struct StageLightingTests {
         let stage = CGSize(width: 800, height: 600)
         #expect(
             StageLayout.cardFrame(card: CGSize(width: 1600, height: 900), in: stage)
-                == CGRect(x: 36, y: 95.25, width: 728, height: 409.5))
+                == CGRect(x: 64, y: 111, width: 672, height: 378))
         #expect(
             StageLayout.cardFrame(card: CGSize(width: 400, height: 300), in: stage)
                 == CGRect(x: 200, y: 150, width: 400, height: 300))
