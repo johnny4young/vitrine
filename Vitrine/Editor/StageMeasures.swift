@@ -60,12 +60,15 @@ struct StageMeasures: View {
                 widthGap: widthLabel.width + gap.leading + gap.trailing,
                 heightGap: heightLabel.height + gap.top + gap.bottom)
             ZStack(alignment: .topLeading) {
-                Group {
-                    lines.stroke(
-                        increased ? style.measureTick : style.measureLine, lineWidth: pixel)
-                    lines.ticks.stroke(style.measureTick, lineWidth: pixel)
+                // Not until the labels are measured, or the lines run through them.
+                if widthLabel != .zero, heightLabel != .zero {
+                    Group {
+                        lines.stroke(
+                            increased ? style.measureTick : style.measureLine, lineWidth: pixel)
+                        lines.ticks.stroke(style.measureTick, lineWidth: pixel)
+                    }
+                    .accessibilityHidden(true)
                 }
-                .accessibilityHidden(true)
                 // The one element, at the width label, so it never covers the card.
                 label(output.width, color: labelColor, readout: readout, size: $widthLabel)
                     .accessibilityElement(children: .ignore)
@@ -149,11 +152,11 @@ nonisolated private struct DimensionLines: Shape {
         let right = snapped(card.maxX + offset)
         return Path { path in
             if drawsTicks {
-                for x in [card.minX, card.maxX] {
+                for x in [snapped(card.minX), snapped(card.maxX)] {
                     path.move(to: CGPoint(x: x, y: top - half))
                     path.addLine(to: CGPoint(x: x, y: top + half))
                 }
-                for y in [card.minY, card.maxY] {
+                for y in [snapped(card.minY), snapped(card.maxY)] {
                     path.move(to: CGPoint(x: right - half, y: y))
                     path.addLine(to: CGPoint(x: right + half, y: y))
                 }
