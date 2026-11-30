@@ -35,6 +35,8 @@ struct EditorInspectorView: View {
     var stageRegions: StageRegionModel? = nil
     /// Canvas mode collapses the column, which must stay where the user left it.
     var isCanvasMode = false
+    /// The association whose recipe styled the open document, shown in Presets.
+    var folderRecipe: RecipeGalleryModel.Entry? = nil
 
     /// Persisted, so someone who uses the thumbnails keeps them; closed renders nothing.
     @AppStorage(PresetThumbnailModel.expandedStorageKey, store: AppDefaults.current)
@@ -264,7 +266,8 @@ struct EditorInspectorView: View {
 
                     PresetThumbnailSection(
                         settings: settings, themes: themes, presets: presets,
-                        model: presetThumbnails, isExpanded: $showPresets
+                        model: presetThumbnails, folderRecipe: folderRecipe,
+                        isExpanded: $showPresets
                     )
                     .id("inspector-disclosure-presets")
                 }

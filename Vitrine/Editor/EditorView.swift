@@ -438,6 +438,8 @@ struct EditorView: View {
     /// The preset prompt, load errors, and the replace/append drop dialog.
     private func withDialogs(_ content: some View) -> some View {
         content
+            // The Presets strip asks through its model, so the inspector takes no closure.
+            .onChange(of: session.presetThumbnails.saveRequests) { promptToSavePreset() }
             .alert("Save Preset", isPresented: $showSavePresetPrompt) {
                 TextField("Name", text: $savePresetName)
                     .accessibilityIdentifier("editor-save-preset-name-field")

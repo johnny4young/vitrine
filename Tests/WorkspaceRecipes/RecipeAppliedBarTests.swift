@@ -160,6 +160,27 @@ struct RecipeAppliedBarTests {
         #expect(session.appliedRecipe?.documentGeneration == replaced)
     }
 
+    @Test func theFolderRecipeBelongsToTheLoadedDocumentAndItsLiveRefreshes() {
+        let environment = AppEnvironment(defaults: testDefaults())
+        let settings = AppSettings(defaults: testDefaults())
+        let session = EditorSession(
+            identity: EditorWindowIdentity(index: 72), environment: environment,
+            feedback: .noOp, presentation: .noOp, settings: settings)
+        let id = UUID()
+        session.folderRecipe = FolderRecipeLink(
+            associationID: id, documentGeneration: settings.documentGeneration)
+        #expect(session.folderRecipeID == id)
+
+        let refreshed = settings.documentGeneration
+        settings.noteDocumentReplaced()
+        session.livingSnapshot.onRefresh?(refreshed)
+        #expect(session.folderRecipeID == id)
+
+        // Pasting or opening another document replaces the file the recipe styled.
+        settings.noteDocumentReplaced()
+        #expect(session.folderRecipeID == nil)
+    }
+
     @Test func keptFieldsAreTheUnchangedOnesThisContentDraws() {
         let settings = AppSettings(defaults: testDefaults())
         settings.config.language = .swift

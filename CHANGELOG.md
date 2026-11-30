@@ -14,6 +14,10 @@ can never drift.
 
 ### Added
 
+- Presets in the inspector shows the built-in looks on one row and your saved presets on the
+  next, ending with a Save current tile that names and saves the style you have now. When the
+  open file came from a folder with a recipe, that recipe joins the saved row with a folder
+  badge; click it to bring back the recipe's look without changing size, format or header.
 - Resting the pointer on a preset or theme in the inspector previews it on the stage, with a
   Previewing chip over the card and the caption striking the theme and background it would
   replace. Click to apply it; move away and the stage fades back to the current look. A
@@ -99,6 +103,8 @@ can never drift.
 
 ### Fixed
 
+- Copy Command no longer references a folder's recipe after another document replaced the
+  file that recipe styled.
 - A shadow set to zero depth no longer draws a sharp copy of the card below it.
 - The menu bar's New Capture from Clipboard label is readable over the whole button: it used
   the lighter brand gradient, where white text fell below normal-text contrast.

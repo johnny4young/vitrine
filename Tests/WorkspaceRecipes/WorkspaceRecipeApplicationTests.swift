@@ -122,6 +122,36 @@ struct WorkspaceRecipeApplicationTests {
         #expect(relaunched.config.theme.palette == palette)
     }
 
+    @Test func aRecipesStyleAppliesOnlyTheLookAndAdoptsItsTheme() throws {
+        let defaults = try isolatedDefaults()
+        let settings = AppSettings(defaults: defaults)
+        let themes = CustomThemeStore(defaults: defaults)
+        settings.config.code = "let kept = 1"
+        settings.config.metadata.filename = "Kept.swift"
+        settings.export.scale = 3
+        let format = settings.export.format
+        let destination = settings.selectedPresetID
+        let embedded = StoredCustomTheme(
+            id: "custom.strip", name: "Strip", palette: ThemeTestFixtures.samplePalette())
+        let recipe = WorkspaceRecipe(
+            name: "Docs",
+            style: StyleSnapshot(themeID: embedded.id, padding: 24, background: .gradient(.ocean)),
+            customTheme: embedded,
+            output: .init(destinationPresetID: ExportPreset.openGraph.id, scale: 1, format: .pdf))
+
+        settings.applyRecipeStyle(recipe, themes: themes)
+
+        #expect(settings.config.theme.id == embedded.id)
+        #expect(themes.customThemes.map(\.id) == [embedded.id])
+        #expect(settings.config.padding == 24)
+        #expect(settings.config.background == .gradient(.ocean))
+        #expect(settings.config.code == "let kept = 1")
+        #expect(settings.config.metadata.filename == "Kept.swift")
+        #expect(settings.export.scale == 3)
+        #expect(settings.export.format == format)
+        #expect(settings.selectedPresetID == destination)
+    }
+
     @Test func embeddedThemeNeverReplacesADifferentLocalTheme() throws {
         let defaults = try isolatedDefaults()
         let settings = AppSettings(defaults: defaults)

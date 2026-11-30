@@ -419,7 +419,7 @@ struct PresetThumbnailTests {
         #expect(code.redactedLineRanges.isEmpty)
     }
 
-    @Test func tilesKeepTheNewestSavedPresetsAndTheMatchingOne() {
+    @Test func theSavedRowKeepsTheMatchingPresetAndLeavesRoomForRecipeAndSave() {
         func preset(_ name: String, padding: Double) -> StylePreset {
             StylePreset(
                 id: name, name: name,
@@ -427,21 +427,72 @@ struct PresetThumbnailTests {
                     themeID: Theme.github.id, padding: padding, background: .transparent))
         }
         let saved = (1...5).map { preset("saved\($0)", padding: Double($0 * 4)) }
-        let builtIns = StylePreset.builtIns.map(\.id)
+        func row(selected: Set<String> = [], recipe: Bool = false) -> [String] {
+            PresetThumbnailModel.savedPresets(saved, selected: selected, hasFolderRecipe: recipe)
+                .map(\.id)
+        }
 
-        let newest = PresetThumbnailModel.tilePresets(saved: saved, selected: []).map(\.id)
-        #expect(newest == builtIns + ["saved5", "saved4"])
+        // Four columns: Save current always takes the last one.
+        #expect(row() == ["saved5", "saved4", "saved3"])
+        #expect(row(recipe: true) == ["saved5", "saved4"])
+        #expect(row(selected: ["saved1"]) == ["saved1", "saved5", "saved4"])
+        #expect(row(selected: ["saved1"], recipe: true) == ["saved1", "saved5"])
+        #expect(row(selected: ["builtin.aurora"]) == row())
+        #expect(PresetThumbnailModel.savedPresets([], selected: [], hasFolderRecipe: true).isEmpty)
+    }
 
-        let matching = PresetThumbnailModel.tilePresets(saved: saved, selected: ["saved1"]).map(
-            \.id)
-        #expect(matching == builtIns + ["saved1", "saved5"])
+    @Test func theFolderRecipeTileIsSelectedByItsLookAndRendersWithItsOwnTheme() {
+        let custom = StoredCustomTheme(
+            id: "custom.folder", name: "Folder", palette: ThemeTestFixtures.samplePalette())
+        let folderRecipe = PresetThumbnailModel.FolderRecipe(
+            associationID: UUID(), folder: "docs",
+            recipe: WorkspaceRecipe(
+                name: "Documentation",
+                style: StyleSnapshot(
+                    themeID: custom.id, padding: 24, background: .gradient(.ocean)),
+                customTheme: custom))
+        let tile = folderRecipe.tile
+        #expect(tile.recipe?.folder == "docs")
+        #expect(tile.theme.id == custom.id)
+        #expect(tile.preset.name == "Documentation")
+        #expect(!tile.preset.isBuiltIn)
 
-        let builtInMatch = PresetThumbnailModel.tilePresets(
-            saved: saved, selected: ["builtin.aurora"]
-        ).map(\.id)
-        #expect(builtInMatch == newest)
+        var style = SnapshotConfig()
+        folderRecipe.recipe.style.apply(to: &style, resolvingThemeWith: folderRecipe.recipe.theme)
+        let looks = StylePreset.builtIns + [folderRecipe.preset]
+        #expect(PresetThumbnailModel.selection(style: style, presets: looks) == [tile.id])
+    }
 
-        #expect(PresetThumbnailModel.tilePresets(saved: [], selected: []).map(\.id) == builtIns)
+    @Test func theFolderRecipeLoadsFromItsFileAndLeavesWithItsAssociation() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "VitrinePresetRecipe-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("docs", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let file = root.appendingPathComponent("docs.vitrine-recipe.json")
+        let recipe = WorkspaceRecipe(
+            name: "Documentation",
+            style: StyleSnapshot(themeID: Theme.nord.id, background: .gradient(.forest)))
+        try WorkspaceRecipeDocument(recipe: recipe).jsonData().write(to: file)
+        let store = WorkspaceRecipeStore(defaults: testDefaults())
+        let association = try store.associate(workspaceURL: folder, recipeURL: file)
+
+        let model = model(RenderLog())
+        await model.loadFolderRecipe(RecipeGalleryModel.entries([association]).first)
+        #expect(model.folderRecipe?.recipe == recipe)
+        #expect(model.folderRecipe?.folder == "docs")
+        #expect(model.folderRecipe?.preset.id == "recipe.\(association.id.uuidString)")
+
+        // A file that no longer reads as a recipe shows no tile rather than a stale one.
+        try Data("{}".utf8).write(to: file)
+        await model.loadFolderRecipe(RecipeGalleryModel.entries([association]).first)
+        #expect(model.folderRecipe == nil)
+
+        try WorkspaceRecipeDocument(recipe: recipe).jsonData().write(to: file)
+        await model.loadFolderRecipe(RecipeGalleryModel.entries([association]).first)
+        #expect(model.folderRecipe != nil)
+        await model.loadFolderRecipe(nil)
+        #expect(model.folderRecipe == nil)
     }
 
     @Test func aRedactionBelowTheExcerptKeepsTheTiles() async {
