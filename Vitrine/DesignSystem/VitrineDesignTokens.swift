@@ -173,6 +173,55 @@ enum VitrineTokens {
         ).color
     }
 
+    // MARK: - Stage light
+
+    /// The editor stage as a lit case: the wall, the light from the top, the floor and the
+    /// reflection under the card. Editor chrome only; no export reads it.
+    struct StageLight: Equatable {
+        let wall: Color
+        let light: Color
+        /// Nil where the light has no visible source.
+        let lamp: Color?
+        /// The cone's peak opacity while a copy lights the stage.
+        let coneOpacity: Double
+        let floorTop: Color
+        let floorBottom: Color
+        let floorLine: Color
+        let contactShadow: Color
+        let haloOpacity: Double
+        let reflectionOpacity: Double
+
+        /// Dark: the gallery wall under a cool lamp.
+        static let gallery = StageLight(
+            wall: Brand.Palette.wall.dark,
+            light: Color(hex: "#CDD2F0"),
+            lamp: Color(hex: "#E4E8FF"),
+            coneOpacity: 0.3,
+            floorTop: Color(hex: "#0F1016"),
+            floorBottom: Color(hex: "#07080B"),
+            floorLine: .white.opacity(0.2),
+            contactShadow: .black.opacity(0.75),
+            haloOpacity: 0.1,
+            reflectionOpacity: 0.24)
+
+        /// Light: the shipped light stage under daylight, with no lamp.
+        static let daylight = StageLight(
+            wall: Brand.Palette.stage.light,
+            light: .white,
+            lamp: nil,
+            coneOpacity: 0.95,
+            floorTop: Color(hex: "#E5E6EC"),
+            floorBottom: Brand.Palette.stage.light,
+            floorLine: Brand.Palette.textPrimary.light.opacity(0.1),
+            contactShadow: .black.opacity(0.16),
+            haloOpacity: 0.06,
+            reflectionOpacity: 0.18)
+
+        static func resolved(for scheme: ColorScheme) -> StageLight {
+            scheme == .dark ? gallery : daylight
+        }
+    }
+
     // MARK: - Text
 
     /// Text tiers from `tokens/colors.css`.

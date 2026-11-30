@@ -78,13 +78,12 @@ struct StageCaption: View {
     /// About 50 ms of scanning, so a pause in typing never stalls the editor.
     private static let maximumScannedBytes = 128 * 1024
 
-    private var fitScale: CGFloat { EditorView.fitScale(card: geometry.size, in: stageSize) }
-
     /// The card's scaled width, so the caption lines up under the piece, but never so
     /// narrow that the stacked facts are cut.
     private var width: CGFloat {
         let available = max(stageSize.width - 48, 0)
-        return min(available, max(geometry.size.width * fitScale, 320))
+        let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
+        return min(available, max(card?.width ?? 0, 320))
     }
 
     /// From the card fitted to the stage's width only: the height fit depends on the
@@ -92,17 +91,18 @@ struct StageCaption: View {
     private var titleSize: CGFloat {
         let card = geometry.size.width
         guard card > 0 else { return 30 }
-        let widthFit = min(1, (stageSize.width - 72) / card)
+        let widthFit = min(1, (stageSize.width - StageLayout.fitMargin) / card)
         return card * widthFit >= 560 ? 40 : 30
     }
 
-    /// The card centers above the caption's reserved band; lifting the caption by half the
-    /// free height keeps it under the piece, so the two center together on the stage.
+    /// The card centers above the caption's reserved band; lifting the caption into the
+    /// free height keeps it under the piece and its floor, so the two center together.
     private var lift: CGFloat {
         // Before the card is measured, a lift would park the caption mid-stage and slide it.
-        guard stageSize.height > 0, geometry.size.height > 0 else { return 0 }
-        let free = stageSize.height - geometry.size.height * fitScale
-        return max(0, free / 2 - 28)
+        guard stageSize.height > 0,
+            let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
+        else { return 0 }
+        return max(0, stageSize.height - card.maxY - StageLayout.captionGap)
     }
 
     /// What the scan reads, so a style change does not run it again.

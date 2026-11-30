@@ -195,17 +195,11 @@ struct StageFitMorph: Equatable {
 
     /// The per-axis scale that puts a card of `card` where the previous card was drawn.
     func startingScale(to card: CGSize, in stage: CGSize) -> CGSize {
-        let old = Self.visibleSize(of: previousCard, in: stage)
-        let new = Self.visibleSize(of: card, in: stage)
-        guard old.width > 0, old.height > 0, new.width > 0, new.height > 0 else {
-            return CGSize(width: 1, height: 1)
-        }
+        guard let old = StageLayout.cardFrame(card: previousCard, in: stage)?.size,
+            let new = StageLayout.cardFrame(card: card, in: stage)?.size,
+            new.width > 0, new.height > 0
+        else { return CGSize(width: 1, height: 1) }
         return CGSize(width: old.width / new.width, height: old.height / new.height)
-    }
-
-    private static func visibleSize(of card: CGSize, in stage: CGSize) -> CGSize {
-        let scale = EditorView.fitScale(card: card, in: stage)
-        return CGSize(width: card.width * scale, height: card.height * scale)
     }
 }
 
