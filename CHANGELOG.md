@@ -40,6 +40,10 @@ can never drift.
   piece with a short reflection, and a glow in the background's colours. Copying an image
   brightens the light beside the button's check. Reduce Transparency and Increase Contrast keep
   the flat stage, and exports never include any of it.
+- The editor picks a destination from miniatures instead of a menu. Under the caption, every
+  destination shows the current capture at its true shape with its pixel size, and Custom
+  shows it at its own size; clicking one applies it. The arrow keys move along the row, and
+  when the stage is too narrow for every size, the row scrolls to keep the chosen one in view.
 
 ### Fixed
 

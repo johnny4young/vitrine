@@ -426,7 +426,8 @@ private struct ChipScrollItem: ViewModifier {
     }
 }
 
-/// A horizontally scrolling chip strip (`.hscroll`): 7 pt gaps and a hidden scroller.
+/// A horizontally scrolling chip strip (`.hscroll`): 7 pt gaps by default and a hidden
+/// scroller.
 ///
 /// While chips overflow, each edge hiding chips fades and a button pages through them, so
 /// the strip also scrolls without a trackpad. Nothing is drawn when the chips fit. Reduce
@@ -436,6 +437,8 @@ struct ChipScroll<Content: View>: View {
     let name: String
     var topPadding: CGFloat = 12
     var bottomPadding: CGFloat = 12
+    var spacing: CGFloat = 7
+    var alignment: VerticalAlignment = .center
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -448,7 +451,7 @@ struct ChipScroll<Content: View>: View {
     var body: some View {
         @Bindable var model = model
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(alignment: alignment, spacing: spacing) {
                 content
             }
             .padding(.top, topPadding)

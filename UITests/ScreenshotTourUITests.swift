@@ -826,6 +826,8 @@ final class ScreenshotTourUITests: XCTestCase {
                     ("stage-caption-min", "dark", .english, "minimum"),
                     ("stage-caption-mid", "dark", .english, "1060x700"),
                     ("stage-caption-es-mid", "dark", .spanish, "1060x700"),
+                    ("stage-caption-wide", "dark", .english, "1420x900"),
+                    ("stage-caption-wide-light", "light", .english, "1420x900"),
                 ]
         for variant in variants {
             let app = VitrineAppRobot(testCase: self, suitePrefix: "VitrineScreenshotTour").launch(

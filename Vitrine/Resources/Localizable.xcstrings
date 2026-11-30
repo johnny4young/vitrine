@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Docs" : {
+      "comment" : "Destination: images for docs and blogs.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docs"
+          }
+        }
+      }
+    },
+    "fits content" : {
+      "comment" : "Size row: the Custom destination's image hugs its content.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "al contenido"
+          }
+        }
+      }
+    },
     "Revision range" : {
       "comment" : "Diff source chip: the diff came from a Git revision range",
       "localizations" : {
@@ -202,6 +224,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloques"
+          }
+        }
+      }
+    },
+    "Story" : {
+      "comment" : "Destination: a vertical Instagram story.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historia"
           }
         }
       }
@@ -3578,17 +3611,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texto de la leyenda del contador"
-          }
-        }
-      }
-    },
-    "Choose a destination preset" : {
-      "comment" : "Stage caption tooltip: opens the destination menu.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige un destino predefinido"
           }
         }
       }

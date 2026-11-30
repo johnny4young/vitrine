@@ -9,15 +9,22 @@ enum ExportOutputLabel {
     }
 
     static func shown(size: CGSize, format: ExportFormat, scale: Int) -> String {
-        let (width, height) = (Int(size.width.rounded()), Int(size.height.rounded()))
-        return "\(width) × \(height) · " + self.format(format, scale: scale)
+        dimensions(size) + " · " + self.format(format, scale: scale)
     }
 
     static func spoken(
         size: CGSize, format: ExportFormat, scale: Int, bundle: Bundle = .main
     ) -> String {
+        spokenDimensions(size, bundle: bundle) + ", " + self.format(format, scale: scale)
+    }
+
+    /// "1600 × 900".
+    static func dimensions(_ size: CGSize) -> String {
+        "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
+    }
+
+    static func spokenDimensions(_ size: CGSize, bundle: Bundle = .main) -> String {
         let (width, height) = (Int(size.width.rounded()), Int(size.height.rounded()))
-        return String(localized: "\(width) by \(height)", bundle: bundle) + ", "
-            + self.format(format, scale: scale)
+        return String(localized: "\(width) by \(height)", bundle: bundle)
     }
 }
