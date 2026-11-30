@@ -762,7 +762,17 @@ extension EditorView {
             settings: settings, themes: themes, presets: presets, entitlements: entitlements,
             legibility: legibility, presetThumbnails: session.presetThumbnails,
             magicBackground: session.magicBackground, stageRegions: stageRegions,
-            isCanvasMode: isCanvasMode)
+            isCanvasMode: isCanvasMode, folderRecipe: folderRecipeEntry)
+    }
+
+    /// The open document's folder recipe, as the Presets strip loads it.
+    private var folderRecipeEntry: RecipeGalleryModel.Entry? {
+        guard let id = session.folderRecipeID,
+            let association = environment.workspaceRecipes.associations.first(where: {
+                $0.id == id
+            })
+        else { return nil }
+        return RecipeGalleryModel.entries([association]).first
     }
 
     /// The config the center stage renders. When the editor is empty it shows a

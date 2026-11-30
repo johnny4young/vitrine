@@ -1429,6 +1429,36 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testPresetStripAppliesTheFolderRecipeAndSavesTheCurrentStyle() throws {
+        continueAfterFailure = false
+        let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-presets"])
+        defer { app.terminate() }
+
+        let recipe = element("preset-folder-recipe", in: app)
+        let inspector = element("editor-inspector", in: app)
+        assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 8)
+        // The recipe tile appears only once its file loads, so wait instead of reading it.
+        for _ in 0..<5
+        where !waitForHittableElement("preset-folder-recipe", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        assertHittable("preset-folder-recipe", in: app, "The folder's recipe must be reachable")
+        assertExists(element("preset-thumbnail-builtin.sunset", in: app), in: app)
+        recipe.click()
+        let theme = element("inspector-value-theme", in: app)
+        let applied = NSPredicate(format: "value == %@", "Nord")
+        wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
+
+        assertHittable("preset-save-current", in: app, "Save current must be reachable")
+        element("preset-save-current", in: app).click()
+        // The alert is a sheet; its field doesn't carry the identifier through.
+        let prompt = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 3), "Save current opens the name prompt")
+        prompt.buttons["Cancel"].click()
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
     func testPresetThumbnailApplies() throws {
         continueAfterFailure = false
         let app = launch(arguments: VitrineLaunchArguments.emptyEditor)

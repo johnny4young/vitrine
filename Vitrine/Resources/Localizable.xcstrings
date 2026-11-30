@@ -12773,6 +12773,39 @@
         }
       }
     },
+    "%@, recipe for %@" : {
+      "comment" : "VoiceOver label for the Presets tile of the open file's folder recipe: recipe name, then folder.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, receta de %2$@"
+          }
+        }
+      }
+    },
+    "Save current" : {
+      "comment" : "Presets tile that saves the current style as a preset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar actual"
+          }
+        }
+      }
+    },
+    "Saved, and the recipe for this folder" : {
+      "comment" : "Presets group label above saved presets and the open file's folder recipe.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardados y la receta de esta carpeta"
+          }
+        }
+      }
+    },
     "Save Current Style…" : {
       "comment" : "Button: save the current style as a preset.",
       "extractionState" : "stale",

@@ -630,14 +630,7 @@ final class AppSettings {
         var updated = config
         let destination = recipe.output.destinationPresetID.flatMap(ExportPreset.preset(withID:))
         destination?.apply(to: &updated)
-        recipe.style.apply(to: &updated) { id in
-            if let embedded = recipe.customTheme, embedded.id == id,
-                let adopted = themes.adopt(embedded)
-            {
-                return adopted
-            }
-            return recipe.theme(withID: id)
-        }
+        recipe.style.apply(to: &updated, resolvingThemeWith: Self.recipeThemes(recipe, themes))
         if let windowTitle = recipe.metadata.windowTitle {
             updated.windowTitle = windowTitle
         }
@@ -650,6 +643,26 @@ final class AppSettings {
         if let profile = recipe.output.colorProfile { export.colorProfile = profile }
         Log.settings.info("Applied a workspace recipe")
         return recipe.output.canvasSize != nil
+    }
+
+    /// Applies only the recipe's look, as a preset does: size, format and header stay.
+    func applyRecipeStyle(_ recipe: WorkspaceRecipe, themes: CustomThemeStore) {
+        recipe.style.apply(to: &config, resolvingThemeWith: Self.recipeThemes(recipe, themes))
+        Log.settings.info("Applied a workspace recipe's style")
+    }
+
+    /// Adopts the recipe's embedded theme into the user's themes before resolving it.
+    private static func recipeThemes(
+        _ recipe: WorkspaceRecipe, _ themes: CustomThemeStore
+    ) -> (String) -> Theme {
+        { id in
+            if let embedded = recipe.customTheme, embedded.id == id,
+                let adopted = themes.adopt(embedded)
+            {
+                return adopted
+            }
+            return recipe.theme(withID: id)
+        }
     }
 
     /// Applies the next curated built-in look without altering document content.

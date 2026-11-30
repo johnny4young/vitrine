@@ -3,6 +3,12 @@ import OSLog
 import SwiftUI
 import VitrineRendering
 
+/// The folder association whose recipe styled a loaded file, tied to that document.
+struct FolderRecipeLink: Equatable {
+    let associationID: UUID
+    var documentGeneration: Int
+}
+
 /// One editor window's per-window state: a stable identity, an independent
 /// settings instance seeded from the app-wide defaults, and the live config the
 /// window's `EditorView` edits.
@@ -29,8 +35,8 @@ final class EditorSession {
     /// The window's Format Code work, retained so a large format is not cancelled early.
     let codeFormat: CodeFormatOperation
     let copyConfirmation = CopyConfirmation()
-    /// The association whose recipe styled the loaded file, for Copy Command to reference.
-    var appliedRecipeID: UUID?
+    /// The association whose recipe styled the loaded file, and the document it styled.
+    var folderRecipe: FolderRecipeLink?
     /// What the recipe bar shows. Closing the bar clears it and keeps the style.
     var appliedRecipe: AppliedRecipe?
     /// This window's preset thumbnails, fed from the same debounced code as the preview.
@@ -84,8 +90,26 @@ final class EditorSession {
         }
     }
 
-    /// A refresh of the watched file is the same source, so its recipe bar stays.
+    /// The recipe of the open document's folder, for Copy Command and the Presets strip.
+    /// A document that replaced the loaded file no longer comes from that folder.
+    var folderRecipeID: UUID? {
+        guard let folderRecipe, folderRecipe.documentGeneration == settings.documentGeneration
+        else { return nil }
+        return folderRecipe.associationID
+    }
+
+    /// Ties `associationID`, the recipe that styled the file just loaded, to that document.
+    func linkFolderRecipe(_ associationID: UUID?) {
+        folderRecipe = associationID.map {
+            FolderRecipeLink(associationID: $0, documentGeneration: settings.documentGeneration)
+        }
+    }
+
+    /// A refresh of the watched file is the same source, so its recipe bar and folder recipe stay.
     func carryAppliedRecipe(from previousGeneration: Int) {
+        if folderRecipe?.documentGeneration == previousGeneration {
+            folderRecipe?.documentGeneration = settings.documentGeneration
+        }
         guard appliedRecipe?.documentGeneration == previousGeneration else { return }
         appliedRecipe?.documentGeneration = settings.documentGeneration
     }

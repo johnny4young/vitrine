@@ -468,6 +468,12 @@ extension EditorView {
         }
     }
 
+    /// Opens the Save Preset prompt, named after the current theme.
+    func promptToSavePreset() {
+        savePresetName = settings.style.theme.displayName
+        showSavePresetPrompt = true
+    }
+
     /// The star: applies a saved style preset or saves the current style as a
     /// new one. Carries the legacy picker identifier so the UI tests keep
     /// addressing one stable element for style presets in the editor.
@@ -498,11 +504,8 @@ extension EditorView {
                 }
             }
             Divider()
-            Button("Save Current Style…") {
-                savePresetName = settings.style.theme.displayName
-                showSavePresetPrompt = true
-            }
-            .accessibilityIdentifier("editor-save-style-preset-button")
+            Button("Save Current Style…", action: promptToSavePreset)
+                .accessibilityIdentifier("editor-save-style-preset-button")
         } label: {
             GlassIconMenuLabel(systemImage: "paintpalette")
         }

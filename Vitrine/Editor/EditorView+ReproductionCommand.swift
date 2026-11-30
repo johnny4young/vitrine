@@ -31,7 +31,7 @@ extension EditorView {
             exportSheet = .automationPaywall
             return
         }
-        let resolved = session.appliedRecipeID.flatMap {
+        let resolved = session.folderRecipeID.flatMap {
             try? environment.workspaceRecipes.resolvedRecipe(id: $0)
         }
         let recipe = resolved.map {
