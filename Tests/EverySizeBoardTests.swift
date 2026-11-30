@@ -217,40 +217,43 @@ struct EverySizeBoardTests {
     /// Content 600 pt tall, so a 1200 × 628 frame reframes and a 1080 × 1920 one does not.
     private func renderer(
         measured: @escaping () -> Void = {},
-        drawn: @escaping (ExportPreset) -> CGImage? = { _ in stubImage() }
+        drawn: @escaping (CGSize) -> CGImage? = { _ in stubImage() }
     ) -> EverySizeBoardModel.Renderer {
         EverySizeBoardModel.Renderer(
             measure: { _ in
                 measured()
                 return CGSize(width: 600, height: 900)
             },
-            draw: { _, preset, _ in drawn(preset) })
+            draw: { _, frame, _ in drawn(frame) })
     }
 
     @Test func tilesRenderOncePerInput() async {
-        var drawn: [String] = []
+        var drawn: [CGSize] = []
         var measured = 0
         let model = EverySizeBoardModel(
             debounce: .zero,
             renderer: renderer(
                 measured: { measured += 1 },
-                drawn: { preset in
-                    drawn.append(preset.id)
+                drawn: { frame in
+                    drawn.append(frame)
                     return Self.stubImage()
                 }))
+        let (linkedIn, story) = (
+            CGSize(width: 1200, height: 628), CGSize(width: 1080, height: 1920)
+        )
         let presets = [ExportPreset.linkedIn, .instagramStory]
         let base = config(lines: 2)
 
         await model.render(presets, for: base)
         await model.render(presets, for: base)
-        #expect(drawn == ["linkedin", "instagram-story"])
+        #expect(drawn == [linkedIn, story])
         #expect(Set(model.tiles.keys) == ["linkedin", "instagram-story"])
 
         // Only the size the point reframes is drawn again, and nothing is measured twice.
         var moved = base
         moved.focalPoint = CGPoint(x: 0.5, y: 0.2)
         await model.render(presets, for: moved)
-        #expect(drawn == ["linkedin", "instagram-story", "linkedin"])
+        #expect(drawn == [linkedIn, story, linkedIn])
         #expect(measured == 2)
     }
 
@@ -320,6 +323,43 @@ struct EverySizeBoardTests {
         long.code = String(repeating: "x", count: EverySizeBoardModel.maximumRenderedBytes + 1)
         await model.render([.linkedIn], for: long)
         #expect(model.tiles.isEmpty)
+    }
+
+    @Test func theFittedTileDrawsTheContentAtItsOwnSize() async throws {
+        var frames: [CGSize] = []
+        let model = EverySizeBoardModel(
+            debounce: .zero,
+            renderer: renderer(drawn: { frame in
+                frames.append(frame)
+                return Self.stubImage()
+            }))
+        var styled = config(lines: 2)
+        styled.padding = 12
+        await model.render([.linkedIn], fittingContent: true, for: styled)
+        let fitted = try #require(model.tiles[EverySizeBoardModel.fittedContentID])
+        #expect(fitted.geometry.frame == CGSize(width: 600, height: 900))
+        #expect(fitted.geometry.crop == nil)
+        #expect(frames == [CGSize(width: 1200, height: 628), CGSize(width: 600, height: 900)])
+
+        // Without the flag, or with unchanged input, nothing more is drawn.
+        await model.render([.linkedIn], fittingContent: true, for: styled)
+        #expect(frames.count == 2)
+        styled.padding = 20
+        await model.render([], for: styled)
+        #expect(frames.count == 2)
+    }
+
+    @Test func aLiveFittedTileKeepsTheContentShape() async throws {
+        let model = EverySizeBoardModel(
+            debounce: .zero, renderer: .sized(longestSide: 120))
+        let content = config(lines: 4)
+        await model.render([], fittingContent: true, for: content)
+        let tile = try #require(model.tiles[EverySizeBoardModel.fittedContentID])
+        let natural = ExportManager.naturalCanvasSize(content)
+        #expect(tile.geometry.frame == natural)
+        #expect(max(tile.image.width, tile.image.height) <= 121)
+        let ratio = CGFloat(tile.image.width) / CGFloat(tile.image.height)
+        #expect(abs(ratio - natural.width / natural.height) < 0.05)
     }
 
     @Test func balancedPaddingPlacesTheTileContentWhereTheCanvasDoes() async throws {

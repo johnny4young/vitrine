@@ -3,7 +3,7 @@ import VitrineDomain
 import VitrineRendering
 
 /// The caption under the piece on the stage: its name, plain facts, one check line, and
-/// the size row with the destination. Stage chrome, so it never reaches an export.
+/// the size row with every destination. Stage chrome, so it never reaches an export.
 ///
 /// It reads the card's measured size, so it is a view of its own and the editor's body
 /// does not. See ``PreviewCardGeometry``.
@@ -49,7 +49,7 @@ struct StageCaption: View {
                     .frame(height: 1)
                     .accessibilityHidden(true)
             }
-            sizeRow(output(for: estimateInput.shape))
+            sizeRow(output(for: estimateInput.shape), width: width)
         }
         .frame(width: width, alignment: .leading)
         .padding(.top, VitrineTokens.Spacing.xs)
@@ -79,11 +79,12 @@ struct StageCaption: View {
     private static let maximumScannedBytes = 128 * 1024
 
     /// The card's scaled width, so the caption lines up under the piece, but never so
-    /// narrow that the stacked facts are cut.
+    /// narrow that the stacked facts are cut or the destinations have to scroll.
     private var width: CGFloat {
         let available = max(stageSize.width - 48, 0)
         let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
-        return min(available, max(card?.width ?? 0, 320))
+        let destinations = StageDestinationLayout.minimumRowWidth()
+        return min(available, max(card?.width ?? 0, 320, destinations))
     }
 
     /// From the card fitted to the stage's width only: the height fit depends on the
@@ -209,31 +210,34 @@ struct StageCaption: View {
 
     // MARK: - Size
 
-    private func sizeRow(_ output: (shown: String, spoken: String)) -> some View {
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: VitrineTokens.Spacing.xs) {
-                destination
-                Spacer(minLength: VitrineTokens.Spacing.xs)
-                measure(output)
+    /// The output on one line, then every destination as a miniature to pick from.
+    private func sizeRow(_ output: (shown: String, spoken: String), width: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: VitrineTokens.Spacing.xs) {
+                    sizeLabel
+                    Spacer(minLength: VitrineTokens.Spacing.xs)
+                    measure(output)
+                }
+                VStack(alignment: .leading, spacing: 6) {
+                    sizeLabel
+                    measure(output)
+                }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                destination
-                measure(output)
-            }
+            // For a destination change and not for the card growing with typing.
+            .motionSensitiveAnimation(
+                .easeOut(duration: 0.24),
+                value: StageFitReadout(
+                    destination: settings.effectiveFixedSize, morph: geometry.morph.generation))
+            StageDestinationRow(
+                settings: settings, config: config, cardSize: geometry.size, width: width)
         }
-        // For a destination change and not for the card growing with typing.
-        .motionSensitiveAnimation(
-            .easeOut(duration: 0.24),
-            value: StageFitReadout(
-                destination: settings.effectiveFixedSize, morph: geometry.morph.generation))
     }
 
-    private var destination: some View {
-        HStack(alignment: .firstTextBaseline, spacing: VitrineTokens.Spacing.xs) {
-            TokenGroupLabel(title: Text("Size"), isProminent: true)
-                .accessibilityHidden(true)
-            CaptionDestinationMenu(settings: settings)
-        }
+    private var sizeLabel: some View {
+        TokenGroupLabel(title: Text("Size"), isProminent: true)
+            .fixedSize()
+            .accessibilityHidden(true)
     }
 
     private func measure(_ output: (shown: String, spoken: String)) -> some View {
@@ -364,55 +368,6 @@ private struct CheckGlyph: View {
             .foregroundStyle(passed ? VitrineTokens.Status.ok : VitrineTokens.Status.warning)
             .padding(.trailing, 2)
             .accessibilityHidden(true)
-    }
-}
-
-/// The destination menu, until destinations are picked from miniatures under the piece.
-private struct CaptionDestinationMenu: View {
-    let settings: AppSettings
-
-    var body: some View {
-        let name = settings.selectedPreset?.displayName ?? String(localized: "Custom")
-        Menu {
-            DestinationMenuOptions(settings: settings)
-        } label: {
-            HStack(spacing: 5) {
-                Text(verbatim: name)
-                    .contentTransition(.identity)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(VitrineTokens.Text.tertiary)
-            }
-            .font(.system(size: VitrineTokens.FontSize.subhead))
-            .foregroundStyle(VitrineTokens.Text.secondary)
-            .lineLimit(1)
-            .padding(.vertical, 3)
-            .padding(.horizontal, 4)
-            .contentShape(Rectangle())
-        }
-        .customLabelMenu(cornerRadius: 6)
-        .fixedSize()
-        .help("Choose a destination preset")
-        .accessibilityLabel("Size")
-        .accessibilityValue(Text(verbatim: name))
-        .accessibilityIdentifier("editor-caption-destination")
-    }
-}
-
-/// Every destination by its full name. A view of its own so the caption's size changes
-/// do not rebuild the options.
-private struct DestinationMenuOptions: View {
-    let settings: AppSettings
-
-    var body: some View {
-        Picker("Destination", selection: settings.destinationSelection) {
-            Text("Custom").tag(String?.none)
-            ForEach(ExportPreset.all) { preset in
-                Text(verbatim: preset.displayName).tag(String?.some(preset.id))
-            }
-        }
-        .pickerStyle(.inline)
-        .labelsHidden()
     }
 }
 

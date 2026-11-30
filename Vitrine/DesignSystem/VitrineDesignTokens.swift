@@ -460,12 +460,16 @@ enum VitrineTokens {
                 fallback: .system(size: size, weight: .medium, design: .serif).italic())
         }
 
+        /// The regular measure face, for code that lays its text out itself.
+        static func measureFont(size: CGFloat) -> NSFont {
+            NSFont(name: ChromeFont.measureRegular, size: size)
+                ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+
         /// The measure voice: sizes, file sizes, shortcuts.
         static func measure(size: CGFloat, weight: MeasureWeight = .regular) -> Font {
             switch weight {
-            case .regular:
-                NSFont(name: ChromeFont.measureRegular, size: size).map { Font($0) }
-                    ?? .system(size: size, design: .monospaced)
+            case .regular: Font(measureFont(size: size))
             case .medium:
                 ChromeFont.font(
                     ChromeFont.measureMedium, size: size,

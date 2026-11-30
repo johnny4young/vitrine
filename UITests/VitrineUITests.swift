@@ -381,19 +381,23 @@ final class VitrineUITests: XCTestCase {
             "editor-style-preset-picker", in: app, "Style preset picker is not reachable")
         assertHittable("editor-inspector", in: app, "Inspector is not reachable")
         assertHittable("copy-button", in: app, "Export toolbar copy action is not reachable")
-        assertHittable(
-            "editor-caption-destination", in: app, "The destination menu must be reachable")
-        hittableElement("editor-caption-destination", in: app).click()
-        chooseMenuItem("Docs / Blog", in: app)
+        // Every destination is a miniature under the piece; clicking one applies it.
+        assertExists(element("editor-caption-destinations", in: app), in: app)
+        assertExists(element("editor-destination-docs", in: app), in: app)
+        XCTAssertFalse(element("editor-destination-docs", in: app).isSelected)
+        XCTAssertTrue(element("editor-destination-fits-content", in: app).isSelected)
+        hittableElement("editor-destination-docs", in: app).click()
         XCTAssertTrue(
-            app.menuButtons.matching(
+            app.descendants(matching: .any).matching(
                 NSPredicate(
-                    format: "identifier == %@ AND value BEGINSWITH %@",
-                    "editor-caption-destination", "Docs / Blog")
+                    format: "identifier == %@ AND selected == true", "editor-destination-docs")
             ).firstMatch.waitForExistence(timeout: 3),
             "Choosing a destination must apply it")
-        hittableElement("editor-caption-destination", in: app).click()
-        chooseMenuItem("Custom", in: app)
+        let output = element("editor-caption-output", in: app)
+        XCTAssertTrue(
+            "\(output.label) \(output.value ?? "")".contains("by 800"),
+            "The output line follows the destination")
+        hittableElement("editor-destination-fits-content", in: app).click()
         assertHittable(
             "command-palette-button", in: app, "The command palette button must be reachable")
         element("command-palette-button", in: app).click()
