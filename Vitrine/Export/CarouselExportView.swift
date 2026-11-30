@@ -52,6 +52,8 @@ struct CarouselExportView: View {
     let documentGeneration: Int
     /// The split lives with the window, because the editor's dividers follow it too.
     @Bindable var splitModel: CarouselSplitModel
+    /// Writes the document's pinned breaks, which `baseConfig` then brings back.
+    let pinBreaks: ([Int]) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -84,13 +86,15 @@ struct CarouselExportView: View {
     init(
         baseConfig: SnapshotConfig, profile: ColorProfile, feedback: FeedbackDisplay,
         presentation: BatchExportPresentation, splitModel: CarouselSplitModel,
-        documentGeneration: Int, brandHandle: String = BrandKitStore.shared.appliedHandle
+        documentGeneration: Int, pinBreaks: @escaping ([Int]) -> Void = { _ in },
+        brandHandle: String = BrandKitStore.shared.appliedHandle
     ) {
         self.baseConfig = baseConfig
         self.profile = profile
         self.feedback = feedback
         self.presentation = presentation
         self.splitModel = splitModel
+        self.pinBreaks = pinBreaks
         self.brandHandle = brandHandle
         self.documentGeneration = documentGeneration
         _cues = State(
@@ -109,10 +113,24 @@ struct CarouselExportView: View {
 
     private var request: SplitRequest {
         SplitRequest(
-            split: splitModel.split, code: CarouselPaginator.splittableCode(of: baseConfig))
+            split: splitModel.split.pinning(baseConfig.carouselBreaks),
+            code: CarouselPaginator.splittableCode(of: baseConfig))
     }
 
     private var pages: [CarouselPaginator.Slide] { outcome?.slides(for: request.code) ?? [] }
+
+    /// Read off the settled split, so a handle never offers lines of an older one.
+    private var breaks: [CarouselPaginator.SlideBreak] {
+        guard let outcome, outcome.code == request.code else { return [] }
+        return CarouselPaginator.breaks(
+            of: outcome.slides, linesPerSlide: outcome.split.linesPerSlide)
+    }
+
+    private func moveBreak(_ slideBreak: CarouselPaginator.SlideBreak, to line: Int?) {
+        let pins = CarouselPaginator.pins(
+            baseConfig.carouselBreaks, moving: slideBreak, to: line, in: request.code)
+        if pins != baseConfig.carouselBreaks { pinBreaks(pins) }
+    }
 
     private var extras: CarouselExtras {
         var extras = splitModel.extras
@@ -245,8 +263,17 @@ struct CarouselExportView: View {
                 }
             }
             let input = filmstripInput
+            let breaks = breaks
             CarouselFilmstrip(
-                input: input, hasShortTail: outcome?.hasShortTail ?? false, model: filmstrip)
+                input: input, hasShortTail: outcome?.hasShortTail ?? false, model: filmstrip,
+                breaks: breaks, moveBreak: moveBreak)
+            if !breaks.isEmpty {
+                Text("Drag a break to move lines between slides; a moved break is pinned.")
+                    .font(.system(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("carousel-break-hint")
+            }
             if input.tileCount > 0 { pageTextRow(input) }
             switchRow(
                 "Prefer blank-line breaks", isOn: $splitModel.split.prefersBlankLineBreaks,

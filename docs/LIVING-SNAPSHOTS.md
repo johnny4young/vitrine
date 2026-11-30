@@ -26,8 +26,8 @@ choices:
 - **Keep** dismisses that saved version while leaving the watcher active for a
   future save.
 
-Content-bound highlights, redactions, and annotations are cleared only when changed
-file content is actually loaded. A save whose text is unchanged leaves those marks
+Content-bound highlights, redactions, annotations, and pinned carousel breaks are
+cleared only when changed file content is actually loaded. A save whose text is unchanged leaves those marks
 alone.
 
 ## Privacy and lifetime

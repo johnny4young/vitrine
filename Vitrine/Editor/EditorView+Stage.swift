@@ -1043,6 +1043,7 @@ struct SlideDividerRefresher: View {
     private struct Input: Equatable {
         let code: String?
         let split: CarouselSplit
+        let pins: [Int]
         /// Text that settles back to what it was still needs its split, or a divider an edit
         /// removed stays gone after that edit is undone.
         let handoffs: Int
@@ -1050,13 +1051,15 @@ struct SlideDividerRefresher: View {
 
     var body: some View {
         let handoffs = model.showsDividers ? thumbnails.stagedHandoffs : 0
+        let style = settings.style
         let code = model.dividerSource(
-            style: settings.style, isUnlocked: entitlements.isUnlocked(.carouselExport),
+            style: style, isUnlocked: entitlements.isUnlocked(.carouselExport),
             thumbnails: thumbnails, documentGeneration: settings.documentGeneration)
+        let pins = code == nil ? [] : style.carouselBreaks
         Color.clear
             .frame(width: 0, height: 0)
-            .task(id: Input(code: code, split: model.split, handoffs: handoffs)) {
-                await model.refreshDividers(code: code)
+            .task(id: Input(code: code, split: model.split, pins: pins, handoffs: handoffs)) {
+                await model.refreshDividers(code: code, pins: pins)
             }
             .accessibilityHidden(true)
     }

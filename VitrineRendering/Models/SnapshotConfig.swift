@@ -203,6 +203,10 @@ public struct SnapshotConfig: Equatable {
     /// The step the editor text was loaded from, which a step change saves edits back into.
     public var activeCodeStep: Int?
 
+    /// Document lines that open a carousel slide because the user moved a break there.
+    /// Content-bound like redactions, and never drawn by a single-image export.
+    public var carouselBreaks: [Int] = []
+
     /// Whether soft-wrap is on — the single source of truth for the optional→Bool mapping
     /// shared by the wrap toggle's binding and the wrap-width control's visibility, so the
     /// two can never drift if "off" stops meaning `nil`.
@@ -350,6 +354,7 @@ public struct SnapshotConfig: Equatable {
     public var hasContentMarks: Bool {
         altText != nil || !annotations.isEmpty || !highlightedLineRanges.isEmpty
             || !redactedLineRanges.isEmpty || !codeSteps.isEmpty || !terminalCrop.isEmpty
+            || !carouselBreaks.isEmpty
     }
 
     /// Clears the marks tied to *this specific content* — alternative text, free-form annotations
@@ -366,6 +371,7 @@ public struct SnapshotConfig: Equatable {
         foregroundImage = nil
         codeSteps = []
         activeCodeStep = nil
+        carouselBreaks = []
         diffHunks = nil
         diffSource = nil
     }

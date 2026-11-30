@@ -318,8 +318,9 @@ struct CodeEditorView: NSViewRepresentable {
             }
             gutter.onAction = enabled ? { [weak self] in self?.performLaneAction($0) } : nil
             // Only while there are marks to move: the edit's line costs a count from the top.
+            let followsEdits = !marks.isEmpty || style?.carouselBreaks.isEmpty == false
             codeView?.onLineEdit =
-                enabled && !marks.isEmpty
+                enabled && followsEdits
                 ? { [weak settings] edit in settings?.style.shiftLineMarks(for: edit) } : nil
             let resized = gutter.fit(
                 codeFontSize: parent.fontSize, lineCount: codeView?.lineCount ?? 1)
@@ -660,11 +661,19 @@ final class CodeTextView: NSTextView {
         for item in found { drawSlideDivider(item.divider, atY: item.y) }
     }
 
+    static func slideDividerLabel(_ divider: SlideDivider) -> String {
+        let (slide, lines) = (divider.slideNumber, divider.lineRange)
+        return switch (divider.isSingleLine, divider.isPinned) {
+        case (true, false): String(localized: "slide \(slide) · line \(lines)")
+        case (false, false): String(localized: "slide \(slide) · lines \(lines)")
+        case (true, true): String(localized: "slide \(slide) · line \(lines) · pinned")
+        case (false, true): String(localized: "slide \(slide) · lines \(lines) · pinned")
+        }
+    }
+
     private func drawSlideDivider(_ divider: SlideDivider, atY y: CGFloat) {
         let label = NSAttributedString(
-            string: divider.isSingleLine
-                ? String(localized: "slide \(divider.slideNumber) · line \(divider.lineRange)")
-                : String(localized: "slide \(divider.slideNumber) · lines \(divider.lineRange)"),
+            string: Self.slideDividerLabel(divider),
             attributes: [
                 .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium),
                 .foregroundColor: slideDividerColor.withAlphaComponent(0.75),

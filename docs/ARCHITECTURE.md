@@ -1002,7 +1002,7 @@ Vitrine/
 │   ├── MultiSizeExportRail.swift # its totals, output settings and pre-flight facts
 │   ├── SizeWallLayout.swift   # every size on two rails at one common scale
 │   ├── CarouselExportView.swift # multi-slide export sheet
-│   ├── CarouselFilmstrip.swift # slide tiles and the window's split and editor dividers
+│   ├── CarouselFilmstrip.swift # slide tiles, break handles, the window's split and dividers
 │   ├── CarouselCaptions.swift # per-slide captions, cover and closing card pages
 │   ├── ComparisonBoard.swift # path-free validated 2–4 item value
 │   ├── ComparisonBoardComposer.swift # equal-card deterministic composition

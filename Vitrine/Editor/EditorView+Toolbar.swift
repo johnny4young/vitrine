@@ -443,7 +443,8 @@ extension EditorView {
                 feedback: session.feedback,
                 presentation: session.presentation.batchExport,
                 splitModel: session.carouselSplit,
-                documentGeneration: settings.documentGeneration)
+                documentGeneration: settings.documentGeneration,
+                pinBreaks: { [settings] in settings.style.carouselBreaks = $0 })
         case .carouselPaywall:
             PaywallSheet(feature: .carouselExport, entitlements: entitlements)
         case .automationPaywall:

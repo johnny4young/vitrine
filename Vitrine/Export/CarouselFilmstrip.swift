@@ -40,14 +40,14 @@ final class CarouselSplitModel {
         if captionGeneration == previous { captionGeneration = generation }
     }
 
-    func refreshDividers(code: String?) async {
+    func refreshDividers(code: String?, pins: [Int] = []) async {
         guard let code else {
             if !dividerLayout.dividers.isEmpty {
                 dividerLayout = SlideDividerLayout(revision: dividerLayout.revision + 1)
             }
             return
         }
-        let dividers = await split.dividers(in: code)
+        let dividers = await split.pinning(pins).dividers(in: code)
         guard !Task.isCancelled else { return }
         dividerLayout = SlideDividerLayout(
             revision: dividerLayout.revision + 1, source: code, dividers: dividers)
@@ -168,6 +168,10 @@ struct CarouselFilmstrip: View {
     let input: CarouselFilmstripModel.Input
     let hasShortTail: Bool
     let model: CarouselFilmstripModel
+    /// One per pair of adjacent slides, in order.
+    var breaks: [CarouselPaginator.SlideBreak] = []
+    /// Moves a break to a line, which pins it there, or unpins it with `nil`.
+    var moveBreak: (CarouselPaginator.SlideBreak, Int?) -> Void = { _, _ in }
     /// Follows the system's keyboard navigation, and a click never takes focus.
     var focusInteractions: FocusInteractions = .activate
 
@@ -181,29 +185,32 @@ struct CarouselFilmstrip: View {
         let missing = input.extras.missingTextCount(input.slides)
         ScrollViewReader { proxy in
             ScrollView(.horizontal) {
-                LazyHStack(alignment: .top, spacing: 10) {
+                LazyHStack(alignment: .top, spacing: 0) {
                     ForEach(0..<count, id: \.self) { index in
                         let page = input.tile(at: index)
-                        CarouselSlideTile(
-                            page: page, slides: input.slides, index: index, count: count,
-                            tileSize: CarouselFilmstripModel.tileSize(for: input.size),
-                            isShort: hasShortTail && page == .slide(input.slides.count - 1),
-                            lacksText: input.extras.lacksText(page, slides: input.slides),
-                            marksText: captioned || page == .cover || page == .outro,
-                            isCurrent: index == model.current, model: model
-                        )
-                        .onTapGesture {
-                            model.current = index
-                            isFocused = true
+                        HStack(alignment: .top, spacing: 0) {
+                            CarouselSlideTile(
+                                page: page, slides: input.slides, index: index, count: count,
+                                tileSize: CarouselFilmstripModel.tileSize(for: input.size),
+                                isShort: hasShortTail && page == .slide(input.slides.count - 1),
+                                lacksText: input.extras.lacksText(page, slides: input.slides),
+                                marksText: captioned || page == .cover || page == .outro,
+                                isCurrent: index == model.current, model: model
+                            )
+                            .onTapGesture {
+                                model.current = index
+                                isFocused = true
+                            }
+                            .onScrollVisibilityChange(threshold: 0.01) { isVisible in
+                                if isVisible {
+                                    model.visible.insert(index)
+                                } else {
+                                    model.visible.remove(index)
+                                }
+                            }
+                            if index < count - 1 { gap(after: page) }
                         }
                         .id(index)
-                        .onScrollVisibilityChange(threshold: 0.01) { isVisible in
-                            if isVisible {
-                                model.visible.insert(index)
-                            } else {
-                                model.visible.remove(index)
-                            }
-                        }
                     }
                 }
                 .padding(2)
@@ -214,8 +221,18 @@ struct CarouselFilmstrip: View {
             )
             .focusable(interactions: focusInteractions)
             .focused($isFocused)
+            // Delete unpins the break ⌥← and ⌥→ would move.
+            .onKeyPress(.delete) {
+                guard let slideBreak = currentBreak, slideBreak.isPinned else { return .ignored }
+                moveBreak(slideBreak, nil)
+                return .handled
+            }
             .onKeyPress(keys: [.leftArrow, .rightArrow]) { press in
-                model.moveCurrent(by: press.key == .leftArrow ? -1 : 1, count: count)
+                let step = press.key == .leftArrow ? -1 : 1
+                if press.modifiers.contains(.option) {
+                    return nudgeBreak(by: step) ? .handled : .ignored
+                }
+                model.moveCurrent(by: step, count: count)
                 proxy.scrollTo(model.current)
                 return .handled
             }
@@ -229,6 +246,34 @@ struct CarouselFilmstrip: View {
         .accessibilityElement(children: .contain)
         .accessibilityValue(missing > 0 ? Text("\(missing) without text") : Text(verbatim: ""))
         .accessibilityIdentifier("carousel-filmstrip")
+    }
+
+    /// A handle between two slides, and the strip's plain gap anywhere else.
+    @ViewBuilder
+    private func gap(after page: CarouselExtras.Page) -> some View {
+        if case .slide(let index) = page, breaks.indices.contains(index) {
+            CarouselBreakHandle(
+                slideBreak: breaks[index], height: CarouselFilmstripModel.tileSize.height,
+                move: { moveBreak(breaks[index], $0) })
+        } else {
+            Color.clear.frame(width: 10, height: 1)
+        }
+    }
+
+    /// The break after the selected slide, or before the last one.
+    private var currentBreak: CarouselPaginator.SlideBreak? {
+        guard case .slide(let index) = input.tile(at: model.current), !breaks.isEmpty else {
+            return nil
+        }
+        return breaks[min(index, breaks.count - 1)]
+    }
+
+    private func nudgeBreak(by step: Int) -> Bool {
+        guard let slideBreak = currentBreak else { return false }
+        let target = slideBreak.line + step
+        guard slideBreak.range.contains(target) else { return false }
+        moveBreak(slideBreak, target)
+        return true
     }
 
     private struct RefreshID: Equatable {
@@ -361,5 +406,139 @@ private struct CarouselSlideTile: View {
             .padding(.vertical, 1)
             .background(.black.opacity(0.55), in: Capsule())
             .padding(4)
+    }
+}
+
+/// A break between two slides. Dragging it sideways moves lines across, and where it is let
+/// go it stays pinned; the pin unpins it.
+struct CarouselBreakHandle: View {
+    let slideBreak: CarouselPaginator.SlideBreak
+    let height: CGFloat
+    let move: (Int?) -> Void
+
+    @State private var dragLine: Int?
+
+    static let width: CGFloat = 44
+    /// A slide's worth of lines is a few tiles' travel, so one line is a short step.
+    static let pointsPerLine: CGFloat = 10
+
+    private var line: Int { dragLine ?? slideBreak.line }
+
+    private var label: String {
+        dragLine.map {
+            CarouselPaginator.SlideBreak.label(line: $0, lastLineBefore: $0 - 1)
+        } ?? slideBreak.label
+    }
+
+    var body: some View {
+        let isDragging = dragLine != nil
+        VStack(spacing: 4) {
+            Text(verbatim: label)
+                .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
+                .monospacedDigit()
+                .foregroundStyle(
+                    isDragging || slideBreak.isPinned
+                        ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary
+                )
+                .lineLimit(1)
+                .fixedSize()
+            DashedRule()
+                .stroke(
+                    isDragging ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary,
+                    style: StrokeStyle(lineWidth: 1, dash: [4, 4])
+                )
+                .frame(width: 1, height: (height * 0.34).rounded())
+            if slideBreak.isPinned {
+                Button {
+                    move(nil)
+                } label: {
+                    Image(systemName: "pin")
+                        .font(.system(size: 10, weight: .medium))
+                        .frame(width: 24, height: 24)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                // The strip is one keyboard stop, where Delete unpins.
+                .focusable(false)
+                .pointerStyle(.default)
+                .foregroundStyle(VitrineTokens.Text.tertiary)
+                .help(String(localized: "Unpin this break"))
+                .accessibilityIdentifier("carousel-break-unpin-\(slideBreak.index)")
+            } else {
+                GripDots()
+                    .foregroundStyle(VitrineTokens.Text.tertiary)
+                    .frame(width: 24, height: 24)
+            }
+        }
+        .frame(minWidth: Self.width, minHeight: height, maxHeight: height, alignment: .top)
+        .contentShape(Rectangle())
+        .pointerStyle(.columnResize)
+        .help(
+            String(
+                localized: "Drag to move lines between slides, or select a slide and press ⌥← or ⌥→"
+            )
+        )
+        .sensoryFeedback(.alignment, trigger: dragLine) { _, line in line != nil }
+        .contextMenu {
+            if slideBreak.isPinned {
+                Button("Unpin") { move(nil) }
+            }
+        }
+        .gesture(
+            DragGesture(minimumDistance: 2)
+                .onChanged { drag in
+                    let steps = Int((drag.translation.width / Self.pointsPerLine).rounded())
+                    dragLine = slideBreak.clamp(slideBreak.line + steps)
+                }
+                .onEnded { _ in
+                    let target = line
+                    dragLine = nil
+                    if target != slideBreak.line { move(target) }
+                }
+        )
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(
+            Text("Break between slides \(slideBreak.index + 1) and \(slideBreak.index + 2)")
+        )
+        .accessibilityValue(
+            slideBreak.isPinned
+                ? Text("Before line \(slideBreak.line), pinned")
+                : Text("Before line \(slideBreak.line)")
+        )
+        .accessibilityAdjustableAction { direction in
+            let step = direction == .increment ? 1 : direction == .decrement ? -1 : 0
+            let target = slideBreak.clamp(slideBreak.line + step)
+            if target != slideBreak.line { move(target) }
+        }
+        .accessibilityActions {
+            if slideBreak.isPinned {
+                Button("Unpin") { move(nil) }
+            }
+        }
+        .accessibilityIdentifier("carousel-break-\(slideBreak.index)")
+    }
+}
+
+nonisolated private struct DashedRule: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.midX, y: rect.minY))
+            path.addLine(to: CGPoint(x: rect.midX, y: rect.maxY))
+        }
+    }
+}
+
+/// Two columns of three dots, the drag affordance drawn on the board.
+private struct GripDots: View {
+    var body: some View {
+        HStack(spacing: 3.5) {
+            ForEach(0..<2, id: \.self) { _ in
+                VStack(spacing: 3.5) {
+                    ForEach(0..<3, id: \.self) { _ in
+                        Circle().frame(width: 2.5, height: 2.5)
+                    }
+                }
+            }
+        }
     }
 }
