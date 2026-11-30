@@ -9,6 +9,7 @@ struct ValueSlider: View {
     let step: Double
     let identifier: String
     var width: CGFloat = 110
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         HStack(spacing: 8) {
@@ -20,6 +21,8 @@ struct ValueSlider: View {
             Text(verbatim: readout)
                 .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
                 .foregroundStyle(VitrineTokens.Text.tertiary)
+                // Dims with the slider, so a disabled value doesn't read as live.
+                .opacity(isEnabled ? 1 : 0.5)
                 .frame(width: 26, alignment: .trailing)
                 .accessibilityHidden(true)
         }

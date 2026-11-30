@@ -562,17 +562,16 @@ struct EditorInspectorView: View {
                             width: Self.diagramSliderWidth)
                     }
                     .frame(minHeight: Self.diagramRowHeight)
-                    InspectorRow(label: Text("Depth")) {
-                        ShadowDepthSlider(
-                            depth: $settings.style.shadowRadius, mode: settings.style.shadowMode,
-                            width: Self.diagramSliderWidth)
-                    }
-                    .frame(minHeight: Self.diagramRowHeight)
                 }
             }
             .padding(.bottom, VitrineTokens.Spacing.xxs)
             InspectorRow(label: Text("Shadow")) {
                 ShadowModePicker(mode: $settings.style.shadowMode)
+            }
+            InspectorRow(label: Text("Depth")) {
+                ShadowDepthSlider(
+                    depth: $settings.style.shadowRadius, mode: settings.style.shadowMode,
+                    width: Self.diagramSliderWidth)
             }
             // The code card's macOS chrome. For a beautified image the Frame section
             // owns the window/browser chrome, so these rows are hidden there.

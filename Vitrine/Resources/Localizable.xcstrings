@@ -1039,17 +1039,6 @@
         }
       }
     },
-    "Adaptive" : {
-      "comment" : "Shadow picker: a shadow tinted from the background's color.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adaptativa"
-          }
-        }
-      }
-    },
     "Adaptive tints the shadow with the background’s color." : {
       "comment" : "Help for the Shadow picker (off, soft, adaptive).",
       "localizations" : {
@@ -1079,17 +1068,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Profundidad de la sombra"
-          }
-        }
-      }
-    },
-    "Soft" : {
-      "comment" : "Shadow picker: a neutral black shadow.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Suave"
           }
         }
       }
@@ -4471,12 +4449,28 @@
         }
       }
     },
+    "shadow.mode.adaptive" : {
+      "comment" : "Shadow picker: a shadow tinted from the background's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adaptive" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Adaptativa" } }
+      }
+    },
     "shadow.mode.off" : {
       "comment" : "Shadow picker: no drop shadow under the card.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Ninguna" } }
+      }
+    },
+    "shadow.mode.soft" : {
+      "comment" : "Shadow picker: a neutral black shadow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Soft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Suave" } }
       }
     },
     "panel.prompt.export" : {
