@@ -39,7 +39,7 @@ extension SnapshotConfig {
         guard drawsShadow else { return .none }
         return Brand.ShadowStyle(
             color: Brand.Shadow.elevated.color,
-            radius: effectiveShadowRadius,
+            radius: shadowRadius,
             x: Brand.Shadow.elevated.x,
             y: Brand.Shadow.elevated.y)
     }

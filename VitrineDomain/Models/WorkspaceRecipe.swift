@@ -366,7 +366,8 @@ private enum RecipeJSONShape {
             in: object,
             allowing: [
                 "themeID", "fontName", "fontSize", "fontLigatures", "padding", "paddingMode",
-                "cornerRadius", "shadowRadius", "showChrome", "showShadow", "showLineNumbers",
+                "cornerRadius", "shadowRadius", "showChrome", "showShadow", "adaptiveShadow",
+                "showLineNumbers",
                 "wrapColumns", "terminalPalette", "terminalCursor",
                 "background",
             ],

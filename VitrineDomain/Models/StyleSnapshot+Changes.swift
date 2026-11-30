@@ -2,7 +2,7 @@ import Foundation
 
 extension StyleSnapshot {
     /// One setting a person reads as a single control, grouping the stored keys that move
-    /// together (font name and size, the shadow toggle and depth, padding and its mode).
+    /// together (font name and size, the shadow toggle, mode and depth, padding and its mode).
     public enum Field: String, CaseIterable, Hashable, Sendable {
         case theme, font, ligatures, padding, corners, windowChrome, shadow, lineNumbers, wrap
         case terminalPalette, terminalCursor, background
@@ -17,7 +17,8 @@ extension StyleSnapshot {
             case .padding: .padding(style.padding, balanced: style.paddingMode == .balanced)
             case .corners: .points(style.cornerRadius)
             case .windowChrome: .toggle(style.showChrome)
-            case .shadow: .shadow(depth: style.showShadow ? style.shadowRadius : 0)
+            case .shadow:
+                .shadow(style.shadowMode, depth: style.shadowMode == .off ? 0 : style.shadowRadius)
             case .lineNumbers: .toggle(style.showLineNumbers)
             case .wrap: .wrap(columns: style.wrapColumns)
             case .terminalPalette: .terminalPalette(style.terminalPalette ?? .theme)
@@ -34,8 +35,8 @@ extension StyleSnapshot {
         case toggle(Bool)
         case padding(Double, balanced: Bool)
         case points(Double)
-        /// Zero is no shadow.
-        case shadow(depth: Double)
+        /// Off always carries zero depth.
+        case shadow(ShadowMode, depth: Double)
         /// `nil` is no wrapping.
         case wrap(columns: Int?)
         case terminalPalette(TerminalPaletteMode)

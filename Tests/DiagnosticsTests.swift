@@ -30,7 +30,7 @@ extension DiagnosticsSettingsSnapshot {
         padding: 32,
         cornerRadius: 12,
         showChrome: true,
-        showShadow: true,
+        shadowMode: .soft,
         backgroundKind: "gradient(Aurora)",
         autoCopy: true,
         alsoSaveToFile: false,

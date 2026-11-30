@@ -9,15 +9,13 @@ struct ValueSlider: View {
     let step: Double
     let identifier: String
     var width: CGFloat = 110
-    /// What VoiceOver says at zero when zero means off.
-    var zeroValue: LocalizedStringKey? = nil
 
     var body: some View {
         HStack(spacing: 8) {
             Slider(value: $value, in: range, step: step)
                 .frame(width: width)
                 .accessibilityLabel(label)
-                .accessibilityValue(spokenValue)
+                .accessibilityValue(Text(verbatim: readout))
                 .accessibilityIdentifier(identifier)
             Text(verbatim: readout)
                 .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
@@ -28,8 +26,4 @@ struct ValueSlider: View {
     }
 
     private var readout: String { "\(Int(value.rounded()))" }
-
-    private var spokenValue: Text {
-        if let zeroValue, value.rounded() == 0 { Text(zeroValue) } else { Text(verbatim: readout) }
-    }
 }

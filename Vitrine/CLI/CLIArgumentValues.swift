@@ -431,6 +431,13 @@ extension CLIArgumentParser {
         return value
     }
 
+    func resolveShadowMode(_ raw: String, flag: String) throws -> ShadowMode {
+        guard let value = ShadowMode(rawValue: raw.lowercased()) else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
+        }
+        return value
+    }
+
     /// Parses and range-checks the drop-shadow blur radius in points.
     func resolveShadowRadius(_ raw: String, flag: String) throws -> Double {
         guard let value = Double(raw), SettingsDefaults.shadowRadiusRange.contains(value) else {

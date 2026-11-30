@@ -38,6 +38,7 @@ struct FrameDiagram: View {
     let style: SnapshotConfig
 
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.backgroundImageStore) private var backgroundImages
 
     var body: some View {
         let insets = style.canvasInsets
@@ -104,7 +105,7 @@ struct FrameDiagram: View {
     }
 
     private var cardShadow: Brand.ShadowStyle {
-        let shadow = style.cardShadow
+        let shadow = style.renderedCardShadow(backgroundImages: backgroundImages)
         return Brand.ShadowStyle(
             color: shadow.color, radius: shadow.radius * FrameDiagramLayout.scale / 2,
             x: shadow.x, y: shadow.y * FrameDiagramLayout.scale / 2)

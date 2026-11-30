@@ -37,6 +37,7 @@ struct StyleCodecCompletenessTests {
         config.showChrome = false
         config.windowTitle = "Demo window"
         config.showShadow = false
+        config.adaptiveShadow = true
         config.showLineNumbers = true
         config.wrapColumns = 72
         config.terminalPalette = .raw

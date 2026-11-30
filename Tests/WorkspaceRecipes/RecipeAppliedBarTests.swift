@@ -203,7 +203,10 @@ struct RecipeAppliedBarTests {
         #expect(RecipeFieldText.value(.theme(id: "nord"), themes: names) == "Nord")
         #expect(
             RecipeFieldText.value(.padding(32, balanced: true), themes: names) == "32 · Balanced")
-        #expect(RecipeFieldText.value(.shadow(depth: 0), themes: names) == "Off")
+        #expect(RecipeFieldText.value(.shadow(.off, depth: 0), themes: names) == "Off")
+        #expect(RecipeFieldText.value(.shadow(.soft, depth: 20), themes: names) == "Soft · 20")
+        #expect(
+            RecipeFieldText.value(.shadow(.adaptive, depth: 12), themes: names) == "Adaptive · 12")
         #expect(RecipeFieldText.value(.wrap(columns: 80), themes: names) == "80 columns")
         #expect(
             RecipeFieldText.value(.background(.gradient(.forest)), themes: names) == "Forest")

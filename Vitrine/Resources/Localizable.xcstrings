@@ -1039,6 +1039,61 @@
         }
       }
     },
+    "Adaptive" : {
+      "comment" : "Shadow picker: a shadow tinted from the background's color.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaptativa"
+          }
+        }
+      }
+    },
+    "Adaptive tints the shadow with the background’s color." : {
+      "comment" : "Help for the Shadow picker (off, soft, adaptive).",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adaptativa tiñe la sombra con el color del fondo."
+          }
+        }
+      }
+    },
+    "Depth" : {
+      "comment" : "Inspector and Settings: label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad"
+          }
+        }
+      }
+    },
+    "Shadow depth" : {
+      "comment" : "VoiceOver label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad de la sombra"
+          }
+        }
+      }
+    },
+    "Soft" : {
+      "comment" : "Shadow picker: a neutral black shadow.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suave"
+          }
+        }
+      }
+    },
     "Balance" : {
       "comment" : "Switch that measures the canvas padding to the card and its shadow",
       "localizations" : {
@@ -4414,6 +4469,14 @@
             "value" : "Copia el código de la ventana del editor al frente a esta tarjeta"
           }
         }
+      }
+    },
+    "shadow.mode.off" : {
+      "comment" : "Shadow picker: no drop shadow under the card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ninguna" } }
       }
     },
     "panel.prompt.export" : {
@@ -14797,17 +14860,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esquinas"
-          }
-        }
-      }
-    },
-    "No shadow" : {
-      "comment" : "VoiceOver value of the Shadow slider at zero, where the shadow is off.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sombra"
           }
         }
       }

@@ -155,7 +155,7 @@ struct StageRegionRouting: ViewModifier {
                         chrome: anchors[.chrome].map { proxy[$0] },
                         header: anchors[.header].map { proxy[$0] },
                         code: anchors[.code].map { proxy[$0] },
-                        shadow: config.drawsShadow ? shadowStyle : nil)
+                        shadow: config.drawsShadow ? config.cardShadow : nil)
                     ZStack {
                         Color.clear.onChange(of: layout, initial: true) { model.layout = layout }
                         StageRegionOutline(
@@ -190,12 +190,6 @@ struct StageRegionRouting: ViewModifier {
                     }
                 }
             }
-    }
-
-    private var shadowStyle: Brand.ShadowStyle {
-        Brand.ShadowStyle(
-            color: Brand.Shadow.elevated.color, radius: config.effectiveShadowRadius,
-            x: Brand.Shadow.elevated.x, y: Brand.Shadow.elevated.y)
     }
 
     private func routableRegion(at point: CGPoint) -> StageRegion? {

@@ -142,6 +142,15 @@ struct CLIReproductionCommandTests: CLITestSupport {
         try expectRoundTrip(command())
     }
 
+    @Test func anAdaptiveShadowNamesItsModeAndRoundTrips() throws {
+        var style = SnapshotConfig()
+        style.shadowMode = .adaptive
+        #expect(try line(command(style).outcome()).contains("--shadow-mode adaptive"))
+        try expectRoundTrip(command(style))
+        style.showShadow = false
+        #expect(try line(command(style).outcome()).contains("--shadow-mode off"))
+    }
+
     @Test func everyFlagTheMappingEmitsParsesBackToTheSameState() throws {
         var style = SnapshotConfig()
         style.language = .python

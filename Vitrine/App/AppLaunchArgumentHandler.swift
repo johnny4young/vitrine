@@ -146,6 +146,10 @@ import VitrineRendering
                 settings.style.redactedLineRanges = [4...4]
                 settings.style.focusHighlightedLines = true
             }
+            if arguments.contains("--demo-adaptive-shadow") {
+                settings.style.background = .gradient(.sunset)
+                settings.style.shadowMode = .adaptive
+            }
             if arguments.contains("--demo-terminal") {
                 var demo = settings.config
                 demo.code =

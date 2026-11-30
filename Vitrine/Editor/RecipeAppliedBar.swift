@@ -469,7 +469,10 @@ enum RecipeFieldText {
                     + (InspectorReadout.canvas(.balanced, bundle: bundle) ?? "")
                 : points.formatted()
         case .points(let points): points.formatted()
-        case .shadow(let depth): depth > 0 ? depth.formatted() : off(bundle)
+        case .shadow(let mode, let depth):
+            mode == .off
+                ? off(bundle)
+                : "\(ShadowModeText.name(mode, bundle: bundle)) · \(depth.formatted())"
         case .wrap(let columns):
             columns.map { String(localized: "\($0) columns", bundle: bundle) } ?? off(bundle)
         case .terminalPalette(let mode):

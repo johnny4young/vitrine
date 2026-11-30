@@ -15,6 +15,7 @@ extension StyleSnapshot {
             showChrome: config.showChrome,
             showShadow: config.showShadow,
             shadowRadius: config.shadowRadius,
+            adaptiveShadow: config.adaptiveShadow,
             showLineNumbers: config.showLineNumbers,
             wrapColumns: config.wrapColumns,
             // A non-terminal document doesn't show these, so its preset must not carry them.
@@ -39,6 +40,7 @@ extension StyleSnapshot {
         config.showChrome = showChrome
         config.showShadow = showShadow
         config.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
+        config.adaptiveShadow = adaptiveShadow == true
         config.showLineNumbers = showLineNumbers
         config.wrapColumns = wrapColumns.map(SettingsDefaults.clampWrapColumns)
         config.terminalPalette = terminalPalette ?? .theme

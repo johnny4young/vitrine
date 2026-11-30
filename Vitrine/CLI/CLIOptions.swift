@@ -255,6 +255,8 @@ struct CLIOptions: Equatable {
     var showChrome: Bool?
     /// Optional drop-shadow override. Nil preserves the app/preset default.
     var showShadow: Bool?
+    /// Optional shadow mode, the picker's off / soft / adaptive. Nil preserves the default.
+    var shadowMode: ShadowMode? = nil
     /// Optional highlighted line ranges, using the same 1-based inclusive model as the
     /// editor's line-highlighting control. Nil preserves the app/preset default.
     var highlightedLineRanges: [ClosedRange<Int>]?
@@ -521,6 +523,8 @@ struct CLIOptions: Equatable {
         if let padding { config.padding = padding }
         if let paddingMode { config.paddingMode = paddingMode }
         if let cornerRadius { config.cornerRadius = cornerRadius }
+        // Before the radius, so an explicit `--shadow-radius 0` stands.
+        if let shadowMode { config.shadowMode = shadowMode }
         if let shadowRadius { config.shadowRadius = shadowRadius }
         if let wrapColumns { config.wrapColumns = wrapColumns }
         if let terminalPalette { config.terminalPalette = terminalPalette }

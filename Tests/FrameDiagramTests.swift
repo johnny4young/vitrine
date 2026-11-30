@@ -59,14 +59,26 @@ struct FrameDiagramTests {
         #expect(InspectorReadout.canvas(.manual) == nil)
     }
 
-    @Test func oneShadowSliderTurnsTheShadowOffAtZero() {
+    @Test func turningTheShadowOffKeepsItsDepthAndTint() {
         var config = SnapshotConfig()
-        config.shadowDepth = 0
+        config.shadowRadius = 12
+        config.shadowMode = .adaptive
+        config.shadowMode = .off
         #expect(!config.showShadow)
-        #expect(config.shadowRadius == SnapshotConfig.defaultShadowRadius)
-        config.shadowDepth = 12
-        #expect(config.showShadow)
         #expect(config.shadowRadius == 12)
+        #expect(config.adaptiveShadow)
+        config.shadowMode = .soft
+        #expect(config.showShadow && !config.adaptiveShadow)
+        #expect(config.shadowRadius == 12)
+    }
+
+    @Test func aShownShadowWithoutDepthReadsAsOffAndComesBackAtTheDefault() {
+        var config = SnapshotConfig()
+        config.shadowRadius = 0
+        #expect(config.shadowMode == .off)
+        config.shadowMode = .soft
+        #expect(config.shadowRadius == SnapshotConfig.defaultShadowRadius)
+        #expect(config.shadowMode == .soft)
     }
 
     @Test func aZeroRadiusShadowDrawsNothing() {

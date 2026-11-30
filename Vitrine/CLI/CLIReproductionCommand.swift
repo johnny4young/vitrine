@@ -197,7 +197,7 @@ struct CLIReproductionCommand {
         label("--padding", text(style.padding), text(base.padding))
         label("--padding-mode", style.paddingMode.rawValue, base.paddingMode.rawValue)
         label("--corner-radius", text(style.cornerRadius), text(base.cornerRadius))
-        toggle("--shadow", "--no-shadow", style.showShadow, base.showShadow)
+        label("--shadow-mode", style.shadowMode.rawValue, base.shadowMode.rawValue)
         label("--shadow-radius", text(style.shadowRadius), text(base.shadowRadius))
         toggle("--chrome", "--no-chrome", style.showChrome, base.showChrome)
         toggle("--line-numbers", "--no-line-numbers", style.showLineNumbers, base.showLineNumbers)

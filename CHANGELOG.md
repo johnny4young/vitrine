@@ -14,6 +14,13 @@ can never drift.
 
 ### Added
 
+- Shadow in the inspector and in Settings › Style is now Off, Soft or Adaptive. Adaptive
+  tints the shadow with a deep shade of the background (the average of a gradient, a color
+  or a photo, under its dimming), so it keeps the background's color instead of going grey;
+  with a transparent background it draws the soft shadow. The Depth slider beside the canvas
+  diagram sets how far the shadow spreads in either mode. Presets, folder recipes
+  (`adaptiveShadow`), share links and the window remember the choice, and the CLI takes
+  `--shadow-mode off|soft|adaptive`. Existing documents and presets keep the soft shadow.
 - Presets in the inspector shows the built-in looks on one row and your saved presets on the
   next, ending with a Save current tile that names and saves the style you have now. When the
   open file came from a folder with a recipe, that recipe joins the saved row with a folder

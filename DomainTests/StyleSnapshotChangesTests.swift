@@ -9,7 +9,8 @@ struct StyleSnapshotChangesTests {
 
     @Test func everyStoredKeyBelongsToOneField() throws {
         let full = StyleSnapshot(
-            themeID: "nord", paddingMode: .balanced, wrapColumns: 80, terminalPalette: .raw,
+            themeID: "nord", paddingMode: .balanced, adaptiveShadow: true, wrapColumns: 80,
+            terminalPalette: .raw,
             terminalCursor: .bar, background: .gradient(.forest))
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(full))
         let keys = Set(try #require(object as? [String: Any]).keys)
@@ -17,7 +18,8 @@ struct StyleSnapshotChangesTests {
         let fieldKeys: [StyleSnapshot.Field: Set<String>] = [
             .theme: ["themeID"], .font: ["fontName", "fontSize"], .ligatures: ["fontLigatures"],
             .padding: ["padding", "paddingMode"], .corners: ["cornerRadius"],
-            .windowChrome: ["showChrome"], .shadow: ["showShadow", "shadowRadius"],
+            .windowChrome: ["showChrome"],
+            .shadow: ["showShadow", "shadowRadius", "adaptiveShadow"],
             .lineNumbers: ["showLineNumbers"], .wrap: ["wrapColumns"],
             .terminalPalette: ["terminalPalette"], .terminalCursor: ["terminalCursor"],
             .background: ["background"],
@@ -53,7 +55,24 @@ struct StyleSnapshotChangesTests {
         edited.fontSize += 2
         edited.showShadow = false
         #expect(edited.changes(from: base).map(\.field) == [.font, .shadow])
-        #expect(edited.changes(from: base).last?.new == .shadow(depth: 0))
+        #expect(edited.changes(from: base).last?.new == .shadow(.off, depth: 0))
+    }
+
+    @Test func adaptiveShadowIsAShadowChange() {
+        var edited = base
+        edited.adaptiveShadow = true
+        #expect(
+            edited.changes(from: base)
+                == [
+                    .init(
+                        field: .shadow, old: .shadow(.soft, depth: base.shadowRadius),
+                        new: .shadow(.adaptive, depth: base.shadowRadius))
+                ])
+        // A hidden shadow's tint is as inert as its depth.
+        edited.showShadow = false
+        var hidden = base
+        hidden.showShadow = false
+        #expect(edited.changes(from: hidden).isEmpty)
     }
 
     @Test func aHiddenShadowDepthIsNotAChange() {

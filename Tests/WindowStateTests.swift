@@ -98,6 +98,7 @@ struct EditorWindowStateTests {
         config.shadowRadius = 40
         config.showChrome = false
         config.showShadow = false
+        config.adaptiveShadow = true
         config.showLineNumbers = true
         config.highlightedLineRanges = [1...1, 3...5]
         config.redactedLineRanges = [2...2]
