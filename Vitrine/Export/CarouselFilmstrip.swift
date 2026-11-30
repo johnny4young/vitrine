@@ -166,8 +166,9 @@ final class CarouselFilmstripModel {
 /// arrow keys, which also scroll tiles a keyboard could not reach otherwise.
 struct CarouselFilmstrip: View {
     let input: CarouselFilmstripModel.Input
-    let hasShortTail: Bool
     let model: CarouselFilmstripModel
+    /// Slides holding few lines next to the others.
+    var shortSlides: [Int] = []
     /// One per pair of adjacent slides, in order.
     var breaks: [CarouselPaginator.SlideBreak] = []
     /// Moves a break to a line, which pins it there, or unpins it with `nil`.
@@ -192,7 +193,7 @@ struct CarouselFilmstrip: View {
                             CarouselSlideTile(
                                 page: page, slides: input.slides, index: index, count: count,
                                 tileSize: CarouselFilmstripModel.tileSize(for: input.size),
-                                isShort: hasShortTail && page == .slide(input.slides.count - 1),
+                                isShort: page.slideIndex.map(shortSlides.contains) ?? false,
                                 lacksText: input.extras.lacksText(page, slides: input.slides),
                                 marksText: captioned || page == .cover || page == .outro,
                                 isCurrent: index == model.current, model: model
@@ -321,9 +322,6 @@ private struct CarouselSlideTile: View {
                 .overlay(alignment: .bottomTrailing) {
                     if let slide { pill(Text(verbatim: "\(slide.index + 1)/\(slides.count)")) }
                 }
-                .overlay(alignment: .topLeading) {
-                    if isShort { pill(Text("short")) }
-                }
                 .clipShape(shape)
                 .overlay(
                     shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
@@ -332,7 +330,9 @@ private struct CarouselSlideTile: View {
             HStack(spacing: 4) {
                 caption
                     .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
-                    .foregroundStyle(VitrineTokens.Text.tertiary)
+                    .foregroundStyle(
+                        isShort ? VitrineTokens.Status.warning : VitrineTokens.Text.tertiary
+                    )
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 // Filled when the page has its text, hollow while it is empty.
@@ -362,7 +362,10 @@ private struct CarouselSlideTile: View {
         switch page {
         case .cover: Text("Cover")
         case .outro: Text("Closing")
-        case .slide(let index): Text(verbatim: slides[index].lineRange)
+        case .slide(let index):
+            isShort
+                ? Text("short · \(slides[index].lineRange)")
+                : Text(verbatim: slides[index].lineRange)
         }
     }
 

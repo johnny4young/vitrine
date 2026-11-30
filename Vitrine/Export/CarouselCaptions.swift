@@ -24,6 +24,10 @@ nonisolated struct CarouselExtras: Equatable, Sendable {
         case cover
         case slide(Int)
         case outro
+
+        var slideIndex: Int? {
+            if case .slide(let index) = self { index } else { nil }
+        }
     }
 
     static func limited(_ text: String) -> String {

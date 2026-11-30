@@ -2208,12 +2208,67 @@
       }
     },
     "short" : {
-      "comment" : "Badge on the last slide of a carousel when it holds few lines compared with the others.",
+      "comment" : "Accessibility note on a carousel slide that holds few lines compared with the others.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "corta"
+          }
+        }
+      }
+    },
+    "short · %@" : {
+      "comment" : "Caption under a carousel slide that holds few lines compared with the others. %@ is its line range, such as 23–28.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "corta · %@"
+          }
+        }
+      }
+    },
+    "Slide %lld is short." : {
+      "comment" : "Warning in the carousel export sheet when one slide holds few lines compared with the others.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La diapositiva %lld es corta."
+          }
+        }
+      }
+    },
+    "%lld slides are short." : {
+      "comment" : "Warning in the carousel export sheet when several slides hold few lines compared with the others.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld diapositivas son cortas."
+          }
+        }
+      }
+    },
+    "Slide %lld is short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: which slide holds few lines compared with the others, then the lines per slide that leaves no slide short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La diapositiva %1$lld es corta. Prueba con %2$lld líneas por diapositiva."
+          }
+        }
+      }
+    },
+    "%lld slides are short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: how many slides hold few lines compared with the others, then the lines per slide that leaves no slide short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld diapositivas son cortas. Prueba con %2$lld líneas por diapositiva."
           }
         }
       }
