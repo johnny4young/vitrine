@@ -686,35 +686,14 @@ final class CodeTextView: NSTextView {
     }
 
     /// Draws the divider label directly through Core Text so `drawBackground(in:)` avoids
-    /// UIFoundation's `NSStringDrawing` typesetter path.
+    /// UIFoundation's `NSStringDrawing` typesetter path while preserving shaping across
+    /// scripts, combining marks, and surrogate pairs.
     static func drawSlideDividerLabel(
         _ text: String, rightEdge: CGFloat, ruleY: CGFloat, color: CGColor, in context: CGContext
     ) {
+        guard !text.isEmpty else { return }
         let ctFont = slideDividerFont as CTFont
-        let units = Array(text.utf16)
-        guard !units.isEmpty else { return }
         let baselineY = ruleY - CTFontGetDescent(ctFont) - CTFontGetLeading(ctFont)
-        var glyphs = [CGGlyph](repeating: 0, count: units.count)
-        let allMapped = CTFontGetGlyphsForCharacters(ctFont, units, &glyphs, units.count)
-        context.saveGState()
-        defer { context.restoreGState() }
-        context.setFillColor(color)
-        if allMapped {
-            var advances = [CGSize](repeating: .zero, count: glyphs.count)
-            let totalWidth = CTFontGetAdvancesForGlyphs(
-                ctFont, .horizontal, glyphs, &advances, glyphs.count)
-            var positions = [CGPoint](repeating: .zero, count: glyphs.count)
-            var x: CGFloat = 0
-            for index in glyphs.indices {
-                positions[index] = CGPoint(x: x, y: 0)
-                x += advances[index].width
-            }
-            // NSTextView is flipped (Y grows down), while Core Text draws glyphs Y-up.
-            context.textMatrix = CGAffineTransform(
-                a: 1, b: 0, c: 0, d: -1, tx: rightEdge - CGFloat(totalWidth), ty: baselineY)
-            CTFontDrawGlyphs(ctFont, glyphs, positions, glyphs.count, context)
-            return
-        }
         let attributes: [CFString: Any] = [
             kCTFontAttributeName: ctFont,
             kCTForegroundColorAttributeName: color,
@@ -725,6 +704,13 @@ final class CodeTextView: NSTextView {
         else { return }
         let line = CTLineCreateWithAttributedString(attributed)
         let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let savedTextMatrix = context.textMatrix
+        context.saveGState()
+        defer {
+            context.restoreGState()
+            context.textMatrix = savedTextMatrix
+        }
+        // NSTextView is flipped (Y grows down), while Core Text draws glyphs Y-up.
         context.textMatrix = CGAffineTransform(
             a: 1, b: 0, c: 0, d: -1, tx: rightEdge - width, ty: baselineY)
         CTLineDraw(line, context)

@@ -32,9 +32,18 @@ struct CopyConfirmationTests {
     }
 
     private func waitUntil(_ condition: () -> Bool) async {
-        let deadline = ContinuousClock.now + .milliseconds(500)
+        let deadline = ContinuousClock.now + .seconds(2)
+        var yields = 0
         while !condition(), ContinuousClock.now < deadline {
-            await Task.yield()
+            if yields < 20 {
+                await Task.yield()
+                yields += 1
+            } else {
+                try? await Task.sleep(for: .milliseconds(1))
+            }
+        }
+        if !condition() {
+            Issue.record("Timed out waiting for CopyConfirmation state change")
         }
     }
 
