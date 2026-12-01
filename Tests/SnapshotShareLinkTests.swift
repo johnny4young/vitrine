@@ -103,6 +103,21 @@ struct SnapshotShareLinkTests {
         #expect(target.otherLines == .dim)
     }
 
+    @Test func otherLinesWithoutVisibleHighlightDoesNotDowngradeToDim() throws {
+        var config = sampleConfig()
+        config.highlightedLineRanges = []
+        config.otherLines = .blur
+
+        let snapshot = SharedSnapshot(capturing: config)
+        #expect(snapshot.style.otherLines == nil)
+        #expect(!snapshot.focusHighlightedLines)
+
+        let url = try SnapshotShareLink.url(for: snapshot)
+        var target = SnapshotConfig()
+        try SnapshotShareLink.snapshot(from: url).apply(to: &target)
+        #expect(target.otherLines == .normal)
+    }
+
     @Test func redactedSourceNeverTravelsInTheLink() throws {
         var config = sampleConfig()
         config.code = "let visible = true\nlet apiKey = \"secret-value\"\nprint(visible)"

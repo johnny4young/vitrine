@@ -78,7 +78,7 @@ public struct SharedSnapshot: Codable, Equatable {
         self.shadowRadius = SettingsDefaults.clampShadowRadius(config.shadowRadius)
         self.highlightedLineRanges = Self.sanitizedLineRanges(
             config.highlightedLineRanges, lineCount: Self.lineCount(in: code))
-        self.focusHighlightedLines = config.otherLines.focusesHighlighted
+        self.focusHighlightedLines = config.effectiveOtherLines.focusesHighlighted
         self.diffDecorations = config.diffDecorations
         self.showDiffStats = config.showDiffStats
         self.diffContextLines = config.diffContextLines.map(SettingsDefaults.clampDiffContextLines)
