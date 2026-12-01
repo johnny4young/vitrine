@@ -29,13 +29,25 @@ extension StyleSnapshot {
         )
     }
 
+    /// Applies only the canvas-level style fields that make sense around a foreground image
+    /// (`background`, `padding`, `paddingMode`, `cornerRadius`, and shadow).
+    public func applyCanvasStyle(to config: inout SnapshotConfig) {
+        config.padding = SettingsDefaults.clampPadding(padding)
+        if !config.locksPaddingMode { config.paddingMode = paddingMode ?? .manual }
+        config.cornerRadius = SettingsDefaults.clampCornerRadius(cornerRadius)
+        config.showShadow = showShadow
+        config.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
+        config.adaptiveShadow = adaptiveShadow == true
+        config.background = background
+    }
+
     /// Applies this portable style to the app render configuration without touching content.
     public func apply(
         to config: inout SnapshotConfig,
         resolvingThemeWith resolveTheme: (String) -> Theme = Theme.theme(withID:)
     ) {
         config.theme = resolveTheme(themeID)
-        config.fontName = CodeFont.all.contains(fontName) ? fontName : CodeFont.default
+        config.fontName = CodeFont.isSupported(fontName) ? fontName : CodeFont.default
         config.fontSize = SettingsDefaults.clampFontSize(fontSize)
         config.fontLigatures = fontLigatures
         config.padding = SettingsDefaults.clampPadding(padding)

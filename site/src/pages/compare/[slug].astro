@@ -1,0 +1,15 @@
+---
+import ComparePage from '~/components/ComparePage.astro';
+import { comparisons } from '~/i18n/comparisons';
+
+export function getStaticPaths() {
+  return comparisons.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+const { entry } = Astro.props;
+---
+
+<ComparePage entry={entry} locale="en" />

@@ -347,8 +347,8 @@ Shortcuts and App Intents.
 
 - 🍫 Native **menu-bar app** (`NSStatusItem`, `LSUIElement` — no Dock icon, no app switcher).
 - ⌨️ Configurable **global hotkey**, opt-in for new installations, via [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts).
-- 🌈 **Syntax highlighting** for 33 shipped syntax languages via [Highlightr](https://github.com/raspu/Highlightr) (Highlight.js), plus Terminal and Plain Text modes. Use `vitrine list languages --json` to inspect the catalog shipped by your build.
-- 🖥️ **Terminal output → image** — paste or drop colored terminal output (`git`, test runners, build logs) and Vitrine renders the ANSI/SGR styling (16 / 256 / truecolor, bold · italic · underline · strikethrough · inverse, plus OSC 8 hyperlinks); the palette follows your theme. The basic **`vgrab` shell helper is free**: it captures a command's output with its color intact and adds a compact project, current Git branch when available, and command header so the image keeps its context when shared (`--no-context` restores an output-only capture). It also supports **full-screen TUIs** (`htop`, `vim`, `lazygit`), whose final screen Vitrine reconstructs with a cell-buffer emulator — wide CJK and emoji included. `vpane` and general CLI automation remain PRO, and dropping an **asciinema** recording (`.cast`) replays it into the same renderer. → [`docs/TERMINAL.md`](docs/TERMINAL.md).
+- 🌈 **Syntax highlighting** for 33 shipped syntax languages via vendored [Highlight.js](https://highlightjs.org) (JavaScriptCore), plus Terminal (`libghostty-vt`) and Plain Text modes. Use `vitrine list languages --json` to inspect the catalog shipped by your build.
+- 🖥️ **Terminal output → image** — paste or drop colored terminal output (`git`, test runners, build logs) and Vitrine renders the ANSI/SGR styling (16 / 256 / truecolor, bold · italic · underline · strikethrough · inverse, plus OSC 8 hyperlinks); the palette follows your theme. The basic **`vgrab` shell helper is free**: it captures a command's output with its color intact and adds a compact project, current Git branch when available, and command header so the image keeps its context when shared (`--no-context` restores an output-only capture). It also supports **full-screen TUIs** (`htop`, `vim`, `lazygit`), whose final screen Vitrine reconstructs with a cell-buffer emulator — wide CJK and emoji included. Both `vgrab` and `vpane` are free via `terminal-capture`, general CLI automation remains PRO, and dropping an **asciinema** recording (`.cast`) replays it into the same renderer. → [`docs/TERMINAL.md`](docs/TERMINAL.md).
 - 🖼️ **Beautify any image** — drop, paste, or quick-capture any screenshot (not just code) and render it on the same backgrounds, padding, and shadow, optionally wrapped in a macOS-window, browser, or MacBook / iPhone device frame. The frame chrome auto-tints to the image's top-edge color so it blends in (Light/Dark are manual overrides). Browser and device frames are PRO.
 - 🧹 **Tidy indentation on paste** — pasted code is re-indented by structure (braces, JSX tags, JSON), with a Settings toggle, undo with ⌘Z, and ⌥⌘F to format on demand.
 - 🔄 **Living snapshots** — explicitly open one source file from the editor and its clean content refreshes after saves. Local edits are never overwritten: a changed disk version waits for **Reload** or **Keep**. The watcher is scoped to that window and is not restored or persisted. → [`docs/LIVING-SNAPSHOTS.md`](docs/LIVING-SNAPSHOTS.md).
@@ -372,7 +372,7 @@ Shortcuts and App Intents.
 - ⚡ **Shortcuts / App Intents** — open code in the editor (free) or render a code image *(PRO)* from Shortcuts and Spotlight. Rendering through macOS Services also requires PRO.
 - 🔁 **Sparkle auto-updates** on the direct-download (DMG) channel — "Check for Updates…" in the menu.
 - 🌍 **Localized** in English and Spanish (String Catalog), with pseudolocale and RTL layout tests.
-- 🖥️ **Command-line tools** — basic `vgrab <command>` terminal capture and `vitrine render --edit` editor handoff are free. The general `vitrine render input.swift --out image.png`, multi-size, batch, and `vpane` image-output automation surfaces are direct-download PRO, with output pixel-identical to the app's local render path (no URL capture, network, screen recording, or Accessibility needed).
+- 🖥️ **Command-line tools** — `vgrab <command>`, `vpane`, `vitrine run`, and `vitrine render --edit` editor handoff are free. General `vitrine render input.swift --out image.png`, multi-size, and batch image-output automation surfaces are direct-download PRO, with output pixel-identical to the app's local render path (no URL capture, network, screen recording, or Accessibility needed).
 - 💎 **PRO power features** — [Brand Kit](#vitrine-pro) watermark (now with a scannable **QR link chip** and a **signature footer bar** placement), multi-size one-pass export, carousel export, and the automation surfaces above; core capture and editing stay free.
 - 🔒 Sandboxed local rendering — your code **never leaves your Mac** when Vitrine renders code. URL capture is the explicit exception because the requested page must be fetched.
 
@@ -388,8 +388,8 @@ license for people who publish professionally:
   every export, in one click.
 - **Multi-size export** — one capture rendered to every platform size (X, LinkedIn,
   OpenGraph, …) into a folder in a single pass.
-- **Advanced automation** — general `vitrine render`, multi-size, `vpane`, Shortcuts /
-  App Intents, and folder batch rendering. Basic `vgrab` terminal capture stays free.
+- **Advanced automation** — general `vitrine render`, multi-size, Shortcuts /
+  App Intents, and folder batch rendering. `vgrab`, `vpane`, and `vitrine run` stay free.
 
 **Evaluate it without a clock.** There is **no expiring trial** and no temporary PRO
 unlock to race through. The complete free core is the evaluation surface and remains
@@ -457,7 +457,8 @@ entitlement-by-entitlement audit table for each distribution channel is in
 | ---------------- | ------------------------------------------------------------- |
 | Language          | **Swift 6**                                                  |
 | UI                | **SwiftUI** + AppKit (`NSStatusItem`, `NSPopover`, `NSTextView`, `NSPasteboard`) |
-| Highlighting      | [Highlightr](https://github.com/raspu/Highlightr)            |
+| Highlighting      | Vendored [Highlight.js](https://highlightjs.org) (JavaScriptCore) |
+| Terminal VT       | [libghostty-vt](https://github.com/ghostty-org/ghostty) (`GhosttyVt` XCFramework) |
 | Global hotkey     | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) |
 | Auto-updates      | [Sparkle](https://sparkle-project.org) (direct-download channel) |
 | View → image      | `ImageRenderer` (built-in)                                    |
@@ -539,8 +540,8 @@ CLI capability: terminal input can be copied or opened in the editor, with optio
 and context, but it cannot opt into general styling, sidecars, file output, or batch work.
 `vitrine render INPUT --edit` is also free **only as an editor handoff**: it cannot be
 combined with `--out`, `--copy`, or sidecars, and rendering, saving, or copying an image
-is a separate PRO operation. General `render`, `multi-size`, `batch`, and `vpane`
-automation require an **activated direct-download PRO license**.
+is a separate PRO operation. General `render`, `multi-size`, and `batch`
+automation require an **activated direct-download PRO license** (`vgrab`, `vpane`, and `vitrine run` stay free).
 Inspection commands — `--version`, `list`, and `recipe
 validate/show` — also remain available without PRO. A Debug source build can use
 `VITRINE_PRO_UNLOCK=1` for local QA; release builds ignore that variable.
@@ -578,7 +579,8 @@ vitrine render Sources/App.swift --out launch-card.png \
 | Discover valid theme, language, preset, font, frame, or format IDs | `vitrine list` |
 | Verify the installed version and build | `vitrine --version` |
 | Run a command and copy an image of its colored output | `vitrine run` |
-| Enable `vgrab` and `vpane` terminal helpers | `vitrine shell-init` |
+| Enable `vgrab`, `vpane`, `vghostty`, opt-in `vlast`, or Ghostty bindings | `vitrine shell-init` |
+| Start a local stdio MCP server for AI coding agents | `vitrine mcp` |
 
 Run `vitrine render --help` for the exact reference shipped by your installed build, or
 use the [web reference](https://vitrineframe.app/cli#reference) to search every option.
@@ -609,8 +611,9 @@ and exact command above the result. Use `--no-context` whenever arguments, paths
 branch names should remain private.
 
 ```bash
-# One-time zsh setup; bash and fish are supported too.
+# One-time zsh setup; bash, fish, opt-in --with-vlast, and Ghostty keybinds are supported too.
 eval "$(vitrine shell-init zsh)"
+vitrine shell-init ghostty          # ~/.config/ghostty/config native VT screen/selection bindings
 
 vgrab npm test
 vgrab -e git status                 # finish styling or annotating in the editor

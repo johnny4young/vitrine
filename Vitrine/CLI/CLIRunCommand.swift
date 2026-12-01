@@ -100,7 +100,7 @@ enum CLIRunCommand {
 
         var options = invocation.options
         options.inputPath = scratch.capture.path
-        if invocation.context, !options.openInEditor {
+        if invocation.context {
             options.metadataFilename =
                 options.metadataFilename ?? CLISourceOrigin.projectLabel(directory: directory)
             // Arguments can hold credentials in shapes no rule foresees, so by default the

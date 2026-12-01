@@ -99,8 +99,17 @@ struct DiffSplitViewTests {
     @Test func statsHeaderAndFoldWorkInSplit() throws {
         var config = diffConfig()
         let plain = try render(config)
+        // Single-file boilerplate headers (`---`/`+++`) yield to the single compact stats row.
         config.showDiffStats = true
-        #expect(try render(config).height > plain.height)
+        let withStats = try render(config)
+        #expect(withStats.height < plain.height)
+
+        var headerless = diffConfig()
+        headerless.code = "@@ -1,2 +1,2 @@\n keep\n-old\n+new"
+        let headerlessPlain = try render(headerless)
+        headerless.showDiffStats = true
+        #expect(try render(headerless).height > headerlessPlain.height)
+
         config.showDiffStats = false
         config.diffContextLines = 0
         #expect(try render(config).height < plain.height)

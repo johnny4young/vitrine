@@ -6,6 +6,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "$ROOT/scripts/xcodegen-version.env"
 # shellcheck disable=SC1091
 source "$ROOT/scripts/sparkle-version.env"
+# shellcheck disable=SC1091
+source "$ROOT/scripts/ghostty-vt-version.env"
 
 # The digest published for an asset of a *specific* tag. Separate from the newest-version
 # lookup on purpose: the supply-chain question — did the bytes under the tag we build
@@ -155,10 +157,31 @@ check_tag() {
 	echo "$name $pinned is current."
 }
 
+check_ghostty_vt() {
+	local asset="ghostty-vt-${GHOSTTY_VT_VERSION}.xcframework.zip"
+	local sums digest
+	if ! sums="$(curl -fsSL --retry 3 "https://release.files.ghostty.org/libghostty-vt/${GHOSTTY_VT_VERSION}/SHA256SUMS")"; then
+		echo "error: failed to fetch libghostty-vt $GHOSTTY_VT_VERSION SHA256SUMS" >&2
+		status=1
+		return
+	fi
+	digest="$(printf '%s\n' "$sums" | awk -v asset="$asset" '{
+		sub(/\r$/, "")
+		sub(/^(\*|\.\/)/, "", $2)
+		if ($2 == asset && !found) { print $1; found = 1 }
+	}')"
+	if [ -z "$digest" ] || [ "$GHOSTTY_VT_ARCHIVE_SHA256" != "$digest" ]; then
+		echo "error: libghostty-vt $GHOSTTY_VT_VERSION checksum differs from its published release asset" >&2
+		status=1
+		return
+	fi
+	echo "libghostty-vt $GHOSTTY_VT_VERSION pinned checksum is verified."
+}
+
 check_pin XcodeGen yonaskolb/XcodeGen "$XCODEGEN_VERSION" xcodegen.zip \
 	"$XCODEGEN_ARCHIVE_SHA256"
 check_pin Sparkle sparkle-project/Sparkle "$SPARKLE_VERSION" 'Sparkle-{version}.tar.xz' \
 	"$SPARKLE_TARBALL_SHA256"
-check_tag Highlightr raspu/Highlightr
+check_ghostty_vt
 check_tag KeyboardShortcuts sindresorhus/KeyboardShortcuts
 exit "$status"

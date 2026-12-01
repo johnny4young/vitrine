@@ -2415,12 +2415,13 @@ final class VitrineUITests: XCTestCase {
         XCTAssertGreaterThan(board.pixelsWide, 1_000)
         XCTAssertGreaterThan(board.pixelsHigh, 500)
 
-        // Scenes save the current view, list with a name and a duration, and can be removed.
+        // Scenes stay collapsed until needed, then save/list/export views and remove cleanly.
+        hittableElement("comparison-board-disclosure-scenes", in: app).click()
         for control in [
             "comparison-board-view-zoom-slider", "comparison-board-view-x-slider",
             "comparison-board-view-y-slider", "comparison-board-export-scenes-png",
         ] {
-            assertExists(element(control, in: app), in: app)
+            assertExists(element(control, in: app), in: app, timeout: 3)
         }
         let scenePDF = element("comparison-board-export-scenes-pdf", in: app)
         XCTAssertFalse(scenePDF.isEnabled, "Nothing to export before a scene exists")

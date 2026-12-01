@@ -16,8 +16,66 @@ public enum CodeFont {
     /// System monospaced fonts that ship with macOS.
     public static let system: [String] = ["SF Mono", "Menlo", "Monaco"]
 
-    /// All selectable fonts, bundled first.
+    /// All bundled and built-in system fonts, bundled first. Stays deterministic across
+    /// machines so CLI catalogs and tests do not vary with host-installed fonts.
     public static let all: [String] = bundled + system
+
+    /// Additional user-installed monospaced families discovered once from CoreText.
+    public static let installed: [String] = discoverInstalledMonospaced()
+
+    /// Full selectable list: bundled and core system fonts pinned first, followed by any
+    /// additional monospaced fonts installed on this Mac.
+    public static let available: [String] = all + installed
+
+    private static let supportedFamilies: Set<String> = Set(available)
+
+    /// Whether `family` is either a built-in/bundled family or an installed monospaced font.
+    public static func isSupported(_ family: String) -> Bool {
+        supportedFamilies.contains(family)
+    }
+
+    /// Discovers user-installed fixed-pitch font families outside `all`. Pure filter helper
+    /// lets tests exercise deduplication and hidden-family filtering without host coupling.
+    public static func filterInstalledMonospaced(
+        families: [String],
+        isFixedPitch: (String) -> Bool
+    ) -> [String] {
+        let known = Set(all.map { $0.lowercased() })
+        var seen = Set<String>()
+        var extras: [String] = []
+        for family in families {
+            guard !family.isEmpty, !family.hasPrefix(".") else { continue }
+            let key = family.lowercased()
+            guard !known.contains(key), !seen.contains(key) else { continue }
+            guard isFixedPitch(family) else { continue }
+            seen.insert(key)
+            extras.append(family)
+        }
+        return extras.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    /// Uses CoreText descriptors directly so family names resolve accurately without
+    /// instantiating an `NSFont` for every font on the Mac.
+    private static func discoverInstalledMonospaced() -> [String] {
+        let collection = CTFontCollectionCreateFromAvailableFonts(nil)
+        guard
+            let descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection)
+                as? [CTFontDescriptor]
+        else { return [] }
+        var monoFamilies: [String] = []
+        for descriptor in descriptors {
+            guard
+                let traits = CTFontDescriptorCopyAttribute(descriptor, kCTFontTraitsAttribute)
+                    as? [CFString: Any],
+                let symbolic = traits[kCTFontSymbolicTrait] as? UInt32,
+                CTFontSymbolicTraits(rawValue: symbolic).contains(.traitMonoSpace),
+                let family = CTFontDescriptorCopyAttribute(descriptor, kCTFontFamilyNameAttribute)
+                    as? String
+            else { continue }
+            monoFamilies.append(family)
+        }
+        return filterInstalledMonospaced(families: monoFamilies) { _ in true }
+    }
 
     public static let `default` = SettingsDefaults.fontName
 

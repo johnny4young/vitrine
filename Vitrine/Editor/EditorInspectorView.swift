@@ -122,7 +122,12 @@ struct EditorInspectorView: View {
     private var inspectorScrollView: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xl - 12) {
-                scopeNote
+                PresetThumbnailSection(
+                    settings: settings, themes: themes, presets: presets,
+                    model: presetThumbnails, folderRecipe: folderRecipe,
+                    isExpanded: $showPresets
+                )
+                .id("inspector-disclosure-presets")
                 backgroundSection.id("inspector-section-background")
                 // A beautified image swaps the code-only style controls (theme, fonts)
                 // for the frame picker; everything else (background, canvas, header,
@@ -254,13 +259,6 @@ struct EditorInspectorView: View {
                         alternativeTextLink
                     }
                     .id("inspector-disclosure-output")
-
-                    PresetThumbnailSection(
-                        settings: settings, themes: themes, presets: presets,
-                        model: presetThumbnails, folderRecipe: folderRecipe,
-                        isExpanded: $showPresets
-                    )
-                    .id("inspector-disclosure-presets")
                 }
             }
             .padding(.top, 18)
@@ -299,22 +297,6 @@ struct EditorInspectorView: View {
                 Rectangle().fill(VitrineTokens.Line.border).frame(height: Brand.Stroke.hairline)
             }
             .accessibilityIdentifier("inspector-privacy-footer")
-    }
-
-    /// Clarifies the scope distinction. The editor binds a *per-window*
-    /// `EditorSession.settings` (see `EditorWindowController.makeWindow`), so these controls
-    /// style only the capture in this window. Settings ▸ Style edits the environment's
-    /// app-wide default that new captures start from (`QuickCapture` copies it into the
-    /// primary window). Without this, an inspector tweak reads as "the default", or a
-    /// Settings change reads as "should have changed my open image".
-    private var scopeNote: some View {
-        Text(
-            "These controls style this capture. New captures start from the default in Settings ▸ Style."
-        )
-        .font(.system(size: VitrineTokens.FontSize.caption))
-        .foregroundStyle(VitrineTokens.Text.tertiary)
-        .fixedSize(horizontal: false, vertical: true)
-        .accessibilityIdentifier("inspector-scope-note")
     }
 
     /// Background: the shared preset swatches, with the kind picker and per-kind

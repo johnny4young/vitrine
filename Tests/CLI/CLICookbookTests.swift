@@ -39,10 +39,7 @@ struct CLICookbookTests: CLITestSupport {
     /// `vgrab` and `vpane` are shell functions, so the gate sees the subcommand they run.
     private func helperArguments(_ words: [String], capture: String) -> [String] {
         let edit = words.contains("-e")
-        if words[0] == "vgrab" {
-            return ["terminal-capture", capture, edit ? "--edit" : "--copy"]
-        }
-        return ["render", capture, "--language", "terminal", edit ? "--edit" : "--copy"]
+        return ["terminal-capture", capture, edit ? "--edit" : "--copy"]
     }
 
     @Test func eachEntrysBadgeMatchesWhatTheGateDoesWithItsLines() throws {
@@ -73,13 +70,13 @@ struct CLICookbookTests: CLITestSupport {
         }
     }
 
-    /// The note beside the terminal entry states this boundary.
-    @Test func vpaneNeedsProOnlyWithoutEdit() throws {
+    /// Both `vpane` and `vpane -e` use the free terminal-capture path.
+    @Test func vpaneIsFreeWithAndWithoutEdit() throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let capture = try writeInput("output", named: "capture", in: directory)
         try expectAccess(
-            helperArguments(["vpane"], capture: capture), requiresPro: true, line: "vpane")
+            helperArguments(["vpane"], capture: capture), requiresPro: false, line: "vpane")
         try expectAccess(
             helperArguments(["vpane", "-e"], capture: capture), requiresPro: false, line: "vpane -e"
         )
@@ -88,8 +85,8 @@ struct CLICookbookTests: CLITestSupport {
     @Test func theHelpersRunTheSubcommandsTheGateWasAskedAbout() {
         for shell in [ShellInit.Shell.zsh, .bash, .fish] {
             let snippet = ShellInit.snippet(for: shell)
+            #expect(snippet.contains("command vitrine run"))
             #expect(snippet.contains("command vitrine terminal-capture"))
-            #expect(snippet.contains("--language terminal"))
         }
     }
 

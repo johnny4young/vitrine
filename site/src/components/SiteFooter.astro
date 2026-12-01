@@ -17,6 +17,9 @@ const labels = content[locale].ui;
     <a class="brand" href={`${home}#top`}><ResponsiveImage src="/vitrine-icon.png" alt="" sizes="24px" width={24} height={24} />Vitrine</a>
     <div class="flinks">
       <a class="flink" href={cli}>CLI</a>
+      <a class="flink" href={locale === 'es' ? '/es/compare/carbon' : '/compare/carbon'}>vs Carbon</a>
+      <a class="flink" href={locale === 'es' ? '/es/compare/freeze' : '/compare/freeze'}>vs Freeze</a>
+      <a class="flink" href={locale === 'es' ? '/es/compare/ray-so' : '/compare/ray-so'}>vs Ray.so</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine">GitHub</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">{labels.changelog}</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/docs/PERMISSIONS.md">{labels.privacy}</a>

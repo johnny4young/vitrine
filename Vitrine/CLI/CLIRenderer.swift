@@ -59,9 +59,7 @@ enum CLIRenderer {
     @discardableResult
     static func run(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        },
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
         pasteboard: NSPasteboard = .general
     ) throws -> String {
         let background = try CLIRenderResources.prepareBackground(options)
@@ -70,7 +68,8 @@ enum CLIRenderer {
 
         switch options.inputKind {
         case .code:
-            let (loaded, language) = try loadCode(options, fileLoader: fileLoader)
+            let (loaded, language) = try loadCode(
+                options, fileLoader: fileLoader, pasteboard: pasteboard)
             var config = options.makeConfig(
                 code: loaded.text, language: language,
                 backgroundImageReference: background.reference,
@@ -94,14 +93,13 @@ enum CLIRenderer {
     @discardableResult
     static func runMultiSize(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        }
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil
     ) throws -> String {
         let background = try CLIRenderResources.prepareBackground(options)
         defer { background.removeTemporaryFiles() }
         let watermarkLogo = try CLIRenderResources.prepareWatermarkLogo(options)
-        let (loaded, language) = try loadCode(options, fileLoader: fileLoader)
+        let (loaded, language) = try loadCode(
+            options, fileLoader: fileLoader, pasteboard: .general)
 
         let requestedIDs =
             options.multiSizePresetIDs.isEmpty
@@ -150,9 +148,14 @@ enum CLIRenderer {
             config.watermark?.logoImage = watermarkLogo?.image
             // Every preset carries the same source, so one warning covers them.
             if outputs.isEmpty { CLIPreflightNotice.report(config) }
-            let dimensions = try CLIOutputWriter.renderAndWrite(
-                config, options: presetOptions, backgroundStore: background.store,
-                to: outputURL)
+            let dimensions: (width: Int, height: Int)
+            do {
+                dimensions = try CLIOutputWriter.renderAndWrite(
+                    config, options: presetOptions, backgroundStore: background.store,
+                    to: outputURL)
+            } catch CLIError.renderTooLarge where options.gitDiffSource != nil {
+                throw CLIError.gitDiffRenderTooLarge
+            }
             outputs.append(
                 MultiSizeOutputSummary(
                     preset: preset.id, output: outputURL.path,
@@ -236,9 +239,13 @@ enum CLIRenderer {
 
         var artifact: CLIOutputWriter.WrittenArtifact?
         if let outputURL = optionalOutputURL {
-            artifact = try CLIOutputWriter.renderAndWriteArtifact(
-                config, options: options, backgroundStore: backgroundStore,
-                foregroundStore: foregroundStore, to: outputURL)
+            do {
+                artifact = try CLIOutputWriter.renderAndWriteArtifact(
+                    config, options: options, backgroundStore: backgroundStore,
+                    foregroundStore: foregroundStore, to: outputURL)
+            } catch CLIError.renderTooLarge where options.gitDiffSource != nil {
+                throw CLIError.gitDiffRenderTooLarge
+            }
         }
 
         // `--copy`: put the rendered image on the clipboard (the share-now flow). A
@@ -261,6 +268,9 @@ enum CLIRenderer {
             case .failed:
                 throw CLIError.renderFailed
             case .renderFailed(let error):
+                if case .tooLarge = error, options.gitDiffSource != nil {
+                    throw CLIError.gitDiffRenderTooLarge
+                }
                 throw CLIError.renderFailure(error)
             }
             Log.export.notice("CLI copied an image to the clipboard")
@@ -315,13 +325,12 @@ enum CLIRenderer {
     @discardableResult
     static func openInEditor(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        },
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
+        pasteboard: NSPasteboard = .general,
         stage: (EditorHandoff.Payload) -> URL? = { EditorHandoff.stage($0) },
         open: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) throws -> String {
-        let loaded = try loadInput(options, fileLoader: fileLoader)
+        let loaded = try loadInput(options, fileLoader: fileLoader, pasteboard: pasteboard)
         guard !loaded.text.isEmpty else { throw CLIError.editorHandoffEmpty }
         let payload = EditorHandoff.Payload(
             content: loaded.text, language: options.language ?? loaded.language,
@@ -330,7 +339,9 @@ enum CLIRenderer {
                 GitDiffInputLoader.provenance(
                     source: $0, paths: options.gitDiffPaths,
                     contextLines: options.gitDiffContextLines)
-            })
+            },
+            filename: options.metadataFilename,
+            title: options.metadataTitle)
         guard let url = stage(payload) else {
             throw CLIError.editorHandoffFailed
         }
@@ -391,22 +402,41 @@ enum CLIRenderer {
     /// inferred one; otherwise the loader's inference wins, exactly as the editor does.
     private static func loadCode(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
+        pasteboard: NSPasteboard
     ) throws -> (FileInputLoader.LoadedFile, Language) {
-        let loaded = try loadInput(options, fileLoader: fileLoader)
+        let loaded = try loadInput(options, fileLoader: fileLoader, pasteboard: pasteboard)
         let language = options.language ?? loaded.language
         if options.sourceLines != nil, language == .terminal {
             throw CLIError.incompatibleOptions("--lines does not apply to terminal output.")
         }
-        return (try CLISourceLines.slice(loaded, to: options.sourceLines), language)
+        let sliced = try CLISourceLines.slice(loaded, to: options.sourceLines)
+        if !options.openInEditor,
+            sliced.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            let sourcePath: String
+            if options.readStdin {
+                sourcePath = stdinPath
+            } else if options.clipboardPath {
+                sourcePath = loaded.filename.isEmpty ? clipboardPathLabel : loaded.filename
+            } else if options.gitDiffSource != nil {
+                sourcePath = loaded.filename.isEmpty ? "git diff" : loaded.filename
+            } else {
+                sourcePath = options.inputPath
+            }
+            throw CLIError.inputEmpty(path: sourcePath)
+        }
+        return (sliced, language)
     }
 
-    /// Loads a generated Git diff, stdin, or an input file and translates every
-    /// low-level failure into the matching stable `CLIError`.
+    /// Loads a generated Git diff, stdin, clipboard temp path, or an input file and
+    /// translates every low-level failure into the matching stable `CLIError`.
     private static func loadInput(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
+        pasteboard: NSPasteboard
     ) throws -> FileInputLoader.LoadedFile {
+        let allowTerminalNULPadding = options.language == .terminal
         if let source = options.gitDiffSource {
             do {
                 return try GitDiffInputLoader.load(
@@ -430,7 +460,9 @@ enum CLIRenderer {
                 try FileHandle.standardInput.read(upToCount: $0)
             }
             do {
-                return try FileInputLoader.decode(data: data, filename: options.stdinFilename ?? "")
+                return try FileInputLoader.decode(
+                    data: data, filename: options.stdinFilename ?? "",
+                    allowTerminalNULPadding: allowTerminalNULPadding)
             } catch FileInputLoader.LoadError.binaryFile {
                 throw CLIError.inputNotText(path: stdinPath)
             } catch FileInputLoader.LoadError.tooLarge {
@@ -439,9 +471,40 @@ enum CLIRenderer {
                 throw CLIError.inputUnreadable(path: stdinPath)
             }
         }
+        if options.clipboardPath {
+            if let fileLoader {
+                let inputURL = try CLIClipboardPath.resolve(pasteboard: pasteboard)
+                do {
+                    return try fileLoader(inputURL)
+                } catch FileInputLoader.LoadError.binaryFile {
+                    throw CLIError.inputNotText(path: inputURL.path)
+                } catch FileInputLoader.LoadError.tooLarge {
+                    throw CLIError.inputTooLarge(path: inputURL.path)
+                } catch {
+                    throw CLIError.inputUnreadable(path: inputURL.path)
+                }
+            }
+            let (path, data) = try CLIClipboardPath.load(pasteboard: pasteboard)
+            do {
+                return try FileInputLoader.decode(
+                    data: data,
+                    filename: URL(fileURLWithPath: path).lastPathComponent,
+                    allowTerminalNULPadding: allowTerminalNULPadding)
+            } catch FileInputLoader.LoadError.binaryFile {
+                throw CLIError.inputNotText(path: path)
+            } catch FileInputLoader.LoadError.tooLarge {
+                throw CLIError.inputTooLarge(path: path)
+            } catch {
+                throw CLIError.inputUnreadable(path: path)
+            }
+        }
         let inputURL = URL(fileURLWithPath: options.inputPath)
         do {
-            return try fileLoader(inputURL)
+            if let fileLoader {
+                return try fileLoader(inputURL)
+            }
+            return try FileInputLoader.load(
+                from: inputURL, allowTerminalNULPadding: allowTerminalNULPadding)
         } catch FileInputLoader.LoadError.binaryFile {
             throw CLIError.inputNotText(path: options.inputPath)
         } catch FileInputLoader.LoadError.tooLarge {
@@ -454,6 +517,7 @@ enum CLIRenderer {
     }
 
     private static let stdinPath = "<stdin>"
+    private static let clipboardPathLabel = "<clipboard-path>"
 
     /// Reads standard input in chunks and stops one byte past the shared source limit, so
     /// an endless pipe (`yes | vitrine render --stdin`) fails fast instead of exhausting

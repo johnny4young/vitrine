@@ -46,7 +46,7 @@ struct SplitDiffLinesView: View {
             lines.wrappingEachSide.row(
                 lines.rows[cell.row - 1], lineNumber: cell.row, metrics: metrics,
                 gutterLabel: cell.number.map { "\($0)" } ?? "", fillsHeight: true,
-                showsGutter: numbered, sides: [side])
+                showsGutter: numbered, sides: [side], stripDiffPrefix: true)
         } else {
             // The side a change does not reach, shaded so the pair still reads as one row.
             Rectangle()

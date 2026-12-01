@@ -91,7 +91,7 @@ struct MemorySmokeContractTests {
         let store = try Self.text("VitrineRendering", "Models", "BackgroundImageStore.swift")
         #expect(store.contains("#if DEBUG"))
         #expect(store.contains("VITRINE_MEMORY_IMAGE_STORE_ISOLATED"))
-        #expect(store.contains("SHA256.hash"))
+        #expect(store.contains("sha256Hex"))
 
         let journey = try Self.text("Vitrine", "App", "MemoryImageCycleJourney.swift")
         #expect(journey.contains("VITRINE_MEMORY_IMAGE_CYCLE_COMPLETE"))

@@ -175,7 +175,7 @@ enum SettingsCodec {
         if let value = defaults.object(forKey: Keys.fontSize) as? Double {
             config.fontSize = SettingsDefaults.clampFontSize(value)
         }
-        if let value = defaults.string(forKey: Keys.fontName), CodeFont.all.contains(value) {
+        if let value = defaults.string(forKey: Keys.fontName), CodeFont.isSupported(value) {
             config.fontName = value
         }
         if let value = defaults.object(forKey: Keys.fontLigatures) as? Bool {

@@ -68,21 +68,12 @@ settings:
       SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(VITRINE_CHANNEL_CONDITIONS) DEBUG
 
 # Swift Package Manager dependencies.
-# Pinned to exact versions : the generated .xcodeproj — and therefore the
-# resolved dependency graph — is git-ignored, so a floating `from:` would let a
-# minor bump slip in on any fresh `make project`. Highlightr in particular embeds
-# Highlight.js, whose tokenization is what the golden-image baseline was recorded
-# against; an unpinned bump could invalidate the goldens with no code change.
-# Bump these deliberately (and re-record goldens if Highlightr moves).
+# Pinned to exact versions because the generated .xcodeproj is git-ignored.
 packages:
-  Highlightr:
-    url: https://github.com/raspu/Highlightr
-    exactVersion: "2.3.0"
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
-    # 2.x drops the deprecated `on()` handler API (we use `events(_:for:)`) and
-    # tightens strict-concurrency annotations — both aligned with this codebase.
-    exactVersion: "2.4.0"
+    # 3.x is Swift 6 native and fixes macOS menu/recorder issues.
+    exactVersion: "3.1.0"
 
 targets:
   # Pure value and policy layer shared by the app and the CLI. This target has no
@@ -93,6 +84,9 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: VitrineDomain
+    dependencies:
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     settings:
       base:
         PRODUCT_NAME: VitrineDomain
@@ -111,9 +105,10 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: VitrineRendering
+        excludes:
+          - "Resources/HighlightJS"
     dependencies:
       - target: VitrineDomain
-      - package: Highlightr
     settings:
       base:
         PRODUCT_NAME: VitrineRendering
@@ -148,6 +143,10 @@ targets:
       - path: Vitrine/Resources/Fonts
         type: folder
         buildPhase: resources
+      # Vendored Highlight.js runtime and built-in stylesheets for HighlightJSEngine.
+      - path: VitrineRendering/Resources/HighlightJS
+        type: folder
+        buildPhase: resources
       # Chrome-only faces, outside Fonts/ because ATSApplicationFontsPath also
       # registers its subfolders. ChromeFont loads them without registering.
       - path: Vitrine/Resources/ChromeFonts
@@ -164,7 +163,8 @@ targets:
     dependencies:
       - target: VitrineDomain
       - target: VitrineRendering
-      - package: Highlightr
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
       - package: KeyboardShortcuts
       # Sparkle auto-update: embedded as a LOCAL framework fetched by
       # scripts/fetch-sparkle.sh into Vendor/ (gitignored), NOT via the SPM binary
@@ -321,23 +321,25 @@ targets:
       - target: VitrineCLICore
       - target: VitrineDomain
       - target: VitrineRendering
-      - package: Highlightr
-    # A command-line tool has no Contents/Resources, so a "Copy Bundle Resources"
-    # phase cannot stage the bundled fonts. Copy the Fonts folder next to the binary
-    # instead, where CLIEnvironment locates and registers it at launch. This
-    # is what keeps a default CLI render in JetBrains Mono pixel-identical to the app
-    # rather than falling back to the system monospaced font.
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
+    # A command-line tool has no Contents/Resources, so copy Fonts and HighlightJS
+    # next to the binary for development runs; packaged apps read Contents/Resources.
     postCompileScripts:
-      - name: Stage bundled fonts next to the binary
+      - name: Stage bundled fonts and HighlightJS next to the binary
         basedOnDependencyAnalysis: false
         outputFiles:
           - "$(BUILT_PRODUCTS_DIR)/Fonts"
+          - "$(BUILT_PRODUCTS_DIR)/HighlightJS"
         script: |
           set -euo pipefail
           DEST="${BUILT_PRODUCTS_DIR}/Fonts"
           rm -rf "${DEST}"
           mkdir -p "${DEST}"
           cp "${SRCROOT}/Vitrine/Resources/Fonts/"*.ttf "${DEST}/"
+          HLJS_DEST="${BUILT_PRODUCTS_DIR}/HighlightJS"
+          rm -rf "${HLJS_DEST}"
+          cp -R "${SRCROOT}/VitrineRendering/Resources/HighlightJS" "${HLJS_DEST}"
     settings:
       base:
         # `vitrine-cli`, not `vitrine`: on the default case-insensitive APFS a
@@ -451,11 +453,15 @@ targets:
       # Shared with the app-hosted bundle: pixel comparison and render settling.
       - path: Tests/GoldenComparator.swift
       - path: Tests/RenderSettling.swift
+      - path: VitrineRendering/Resources/HighlightJS
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: VitrineCLICore
       - target: VitrineDomain
       - target: VitrineRendering
-      - package: Highlightr
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -475,6 +481,8 @@ targets:
       - path: Tests/BuildBoundaryProbeTests.swift
     dependencies:
       - target: VitrineDomain
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
@@ -507,10 +515,14 @@ targets:
     deploymentTarget: "26.0"
     sources:
       - path: RenderingTests
+      - path: VitrineRendering/Resources/HighlightJS
+        type: folder
+        buildPhase: resources
     dependencies:
       - target: VitrineDomain
       - target: VitrineRendering
-      - package: Highlightr
+      - framework: Vendor/ghostty-vt.xcframework
+        embed: false
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES

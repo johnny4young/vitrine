@@ -527,7 +527,7 @@ private struct SocialCardFontPicker: View {
 
     var body: some View {
         ChipScroll(name: "social-card-font", topPadding: 2, bottomPadding: 6) {
-            ForEach(CodeFont.all, id: \.self) { family in
+            ForEach(CodeFont.available, id: \.self) { family in
                 FontChip(
                     family: family, isSelected: fontName == family,
                     fontSize: 11.5, verticalPadding: 6, horizontalPadding: 13

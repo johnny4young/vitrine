@@ -148,7 +148,9 @@ public enum FileInputLoader {
     /// sandbox using only the existing user-selected entitlement, and the scope is
     /// released immediately afterward. The size cap is checked against the bytes
     /// actually read. Throws a `LoadError` the caller can present verbatim.
-    public static func load(from url: URL) throws -> LoadedFile {
+    public static func load(
+        from url: URL, allowTerminalNULPadding: Bool = false
+    ) throws -> LoadedFile {
         let rawFile: RawFile
         do {
             rawFile = try readBoundedFile(from: url)
@@ -162,7 +164,7 @@ public enum FileInputLoader {
             RenderingLog.capture.error("File input: read failed")
             throw error
         }
-        return try decode(rawFile: rawFile)
+        return try decode(rawFile: rawFile, allowTerminalNULPadding: allowTerminalNULPadding)
     }
 
     /// Async sibling for living files. The read and the interpretation both stay on the
@@ -213,8 +215,12 @@ public enum FileInputLoader {
             sourceURL: url.standardizedFileURL)
     }
 
-    nonisolated private static func decode(rawFile: RawFile) throws -> LoadedFile {
-        var loaded = try decode(data: rawFile.data, filename: rawFile.filename)
+    nonisolated private static func decode(
+        rawFile: RawFile, allowTerminalNULPadding: Bool = false
+    ) throws -> LoadedFile {
+        var loaded = try decode(
+            data: rawFile.data, filename: rawFile.filename,
+            allowTerminalNULPadding: allowTerminalNULPadding)
         loaded.sourceURL = rawFile.sourceURL
         return loaded
     }
@@ -225,10 +231,15 @@ public enum FileInputLoader {
     /// cap, binary rejection, text decoding, and language inference — with no
     /// filesystem or AppKit dependency, so the whole policy is unit-testable from
     /// fixtures (tests).
-    public nonisolated static func decode(data: Data, filename: String) throws -> LoadedFile {
+    public nonisolated static func decode(
+        data: Data, filename: String, allowTerminalNULPadding: Bool = false
+    ) throws -> LoadedFile {
         guard data.count <= maximumByteCount else { throw LoadError.tooLarge }
 
-        guard let text = decodeText(from: data) else { throw LoadError.binaryFile }
+        guard
+            let text = decodeText(
+                from: data, allowTerminalNULPadding: allowTerminalNULPadding)
+        else { throw LoadError.binaryFile }
 
         // An asciinema recording replays into the terminal renderer: the `.cast`
         // JSONL output events concatenate to the exact bytes the recorded session
@@ -244,24 +255,9 @@ public enum FileInputLoader {
         return LoadedFile(text: text, language: language, filename: filename)
     }
 
-    /// Decodes file bytes to a `String`, or `nil` when the bytes are not text.
-    ///
-    /// Order matters and is deliberate:
-    ///
-    /// 1. **A leading Unicode BOM** (UTF-16 LE/BE or UTF-8) is honored first.
-    ///    UTF-16 text legitimately contains NUL bytes — every ASCII character has
-    ///    a `0x00` high byte — so it must be recognized before the NUL-based binary
-    ///    check below would wrongly reject it.
-    /// 2. **A NUL byte** in BOM-less data is the strongest, cheapest binary tell
-    ///    (text files do not contain one), so such data is rejected as binary.
-    /// 3. **UTF-8** covers essentially every modern source file.
-    /// 4. **Single-byte fallbacks** (Windows-1252, then ISO Latin-1) recover the
-    ///    occasional legacy file without corrupting it. These always succeed for
-    ///    any byte sequence, so they are tried last and only after the binary
-    ///    check has already excluded NUL-containing data.
-    ///
-    /// Empty input is valid text (an empty file loads as an empty document).
-    public nonisolated static func decodeText(from data: Data) -> String? {
+    public nonisolated static func decodeText(
+        from data: Data, allowTerminalNULPadding: Bool = false
+    ) -> String? {
         if data.isEmpty { return "" }
 
         // A recognized BOM commits to that encoding. A malformed payload must
@@ -272,17 +268,24 @@ public enum FileInputLoader {
             guard data.count.isMultiple(of: 2) else { return nil }
             return String(data: data, encoding: .utf16)
         }
-        if bytes.starts(with: [0xEF, 0xBB, 0xBF]) {
-            let payload = data.dropFirst(3)
-            // Only UTF-16 needs the exception to the binary NUL-byte check.
-            guard !payload.contains(0) else { return nil }
+        let hasUTF8BOM = bytes.starts(with: [0xEF, 0xBB, 0xBF])
+        let payload = hasUTF8BOM ? data.dropFirst(3) : data[...]
+
+        // BOM-less or UTF-8-BOM data with NUL bytes is binary, except sparse terminfo NUL
+        // padding inside an explicit terminal stream. Stripped payloads require strict UTF-8
+        // so compressed binaries (~0.4% NULs) never fall through to single-byte encodings.
+        if payload.contains(0) {
+            guard allowTerminalNULPadding else { return nil }
+            let nulCount = payload.reduce(into: 0) { count, byte in if byte == 0 { count += 1 } }
+            guard nulCount * 20 <= payload.count else { return nil }
+            let stripped = Data(payload.filter { $0 != 0 })
+            return String(data: stripped, encoding: .utf8)
+        }
+
+        if hasUTF8BOM {
             return String(data: payload, encoding: .utf8)
         }
 
-        // 2. BOM-less data with a NUL byte is binary.
-        if data.contains(0) { return nil }
-
-        // 3. UTF-8, then 4. single-byte fallbacks.
         let encodings: [String.Encoding] = [.utf8, .windowsCP1252, .isoLatin1]
         for encoding in encodings {
             if let text = String(data: data, encoding: encoding) { return text }

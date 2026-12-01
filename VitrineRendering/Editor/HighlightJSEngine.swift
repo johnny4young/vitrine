@@ -1,8 +1,8 @@
 import Foundation
 import JavaScriptCore
 
-/// The Highlight.js engine and stylesheets bundled in Highlightr's resource bundle,
-/// loaded into one JavaScriptCore context shared by the built-in and custom theme paths.
+/// The vendored Highlight.js runtime and built-in stylesheets, loaded into one
+/// JavaScriptCore context shared by the built-in and custom theme paths.
 final class HighlightJSEngine {
     let hljs: JSValue
     private let context: JSContext
@@ -20,9 +20,8 @@ final class HighlightJSEngine {
         self.hljs = hljs
     }
 
-    /// Tokenizes `code` into Highlight.js HTML with the arguments Highlightr passes, so
-    /// built-in themes keep their token classification: the named grammar without
-    /// ignoring illegal input, then auto-detection when that fails or no name is given.
+    /// Tokenizes `code` into Highlight.js HTML using the named grammar without
+    /// ignoring illegal input, then falling back to auto-detection.
     func html(for code: String, languageName: String?) -> String? {
         var result: JSValue?
         if let languageName {
@@ -45,10 +44,14 @@ final class HighlightJSEngine {
 
     /// The bundled stylesheet names, without the `.min.css` suffix.
     static func stylesheetNames() -> [String]? {
-        guard let bundle = resourceBundle else { return nil }
-        return bundle.paths(forResourcesOfType: "css", inDirectory: nil).map {
-            ($0 as NSString).lastPathComponent.replacingOccurrences(of: ".min.css", with: "")
-        }
+        guard let directory = resourceDirectory,
+            let contents = try? FileManager.default.contentsOfDirectory(
+                at: directory, includingPropertiesForKeys: nil)
+        else { return nil }
+        return
+            contents
+            .filter { $0.pathExtension == "css" }
+            .map { $0.lastPathComponent.replacingOccurrences(of: ".min.css", with: "") }
     }
 
     static func stylesheet(named name: String) -> String? {
@@ -57,24 +60,41 @@ final class HighlightJSEngine {
     }
 
     private static func resourceURL(_ name: String, withExtension ext: String) -> URL? {
-        resourceBundle?.url(forResource: name, withExtension: ext)
+        guard let directory = resourceDirectory,
+            !name.isEmpty,
+            !name.contains("/"),
+            !name.contains("\\"),
+            !name.contains("..")
+        else { return nil }
+        let url = directory.appending(path: "\(name).\(ext)").standardizedFileURL
+        guard url.deletingLastPathComponent() == directory.standardizedFileURL else { return nil }
+        return FileManager.default.fileExists(atPath: url.path(percentEncoded: false)) ? url : nil
     }
 
-    /// Searches where SwiftPM's own accessor looks for Highlightr's resource bundle: the
-    /// app's Resources, the bundle linking this code (a test bundle), and beside a CLI.
-    private static let resourceBundle: Bundle? = {
-        let candidates = [
-            Bundle.main.resourceURL, Bundle(for: HighlightJSEngine.self).resourceURL,
-            Bundle.main.bundleURL,
-        ]
-        for case let directory? in candidates {
-            for name in ["Highlightr_Highlightr", "Highlightr"] {
-                let url = directory.appending(path: name + ".bundle")
-                if let bundle = Bundle(url: url),
-                    bundle.url(forResource: "highlight.min", withExtension: "js") != nil
-                {
-                    return bundle
-                }
+    /// Locates the `HighlightJS` resource folder across the GUI app bundle, hostless test
+    /// bundles, the development CLI directory, and `Contents/MacOS/vitrine-cli`.
+    private static let resourceDirectory: URL? = {
+        var candidates: [URL] = []
+        if let url = Bundle.main.resourceURL {
+            candidates.append(url.appending(path: "HighlightJS", directoryHint: .isDirectory))
+        }
+        if let url = Bundle(for: HighlightJSEngine.self).resourceURL {
+            candidates.append(url.appending(path: "HighlightJS", directoryHint: .isDirectory))
+        }
+        if let executableURL = Bundle.main.executableURL?.resolvingSymlinksInPath() {
+            let dir = executableURL.deletingLastPathComponent()
+            candidates.append(dir.appending(path: "HighlightJS", directoryHint: .isDirectory))
+            candidates.append(
+                dir.deletingLastPathComponent()
+                    .appending(path: "Resources/HighlightJS", directoryHint: .isDirectory))
+        }
+        candidates.append(
+            Bundle.main.bundleURL.appending(path: "HighlightJS", directoryHint: .isDirectory))
+
+        for directory in candidates {
+            let script = directory.appending(path: "highlight.min.js")
+            if FileManager.default.fileExists(atPath: script.path(percentEncoded: false)) {
+                return directory
             }
         }
         return nil

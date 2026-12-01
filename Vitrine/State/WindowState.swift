@@ -239,7 +239,7 @@ struct EditorWindowState: Codable, Equatable {
         config.code = code
         if let language = Language(rawValue: languageID) { config.language = language }
         config.theme = themes.theme(withID: themeID)
-        if CodeFont.all.contains(fontName) { config.fontName = fontName }
+        if CodeFont.isSupported(fontName) { config.fontName = fontName }
         config.fontSize = SettingsDefaults.clampFontSize(fontSize)
         config.fontLigatures = fontLigatures
         config.padding = SettingsDefaults.clampPadding(padding)

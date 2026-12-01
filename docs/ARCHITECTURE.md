@@ -445,11 +445,11 @@ synchronously on the main actor, and exits — it never shows a window and never
 `app.run()`, so there is no UI and no event loop to get stuck in. This approach has no
 IPC surface and keeps the render in-process where it can reuse the app's exact pipeline.
 
-**Capability boundary.** The shell-generated `vgrab` helper dispatches one deliberately
+**Capability boundary.** `vitrine run`, `vgrab`, and `vpane` dispatch the deliberately
 constrained `terminal-capture` command. It always resolves terminal language, requires
-clipboard copy or editor handoff, and its parser allowlist accepts only capture width and
-filename/title context. That basic path is free. General `render`, `multi-size`,
-`batch`, and `vpane` remain PRO and verify the signed offline token at the executable
+clipboard copy or editor handoff, and its parser allowlist accepts only capture width,
+secret redaction, and filename/title context. That basic path is free. General `render`,
+`multi-size`, and `batch` remain PRO and verify the signed offline token at the executable
 boundary before file work. `CLIOptions.Command.requiresPro` uses an exhaustive switch
 so every future command must make an explicit product decision; a new general flag
 remains unavailable to the free command until its allowlist is deliberately changed.
@@ -695,13 +695,12 @@ without touching user files or rendering images.
 
 **Shell capture context.** `vitrine shell-init` emits opt-in `vgrab` and `vpane`
 functions for zsh, bash, and fish without installing prompt hooks or background
-processes. `vgrab` uses the constrained free `terminal-capture` command; `vpane` uses
-the general PRO renderer. A normal `vgrab` resolves the local Git root (falling back to
-the current directory), resolves the current attached branch when available, and sends
-a combined project/branch label plus the shell-escaped command through the existing `--filename`
-and `--title` metadata options. Context therefore stays outside the ANSI transcript and
-works for both scrolling output and reconstructed full-screen frames. It never reads
-repository status, and `--no-context` omits the header for minimal or sensitive captures.
+processes. `vgrab` delegates directly to `vitrine run`, and `vpane` dispatches the
+constrained free `terminal-capture` command. `vitrine run` resolves the local Git root
+and attached branch natively in Swift (falling back to the current directory without
+spawning `git` from shell), masks credential-shaped arguments in `--title-from-command`,
+and preserves the header on `--edit` as well as `--copy`. Context stays outside the ANSI
+transcript, never reads repository status, and `--no-context` omits it.
 
 **Integration installation.** Settings never reads an arbitrary startup file with
 `Data(contentsOf:)`. The granted file is opened once, required to be a regular file,
@@ -750,8 +749,8 @@ you name.
 **Bundled resources / distribution.** A command-line tool has no `Contents/Resources`,
 so the build stages the resources the renderer needs **next to the binary**:
 
-- The **Highlightr** resource bundle (`Highlightr_Highlightr.bundle`) is placed beside
-  the binary automatically by SwiftPM, and `Bundle.module` resolves it there — this is
+- The vendored **Highlight.js** assets (`HighlightJS/`) are staged beside the binary by a
+  build phase, and `HighlightJSEngine` loads them directly into `JavaScriptCore` — this is
   what lets the CLI highlight without the app bundle.
 - The **bundled monospaced fonts** are staged into a `Fonts/` folder beside the binary
   by a build phase (the GUI gets these via `ATSApplicationFontsPath`, which a tool
@@ -861,7 +860,7 @@ NSStatusItem (menu bar) → quick mode or editor
 CaptureEngine → NSPasteboard.general.string(forType: .string)
     ↓
 RenderEngine (Product local rendering: code; web capture: URL/HTML/social cards)
-  ├── SyntaxHighlighter (Highlightr — 160+ languages via Highlight.js)
+  ├── SyntaxHighlighter (Vendored Highlight.js via JavaScriptCore)
   ├── Theme catalog (Theme + CustomThemeStore — selection persists via AppSettings)
   ├── BackgroundRenderer (gradients, solid, transparent)
   └── WindowChrome (decorative traffic lights, optional)
@@ -959,7 +958,7 @@ VitrineDomain/                # static Foundation/CoreGraphics value and policy 
 VitrineRendering/             # static AppKit/SwiftUI engine linked by App and CLI
 ├── Canvas/                    # shared snapshot/social-card layout and visual adapters
 ├── DesignSystem/              # render-facing brand tokens and SwiftUI color bridges
-├── Editor/                    # Highlightr adapter, bounded caches, large-document policy
+├── Editor/                    # HighlightJSEngine adapter, bounded caches, large-document policy
 ├── Export/                    # encoders, safe rich payloads, shared clipboard delivery
 ├── Models/                    # SnapshotConfig, images, fonts, and social-card values
 ├── Rendering/                 # RenderBudget, CaptureInput, Renderer, RenderedAsset
@@ -1187,7 +1186,8 @@ definitions, and pass the full unit, performance, golden, and UI gates.
 
 | Library             | How to add                                                   | For                                                   |
 | ------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
-| `Highlightr` 2.3.0 | SPM ([raspu/Highlightr](https://github.com/raspu/Highlightr), exact pin) | Syntax highlighting behind `VitrineRendering.HighlightManager` |
+| `Highlight.js` 11.11.1 | Vendored JS + 13 CSS stylesheets (`VitrineRendering/Resources/HighlightJS/`) | Syntax highlighting via `JavaScriptCore` behind `VitrineRendering.HighlightManager` |
+| `libghostty-vt` | Vendored XCFramework (`scripts/fetch-ghostty-vt.sh`, checksum-pinned) | VT100/xterm/kitty terminal state emulation behind `VitrineDomain.GhosttyTerminalEngine` |
 | `KeyboardShortcuts` | SPM ([sindresorhus/KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)) | Configurable global hotkey                             |
 | `Sparkle`           | Vendored framework (`scripts/fetch-sparkle.sh`, checksum-pinned) | Auto-update on the direct-download build only (stripped from the App Store binary) |
 | AppKit / SwiftUI / `ImageRenderer` / `CryptoKit` / `WebKit` | Built-in | `NSStatusItem`, View→PNG, Ed25519 license verify, URL/HTML capture |
@@ -1196,14 +1196,11 @@ definitions, and pass the full unit, performance, golden, and UI gates.
 > the `sindresorhus/Settings` package, which has been removed.
 > The Vitrine PRO monetization subsystem is documented in **`docs/PRO.md`**.
 
-Highlightr is isolated behind the rendering adapter because it is no longer actively
-maintained. [ADR 0001](decisions/0001-syntax-highlighting-engine.md) records the measured
-replacement review, rejected candidates, current fail-closed theme contract, and exact
-gates for reconsidering the dependency. Only its bundled Highlight.js runtime and stylesheets
-are used: `BuiltInStylesheet` applies a stylesheet in source order, because Highlightr's parser
-merged rules in a per-process order and gave tokens a different color from launch to launch. `swift-syntax` and Splash cannot replace it
-because they cover Swift rather than Vitrine's 33-language contract; lower-level
-Tree-sitter infrastructure is not treated as a drop-in dependency update.
+Syntax highlighting runs the vendored Highlight.js bundle directly inside system
+`JavaScriptCore` via `HighlightJSEngine`, removing the unmaintained `Highlightr` Swift
+package wrapper while preserving the 33-language and 13-theme contract (see
+[ADR 0001](decisions/0001-syntax-highlighting-engine.md) for historical background).
+`BuiltInStylesheet` applies each bundled stylesheet in deterministic source order.
 
 ## Data model
 

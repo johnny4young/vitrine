@@ -589,7 +589,7 @@ struct WorkflowConfigurationTests {
         // so Dependabot cannot see them: without this check they could sit unchanged
         // through a security advisory with nothing raising a hand.
         let checker = try Self.text("scripts", "check-dependency-freshness.sh")
-        #expect(checker.contains("check_tag Highlightr"))
+        #expect(checker.contains("check_ghostty_vt"))
         #expect(checker.contains("check_tag KeyboardShortcuts"))
         // A version-behind pin warns; only bytes changing under the pinned version fail.
         #expect(

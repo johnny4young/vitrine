@@ -41,12 +41,22 @@ nonisolated enum CLIError: Error, Equatable {
     case invalidRecipe(String)
     /// The input file decoded but is not text (likely a binary file).
     case inputNotText(path: String)
+    /// The input source is empty or whitespace-only, leaving nothing to render.
+    case inputEmpty(path: String)
+    /// `--clipboard-path` found no text on the clipboard.
+    case clipboardPathEmpty
+    /// `--clipboard-path` clipboard text is not a single absolute file path.
+    case clipboardPathInvalid
+    /// `--clipboard-path` resolved outside the system temporary directory.
+    case clipboardPathOutsideTemporaryDirectory
     /// The requested local Git diff could not be generated without exposing raw Git output.
     case gitDiffFailed
     /// Git completed successfully but the selected revision/pathspecs produced no diff.
     case gitDiffEmpty
     /// The generated diff exceeded the shared bounded source-input limit.
     case gitDiffTooLarge
+    /// A local Git diff decoded within the source limit but exceeded the raster render budget.
+    case gitDiffRenderTooLarge
     /// A local image input exceeds the shared encoded-byte or decoded-pixel budget.
     case inputImageTooLarge(path: String)
     /// `--image` input decoded as bytes but is not an image supported by ImageIO/AppKit.
@@ -94,7 +104,7 @@ nonisolated enum CLIError: Error, Equatable {
         case .helpRequested:
             CLIUsage.text
         case .unknownCommand(let command):
-            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"recipe\", \"list\", \"shell-init\", and \"version\"."
+            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"recipe\", \"list\", \"shell-init\", \"mcp\", and \"version\"."
         case .unknownFlag(let flag):
             "Unknown option \"\(flag)\"."
         case .unexpectedArgument(let argument):
@@ -119,12 +129,22 @@ nonisolated enum CLIError: Error, Equatable {
             message
         case .inputNotText(let path):
             "The input file at \"\(path)\" is not text."
+        case .inputEmpty(let path):
+            "The input source at \"\(path)\" is empty, so there is nothing to render."
+        case .clipboardPathEmpty:
+            "The clipboard is empty. Copy a temporary capture file path (for example with Ghostty write_screen_file:copy,vt) and retry."
+        case .clipboardPathInvalid:
+            "The clipboard does not contain a valid capture file path."
+        case .clipboardPathOutsideTemporaryDirectory:
+            "Refused to read clipboard path outside the temporary capture directory."
         case .gitDiffFailed:
             "Could not generate the local Git diff. Check the revision and repository."
         case .gitDiffEmpty:
             "The selected Git revision and paths produced an empty diff."
         case .gitDiffTooLarge:
-            "The generated Git diff is too large to render (maximum 5 MB)."
+            "The generated Git diff is too large to render (maximum 5 MB). Narrow it with --git-path <path>, --git-context <n>, or a smaller revision range."
+        case .gitDiffRenderTooLarge:
+            "The Git diff is too large to render as one image. Narrow it with --git-path <path>, --diff-hunks 1-2, or --diff-context 1."
         case .inputImageTooLarge(let path):
             "The image at \"\(path)\" is too large (maximum 25 MB and 64 total megapixels)."
         case .inputNotImage(let path):
@@ -164,8 +184,8 @@ nonisolated enum CLIError: Error, Equatable {
             "Command not found: \(command). vitrine run starts programs directly, not shell aliases or functions."
         case .proRequired:
             "Vitrine PRO is required for advanced command-line automation. "
-                + "Basic vgrab terminal capture is free, as is render --edit; activate PRO in the Vitrine app "
-                + "to unlock image-output automation with render, multi-size, batch, and vpane."
+                + "vgrab, vpane, vitrine run, and render --edit are free; activate PRO in the Vitrine app "
+                + "to unlock image-output automation with render, multi-size, and batch."
         }
     }
 
