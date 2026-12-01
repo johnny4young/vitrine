@@ -1,0 +1,123 @@
+---
+import Header from '~/components/Header.astro';
+import SiteFooter from '~/components/SiteFooter.astro';
+import BaseLayout from '~/layouts/BaseLayout.astro';
+import {
+  comparisons,
+  comparisonMetadata,
+  type ComparisonEntry,
+} from '~/i18n/comparisons';
+import type { Locale } from '~/i18n/content';
+
+interface Props {
+  entry: ComparisonEntry;
+  locale: Locale;
+}
+
+const { entry, locale } = Astro.props;
+const spanish = locale === 'es';
+const alternatePath = `/compare/${entry.slug}`;
+const path = spanish ? `/es${alternatePath}` : alternatePath;
+const copy = comparisonMetadata(entry, locale);
+const others = comparisons.filter((item) => item.slug !== entry.slug);
+---
+
+<BaseLayout copy={copy} path={path} alternatePath={alternatePath}>
+  <Header locale={locale} page="compare" alternatePath={alternatePath} />
+
+  <main id="main-content" class="compare-page">
+    <section class="compare-hero">
+      <div class="wrap">
+        <p class="eyebrow">{spanish ? 'Comparativa' : 'Comparison'}</p>
+        <h1>{entry.headline[locale]}</h1>
+        <p class="compare-lead">{entry.lead[locale]}</p>
+        <div class="compare-actions">
+          <a class="btn btn-primary" data-download href="/download">
+            {spanish ? 'Descargar Vitrine para macOS' : 'Download Vitrine for macOS'}
+          </a>
+          <a class="btn btn-ghost" href={spanish ? '/es/cli' : '/cli'}>
+            {spanish ? 'Ver referencia CLI' : 'Explore CLI reference'}
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="compare-section">
+      <div class="wrap">
+        <h2 id="compare-table-heading">
+          {spanish ? 'Diferencias clave' : 'Side-by-side comparison'}
+        </h2>
+        <div
+          class="compare-table-wrap"
+          tabindex="0"
+          role="region"
+          aria-labelledby="compare-table-heading"
+        >
+          <table class="compare-table">
+            <thead>
+              <tr>
+                <th scope="col">{spanish ? 'Capacidad' : 'Capability'}</th>
+                <th scope="col">Vitrine</th>
+                <th scope="col">{entry.competitorName}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {
+                entry.rows.map((row) => (
+                  <tr>
+                    <th scope="row">{row.feature[locale]}</th>
+                    <td>{row.vitrine[locale]}</td>
+                    <td>{row.competitor[locale]}</td>
+                  </tr>
+                ))
+              }
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section class="compare-section">
+      <div class="wrap compare-grid">
+        <article class="compare-card">
+          <h2>{spanish ? 'Elige Vitrine si…' : 'Choose Vitrine when…'}</h2>
+          <ul>
+            {entry.bestForVitrine.map((point) => <li>{point[locale]}</li>)}
+          </ul>
+        </article>
+        <article class="compare-card">
+          <h2>
+            {
+              spanish
+                ? `Elige ${entry.competitorName} si…`
+                : `Choose ${entry.competitorName} when…`
+            }
+          </h2>
+          <ul>
+            {entry.bestForCompetitor.map((point) => <li>{point[locale]}</li>)}
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="compare-section compare-related">
+      <div class="wrap">
+        <h2 class="eyebrow">{spanish ? 'Más comparativas' : 'More comparisons'}</h2>
+        <div class="compare-links">
+          {
+            others.map((other) => (
+              <a
+                class="compare-pill"
+                href={spanish ? `/es/compare/${other.slug}` : `/compare/${other.slug}`}
+              >
+                Vitrine vs {other.competitorName}
+              </a>
+            ))
+          }
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter locale={locale} />
+</BaseLayout>

@@ -184,8 +184,19 @@ final class CustomThemeStore {
     ///
     /// - Returns: the themes that were added.
     @discardableResult
-    func importThemes(from data: Data) throws -> [Theme] {
-        let incoming = try CustomThemeDocument.themes(from: data)
+    func importThemes(from data: Data, suggestedName: String? = nil) throws -> [Theme] {
+        let incoming: [Theme]
+        do {
+            incoming = try CustomThemeDocument.themes(from: data)
+        } catch CustomThemeDocument.ImportError.notAThemeFile {
+            if let external = ExternalThemeImporter.parse(
+                data, suggestedName: suggestedName ?? String(localized: "Imported Theme"))
+            {
+                incoming = [external]
+            } else {
+                throw CustomThemeDocument.ImportError.notAThemeFile
+            }
+        }
         let added = incoming.map { theme in
             // Re-key onto a fresh id and de-duplicate the name so the import is
             // purely additive and can never shadow an existing or built-in theme.

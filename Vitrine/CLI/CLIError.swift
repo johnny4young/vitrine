@@ -98,7 +98,7 @@ nonisolated enum CLIError: Error, Equatable {
         case .helpRequested:
             CLIUsage.text
         case .unknownCommand(let command):
-            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"recipe\", \"list\", \"shell-init\", and \"version\"."
+            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"recipe\", \"list\", \"shell-init\", \"mcp\", and \"version\"."
         case .unknownFlag(let flag):
             "Unknown option \"\(flag)\"."
         case .unexpectedArgument(let argument):

@@ -579,7 +579,8 @@ vitrine render Sources/App.swift --out launch-card.png \
 | Discover valid theme, language, preset, font, frame, or format IDs | `vitrine list` |
 | Verify the installed version and build | `vitrine --version` |
 | Run a command and copy an image of its colored output | `vitrine run` |
-| Enable `vgrab` and `vpane` terminal helpers | `vitrine shell-init` |
+| Enable `vgrab`, `vpane`, opt-in `vlast`, or Ghostty bindings | `vitrine shell-init` |
+| Start a local stdio MCP server for AI coding agents | `vitrine mcp` |
 
 Run `vitrine render --help` for the exact reference shipped by your installed build, or
 use the [web reference](https://vitrineframe.app/cli#reference) to search every option.
@@ -610,8 +611,9 @@ and exact command above the result. Use `--no-context` whenever arguments, paths
 branch names should remain private.
 
 ```bash
-# One-time zsh setup; bash and fish are supported too.
+# One-time zsh setup; bash, fish, opt-in --with-vlast, and Ghostty keybinds are supported too.
 eval "$(vitrine shell-init zsh)"
+vitrine shell-init ghostty          # ~/.config/ghostty/config native VT screen/selection bindings
 
 vgrab npm test
 vgrab -e git status                 # finish styling or annotating in the editor

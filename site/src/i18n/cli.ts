@@ -117,11 +117,21 @@ export const cliCommands: CLICommandDoc[] = [
   {
     id: 'shell-init',
     name: 'shell-init',
-    syntax: 'vitrine shell-init [zsh|bash|fish]',
-    summary: both('Install terminal capture helpers', 'Instalar ayudantes de terminal'),
+    syntax: 'vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast]',
+    summary: both('Install terminal & Ghostty helpers', 'Instalar ayudantes de terminal y Ghostty'),
     detail: both(
-      'Print the shell functions behind vgrab and vpane. Nothing runs in the background; the helpers only act when you invoke them.',
-      'Muestra las funciones de shell de vgrab y vpane. Nada se ejecuta en segundo plano; solo actúan cuando las invocas.',
+      'Print the shell functions behind vgrab and vpane (plus opt-in vlast with --with-vlast), or native Ghostty keybinds with vitrine shell-init ghostty. Nothing runs in the background.',
+      'Muestra las funciones de shell de vgrab y vpane (más vlast opcional con --with-vlast), o atajos nativos para Ghostty con vitrine shell-init ghostty. Nada se ejecuta en segundo plano.',
+    ),
+  },
+  {
+    id: 'mcp',
+    name: 'mcp',
+    syntax: 'vitrine mcp',
+    summary: both('Local stdio MCP server for AI agents', 'Servidor MCP stdio local para agentes'),
+    detail: both(
+      'Run a zero-network JSON-RPC 2.0 MCP server over stdin/stdout exposing list_catalog, validate_recipe, render_snippet, and render_terminal with the same Free/PRO rules as the CLI.',
+      'Ejecuta un servidor MCP JSON-RPC 2.0 sin red sobre stdin/stdout con list_catalog, validate_recipe, render_snippet y render_terminal bajo las mismas reglas Free/PRO que la CLI.',
     ),
   },
 ];

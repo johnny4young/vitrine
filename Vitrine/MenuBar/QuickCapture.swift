@@ -72,7 +72,7 @@ enum QuickCapture {
         settings: AppSettings,
         recents: RecentsStore,
         destinationPreset: ExportPreset? = nil,
-        clipboard: () -> String? = { NSPasteboard.general.string(forType: .string) },
+        clipboard: () -> String? = { QuickCapture.readClipboardText() },
         historyConsent: RecentsStore.ConsentResolver? = nil,
         preflight: ExportPreflightPrompt.Resolver? = nil,
         urlCaptureEnabled: Bool = NetworkCapability.isURLCaptureEnabled
@@ -316,6 +316,13 @@ enum QuickCapture {
             config: resolved,
             scale: CGFloat(destinationPreset?.scale ?? settings.effectiveExportScale),
             fixedSize: destinationPreset?.sizing.fixedSize ?? settings.effectiveFixedSize)
+    }
+
+    /// Reads plain text from `pasteboard`, upgrading to ANSI SGR when a multi-color RTF
+    /// payload (e.g. copied from Ghostty, iTerm2, or Terminal) matches the same text.
+    static func readClipboardText(from pasteboard: NSPasteboard = .general) -> String? {
+        guard let plain = pasteboard.string(forType: .string) else { return nil }
+        return RichClipboardANSI.extractANSI(from: pasteboard, matching: plain) ?? plain
     }
 
     /// Imports an image from the clipboard into the foreground store, or `nil` when the

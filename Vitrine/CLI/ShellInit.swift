@@ -41,45 +41,91 @@ enum ShellInit {
     enum Invocation: Equatable {
         case help
         case snippet(Shell)
+        case snippetWithVlast(Shell)
+        case ghostty
         case unknownShell(String)
         case extraArguments([String])
     }
 
     /// Classifies the arguments that follow `shell-init`. `--help`/`-h` wins in any
-    /// position; otherwise at most one positional shell name is accepted, and anything
-    /// extra is surfaced rather than silently ignored (so a typo like
-    /// `shell-init zsh extra` is reported instead of quietly printing the zsh snippet).
+    /// position; `--with-vlast` opts into the `vlast` helper for zsh/bash/fish;
+    /// `ghostty` prints Ghostty keybinds; anything else is surfaced as an error.
     static func invocation(for arguments: [String]) -> Invocation {
         if arguments.contains("--help") || arguments.contains("-h") { return .help }
-        if arguments.count > 1 { return .extraArguments(Array(arguments.dropFirst())) }
-        guard let shell = resolveShell(arguments.first) else {
-            return .unknownShell(arguments.first ?? "")
+        var includeVlast = false
+        var positional: [String] = []
+        for arg in arguments {
+            if arg == "--with-vlast" {
+                includeVlast = true
+            } else {
+                positional.append(arg)
+            }
         }
-        return .snippet(shell)
+        if positional.count > 1 { return .extraArguments(Array(positional.dropFirst())) }
+        if positional.first == "ghostty" {
+            return includeVlast ? .extraArguments(["--with-vlast"]) : .ghostty
+        }
+        guard let shell = resolveShell(positional.first) else {
+            return .unknownShell(positional.first ?? "")
+        }
+        return includeVlast ? .snippetWithVlast(shell) : .snippet(shell)
     }
 
     /// The snippet to `eval` from `~/.zshrc` (or `~/.bashrc` / `~/.config/fish/config.fish`).
-    static func snippet(for shell: Shell) -> String {
-        switch shell {
-        case .zsh: zsh
-        case .bash: bash
-        case .fish: fish
-        }
+    static func snippet(for shell: Shell, includeVlast: Bool = false) -> String {
+        let base: String =
+            switch shell {
+            case .zsh: zsh
+            case .bash: bash
+            case .fish: fish
+            }
+        guard includeVlast else { return base }
+        let marker = "# <<< vitrine shell integration (\(shell.rawValue)) <<<"
+        let extra: String =
+            switch shell {
+            case .zsh: zshVlast
+            case .bash: bashVlast
+            case .fish: fishVlast
+            }
+        return base.replacingOccurrences(of: marker, with: "\(extra)\n\(marker)")
     }
+
+    /// Ready-to-paste `~/.config/ghostty/config` bindings for native VT screen capture.
+    static let ghosttySnippet = """
+        # >>> vitrine Ghostty integration >>>
+        # Add to ~/.config/ghostty/config (requires Ghostty 1.1+).
+        # Captures the live terminal viewport or selection with full VT/ANSI fidelity
+        # into a temporary file whose path is copied to the clipboard.
+        keybind = super+shift+v=write_screen_file:copy,vt
+        keybind = super+alt+shift+v=write_selection_file:copy,vt
+
+        # Then render and copy the captured screen to the clipboard:
+        #   vitrine terminal-capture "$(pbpaste)" --copy
+        # Or open it in Vitrine's editor:
+        #   vitrine terminal-capture "$(pbpaste)" --edit
+        # <<< vitrine Ghostty integration <<<
+        """
 
     /// Usage shown for `vitrine shell-init --help`.
     static let usage = """
-        vitrine shell-init [zsh|bash|fish] — print the shell integration.
+        vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast] — print shell or Ghostty integration.
 
         Add to your shell startup file (defaults to your $SHELL):
 
           # ~/.zshrc
           eval "$(vitrine shell-init zsh)"
 
+        Optional retroactive helper (re-runs the previous command under vgrab):
+          eval "$(vitrine shell-init zsh --with-vlast)"
+
+        Native Ghostty keybinds (~/.config/ghostty/config):
+          vitrine shell-init ghostty
+
         Then, in a new shell:
           vgrab <command>       free: run a command and copy a contextual terminal image
           vgrab --no-context …  omit the project and command header
           vpane [pane]          free: copy a terminal image of a tmux pane's visible contents
+          vlast [vgrab-flags]   opt-in (--with-vlast): re-run your previous command under vgrab
 
         To capture a command you already ran, recall it (↑ or !!) and prepend
         vgrab — e.g. `vgrab !!`. Inside tmux, `vpane` captures what is already on
@@ -312,5 +358,49 @@ enum ShellInit {
             return $_vc
         end
         # <<< vitrine shell integration (fish) <<<
+        """
+
+    private static let zshVlast = """
+
+        # vlast [vgrab-flags] — opt-in helper that re-runs the previous interactive command via vgrab.
+        vlast() {
+          emulate -L zsh
+          zmodload -F zsh/parameter p:history 2>/dev/null
+          local _vcmd="${history[$((HISTCMD - 1))]}"
+          _vcmd="${_vcmd#"${_vcmd%%[![:space:]]*}"}"
+          if [[ -z "$_vcmd" || "$_vcmd" =~ '^(vlast|vgrab)([[:space:]]|$)' ]]; then
+            print -ru2 -- "vlast: no previous command to capture"
+            return 2
+          fi
+          vgrab "$@" -- zsh -c "$_vcmd"
+        }
+        """
+
+    private static let bashVlast = """
+
+        # vlast [vgrab-flags] — opt-in helper that re-runs the previous interactive command via vgrab.
+        vlast() {
+          local _vcmd
+          _vcmd="$(fc -ln -2 -2 2>/dev/null)"
+          _vcmd="${_vcmd#"${_vcmd%%[![:space:]]*}"}"
+          if [ -z "$_vcmd" ] || [[ "$_vcmd" =~ ^(vlast|vgrab)([[:space:]]|$) ]]; then
+            printf 'vlast: no previous command to capture\\n' >&2
+            return 2
+          fi
+          vgrab "$@" -- "${BASH:-/bin/bash}" -c "$_vcmd"
+        }
+        """
+
+    private static let fishVlast = """
+
+        # vlast [vgrab-flags] — opt-in helper that re-runs the previous command under vgrab.
+        function vlast --description 're-run the previous command under vgrab'
+            set -l _vcmd (string trim -- "$history[1]" | string collect)
+            if test -z "$_vcmd"; or string match -qr '^(vlast|vgrab)(\\s|$)' -- "$_vcmd"
+                echo "vlast: no previous command to capture" >&2
+                return 2
+            end
+            vgrab $argv -- fish -c "$_vcmd"
+        end
         """
 }
