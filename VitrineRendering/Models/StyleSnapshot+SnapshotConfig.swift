@@ -44,7 +44,7 @@ extension StyleSnapshot {
         resolvingThemeWith resolveTheme: (String) -> Theme = Theme.theme(withID:)
     ) {
         config.theme = resolveTheme(themeID)
-        config.fontName = CodeFont.all.contains(fontName) ? fontName : CodeFont.default
+        config.fontName = CodeFont.isSupported(fontName) ? fontName : CodeFont.default
         config.fontSize = SettingsDefaults.clampFontSize(fontSize)
         config.fontLigatures = fontLigatures
         config.padding = SettingsDefaults.clampPadding(padding)

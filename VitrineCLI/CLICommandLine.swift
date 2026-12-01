@@ -56,18 +56,44 @@ public enum CLICommandLine {
             case .snippet(let shell):
                 print(ShellInit.snippet(for: shell))
                 exit(0)
+            case .snippetWithVlast(let shell):
+                print(ShellInit.snippet(for: shell, includeVlast: true))
+                exit(0)
+            case .ghostty:
+                print(ShellInit.ghosttySnippet)
+                exit(0)
             case .unknownShell(let name):
                 FileHandle.standardError.write(
-                    Data("error: unknown shell \"\(name)\". Use zsh, bash, or fish.\n".utf8))
+                    Data(
+                        "error: unknown shell \"\(name)\". Use zsh, bash, fish, or ghostty.\n"
+                            .utf8))
                 exit(2)
             case .extraArguments(let extras):
                 FileHandle.standardError.write(
                     Data(
                         """
                         error: unexpected argument(s) "\(extras.joined(separator: " "))" after shell-init. \
-                        Usage: vitrine shell-init [zsh|bash|fish]
+                        Usage: vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast]
 
                         """.utf8))
+                exit(2)
+            }
+        }
+
+        if rawArguments.first == "mcp" {
+            switch CLIMCPCommand.invocation(for: Array(rawArguments.dropFirst())) {
+            case .help:
+                print(CLIMCPCommand.usage)
+                exit(0)
+            case .serve:
+                CLIMCPCommand.serve(
+                    authorize: { try CLIEntitlement.authorize($0) },
+                    render: render)
+                exit(0)
+            case .unexpectedArguments(let extras):
+                printError(
+                    "error: unexpected argument(s) \"\(extras.joined(separator: " "))\" after mcp.\n\n"
+                        + CLIMCPCommand.usage)
                 exit(2)
             }
         }

@@ -22,7 +22,8 @@ nonisolated enum CLIUsage {
           vitrine list <all|themes|languages|presets|style-presets|fonts|backgrounds|background-fits|frames|frame-appearances|watermark-positions|formats|profiles> [--json]
           vitrine --version [--json]
           vitrine version [--json]
-          vitrine shell-init [zsh|bash|fish]   Print the terminal-capture shell helpers.
+          vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast]   Print shell or Ghostty helpers.
+          vitrine mcp                                                 Start the local stdio MCP server.
 
         ACCESS:
           `vgrab`, `vpane`, and `vitrine run` use the constrained terminal-capture command
@@ -64,7 +65,7 @@ nonisolated enum CLIUsage {
                 """
         }
         return """
-            Usage: vitrine <run|render|multi-size|batch|terminal-capture|recipe|list|shell-init|version> [options]
+            Usage: vitrine <run|render|multi-size|batch|terminal-capture|recipe|list|shell-init|mcp|version> [options]
             Run `vitrine --help` for full usage.
             """
     }

@@ -158,7 +158,7 @@ for (const flag of documentedFlags) {
   requireText(cli, flag, `CLI option reference ${flag}`);
 }
 
-for (const command of ['render', 'multi-size', 'batch', 'recipe', 'list', 'version', 'shell-init']) {
+for (const command of ['render', 'multi-size', 'batch', 'recipe', 'list', 'version', 'shell-init', 'mcp']) {
   requireText(cli, `>${command}<`, `CLI command ${command}`);
 }
 
@@ -169,6 +169,12 @@ for (const required of [
   'cli.html',
   'es/cli.html',
   'download.html',
+  'compare/carbon.html',
+  'compare/freeze.html',
+  'compare/ray-so.html',
+  'es/compare/carbon.html',
+  'es/compare/freeze.html',
+  'es/compare/ray-so.html',
 ]) {
   await stat(join(root.pathname, required));
 }

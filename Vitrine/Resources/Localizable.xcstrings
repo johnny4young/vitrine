@@ -4942,12 +4942,20 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Exporta tus temas personalizados a un archivo JSON. Solo se guardan en el archivo que elijas; no se envía nada a ninguna parte." } }
       }
     },
-    "Choose a Vitrine theme file (.json) to add its themes." : {
+    "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file." : {
       "comment" : "Open panel message for importing custom themes.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose a Vitrine theme file (.json) to add its themes." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige un archivo de temas de Vitrine (.json) para agregar sus temas." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige un archivo de temas de Vitrine (.json), Ghostty, iTerm2 (.itermcolors) o VS Code." } }
+      }
+    },
+    "Imported Theme" : {
+      "comment" : "Fallback display name when an imported external theme carries no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Imported Theme" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tema importado" } }
       }
     },
     "Export Diagnostics" : {

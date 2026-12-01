@@ -849,7 +849,7 @@ extension EditorView {
     /// Fills the editor from the clipboard, detecting the language so the empty
     /// state's "Paste Code" action produces an immediately useful preview.
     func pasteFromClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
+        guard let text = QuickCapture.readClipboardText(), !text.isEmpty else {
             return
         }
         let intake = beginPastedDocument(text)

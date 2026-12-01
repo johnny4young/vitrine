@@ -140,9 +140,9 @@ extension CLIArgumentParser {
         return CGSize(width: width, height: height)
     }
 
-    /// Validates a code font family against the same catalog exposed in the editor.
+    /// Validates a code font family against bundled, system, and installed monospaced fonts.
     func resolveFont(_ raw: String) throws -> String {
-        guard CodeFont.all.contains(raw) else {
+        guard CodeFont.isSupported(raw) else {
             throw CLIError.invalidValue(flag: "--font", value: raw)
         }
         return raw
