@@ -10,7 +10,9 @@ mkdir -p "$(dirname "$bundle")"
 rm -rf "$bundle" "${bundle}.lane.json"
 read -r -a selection <<< "$(python3 "${root}/scripts/check-test-lanes.py" --lane goldens --selection)"
 [ "${#selection[@]}" -gt 0 ] || { echo "Empty golden selection" >&2; exit 1; }
-env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 xcodebuild \
+env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+    TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+    xcodebuild \
     -project "${root}/${PROJECT:-Vitrine.xcodeproj}" -scheme "${SCHEME:-Vitrine}" \
     -configuration Debug -destination 'platform=macOS' -enableCodeCoverage NO \
     -resultBundlePath "$bundle" VITRINE_GOLDEN_MODE="$mode" \

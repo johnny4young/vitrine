@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import SwiftUI
 import VitrineDomain
 import VitrineRendering
@@ -671,19 +672,48 @@ final class CodeTextView: NSTextView {
         }
     }
 
+    private static let slideDividerFont = NSFont.monospacedSystemFont(ofSize: 9, weight: .medium)
+
     private func drawSlideDivider(_ divider: SlideDivider, atY y: CGFloat) {
-        let label = NSAttributedString(
-            string: Self.slideDividerLabel(divider),
-            attributes: [
-                .font: NSFont.monospacedSystemFont(ofSize: 9, weight: .medium),
-                .foregroundColor: slideDividerColor.withAlphaComponent(0.75),
-            ])
-        let size = label.size()
         let leading = textContainerOrigin.x
         slideDividerColor.withAlphaComponent(0.45).setFill()
         NSRect(x: leading, y: y, width: bounds.width - leading - Self.baseInset, height: 1).fill()
+        guard let context = NSGraphicsContext.current?.cgContext else { return }
         // Above the rule: the end of a slide's last line is the likeliest empty spot.
-        label.draw(at: NSPoint(x: bounds.maxX - Self.baseInset - size.width, y: y - size.height))
+        Self.drawSlideDividerLabel(
+            Self.slideDividerLabel(divider), rightEdge: bounds.maxX - Self.baseInset, ruleY: y,
+            color: slideDividerColor.withAlphaComponent(0.75).cgColor, in: context)
+    }
+
+    /// Draws the divider label directly through Core Text so `drawBackground(in:)` avoids
+    /// UIFoundation's `NSStringDrawing` typesetter path while preserving shaping across
+    /// scripts, combining marks, and surrogate pairs.
+    static func drawSlideDividerLabel(
+        _ text: String, rightEdge: CGFloat, ruleY: CGFloat, color: CGColor, in context: CGContext
+    ) {
+        guard !text.isEmpty else { return }
+        let ctFont = slideDividerFont as CTFont
+        let baselineY = ruleY - CTFontGetDescent(ctFont) - CTFontGetLeading(ctFont)
+        let attributes: [CFString: Any] = [
+            kCTFontAttributeName: ctFont,
+            kCTForegroundColorAttributeName: color,
+        ]
+        guard
+            let attributed = CFAttributedStringCreate(
+                nil, text as CFString, attributes as CFDictionary)
+        else { return }
+        let line = CTLineCreateWithAttributedString(attributed)
+        let width = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        let savedTextMatrix = context.textMatrix
+        context.saveGState()
+        defer {
+            context.restoreGState()
+            context.textMatrix = savedTextMatrix
+        }
+        // NSTextView is flipped (Y grows down), while Core Text draws glyphs Y-up.
+        context.textMatrix = CGAffineTransform(
+            a: 1, b: 0, c: 0, d: -1, tx: rightEdge - width, ty: baselineY)
+        CTLineDraw(line, context)
     }
 
     override func shouldChangeText(in range: NSRange, replacementString: String?) -> Bool {

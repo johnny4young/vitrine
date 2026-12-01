@@ -6,7 +6,9 @@ bundle="${GOLDEN_RECORD_RESULT_BUNDLE:-${root}/build/record-goldens.xcresult}"
 destination="${GOLDEN_DEST_ROOT:-${root}/Tests/Fixtures}"
 mkdir -p "$(dirname "$bundle")"
 rm -rf "$bundle"
-env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 xcodebuild \
+env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+    TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+    xcodebuild \
     -project "${root}/${PROJECT:-Vitrine.xcodeproj}" -scheme "${SCHEME:-Vitrine}" \
     -configuration Debug -destination 'platform=macOS' -enableCodeCoverage NO \
     -resultBundlePath "$bundle" \

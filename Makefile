@@ -141,6 +141,7 @@ TEST_SELECTION_FLAGS = $(foreach t,$(TEST_SKIP),'-skip-testing:$(t)') $(foreach 
 test: project
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
 	env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage NO $(RESULT_BUNDLE_FLAG) \
 		$(TEST_SELECTION_FLAGS) test
@@ -162,6 +163,7 @@ test-coverage: project
 	}
 	@rm -rf "$(COVERAGE_RESULT_BUNDLE)" "$(COVERAGE_RESULT_BUNDLE).lane.json"
 	env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage YES \
 		CODE_SIGN_ENTITLEMENTS= ENABLE_APP_SANDBOX=NO $(COVERAGE_DERIVED_DATA_FLAG) \
@@ -288,6 +290,7 @@ perf: project
 	@test -n "$(PERF_TEST_SELECTION)" || { echo "Empty performance selection" >&2; exit 1; }
 	@rm -rf "$(PERF_RESULT_BUNDLE)" "$(PERF_RESULT_BUNDLE).lane.json"
 	env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
+		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage NO \
 		-resultBundlePath "$(PERF_RESULT_BUNDLE)" $(PERF_TEST_SELECTION) test

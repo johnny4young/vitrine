@@ -148,6 +148,79 @@ struct CarouselPinnedBreaksTests {
         #expect(label != CodeTextView.slideDividerLabel(unpinned))
     }
 
+    @Test func dividerLabelDrawsDirectlyViaCoreTextAcrossScripts() throws {
+        let width = 260
+        let height = 32
+        let ruleY: CGFloat = 22
+        let rightEdge = CGFloat(width - 8)
+        let colorSpace = CGColorSpaceCreateDeviceRGB()
+
+        func makeContext() throws -> CGContext {
+            let context = try #require(
+                CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8,
+                    bytesPerRow: width * 4, space: colorSpace,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            // Mirror NSTextView's flipped coordinate system.
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: 1, y: -1)
+            return context
+        }
+
+        // Empty label: no ink drawn and textMatrix stays untouched.
+        let emptyCtx = try makeContext()
+        CodeTextView.drawSlideDividerLabel(
+            "", rightEdge: rightEdge, ruleY: ruleY,
+            color: NSColor.white.withAlphaComponent(0.75).cgColor, in: emptyCtx)
+        #expect(emptyCtx.textMatrix == .identity)
+        let emptyBytes = UnsafeBufferPointer(
+            start: try #require(emptyCtx.data).assumingMemoryBound(to: UInt8.self),
+            count: width * height * 4)
+        #expect(!emptyBytes.contains { $0 > 0 })
+
+        for sample in [
+            "slide 2 · lines 5–8 · pinned",
+            "diapositiva 2 · li\u{0301}neas 5–8 · fijada",
+            "スライド 2 · 5–8",
+            "slide 2 · 📌",
+        ] {
+            let context = try makeContext()
+            CodeTextView.drawSlideDividerLabel(
+                sample, rightEdge: rightEdge, ruleY: ruleY,
+                color: NSColor.white.withAlphaComponent(0.75).cgColor, in: context)
+            #expect(
+                context.textMatrix == .identity,
+                "Expected textMatrix restored after drawing \(sample)")
+            let data = try #require(context.data)
+            let bytes = UnsafeBufferPointer(
+                start: data.assumingMemoryBound(to: UInt8.self), count: width * height * 4)
+            var minRow = height
+            var maxRow = -1
+            var maxCol = -1
+            for row in 0..<height {
+                for col in 0..<width {
+                    if bytes[(row * width + col) * 4 + 3] > 0 {
+                        minRow = min(minRow, row)
+                        maxRow = max(maxRow, row)
+                        maxCol = max(maxCol, col)
+                    }
+                }
+            }
+            #expect(maxRow >= 0, "Expected visible pixels for \(sample)")
+            #expect(maxRow <= Int(ruleY), "Expected ink above ruleY for \(sample)")
+            #expect(minRow < Int(ruleY) - 4, "Expected upright glyph height for \(sample)")
+            #expect(
+                maxCol <= Int(rightEdge) + 2 && maxCol >= Int(rightEdge) - 10,
+                "Expected right-aligned ink near rightEdge for \(sample) (maxCol=\(maxCol))")
+        }
+    }
+
+    @Test func testHostReceivesSerialSwiftTestingWidth() {
+        #expect(
+            ProcessInfo.processInfo.environment[
+                "SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH"] == "1")
+    }
+
     // MARK: - Share links
 
     @Test func aShareLinkCarriesThePins() throws {
