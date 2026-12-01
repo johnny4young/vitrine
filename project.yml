@@ -24,8 +24,8 @@ options:
 # Project-wide build settings.
 settings:
   base:
-    MARKETING_VERSION: "2.0.0"
-    CURRENT_PROJECT_VERSION: "40"
+    MARKETING_VERSION: "2.1.0"
+    CURRENT_PROJECT_VERSION: "41"
     # Latest Swift language mode + Swift 6.2 "approachable concurrency": the whole
     # module defaults to @MainActor isolation (the recommended model for an app),
     # which removes the need for scattered @MainActor / nonisolated(unsafe).
@@ -309,7 +309,7 @@ targets:
   #
   # The executable is `main.swift` alone; everything it runs comes from VitrineCLICore,
   # which reuses the app's render-facing slice so the output stays pixel-identical. It
-  # hosts a minimal accessory NSApplication because ImageRenderer/Highlightr require
+  # hosts a minimal accessory NSApplication because ImageRenderer/AppKit text layout require
   # AppKit on the main actor; see VitrineCLI/CLICommandLine.swift.
   VitrineCLI:
     type: tool

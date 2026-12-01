@@ -16,7 +16,7 @@ pasted HTML, entirely on your Mac.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
-[![Version](https://img.shields.io/badge/version-v2.0.0-blue.svg)](#status)
+[![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](#status)
 
 | `vgrab htop` | `vgrab lazygit` | `vgrab nvim` |
 | --- | --- | --- |
@@ -162,7 +162,7 @@ light and dark.
 
 <div align="center">
 
-<img src="site/public/screenshots/editor.png" alt="The editor: glass toolbar with the gradient Copy image action, code pane, the preview floating in ambient light cast by its background, and the style inspector" width="760">
+<img src="site/public/screenshots/editor.png" alt="The editor: lit-case stage with edge dimensions, live caption, destination miniatures, code pane, and style inspector with Presets on top" width="760">
 
 | First-run quick-start | Settings | Menu-bar panel |
 | --- | --- | --- |
@@ -190,9 +190,9 @@ on every release.
 | --- | --- |
 | <img src="Tests/Fixtures/Samples/lang-python.png" alt="Python highlighted on Dracula" width="380"> | <img src="Tests/Fixtures/Samples/a11y-high-contrast.png" alt="WCAG AA high-contrast palette" width="380"> |
 
-| Annotated markup (counter, box, blur, arrow) | GitHub-style diff coloring |
+| Annotated markup (counter, box, blur, arrow) | Clean side-by-side split diff |
 | --- | --- |
-| <img src="site/public/screenshots/annotated.png" alt="A snapshot marked up with a numbered counter, a rectangle, a blur box, an arrow, and a text callout" width="380"> | <img src="site/public/screenshots/diff.png" alt="A unified diff with + lines banded green and − lines banded red, GitHub-style, with line numbers" width="380"> |
+| <img src="site/public/screenshots/annotated.png" alt="A snapshot marked up with a numbered counter, a rectangle, a blur box, an arrow, and a text callout" width="380"> | <img src="site/public/screenshots/diff.png" alt="A clean side-by-side split diff with file stats, word-level change marks, line numbers, and an adaptive tinted shadow" width="380"> |
 
 *Full-screen TUI captures — `htop`, `lazygit`, and Neovim — are at the
 [top of this page](#vitrine); the themes above apply to them too.*
@@ -250,24 +250,31 @@ blends in. *(Browser and device frames are [PRO](#vitrine-pro).)*
 
 ### Style
 
-Thirteen built-in themes (plus your own), 33 syntax languages plus Terminal and Plain
-Text modes, developer fonts, and solid / gradient / image backgrounds. **Focus mode** dims
-everything but the lines that matter; **diff coloring** bands `+`/`−` lines
-GitHub-style; window chrome, padding, corner radius, and shadow are all yours to tune.
+Thirteen built-in themes (plus your own and **imported Ghostty, iTerm2, and VS Code themes**),
+33 syntax languages plus Terminal (`libghostty-vt`) and Plain Text modes, bundled developer
+fonts with true Bold and Italic faces (plus **any installed monospaced font**), and solid /
+gradient / image backgrounds. **Other lines** under a highlight can stay Normal, Dim, **Blur**,
+or **Grey**; **Shadow** can be Off, Soft, or **Adaptive** (tinted from the background); and the
+**Presets strip** at the top of the inspector previews looks on hover and shows every field
+changed since a folder recipe applied.
 
 ### Diffs for review
 
-Show a diff unified or **side by side**, mark the **words that changed** inside paired lines,
-fold hunks out of the image, number lines by patch row or by the old or new file, and add a
-stats header. **Pin a comment** to a diff line with ⇧⌘M: it follows the line through edits
-and travels with share links. A diff handed over by `vitrine render --git-diff … --edit`
-remembers its range so **Copy Command** can render it again.
+Show a diff unified or **side by side** — split cards drop redundant `diff --git` / `---` / `+++`
+headers when the stats bar is active and strip leading `+`/`−` markers inside cells — mark the
+**words that changed** inside paired lines, fold hunks out of the image, number lines by patch
+row or by the old or new file, and add a stats header. **Pin a comment** to a diff line with
+⇧⌘M: it follows the line through edits and travels with share links. A diff handed over by
+`vitrine render --git-diff … --edit` remembers its range so **Copy Command** can render it again.
 
 ### Editor
 
-**Code steps** store versions of the code and animate the preview between them: shared
-tokens glide, removed ones fade out, new ones fade in. **Canvas mode** (⇧⌘F) hides the code
-and inspector columns, and clicking any part of the preview opens the controls that style it.
+The stage frames your capture inside a **lit case** with live edge dimensions, a caption with
+secret and alt-text checks, **true-shape destination miniatures**, and an alternative-text
+field beside the code. **Code steps** store versions of the code and animate the preview
+between them: shared tokens glide, removed ones fade out, new ones fade in. **Canvas mode**
+(⇧⌘F) hides the code and inspector columns, and clicking any part of the preview opens the
+controls that style it.
 
 ### Annotate
 
@@ -292,11 +299,12 @@ or a self-contained Markdown block with the rendered image and redaction-safe so
 The share sheet gains **Post to X / LinkedIn / Bluesky** compose targets — the image is
 staged on the clipboard and the compose page opens, one paste from posting.
 Destination presets cover **OpenGraph** (1200×630), an **Instagram Story**, and a
-**GitHub banner**. [PRO](#vitrine-pro) adds **multi-size one-pass export** (a preview of
-every size at once, with a focal point that keeps the important part in view), **carousel
-export** (a long snippet split into numbered slides in four sizes, with optional captions
-and cover and closing slides, as PNGs or a PDF), and the bundled
-**`vitrine` CLI** that renders the same pixels from your terminal.
+**GitHub banner**. [PRO](#vitrine-pro) adds **multi-size one-pass export** (a size wall at one
+common scale, with shared or per-size **own crop** focal points), **carousel
+export** (a long snippet split into numbered slides in four sizes with draggable **pinned slide
+breaks**, short-slide warnings, optional captions, and cover/closing slides, as PNGs or a PDF),
+and the bundled **`vitrine` CLI** (including a local stdio **`vitrine mcp`** server) that
+renders the same pixels from your terminal.
 
 ### Social card templates
 
@@ -335,7 +343,7 @@ Shortcuts and App Intents.
 | --- | --- |
 | **Capture** | Menu-bar app, global hotkey, clipboard detection (code · terminal · URL), Quick and editor modes, explicit session-only live files; pasted HTML uses Web Snapshot |
 | **Beautify** | Drop/paste any image → frame it (macOS window · browser · MacBook · iPhone) with auto-matched chrome |
-| **Style** | 13 themes + custom, 33 syntax languages plus Terminal and Plain Text modes, fonts, gradient & image backgrounds, focus mode, diff coloring |
+| **Style** | 13 themes + custom + Ghostty/iTerm2/VS Code import, 33 syntax languages + Terminal (`libghostty-vt`) & Plain Text, bundled + installed fonts, gradient & image backgrounds, Other lines (Dim/Blur/Grey), Adaptive shadow, clean split diffs |
 | **Annotate** | Arrows (straight · curved · elbow), magnifier lenses, hand-drawn strokes, lines, boxes, text, highlighter, blur, counters, spotlight, measure, stickers — with undo/redo |
 | **Redact** | One-click secret scan — blurs API keys / tokens / passwords in the image *and* the copyable text |
 | **Export** | Retina PNG/PDF/HEIC, AVIF where ImageIO supports it, Markdown/data-URI/rich-text copy, file · Share Sheet, post-to compose targets, OpenGraph · Story · GitHub-banner presets, 2–4 capture comparison boards |
@@ -345,7 +353,7 @@ Shortcuts and App Intents.
 <details>
 <summary>Everything, in detail</summary>
 
-- 🍫 Native **menu-bar app** (`NSStatusItem`, `LSUIElement` — no Dock icon, no app switcher).
+- 🍫 Native **menu-bar app** (`NSStatusItem`, `LSUIElement` — no Dock icon, no app switcher) with an event-driven zero-wakeup helper.
 - ⌨️ Configurable **global hotkey**, opt-in for new installations, via [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts).
 - 🌈 **Syntax highlighting** for 33 shipped syntax languages via vendored [Highlight.js](https://highlightjs.org) (JavaScriptCore), plus Terminal (`libghostty-vt`) and Plain Text modes. Use `vitrine list languages --json` to inspect the catalog shipped by your build.
 - 🖥️ **Terminal output → image** — paste or drop colored terminal output (`git`, test runners, build logs) and Vitrine renders the ANSI/SGR styling (16 / 256 / truecolor, bold · italic · underline · strikethrough · inverse, plus OSC 8 hyperlinks); the palette follows your theme. The basic **`vgrab` shell helper is free**: it captures a command's output with its color intact and adds a compact project, current Git branch when available, and command header so the image keeps its context when shared (`--no-context` restores an output-only capture). It also supports **full-screen TUIs** (`htop`, `vim`, `lazygit`), whose final screen Vitrine reconstructs with a cell-buffer emulator — wide CJK and emoji included. Both `vgrab` and `vpane` are free via `terminal-capture`, general CLI automation remains PRO, and dropping an **asciinema** recording (`.cast`) replays it into the same renderer. → [`docs/TERMINAL.md`](docs/TERMINAL.md).
@@ -372,7 +380,7 @@ Shortcuts and App Intents.
 - ⚡ **Shortcuts / App Intents** — open code in the editor (free) or render a code image *(PRO)* from Shortcuts and Spotlight. Rendering through macOS Services also requires PRO.
 - 🔁 **Sparkle auto-updates** on the direct-download (DMG) channel — "Check for Updates…" in the menu.
 - 🌍 **Localized** in English and Spanish (String Catalog), with pseudolocale and RTL layout tests.
-- 🖥️ **Command-line tools** — `vgrab <command>`, `vpane`, `vitrine run`, and `vitrine render --edit` editor handoff are free. General `vitrine render input.swift --out image.png`, multi-size, and batch image-output automation surfaces are direct-download PRO, with output pixel-identical to the app's local render path (no URL capture, network, screen recording, or Accessibility needed).
+- 🖥️ **Command-line tools** — `vgrab <command>`, `vpane`, `vghostty`, `vitrine run`, `vitrine terminal-capture --clipboard-path`, `vitrine render --edit` editor handoff, and `vitrine mcp` `list_catalog` / `validate_recipe` / clipboard `render_terminal` are free. General `vitrine render input.swift --out image.png`, multi-size, batch, and `vitrine mcp` `render_snippet` / file output are direct-download PRO, with output pixel-identical to the app's local render path (no URL capture, network, screen recording, or Accessibility needed).
 - 💎 **PRO power features** — [Brand Kit](#vitrine-pro) watermark (now with a scannable **QR link chip** and a **signature footer bar** placement), multi-size one-pass export, carousel export, and the automation surfaces above; core capture and editing stay free.
 - 🔒 Sandboxed local rendering — your code **never leaves your Mac** when Vitrine renders code. URL capture is the explicit exception because the requested page must be fetched.
 
@@ -618,8 +626,13 @@ vitrine shell-init ghostty          # ~/.config/ghostty/config native VT screen/
 vgrab npm test
 vgrab -e git status                 # finish styling or annotating in the editor
 vgrab --no-context date             # output only: no project, branch, or command header
+vghostty                            # copy a Ghostty screen dump whose path is on the clipboard
+vghostty -e                         # open that Ghostty capture directly in the editor
 vitrine run -- swift test           # the same capture, free, with no shell setup
 ```
+
+You can also open `.vt`, `.ansi`, or Ghostty `screen.txt` capture files directly in the app via
+drag-and-drop, Finder **Open With**, or `open -a Vitrine <file>`.
 
 **Show where a snippet comes from.** `--lines` renders one span of a file, numbers the
 gutter from the file's own line, and titles the window with the project and file name.
@@ -806,7 +819,7 @@ in [`docs/`](docs/):
 ## Status
 
 **Feature descriptions in this README cover current source, including Unreleased changes.**
-**v2.0.0 (build 40) remains the version identifier in source.** Public artifacts are published only
+**v2.1.0 (build 41) remains the version identifier in source.** Public artifacts are published only
 through the vetted release workflow; the [Releases page](https://github.com/johnny4young/vitrine/releases)
 is the source of truth for the newest downloadable version. Everything under
 [Features](#features) is driven by one design-token system
@@ -824,7 +837,7 @@ qualified candidate bytes. The website validates every change on main but deploy
 production only from a published stable tag, so its source-feature descriptions are not
 proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
-not part of the v2.0.0 release line.
+not part of the v2.1.0 release line.
 
 Two explicit product boundaries — no arbitrary screen/window capture and no dependency
 on a hosted web-render service — are documented in

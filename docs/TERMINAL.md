@@ -238,6 +238,32 @@ vpane -e                # open the capture in Vitrine's editor instead
 `vpane` is the complement to `vgrab`: use `vgrab` when you're about to run something,
 `vpane` when the interesting output is already sitting in a tmux pane.
 
+### Ghostty (`vghostty` & one-shortcut capture)
+
+In **Ghostty**, you can capture the current terminal screen (with full VT fidelity) without
+re-running a command or using tmux:
+
+1. Run `vitrine shell-init ghostty` and add the printed `keybind` lines to
+   `~/.config/ghostty/config`. Ghostty's `write_screen_file:copy,vt` dumps the live screen
+   to a temporary VT file and puts its path on the clipboard.
+2. Run `vghostty` (installed by `vitrine shell-init zsh|bash|fish`) to copy the rendered
+   image, or `vghostty -e` to open it straight in the editor. Under the hood both invoke the
+   free `vitrine terminal-capture --clipboard-path` subcommand.
+3. Or open any `.vt`, `.ansi`, or Ghostty `screen.txt` file directly in Vitrine via
+   drag-and-drop, Finder **Open With**, or `open -a Vitrine <file>`.
+
+**Retroactive copy-paste from any terminal:** when you copy styled output straight from
+Ghostty, iTerm2, Apple Terminal, kitty, WezTerm, Alacritty, or Warp, **New Capture from
+Clipboard** and the empty-stage **Paste** button read the RTF clipboard colors
+(`RichClipboardANSI`) and convert them to 24-bit ANSI automatically, without interfering
+with code copied from an IDE.
+
+### Opt-in `vlast`
+
+Pass `--with-vlast` (`eval "$(vitrine shell-init zsh --with-vlast)"`) to also define a
+`vlast` helper that re-runs and captures your previous command. It is opt-in so standard
+shell-init stays minimal.
+
 ### Zero background cost
 
 `vgrab` is just a shell function — it does nothing until you call it. The snippet
@@ -300,7 +326,8 @@ vitrine render <input-file> --out <image> --sidecars all    # image + txt/md/htm
 vitrine render <input-file> --out <image> --terminal-palette raw   # only affects --language terminal
 vitrine render <input-file> --out <image> --terminal-cursor block  # only affects --language terminal
 vitrine render <input-file> --out <image> --terminal-crop-rows 6-18 --terminal-crop-columns 1-80
-vitrine shell-init [zsh|bash|fish]            # print the helpers
+vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast]  # print helpers or Ghostty bindings
+vitrine terminal-capture (<file> | --clipboard-path) (--copy | --edit) [--terminal-width <n>] [--redact-secrets]
 vitrine run [--copy | --edit] [--terminal-width <n>] [--no-context] [--title-from-command] [--redact-secrets] [--] <command> [args…]
 ```
 

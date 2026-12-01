@@ -72,26 +72,27 @@ the first-run quick-start owns that — and is skippable. See
 [`docs/RELEASING.md`](RELEASING.md) for how release notes are authored as part of
 the release checklist.
 
-### Version 2.0.0
+### Version 2.1.0
 
-The current source bundle's newest note is **Made for code review and storytelling**:
+The current source bundle's newest note is **Sharper stage, Ghostty engine, richer presets**:
 
-- diffs show side by side, mark the words that changed, fold hunks out of the image, and carry
-  comments pinned to lines (⇧⌘M);
-- a box can become a magnifier, arrows switch between straight, curved and elbow, and marks
-  can take a hand-drawn stroke from the toolbar beside them;
-- code steps store versions of the code and animate the preview between them;
-- carousels preview their real slides, come in four sizes, take captions plus cover and
-  closing slides, keep any break you drag to another line pinned there, and warn when a
-  slide comes out short;
-- comparison boards gain a Slider layout, theme variants, and scenes exported as PNGs or a PDF;
-- Export Sizes renders every selected platform size at once, with a shared focal point and an
-  own crop for any size;
-- canvas mode (⇧⌘F) hides the code and inspector columns, and clicking a part of the preview
-  opens the controls that style it;
-- likely secrets are checked before copying, saving, sharing, or exporting; and
-- the supported floor is macOS 26 Tahoe on Apple silicon; version 1.3.0 remains the release for
-  macOS 15 Sequoia and Intel Macs.
+- the editor frames your capture inside a lit case with edge dimensions, a live caption with
+  secret and alt-text checks, and true-shape destination miniatures;
+- terminal captures run on `libghostty-vt` for full TUI fidelity, with one-shortcut Ghostty
+  capture via `vghostty`, `--clipboard-path`, and direct `.vt`/`.ansi` file opening;
+- Other lines under a highlight can stay Normal, Dim, Blur out of focus, or turn Grey without
+  syntax colors;
+- Shadow can tint itself from the background color, gradient, or photo with Adaptive mode;
+- Presets sit at the top of the inspector with saved looks, folder recipes, live hover preview
+  on the stage, and a recipe bar showing each changed field;
+- split diff cards drop redundant file headers and leading `+`/`-` markers inside cells while
+  keeping tinting and word-level change marks;
+- carousel filmstrip handles pin slide breaks with short-slide warnings, and Option-dragging a
+  single platform card in Export Sizes gives it its own focal point;
+- Ghostty, iTerm2, and VS Code themes can be imported in Settings, any installed monospaced
+  font can be picked, and bundled fonts ship real Bold and Italic faces; and
+- `vitrine mcp` runs a local stdio MCP server for AI coding agents, terminal RTF colors stay
+  intact on clipboard capture, and the menu-bar helper is event-driven with zero idle polling.
 
 The Releases page remains the authority for what is publicly downloadable; preparing these
-bundled notes in source does not publish or deploy version 2.0.0.
+bundled notes in source does not publish or deploy version 2.1.0.

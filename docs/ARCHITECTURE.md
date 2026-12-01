@@ -122,7 +122,9 @@ signed development builds satisfy that inheritance boundary. Ad-hoc source build
 not; they keep the in-process status item instead of repeatedly launching a child that
 Tahoe would terminate in `libsecinit` before `main`.
 
-The helper watches the exact containing app process and exits with it. The main app
+The helper watches the exact containing app process via event-driven process exit sources
+(`DispatchSource.makeProcessSource` and `NSWorkspace` notifications) plus KVO status-item
+visibility observation — zero idle polling timers — and exits with it. The main app
 monitors the helper and relaunches it if needed, retaining a stable in-process
 `NSStatusItem` only as a launch fallback and for UI automation. This keeps one source of
 truth for every command and prevents a second menu implementation from drifting.
@@ -434,7 +436,7 @@ command line, for docs pipelines and automation. It is a separate **`VitrineCLI`
 executable (built as `vitrine-cli` and exposed on `PATH` as `vitrine`) that links the
 **`VitrineCLICore`** static library; the GUI app is unchanged.
 
-**Hosting strategy.** `ImageRenderer` and Highlightr require AppKit on the **main
+**Hosting strategy.** `ImageRenderer` and AppKit text layout require AppKit on the **main
 actor**, so a plain SwiftPM executable that never starts AppKit cannot render. Two
 options were evaluated: (a) bundle a headless helper the CLI drives over IPC, or (b)
 make the CLI itself a minimal AppKit host. Vitrine uses (b):
@@ -693,14 +695,22 @@ metadata call. It runs before AppKit initialization and before the capability ga
 because it reads only bundled metadata, so scripts can cheaply discover valid options
 without touching user files or rendering images.
 
-**Shell capture context.** `vitrine shell-init` emits opt-in `vgrab` and `vpane`
-functions for zsh, bash, and fish without installing prompt hooks or background
-processes. `vgrab` delegates directly to `vitrine run`, and `vpane` dispatches the
-constrained free `terminal-capture` command. `vitrine run` resolves the local Git root
+**Shell capture context.** `vitrine shell-init` emits opt-in `vgrab`, `vpane`, and
+`vghostty` functions (plus opt-in `vlast` with `--with-vlast`) for zsh, bash, and fish
+without installing prompt hooks or background processes, and `vitrine shell-init ghostty`
+prints native Ghostty keybinds for one-shortcut screen or selection capture. `vgrab`
+delegates directly to `vitrine run`, while `vpane` and `vghostty` dispatch the constrained
+free `terminal-capture` command (`--clipboard-path` reads a Ghostty-dumped temp capture file
+path directly from the clipboard). `vitrine run` resolves the local Git root
 and attached branch natively in Swift (falling back to the current directory without
 spawning `git` from shell), masks credential-shaped arguments in `--title-from-command`,
 and preserves the header on `--edit` as well as `--copy`. Context stays outside the ANSI
 transcript, never reads repository status, and `--no-context` omits it.
+
+**Local MCP server.** `vitrine mcp` (`CLIMCPCommand.swift`) runs a zero-network JSON-RPC 2.0
+Model Context Protocol server over stdio exposing `list_catalog`, `validate_recipe`,
+`render_snippet`, and `render_terminal` under the same local validation and Free/PRO rules as
+the CLI.
 
 **Integration installation.** Settings never reads an arbitrary startup file with
 `Data(contentsOf:)`. The granted file is opened once, required to be a regular file,
@@ -943,12 +953,13 @@ another application window.
 ```
 VitrineDomain/                # static Foundation/CoreGraphics value and policy module
 ├── Licensing/                 # pure offline signed-token codec and verification
-├── Models/                    # portable themes, presets, recipes, search, metadata
+├── Models/                    # portable themes (+ExternalThemeImporter), presets, recipes, OtherLinesMode, ShadowMode, diffs, search, metadata
 ├── Policies/                  # pure host/input safety classification
 ├── Settings/                  # typed defaults/schema and pure migrations
 ├── Support/                   # bounded local/transport reads and decode helpers
 ├── Text/                      # CodeFormatter (+JSON/Markup/Reindent/SQL/LanguageStrategy), LanguageDetector
-└── Terminal/                  # portable ANSI and terminal-screen policy
+└── Terminal/                  # portable ANSI and libghostty-vt terminal-screen engine
+    ├── GhosttyTerminalEngine.swift # libghostty-vt 1.0.2 bridge (graphemes, OSC 8, ITU SGR)
     ├── TerminalGrid.swift      # cells and bounded screen state
     ├── TerminalScreen+Scanner.swift # addressing detection and geometry inference
     ├── TerminalScreen+Parser.swift # byte-stream and CSI dispatch
@@ -959,8 +970,8 @@ VitrineRendering/             # static AppKit/SwiftUI engine linked by App and C
 ├── Canvas/                    # shared snapshot/social-card layout and visual adapters
 ├── DesignSystem/              # render-facing brand tokens and SwiftUI color bridges
 ├── Editor/                    # HighlightJSEngine adapter, bounded caches, large-document policy
-├── Export/                    # encoders, safe rich payloads, shared clipboard delivery
-├── Models/                    # SnapshotConfig, images, fonts, and social-card values
+├── Export/                    # encoders, RichClipboardANSI, safe rich payloads, shared clipboard delivery
+├── Models/                    # SnapshotConfig, images, bundled + installed CoreText fonts, and social-card values
 ├── Rendering/                 # RenderBudget, CaptureInput, Renderer, RenderedAsset
 ├── Support/                   # rendering-owned logging and cost-limited LRU cache
 └── Terminal/                  # AppKit palette over portable terminal values
@@ -1041,6 +1052,8 @@ Vitrine/
 │   ├── CLIArgumentValues.swift # catalog, range, color, and geometry conversion
 │   ├── CLIError.swift / CLIUsage.swift # process errors and help contract
 │   ├── CLICatalog.swift       # local theme/language/preset discovery for automation
+│   ├── CLIClipboardPath.swift # `--clipboard-path` reader for Ghostty temporary capture files
+│   ├── CLIMCPCommand.swift    # `vitrine mcp` local stdio JSON-RPC 2.0 MCP server
 │   ├── CLIRecipeLoader.swift  # explicit bounded recipe file loading
 │   ├── CLIRecipeCommand.swift # stateless recipe validate/show inspection
 │   ├── CLIOptions.swift       # parsed options → SnapshotConfig (app-matching defaults)
@@ -1065,7 +1078,8 @@ Vitrine/
 ├── Pro/                       # Vitrine PRO open-core gate — see docs/PRO.md
 │   ├── Entitlements.swift / StoreKitProvider.swift / LicenseKey.swift
 │   └── BrandKit.swift / ProGate.swift   # (CLI side: CLI/CLIEntitlement.swift)
-├── WebRendering/              # URL/HTML capture via WKWebView, app-only
+├── WebRendering/              # URL/HTML capture via WKWebView + remote image fetch, app-only
+│   ├── RemoteImageFetcher.swift # bounded, SSRF-validated remote image download (excluded from CLI)
 │   ├── URLRenderer.swift      # URL render facade, validation/error mapping
 │   ├── URLSnapshotEngine.swift # bounded offscreen WKWebView rasterization
 │   ├── URLLoadCoordinator.swift # navigation completion + redirect/host policy
@@ -1420,9 +1434,9 @@ line's text is kept in memory only.
 | Entry | Free/PRO contract | Channel |
 | --- | --- | --- |
 | Editor text ingress / Open Code in Editor | Free handoff; no export performed | Direct download and App Store |
-| `render --edit`, `vpane -e` | Free handoff; no image, output file, sidecar, or general clipboard write | Direct-download CLI |
-| `terminal-capture` / basic `vgrab` | Existing constrained free terminal copy or handoff | Direct-download CLI |
-| General CLI render/copy/save, multi-size, batch | PRO; authorized before input reads | Direct-download CLI |
+| `render --edit`, `vpane -e`, `vghostty -e` | Free handoff; no image, output file, sidecar, or general clipboard write | Direct-download CLI |
+| `terminal-capture` / `vgrab` / `vpane` / `vghostty` / `vitrine run` | Constrained free terminal copy or handoff | Direct-download CLI |
+| General CLI render/copy/save, multi-size, batch, `vitrine mcp` `render_snippet` & file output | PRO; authorized before input reads (`mcp` `list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | Direct-download CLI |
 | Render Code Image intent / macOS image Service | PRO automation | Direct download and App Store |
 
 The CLI has no StoreKit bridge. Parser validation rejects handoff/output combinations
