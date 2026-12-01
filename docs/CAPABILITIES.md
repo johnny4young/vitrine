@@ -25,9 +25,9 @@ export. PRO adds specific workflows, not a different rendering engine.
 | One-document GUI PNG documentation package and authored alternative text | Free | Free |
 | Recents and comparison boards | Free; history can be disabled | Free; history can be disabled |
 | Requested webpage URL capture and opt-in logged-in WebKit session | Available after disclosure | Not available: no network-client entitlement |
-| Basic `vgrab` terminal capture | Free CLI | No bundled CLI |
+| `vgrab`, `vpane`, and `vitrine run` terminal capture | Free CLI | No bundled CLI |
 | `vitrine render INPUT --edit` | Free **editor handoff only**; does not render, save, or copy | No bundled CLI |
-| General CLI rendering, multi-size, batch, and `vpane` | PRO | No bundled CLI |
+| General CLI rendering, multi-size, and batch | PRO | No bundled CLI |
 | Shortcuts: Open Code in Editor | Free handoff | Free handoff |
 | Shortcuts: Render Code Image; macOS Service image rendering | PRO | PRO |
 | Brand Kit, carousel, multi-size export, advanced frames, and rendering automation | PRO | PRO where the in-app surface exists |

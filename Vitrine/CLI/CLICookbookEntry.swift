@@ -31,7 +31,7 @@ struct CLICookbookEntry: Identifiable {
                 ],
                 requiresPro: true),
             CLICookbookEntry(
-                id: .terminal, lines: ["vgrab htop", "vgrab -e npm test", "vpane -e"],
+                id: .terminal, lines: ["vgrab htop", "vgrab -e npm test", "vpane"],
                 requiresPro: false),
         ]
     }

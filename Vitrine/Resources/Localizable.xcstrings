@@ -3899,13 +3899,13 @@
         }
       }
     },
-    "Needs Shell integration. vpane also needs tmux, and PRO without -e." : {
+    "Needs Shell integration. vpane also needs tmux." : {
       "comment" : "Prerequisites of the vgrab and vpane commands.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Requiere la integración del shell. vpane también requiere tmux y, sin -e, PRO."
+            "value" : "Requiere la integración del shell. vpane también requiere tmux."
           }
         }
       }

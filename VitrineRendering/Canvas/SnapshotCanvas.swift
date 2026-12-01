@@ -506,12 +506,16 @@ public struct SnapshotCanvas: View, Equatable {
             )
             // An empty capture's placeholder is not a diff, so it shows once, full width.
             if config.diffUsesSplitView, !config.code.isEmpty, let diff {
+                let omitHeaders =
+                    config.showDiffStats
+                    && diff.singleFilePath(redacting: config.redactedLineRanges) != nil
                 SplitDiffLinesView(
                     lines: lines,
                     rows: diff.splitRows(
                         displayRows ?? diff.rowKinds.indices.map { .line($0 + 1) },
                         firstLineNumber: config.firstLineNumber,
-                        redacting: config.redactedLineRanges),
+                        redacting: config.redactedLineRanges,
+                        omitFileHeaders: omitHeaders),
                     numbering: config.diffFileNumbering
                 )
                 .textSelection(.enabled)

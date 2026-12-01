@@ -49,6 +49,8 @@ nonisolated enum CLIError: Error, Equatable {
     case gitDiffEmpty
     /// The generated diff exceeded the shared bounded source-input limit.
     case gitDiffTooLarge
+    /// A local Git diff decoded within the source limit but exceeded the raster render budget.
+    case gitDiffRenderTooLarge
     /// A local image input exceeds the shared encoded-byte or decoded-pixel budget.
     case inputImageTooLarge(path: String)
     /// `--image` input decoded as bytes but is not an image supported by ImageIO/AppKit.
@@ -128,7 +130,9 @@ nonisolated enum CLIError: Error, Equatable {
         case .gitDiffEmpty:
             "The selected Git revision and paths produced an empty diff."
         case .gitDiffTooLarge:
-            "The generated Git diff is too large to render (maximum 5 MB)."
+            "The generated Git diff is too large to render (maximum 5 MB). Narrow it with --git-path <path>, --git-context <n>, or a smaller revision range."
+        case .gitDiffRenderTooLarge:
+            "The Git diff is too large to render as one image. Narrow it with --git-path <path>, --diff-hunks 1-2, or --diff-context 1."
         case .inputImageTooLarge(let path):
             "The image at \"\(path)\" is too large (maximum 25 MB and 64 total megapixels)."
         case .inputNotImage(let path):
@@ -168,8 +172,8 @@ nonisolated enum CLIError: Error, Equatable {
             "Command not found: \(command). vitrine run starts programs directly, not shell aliases or functions."
         case .proRequired:
             "Vitrine PRO is required for advanced command-line automation. "
-                + "Basic vgrab terminal capture is free, as is render --edit; activate PRO in the Vitrine app "
-                + "to unlock image-output automation with render, multi-size, batch, and vpane."
+                + "vgrab, vpane, vitrine run, and render --edit are free; activate PRO in the Vitrine app "
+                + "to unlock image-output automation with render, multi-size, and batch."
         }
     }
 

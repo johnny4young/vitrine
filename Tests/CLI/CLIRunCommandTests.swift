@@ -84,9 +84,11 @@ struct CLIRunCommandTests: CLITestSupport {
     @Test func leavesTheHeaderOutWhenAskedAndKeepsExplicitText() throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
+        let project = directory.standardizedFileURL.lastPathComponent
         var headers: [String?] = []
         for arguments in [
             ["--no-context", "ls"], ["--edit", "ls"],
+            ["--no-context", "--edit", "ls"],
             ["--title", "Tests", "--filename", "app", "ls"],
         ] {
             _ = try CLIRunCommand.perform(
@@ -98,7 +100,7 @@ struct CLIRunCommandTests: CLITestSupport {
                     return ""
                 })
         }
-        #expect(headers == [nil, nil, nil, nil, "Tests", "app"])
+        #expect(headers == [nil, nil, "$ ls", project, nil, nil, "Tests", "app"])
     }
 
     @Test func reportsAMissingCommandWithoutRunningAnything() throws {

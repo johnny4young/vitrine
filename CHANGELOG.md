@@ -50,6 +50,19 @@ can never drift.
 
 ### Changed
 
+- Split diff cards omit redundant `diff --git` / `index` / `---` / `+++` headers for
+  single-file diffs when the stats header is active, and strip the leading `+` / `-` / ` `
+  prefix inside split cells while keeping diff tinting and word-level change marks.
+- CLI usage errors now print a compact three-line hint instead of the full help catalog,
+  `vitrine <subcommand> --help` scopes options to that subcommand, `USAGE` advertises
+  `--copy` across file, image, and Git diff modes, and oversized `--git-diff`/`--git-staged`
+  renders suggest `--git-path`, `--diff-hunks`, and `--diff-context`.
+- `vitrine render --image` now accepts `--recipe` and applies canvas-compatible style and
+  output fields (background, padding, corners, shadow, preset, scale, format) without
+  leaking code-only theme or metadata headers.
+- Unify `vgrab` in `vitrine shell-init` over `vitrine run` (native Git context, credential
+  masking, private scratch cleanup, preserved header on `-e`) and route `vpane` through the
+  free `terminal-capture` subcommand.
 - Replace the custom VT100 terminal screen grid engine with vendored `libghostty-vt` 1.0.2
   (MIT XCFramework), bringing real xterm/kitty/DEC 2027 grapheme, OSC 8 hyperlink, and ITU
   colon-separated SGR (`38:2::r:g:b`, `38:5:n`, `4:0..5`) fidelity to terminal captures and

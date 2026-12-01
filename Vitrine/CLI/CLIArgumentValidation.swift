@@ -247,11 +247,6 @@ extension CLIArgumentParser {
         }
 
         if imageInputPath != nil {
-            if recipe != nil {
-                throw CLIError.incompatibleOptions(
-                    "Cannot combine --image with --recipe; workspace recipes configure code captures."
-                )
-            }
             if openInEditor {
                 throw CLIError.incompatibleOptions("Cannot combine --image with --edit.")
             }

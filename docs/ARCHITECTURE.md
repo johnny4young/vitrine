@@ -445,11 +445,11 @@ synchronously on the main actor, and exits — it never shows a window and never
 `app.run()`, so there is no UI and no event loop to get stuck in. This approach has no
 IPC surface and keeps the render in-process where it can reuse the app's exact pipeline.
 
-**Capability boundary.** The shell-generated `vgrab` helper dispatches one deliberately
+**Capability boundary.** `vitrine run`, `vgrab`, and `vpane` dispatch the deliberately
 constrained `terminal-capture` command. It always resolves terminal language, requires
-clipboard copy or editor handoff, and its parser allowlist accepts only capture width and
-filename/title context. That basic path is free. General `render`, `multi-size`,
-`batch`, and `vpane` remain PRO and verify the signed offline token at the executable
+clipboard copy or editor handoff, and its parser allowlist accepts only capture width,
+secret redaction, and filename/title context. That basic path is free. General `render`,
+`multi-size`, and `batch` remain PRO and verify the signed offline token at the executable
 boundary before file work. `CLIOptions.Command.requiresPro` uses an exhaustive switch
 so every future command must make an explicit product decision; a new general flag
 remains unavailable to the free command until its allowlist is deliberately changed.
@@ -694,13 +694,12 @@ without touching user files or rendering images.
 
 **Shell capture context.** `vitrine shell-init` emits opt-in `vgrab` and `vpane`
 functions for zsh, bash, and fish without installing prompt hooks or background
-processes. `vgrab` uses the constrained free `terminal-capture` command; `vpane` uses
-the general PRO renderer. A normal `vgrab` resolves the local Git root (falling back to
-the current directory), resolves the current attached branch when available, and sends
-a combined project/branch label plus the shell-escaped command through the existing `--filename`
-and `--title` metadata options. Context therefore stays outside the ANSI transcript and
-works for both scrolling output and reconstructed full-screen frames. It never reads
-repository status, and `--no-context` omits the header for minimal or sensitive captures.
+processes. `vgrab` delegates directly to `vitrine run`, and `vpane` dispatches the
+constrained free `terminal-capture` command. `vitrine run` resolves the local Git root
+and attached branch natively in Swift (falling back to the current directory without
+spawning `git` from shell), masks credential-shaped arguments in `--title-from-command`,
+and preserves the header on `--edit` as well as `--copy`. Context stays outside the ANSI
+transcript, never reads repository status, and `--no-context` omits it.
 
 **Integration installation.** Settings never reads an arbitrary startup file with
 `Data(contentsOf:)`. The granted file is opened once, required to be a regular file,

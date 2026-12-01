@@ -136,4 +136,74 @@ struct DiffSplitLayoutTests {
     @Test func rowsOutsideTheDocumentSpan() {
         #expect(split("+a", rows: [.line(9), .fold]) == [.spanning(.line(9)), .spanning(.fold)])
     }
+
+    @Test func omitFileHeadersDropsSingleFileGitHeaderRowsUnlessRedactedOrMultiFile() {
+        let singleFile = """
+            diff --git a/App.swift b/App.swift
+            index 111..222 100644
+            --- a/App.swift
+            +++ b/App.swift
+            @@ -1,2 +1,2 @@
+            -let a = 1
+            +let a = 2
+            """
+        let doc = DiffDocument(source: singleFile)
+        let all = doc.rowKinds.indices.map { DiffDisplayRow.line($0 + 1) }
+
+        let omitted = doc.splitRows(all, omitFileHeaders: true)
+        #expect(omitted.first == .spanning(.line(5)))
+        #expect(omitted.count == 2)
+
+        // A redacted header row stays visible (masked) instead of disappearing.
+        let redacted = doc.splitRows(all, redacting: [3...3], omitFileHeaders: true)
+        #expect(redacted.first == .spanning(.line(3)))
+
+        // Multi-file diffs keep file headers so each hunk stays attributed.
+        let multiFile = """
+            diff --git a/A.swift b/A.swift
+            --- a/A.swift
+            +++ b/A.swift
+            @@ -1 +1 @@
+            -a
+            +A
+            diff --git a/B.swift b/B.swift
+            --- a/B.swift
+            +++ b/B.swift
+            @@ -1 +1 @@
+            -b
+            +B
+            """
+        let multiDoc = DiffDocument(source: multiFile)
+        let multiRows = multiDoc.splitRows(
+            multiDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
+        #expect(multiRows.first == .spanning(.line(1)))
+
+        // Semantic headers (rename/mode) and hunkless diffs must never disappear.
+        let renameOnly = """
+            diff --git a/Old.swift b/New.swift
+            similarity index 100%
+            rename from Old.swift
+            rename to New.swift
+            """
+        let renameDoc = DiffDocument(source: renameOnly)
+        let renameRows = renameDoc.splitRows(
+            renameDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
+        #expect(renameRows.count == 4)
+
+        let modeAndHunk = """
+            diff --git a/Run.sh b/Run.sh
+            old mode 100644
+            new mode 100755
+            index 111..222
+            --- a/Run.sh
+            +++ b/Run.sh
+            @@ -1 +1 @@
+            -echo a
+            +echo b
+            """
+        let modeDoc = DiffDocument(source: modeAndHunk)
+        let modeRows = modeDoc.splitRows(
+            modeDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
+        #expect(modeRows.first == .spanning(.line(2)))
+    }
 }

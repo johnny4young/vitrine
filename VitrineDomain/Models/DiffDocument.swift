@@ -30,6 +30,9 @@ public struct DiffDocument: Equatable, Sendable {
     public private(set) var hasHunks = false
     /// The old and new start lines each well-formed hunk header names, keyed by its 0-based row.
     public private(set) var hunkStarts: [Int: DiffLinePair] = [:]
+    /// 1-based rows that carry pure path/index boilerplate (`diff --git`, `index`, `---`, `+++`)
+    /// rather than semantic file changes such as renames, mode edits, or binary notices.
+    public private(set) var boilerplateHeaderRows: Set<Int> = []
 
     public init(source: String) {
         let lines = source.split(
@@ -52,6 +55,7 @@ public struct DiffDocument: Equatable, Sendable {
                 files.append(
                     ChangedFile(
                         path: Self.gitHeaderPath(line), headerRows: (index + 1)...(index + 1)))
+                boilerplateHeaderRows.insert(index + 1)
                 (fileHasBody, inHunk, remaining, combinedColumns) = (false, !hasHunks, nil, nil)
                 continue
             }
@@ -67,6 +71,8 @@ public struct DiffDocument: Equatable, Sendable {
                     files[last].path = target ?? origin ?? files[last].path
                     files[last].headerRows = files[last].headerRows.lowerBound...(index + 2)
                 }
+                boilerplateHeaderRows.insert(index + 1)
+                boilerplateHeaderRows.insert(index + 2)
                 (fileHasBody, inHunk) = (false, !hasHunks)
                 index += 1
                 continue
@@ -82,6 +88,9 @@ public struct DiffDocument: Equatable, Sendable {
             }
             if !fileHasBody, line.first != "+", line.first != "-", let last = files.indices.last {
                 files[last].headerRows = files[last].headerRows.lowerBound...(index + 1)
+                if line.hasPrefix("index ") {
+                    boilerplateHeaderRows.insert(index + 1)
+                }
                 for marker in ["rename to ", "copy to "] where line.hasPrefix(marker) {
                     files[last].path = Self.pathName(line.dropFirst(marker.count))
                 }

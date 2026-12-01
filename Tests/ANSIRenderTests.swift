@@ -220,44 +220,43 @@ struct ANSIRenderTests {
     @Test func shellInitEmitsTheHelpers() {
         let zsh = ShellInit.snippet(for: .zsh)
         #expect(zsh.contains("vgrab()"))
-        #expect(zsh.contains("script -qe") && zsh.contains("--copy"))
-        #expect(zsh.contains("command vitrine terminal-capture"))
+        #expect(zsh.contains("command vitrine run"))
         #expect(zsh.contains("--terminal-width"))
         #expect(zsh.contains("--no-context"))
+        #expect(zsh.contains("--title-from-command"))
+        #expect(zsh.contains("--redact-secrets"))
         #expect(zsh.contains("numeric column count (1-1000)"))
         #expect(zsh.contains("vpane()"))
         let bash = ShellInit.snippet(for: .bash)
         #expect(bash.contains("vgrab()"))
-        #expect(bash.contains("command vitrine terminal-capture"))
+        #expect(bash.contains("command vitrine run"))
         #expect(bash.contains("--terminal-width"))
         #expect(bash.contains("--no-context"))
         #expect(bash.contains("numeric column count (1-1000)"))
         #expect(bash.contains("vpane()"))
         let fish = ShellInit.snippet(for: .fish)
         #expect(fish.contains("function vgrab"))
-        #expect(fish.contains("command vitrine terminal-capture"))
+        #expect(fish.contains("command vitrine run"))
         #expect(fish.contains("--terminal-width"))
         #expect(fish.contains("--no-context"))
         #expect(fish.contains("numeric column count (1-1000)"))
         #expect(fish.contains("function vpane"))
 
-        // A normal capture identifies the project, command, and current Git branch
-        // through Vitrine's metadata header. It falls back to the current directory
-        // outside Git and never reads repository status into the image.
+        // vgrab delegates to `vitrine run` so project/branch resolution and credential
+        // masking happen natively in Swift with zero external `git` shell calls.
         for snippet in [zsh, bash, fish] {
-            #expect(snippet.contains("git -C \"$PWD\" rev-parse --show-toplevel"))
-            #expect(snippet.contains("git -C \"$PWD\" branch --show-current"))
-            #expect(snippet.contains(" · "))
-            #expect(snippet.contains(#"--filename "$_vlabel" --title "$ $_vcmd""#))
-            #expect(!snippet.contains(#"--filename "$_vproject""#))
-            #expect(!snippet.contains("status --"))
+            #expect(snippet.contains("command vitrine run"))
+            #expect(!snippet.contains("git -C"))
+            #expect(!snippet.contains("script -qe"))
         }
 
-        // vpane captures the pane's already-on-screen contents with colors and never
-        // re-runs anything: it must read via `tmux capture-pane -ep` in every shell.
+        // vpane captures the pane's already-on-screen contents with colors via tmux
+        // and routes through the free `terminal-capture` subcommand.
         for snippet in [zsh, bash, fish] {
             #expect(snippet.contains("tmux capture-pane -ep"))
-            #expect(snippet.contains("command vitrine render") && snippet.contains("vpane"))
+            #expect(
+                snippet.contains("command vitrine terminal-capture") && snippet.contains("vpane"))
+            #expect(!snippet.contains("command vitrine render"))
         }
 
         // The integration is `vgrab` only: a plain function with no passive recorder,

@@ -79,7 +79,9 @@ struct CLIEntitlementTests: CLITestSupport {
     }
 
     @Test func proRequiredReportsAClearMessageAndFailureExitCode() {
-        #expect(CLIError.proRequired.message.contains("Basic vgrab terminal capture is free"))
+        #expect(
+            CLIError.proRequired.message.contains(
+                "vgrab, vpane, vitrine run, and render --edit are free"))
         #expect(CLIError.proRequired.exitCode == 1)
     }
 

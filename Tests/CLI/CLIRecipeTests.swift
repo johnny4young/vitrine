@@ -255,26 +255,36 @@ struct CLIRecipeTests: CLITestSupport {
         }
     }
 
-    @Test func recipeRejectsImageAndConflictingMultiSizeOutputDefaults() throws {
+    @Test func recipeAppliesCanvasKeysToImageAndRejectsConflictingMultiSizeDefaults() throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }
         let path = try writeRecipe(
             WorkspaceRecipe(
                 name: "Sized",
                 style: StyleSnapshot(
-                    themeID: Theme.nord.id, background: .gradient(.forest)),
-                output: .init(canvasSize: .init(width: 800, height: 600))),
+                    themeID: Theme.nord.id,
+                    padding: 40, cornerRadius: 18, showShadow: true, shadowRadius: 28,
+                    background: .gradient(.forest)),
+                metadata: .init(
+                    windowTitle: "Should not leak onto unframed image",
+                    header: SnapshotMetadata(filename: "code.swift", title: "Header")),
+                output: .init(canvasSize: .init(width: 800, height: 600), scale: 3)),
             in: directory)
 
-        #expect(
-            throws: CLIError.incompatibleOptions(
-                "Cannot combine --image with --recipe; workspace recipes configure code captures."
-            )
-        ) {
-            try CLIArguments.parse([
-                "render", "--image", "image.png", "--out", "out.png", "--recipe", path,
-            ])
-        }
+        let imageOptions = try CLIArguments.parse([
+            "render", "--image", "image.png", "--out", "out.png", "--recipe", path,
+        ])
+        #expect(imageOptions.inputKind == CLIOptions.InputKind.image)
+        #expect(imageOptions.canvasSize == CGSize(width: 800, height: 600))
+        #expect(imageOptions.scale == 3)
+        let imageConfig = imageOptions.makeConfig(code: "", language: .swift)
+        #expect(imageConfig.background == .gradient(.forest))
+        #expect(imageConfig.padding == 40)
+        #expect(imageConfig.cornerRadius == 18)
+        #expect(imageConfig.shadowRadius == 28)
+        #expect(imageConfig.windowTitle.isEmpty)
+        #expect(imageConfig.metadata.isEmpty)
+
         #expect(
             throws: CLIError.incompatibleOptions(
                 "Cannot use recipe canvas-size or scale defaults with multi-size; destination presets pin their dimensions."
