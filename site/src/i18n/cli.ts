@@ -47,11 +47,11 @@ export const cliCommands: CLICommandDoc[] = [
   {
     id: 'terminal-capture',
     name: 'terminal-capture',
-    syntax: 'vitrine terminal-capture <capture-file> (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]',
-    summary: both('Free path behind vgrab', 'Ruta gratuita de vgrab'),
+    syntax: 'vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]',
+    summary: both('Free path behind vgrab, vpane, and vghostty', 'Ruta gratuita de vgrab, vpane y vghostty'),
     detail: both(
-      'The constrained local command emitted by vgrab. It accepts terminal width, context and secret redaction, but no general styling, file output, sidecars, or batch automation.',
-      'El comando local y limitado que usa vgrab. Acepta ancho de terminal, contexto y ocultación de secretos, pero no estilos generales, salida a archivo, archivos auxiliares ni automatización por lotes.',
+      'The constrained local command emitted by vgrab, vpane, and vghostty. It accepts terminal width, context, --clipboard-path for temporary Ghostty captures, and secret redaction, with no general file output, sidecars, or batch automation.',
+      'El comando local y limitado que usan vgrab, vpane y vghostty. Acepta ancho de terminal, contexto, --clipboard-path para capturas temporales de Ghostty y ocultación de secretos, sin salida a archivo, archivos auxiliares ni automatización por lotes.',
     ),
   },
   {
@@ -120,8 +120,8 @@ export const cliCommands: CLICommandDoc[] = [
     syntax: 'vitrine shell-init [zsh|bash|fish|ghostty] [--with-vlast]',
     summary: both('Install terminal & Ghostty helpers', 'Instalar ayudantes de terminal y Ghostty'),
     detail: both(
-      'Print the shell functions behind vgrab and vpane (plus opt-in vlast with --with-vlast), or native Ghostty keybinds with vitrine shell-init ghostty. Nothing runs in the background.',
-      'Muestra las funciones de shell de vgrab y vpane (más vlast opcional con --with-vlast), o atajos nativos para Ghostty con vitrine shell-init ghostty. Nada se ejecuta en segundo plano.',
+      'Print the shell functions behind vgrab, vpane, and vghostty (plus opt-in vlast with --with-vlast), or native 1-shortcut Ghostty keybinds with vitrine shell-init ghostty. Nothing runs in the background.',
+      'Muestra las funciones de shell de vgrab, vpane y vghostty (más vlast opcional con --with-vlast), o atajos nativos de un paso para Ghostty con vitrine shell-init ghostty. Nada se ejecuta en segundo plano.',
     ),
   },
   {

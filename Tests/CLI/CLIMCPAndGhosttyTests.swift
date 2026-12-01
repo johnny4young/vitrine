@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import VitrineDomain
@@ -7,7 +8,7 @@ import VitrineDomain
 @MainActor
 @Suite("CLI · MCP server & Ghostty shell-init")
 struct CLIMCPAndGhosttyTests {
-    @Test func ghosttyShellInitProducesNativeVTBindings() {
+    @Test func ghosttyShellInitProducesNativeOneShortcutAndCLIBindings() {
         #expect(ShellInit.invocation(for: ["ghostty"]) == .ghostty)
         #expect(
             ShellInit.invocation(for: ["ghostty", "--with-vlast"])
@@ -15,7 +16,182 @@ struct CLIMCPAndGhosttyTests {
         let snippet = ShellInit.ghosttySnippet
         #expect(snippet.contains("write_screen_file:copy,vt"))
         #expect(snippet.contains("write_selection_file:copy,vt"))
-        #expect(snippet.contains("vitrine terminal-capture"))
+        #expect(snippet.contains("vghostty"))
+        #expect(snippet.contains("vitrine terminal-capture --clipboard-path --copy"))
+        #expect(snippet.contains("open -a Vitrine"))
+        for shell in [ShellInit.Shell.zsh, .bash, .fish] {
+            let shellSnippet = ShellInit.snippet(for: shell)
+            #expect(shellSnippet.contains("vghostty"))
+            #expect(shellSnippet.contains("terminal-capture --clipboard-path"))
+        }
+    }
+
+    @Test func clipboardPathArgumentParsingAndCommandConstraints() throws {
+        let copyOpts = try CLIArguments.parse(["terminal-capture", "--clipboard-path", "--copy"])
+        #expect(copyOpts.command == .terminalCapture)
+        #expect(copyOpts.clipboardPath == true)
+        #expect(copyOpts.inputPath.isEmpty)
+        #expect(copyOpts.sourceFileURLs.isEmpty)
+        #expect(copyOpts.copyToClipboard == true)
+
+        let editOpts = try CLIArguments.parse([
+            "terminal-capture", "--clipboard-path", "--edit", "--terminal-width", "100",
+        ])
+        #expect(editOpts.clipboardPath == true)
+        #expect(editOpts.openInEditor == true)
+        #expect(editOpts.terminalColumns == 100)
+
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine --clipboard-path with input file \"capture.vt\".")
+        ) {
+            _ = try CLIArguments.parse([
+                "terminal-capture", "capture.vt", "--clipboard-path", "--copy",
+            ])
+        }
+
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine render with --clipboard-path.")
+        ) {
+            _ = try CLIArguments.parse([
+                "render", "--clipboard-path", "--copy",
+            ])
+        }
+
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine multi-size with --clipboard-path.")
+        ) {
+            _ = try CLIArguments.parse([
+                "multi-size", "--clipboard-path", "--out", "/tmp/out",
+            ])
+        }
+
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine batch with --clipboard-path.")
+        ) {
+            _ = try CLIArguments.parse([
+                "batch", "--clipboard-path", "--out", "/tmp/out",
+            ])
+        }
+    }
+
+    @Test func clipboardPathEnforcesTemporaryDirectoryAndRegularFileBoundary() throws {
+        let tempRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vitrine-clippath-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempRoot, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempRoot) }
+
+        let captureFile = tempRoot.appendingPathComponent("screen.vt")
+        try "\u{1B}[32mOK\u{1B}[0m\n".write(to: captureFile, atomically: true, encoding: .utf8)
+
+        // Accepts regular file inside temp root, trimming surrounding whitespace/newlines.
+        let resolved = try CLIClipboardPath.resolve(
+            rawString: "  \(captureFile.path)\n", allowedRoots: [tempRoot])
+        #expect(
+            resolved.resolvingSymlinksInPath().standardizedFileURL
+                == captureFile.resolvingSymlinksInPath().standardizedFileURL)
+
+        // Rejects empty / whitespace clipboard.
+        #expect(throws: CLIError.clipboardPathEmpty) {
+            _ = try CLIClipboardPath.resolve(rawString: nil, allowedRoots: [tempRoot])
+        }
+        #expect(throws: CLIError.clipboardPathEmpty) {
+            _ = try CLIClipboardPath.resolve(rawString: "  \n ", allowedRoots: [tempRoot])
+        }
+
+        // Rejects relative, multiline, and NUL-containing paths.
+        for bad in ["relative/screen.vt", "\(captureFile.path)\n/tmp/b", "\(captureFile.path)\0x"] {
+            #expect(throws: CLIError.clipboardPathInvalid) {
+                _ = try CLIClipboardPath.resolve(rawString: bad, allowedRoots: [tempRoot])
+            }
+        }
+
+        // Rejects paths outside allowed temp root, traversal, and symlinks escaping temp root.
+        #expect(throws: CLIError.clipboardPathOutsideTemporaryDirectory) {
+            _ = try CLIClipboardPath.resolve(rawString: "/etc/hosts", allowedRoots: [tempRoot])
+        }
+        #expect(throws: CLIError.clipboardPathOutsideTemporaryDirectory) {
+            _ = try CLIClipboardPath.resolve(
+                rawString: "\(tempRoot.path)/../../../../etc/hosts", allowedRoots: [tempRoot])
+        }
+        let escapingLink = tempRoot.appendingPathComponent("escape.vt")
+        try FileManager.default.createSymbolicLink(
+            at: escapingLink, withDestinationURL: URL(fileURLWithPath: "/etc/hosts"))
+        #expect(throws: CLIError.clipboardPathOutsideTemporaryDirectory) {
+            _ = try CLIClipboardPath.resolve(
+                rawString: escapingLink.path, allowedRoots: [tempRoot])
+        }
+
+        // Rejects directories and missing files inside temp root.
+        do {
+            _ = try CLIClipboardPath.resolve(
+                rawString: tempRoot.appendingPathComponent("missing.vt").path,
+                allowedRoots: [tempRoot])
+            Issue.record("Expected inputUnreadable for missing file inside temp root")
+        } catch CLIError.inputUnreadable {
+            // Expected.
+        }
+        let subDir = tempRoot.appendingPathComponent("subdir", isDirectory: true)
+        try FileManager.default.createDirectory(at: subDir, withIntermediateDirectories: true)
+        do {
+            _ = try CLIClipboardPath.resolve(rawString: subDir.path, allowedRoots: [tempRoot])
+            Issue.record("Expected inputUnreadable for directory inside temp root")
+        } catch CLIError.inputUnreadable {
+            // Expected.
+        }
+
+        // Rejects hard-linked files (st_nlink > 1) and enforces bounded FD reads.
+        let hardLinked = tempRoot.appendingPathComponent("hardlink.vt")
+        try FileManager.default.linkItem(at: captureFile, to: hardLinked)
+        #expect(throws: CLIError.clipboardPathOutsideTemporaryDirectory) {
+            _ = try CLIClipboardPath.load(rawString: hardLinked.path, allowedRoots: [tempRoot])
+        }
+        try FileManager.default.removeItem(at: hardLinked)
+
+        let loaded = try CLIClipboardPath.load(
+            rawString: captureFile.path, allowedRoots: [tempRoot], limit: 1024)
+        #expect(String(decoding: loaded.data, as: UTF8.self).contains("OK"))
+        #expect(throws: CLIError.inputTooLarge(path: loaded.path)) {
+            _ = try CLIClipboardPath.load(
+                rawString: captureFile.path, allowedRoots: [tempRoot], limit: 2)
+        }
+    }
+
+    @Test func clipboardPathRendersAndHandsOffToEditorEndToEnd() throws {
+        let captureFile = FileManager.default.temporaryDirectory
+            .appendingPathComponent("vitrine-ghostty-\(UUID().uuidString).vt")
+        try "\u{1B}[1;36mhtop\u{1B}[0m ready\n".write(
+            to: captureFile, atomically: true, encoding: .utf8)
+        defer { try? FileManager.default.removeItem(at: captureFile) }
+
+        let pasteboard = NSPasteboard.withUniqueName()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString(captureFile.path, forType: .string)
+
+        // --edit path reads the temp file from pasteboard and hands it to the editor.
+        var stagedPayload: EditorHandoff.Payload?
+        let editOpts = try CLIArguments.parse(["terminal-capture", "--clipboard-path", "--edit"])
+        let editResult = try CLIRenderer.openInEditor(
+            editOpts,
+            pasteboard: pasteboard,
+            stage: { payload in
+                stagedPayload = payload
+                return URL(string: "vitrine://edit")
+            },
+            open: { _ in true })
+        #expect(editResult.contains("Opened"))
+        #expect(stagedPayload?.language == .terminal)
+        #expect(stagedPayload?.content.contains("htop") == true)
+
+        // --copy path reads the temp path from pasteboard and replaces clipboard with a PNG.
+        let copyOpts = try CLIArguments.parse(["terminal-capture", "--clipboard-path", "--copy"])
+        let copyResult = try CLIRenderer.run(copyOpts, pasteboard: pasteboard)
+        #expect(copyResult.contains("Copied"))
+        #expect(pasteboard.data(forType: .png) != nil)
     }
 
     @Test func optInVlastAddsHelperWithoutChangingDefaultSnippet() {

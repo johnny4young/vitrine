@@ -86,7 +86,9 @@ struct CLIOptions: Equatable {
     /// batch planner instead. `inputPath` carries both code and `--image` sources, so one
     /// entry covers each.
     var sourceFileURLs: [URL] {
-        guard command != .batch, !readStdin, gitDiffSource == nil, !inputPath.isEmpty else {
+        guard command != .batch, !readStdin, !clipboardPath, gitDiffSource == nil,
+            !inputPath.isEmpty
+        else {
             return []
         }
         return [URL(fileURLWithPath: inputPath)]
@@ -320,6 +322,9 @@ struct CLIOptions: Equatable {
     /// `some-command | vitrine render --stdin`), so the language is inferred from the
     /// content — ANSI-colored terminal output is detected by its escape codes.
     var readStdin: Bool = false
+    /// Read the path to a temporary capture file from the clipboard (`--clipboard-path`),
+    /// constrained to `terminal-capture` and validated inside temp storage.
+    var clipboardPath: Bool = false
     /// Put the rendered image on the clipboard (instead of, or in addition to,
     /// writing a file). The default for the shell integration's "share now" flow.
     var copyToClipboard: Bool = false

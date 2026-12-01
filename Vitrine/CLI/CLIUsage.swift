@@ -9,7 +9,7 @@ nonisolated enum CLIUsage {
 
         USAGE:
           vitrine run [--copy | --edit] [--terminal-width <n>] [--no-context] [--title-from-command] [--redact-secrets] [--] <command> [args…]
-          vitrine terminal-capture <capture-file> (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]
+          vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]
           vitrine render <input-file> (--out <image> | --copy) [--lines <first-last>] [options]
           vitrine render --image <input-image> (--out <image> | --copy) [--recipe <path>] [options]
           vitrine render --stdin (--copy | --out <image>) [--stdin-name <name>] [options]
@@ -88,7 +88,7 @@ nonisolated enum CLIUsage {
         case .batch:
             "vitrine batch <input-folder> --out <output-folder> [options]"
         case .terminalCapture:
-            "vitrine terminal-capture <capture-file> (--copy | --edit) [--terminal-width <n>] [--redact-secrets]"
+            "vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy | --edit) [--terminal-width <n>] [--redact-secrets]"
         }
     }
 
@@ -108,7 +108,7 @@ nonisolated enum CLIUsage {
         case .batch:
             "  " + primaryUsageLine(for: .batch)
         case .terminalCapture:
-            "  vitrine terminal-capture <capture-file> (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]"
+            "  vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]"
         }
     }
 }

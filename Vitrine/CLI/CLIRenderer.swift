@@ -68,7 +68,8 @@ enum CLIRenderer {
 
         switch options.inputKind {
         case .code:
-            let (loaded, language) = try loadCode(options, fileLoader: fileLoader)
+            let (loaded, language) = try loadCode(
+                options, fileLoader: fileLoader, pasteboard: pasteboard)
             var config = options.makeConfig(
                 code: loaded.text, language: language,
                 backgroundImageReference: background.reference,
@@ -97,7 +98,8 @@ enum CLIRenderer {
         let background = try CLIRenderResources.prepareBackground(options)
         defer { background.removeTemporaryFiles() }
         let watermarkLogo = try CLIRenderResources.prepareWatermarkLogo(options)
-        let (loaded, language) = try loadCode(options, fileLoader: fileLoader)
+        let (loaded, language) = try loadCode(
+            options, fileLoader: fileLoader, pasteboard: .general)
 
         let requestedIDs =
             options.multiSizePresetIDs.isEmpty
@@ -324,10 +326,11 @@ enum CLIRenderer {
     static func openInEditor(
         _ options: CLIOptions,
         fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
+        pasteboard: NSPasteboard = .general,
         stage: (EditorHandoff.Payload) -> URL? = { EditorHandoff.stage($0) },
         open: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) throws -> String {
-        let loaded = try loadInput(options, fileLoader: fileLoader)
+        let loaded = try loadInput(options, fileLoader: fileLoader, pasteboard: pasteboard)
         guard !loaded.text.isEmpty else { throw CLIError.editorHandoffEmpty }
         let payload = EditorHandoff.Payload(
             content: loaded.text, language: options.language ?? loaded.language,
@@ -399,9 +402,10 @@ enum CLIRenderer {
     /// inferred one; otherwise the loader's inference wins, exactly as the editor does.
     private static func loadCode(
         _ options: CLIOptions,
-        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
+        pasteboard: NSPasteboard
     ) throws -> (FileInputLoader.LoadedFile, Language) {
-        let loaded = try loadInput(options, fileLoader: fileLoader)
+        let loaded = try loadInput(options, fileLoader: fileLoader, pasteboard: pasteboard)
         let language = options.language ?? loaded.language
         if options.sourceLines != nil, language == .terminal {
             throw CLIError.incompatibleOptions("--lines does not apply to terminal output.")
@@ -413,6 +417,8 @@ enum CLIRenderer {
             let sourcePath: String
             if options.readStdin {
                 sourcePath = stdinPath
+            } else if options.clipboardPath {
+                sourcePath = loaded.filename.isEmpty ? clipboardPathLabel : loaded.filename
             } else if options.gitDiffSource != nil {
                 sourcePath = loaded.filename.isEmpty ? "git diff" : loaded.filename
             } else {
@@ -423,11 +429,12 @@ enum CLIRenderer {
         return (sliced, language)
     }
 
-    /// Loads a generated Git diff, stdin, or an input file and translates every
-    /// low-level failure into the matching stable `CLIError`.
+    /// Loads a generated Git diff, stdin, clipboard temp path, or an input file and
+    /// translates every low-level failure into the matching stable `CLIError`.
     private static func loadInput(
         _ options: CLIOptions,
-        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
+        pasteboard: NSPasteboard
     ) throws -> FileInputLoader.LoadedFile {
         let allowTerminalNULPadding = options.language == .terminal
         if let source = options.gitDiffSource {
@@ -464,6 +471,33 @@ enum CLIRenderer {
                 throw CLIError.inputUnreadable(path: stdinPath)
             }
         }
+        if options.clipboardPath {
+            if let fileLoader {
+                let inputURL = try CLIClipboardPath.resolve(pasteboard: pasteboard)
+                do {
+                    return try fileLoader(inputURL)
+                } catch FileInputLoader.LoadError.binaryFile {
+                    throw CLIError.inputNotText(path: inputURL.path)
+                } catch FileInputLoader.LoadError.tooLarge {
+                    throw CLIError.inputTooLarge(path: inputURL.path)
+                } catch {
+                    throw CLIError.inputUnreadable(path: inputURL.path)
+                }
+            }
+            let (path, data) = try CLIClipboardPath.load(pasteboard: pasteboard)
+            do {
+                return try FileInputLoader.decode(
+                    data: data,
+                    filename: URL(fileURLWithPath: path).lastPathComponent,
+                    allowTerminalNULPadding: allowTerminalNULPadding)
+            } catch FileInputLoader.LoadError.binaryFile {
+                throw CLIError.inputNotText(path: path)
+            } catch FileInputLoader.LoadError.tooLarge {
+                throw CLIError.inputTooLarge(path: path)
+            } catch {
+                throw CLIError.inputUnreadable(path: path)
+            }
+        }
         let inputURL = URL(fileURLWithPath: options.inputPath)
         do {
             if let fileLoader {
@@ -483,6 +517,7 @@ enum CLIRenderer {
     }
 
     private static let stdinPath = "<stdin>"
+    private static let clipboardPathLabel = "<clipboard-path>"
 
     /// Reads standard input in chunks and stops one byte past the shared source limit, so
     /// an endless pipe (`yes | vitrine render --stdin`) fails fast instead of exhausting
