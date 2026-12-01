@@ -22,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var helperRetry = MenuBarHelperRetryPolicy()
     private var helperRetryTask: Task<Void, Never>?
     private var isTerminating = false
+    private var hasFinishedLaunching = false
+    private var pendingOpenFileURLs: [URL] = []
     let environment: AppEnvironment
     let feedback: CaptureFeedbackPresenter
     let launchArguments: AppLaunchArgumentHandler
@@ -235,6 +237,77 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Receives files opened via LaunchServices (`open -a Vitrine <file>`, "Open With",
+    /// or `.vt`/`.ansi` files). Defers until launch finishes on a cold launch so the editor
+    /// and settings graph are ready. Non-file `vitrine://` links route through `handleGetURLEvent`.
+    func application(_ sender: NSApplication, open urls: [URL]) {
+        let fileURLs = urls.filter(\.isFileURL)
+        guard !fileURLs.isEmpty else { return }
+        if !hasFinishedLaunching {
+            pendingOpenFileURLs.append(contentsOf: fileURLs)
+            return
+        }
+        openTerminalCaptureFiles(fileURLs)
+    }
+
+    /// Loads the first valid `.vt`, `.ansi`, or plain-text capture file from `urls` into the
+    /// primary editor. `.vt`/`.ansi` always render in terminal mode; `.txt` relies on
+    /// `FileInputLoader`'s ANSI detection so Ghostty's `screen.txt` dumps render as terminal.
+    @discardableResult
+    func openTerminalCaptureFiles(
+        _ urls: [URL],
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil
+    ) -> Bool {
+        let style = environment.appSettings.config
+        for url in urls {
+            guard
+                let config = Self.terminalCaptureConfig(
+                    for: url, style: style, fileLoader: fileLoader)
+            else { continue }
+            loadEditor(config)
+            Log.app.notice("Opened a capture file in the editor")
+            return true
+        }
+        if !urls.isEmpty {
+            Log.app.notice("Ignored opened file URLs: no supported non-empty text capture")
+        }
+        return false
+    }
+
+    /// Builds a snapshot config from an opened `.vt`, `.ansi`, or `.txt` file, keeping
+    /// bounded text validation and security-scoped sandbox access.
+    static func terminalCaptureConfig(
+        for url: URL,
+        style: SnapshotConfig,
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil
+    ) -> SnapshotConfig? {
+        guard url.isFileURL else { return nil }
+        let ext = url.pathExtension.lowercased()
+        let isExplicitTerminal = ext == "vt" || ext == "ansi"
+        guard isExplicitTerminal || ext == "txt" else { return nil }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        let loaded: FileInputLoader.LoadedFile
+        do {
+            loaded =
+                if let fileLoader {
+                    try fileLoader(url)
+                } else {
+                    try FileInputLoader.load(from: url, allowTerminalNULPadding: true)
+                }
+        } catch {
+            return nil
+        }
+        guard !loaded.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return nil
+        }
+        let language: Language = isExplicitTerminal ? .terminal : loaded.language
+        var config = style.replacingContent(with: loaded.text, language: language)
+        config.terminalColumns = nil
+        config.diffSource = nil
+        return config
+    }
+
     /// Seeds the editor from a `vitrine://edit` handoff (the CLI's `--edit`): reads the
     /// staged content and optional language and terminal-width hints, then loads it into
     /// the primary editor replacing that window's document like quick capture and the Open-Code App
@@ -392,7 +465,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // 24 MB photo, measured. Warming the process-wide cache off the main actor first
         // turns that pass into a lookup. Nothing depends on it finishing: a miss simply
         // decodes the way it does today.
+        // Warm persisted background/foreground images off the main actor.
         Task(priority: .utility) { await self.prewarmPersistedImages() }
+
+        hasFinishedLaunching = true
+        if !pendingOpenFileURLs.isEmpty {
+            let queued = pendingOpenFileURLs
+            pendingOpenFileURLs = []
+            openTerminalCaptureFiles(queued)
+        }
     }
 
     /// Decodes the images the first canvas would otherwise resolve synchronously.

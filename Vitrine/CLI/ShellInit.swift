@@ -93,16 +93,18 @@ enum ShellInit {
     /// Ready-to-paste `~/.config/ghostty/config` bindings for native VT screen capture.
     static let ghosttySnippet = """
         # >>> vitrine Ghostty integration >>>
-        # Add to ~/.config/ghostty/config (requires Ghostty 1.1+).
+        # Add to ~/.config/ghostty/config (requires Ghostty 1.3+ for `,vt` format).
         # Captures the live terminal viewport or selection with full VT/ANSI fidelity
-        # into a temporary file whose path is copied to the clipboard.
+        # into a temporary screen.txt file and copies its path to the clipboard.
+        # Works inside full-screen TUIs (htop, nvim, lazygit, k9s).
         keybind = super+shift+v=write_screen_file:copy,vt
         keybind = super+alt+shift+v=write_selection_file:copy,vt
 
-        # Then render and copy the captured screen to the clipboard:
-        #   vitrine terminal-capture "$(pbpaste)" --copy
-        # Or open it in Vitrine's editor:
-        #   vitrine terminal-capture "$(pbpaste)" --edit
+        # Then render straight from the clipboard path (requires `vitrine shell-init`):
+        #   vghostty        # copy PNG to clipboard (vitrine terminal-capture --clipboard-path --copy)
+        #   vghostty -e     # open in Vitrine's editor (vitrine terminal-capture --clipboard-path --edit)
+        # Or open directly in the Vitrine app without the CLI:
+        #   open -a Vitrine "$(pbpaste)"
         # <<< vitrine Ghostty integration <<<
         """
 
@@ -125,6 +127,8 @@ enum ShellInit {
           vgrab <command>       free: run a command and copy a contextual terminal image
           vgrab --no-context …  omit the project and command header
           vpane [pane]          free: copy a terminal image of a tmux pane's visible contents
+          vghostty [-e] [-w cols] [--redact-secrets]
+                                free: render a Ghostty write_screen_file:copy,vt path from clipboard
           vlast [vgrab-flags]   opt-in (--with-vlast): re-run your previous command under vgrab
 
         To capture a command you already ran, recall it (↑ or !!) and prepend
@@ -197,6 +201,31 @@ enum ShellInit {
           rm -f -- "$_vf"
           return $_vc
         }
+
+        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
+        vghostty() {
+          emulate -L zsh
+          local _vshare="--copy"
+          local -a _vargs
+          while (( $# > 0 )); do
+            case "$1" in
+              -e|--edit) _vshare="--edit"; shift ;;
+              -w|--width)
+                if (( $# < 2 )) || [[ "$2" != <-> ]] || (( ${#2} > 4 )) || (( $2 < 1 || $2 > 1000 )); then
+                  print -ru2 -- "usage: vghostty [-e] [-w cols] [--redact-secrets]"
+                  print -ru2 -- "vghostty: -w/--width needs a numeric column count (1-1000)"
+                  return 2
+                fi
+                _vargs+=(--terminal-width "$2"); shift 2 ;;
+              --redact-secrets) _vargs+=(--redact-secrets); shift ;;
+              *)
+                print -ru2 -- "usage: vghostty [-e] [-w cols] [--redact-secrets]"
+                return 2 ;;
+            esac
+          done
+          command vitrine terminal-capture --clipboard-path "${_vargs[@]}" "$_vshare"
+        }
         # <<< vitrine shell integration (zsh) <<<
         """
 
@@ -265,6 +294,34 @@ enum ShellInit {
           local _vc=$?
           rm -f -- "$_vf"
           return $_vc
+        }
+
+        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
+        vghostty() {
+          local _vshare="--copy"
+          local _vargs=()
+          while [ "$#" -gt 0 ]; do
+            case "$1" in
+              -e|--edit) _vshare="--edit"; shift ;;
+              -w|--width)
+                if [ "$#" -lt 2 ] || ! [[ "$2" =~ ^[0-9]+$ ]] || [ "${#2}" -gt 4 ] || [ "$2" -lt 1 ] || [ "$2" -gt 1000 ]; then
+                  printf 'usage: vghostty [-e] [-w cols] [--redact-secrets]\\n' >&2
+                  printf 'vghostty: -w/--width needs a numeric column count (1-1000)\\n' >&2
+                  return 2
+                fi
+                _vargs+=(--terminal-width "$2"); shift 2 ;;
+              --redact-secrets) _vargs+=(--redact-secrets); shift ;;
+              *)
+                printf 'usage: vghostty [-e] [-w cols] [--redact-secrets]\\n' >&2
+                return 2 ;;
+            esac
+          done
+          if [ "${#_vargs[@]}" -gt 0 ]; then
+            command vitrine terminal-capture --clipboard-path "${_vargs[@]}" "$_vshare"
+          else
+            command vitrine terminal-capture --clipboard-path "$_vshare"
+          fi
         }
         # <<< vitrine shell integration (bash) <<<
         """
@@ -356,6 +413,43 @@ enum ShellInit {
             set -l _vc $status
             rm -f -- $_vf
             return $_vc
+        end
+
+        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
+        function vghostty --description 'render a Ghostty capture path from the clipboard'
+            set -l _vshare '--copy'
+            set -l _vargs
+            while set -q argv[1]
+                switch $argv[1]
+                    case -e --edit
+                        set _vshare '--edit'
+                        set -e argv[1]
+                    case -w --width
+                        if test (count $argv) -lt 2
+                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
+                            return 2
+                        else if not string match -qr '^[0-9]+$' -- $argv[2]
+                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
+                            return 2
+                        else if test (string length -- $argv[2]) -gt 4; or test $argv[2] -lt 1; or test $argv[2] -gt 1000
+                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
+                            return 2
+                        end
+                        set -a _vargs --terminal-width $argv[2]
+                        set -e argv[1 2]
+                    case --redact-secrets
+                        set -a _vargs --redact-secrets
+                        set -e argv[1]
+                    case '*'
+                        echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                        return 2
+                end
+            end
+            command vitrine terminal-capture --clipboard-path $_vargs $_vshare
         end
         # <<< vitrine shell integration (fish) <<<
         """

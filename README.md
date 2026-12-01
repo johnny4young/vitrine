@@ -579,7 +579,7 @@ vitrine render Sources/App.swift --out launch-card.png \
 | Discover valid theme, language, preset, font, frame, or format IDs | `vitrine list` |
 | Verify the installed version and build | `vitrine --version` |
 | Run a command and copy an image of its colored output | `vitrine run` |
-| Enable `vgrab`, `vpane`, opt-in `vlast`, or Ghostty bindings | `vitrine shell-init` |
+| Enable `vgrab`, `vpane`, `vghostty`, opt-in `vlast`, or Ghostty bindings | `vitrine shell-init` |
 | Start a local stdio MCP server for AI coding agents | `vitrine mcp` |
 
 Run `vitrine render --help` for the exact reference shipped by your installed build, or

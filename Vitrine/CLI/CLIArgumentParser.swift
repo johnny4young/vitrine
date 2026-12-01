@@ -90,6 +90,7 @@ struct CLIArgumentParser {
     var batchIncludeExtensions: Set<String> = []
     var batchExcludeExtensions: Set<String> = []
     var readStdin = false
+    var clipboardPath = false
     var gitDiffSource: GitDiffInputLoader.Source?
     var gitDiffPaths: [String] = []
     var gitDiffContextLines: Int?
@@ -419,6 +420,8 @@ struct CLIArgumentParser {
             gitDiffContextLines = try resolveGitContextLines(value, flag: token)
         case .concealClipboard:
             concealClipboard = true
+        case .clipboardPath:
+            clipboardPath = true
         case .copy:
             copyToClipboard = true
         case .edit:

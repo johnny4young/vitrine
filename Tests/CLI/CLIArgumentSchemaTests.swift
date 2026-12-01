@@ -11,7 +11,7 @@ struct CLIArgumentSchemaTests {
         #expect(Set(CLIArgumentSchema.options.map(\.id)) == Set(CLIOptionID.allCases))
 
         let names = CLIArgumentSchema.options.flatMap(\.names)
-        #expect(names.count == 133)
+        #expect(names.count == 134)
         #expect(Set(names).count == names.count)
         #expect(names.allSatisfy { $0.hasPrefix("-") })
         #expect(
@@ -79,8 +79,9 @@ struct CLIArgumentSchemaTests {
         #expect(
             allowed
                 == [
-                    "--help", "-h", "--copy", "--edit", "-e", "--terminal-width",
-                    "--filename", "--title", "--conceal-clipboard", "--redact-secrets",
+                    "--help", "-h", "--copy", "--clipboard-path", "--edit", "-e",
+                    "--terminal-width", "--filename", "--title", "--conceal-clipboard",
+                    "--redact-secrets",
                 ])
     }
 

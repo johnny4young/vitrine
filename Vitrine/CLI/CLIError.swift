@@ -43,6 +43,12 @@ nonisolated enum CLIError: Error, Equatable {
     case inputNotText(path: String)
     /// The input source is empty or whitespace-only, leaving nothing to render.
     case inputEmpty(path: String)
+    /// `--clipboard-path` found no text on the clipboard.
+    case clipboardPathEmpty
+    /// `--clipboard-path` clipboard text is not a single absolute file path.
+    case clipboardPathInvalid
+    /// `--clipboard-path` resolved outside the system temporary directory.
+    case clipboardPathOutsideTemporaryDirectory
     /// The requested local Git diff could not be generated without exposing raw Git output.
     case gitDiffFailed
     /// Git completed successfully but the selected revision/pathspecs produced no diff.
@@ -125,6 +131,12 @@ nonisolated enum CLIError: Error, Equatable {
             "The input file at \"\(path)\" is not text."
         case .inputEmpty(let path):
             "The input source at \"\(path)\" is empty, so there is nothing to render."
+        case .clipboardPathEmpty:
+            "The clipboard is empty. Copy a temporary capture file path (for example with Ghostty write_screen_file:copy,vt) and retry."
+        case .clipboardPathInvalid:
+            "The clipboard does not contain a valid capture file path."
+        case .clipboardPathOutsideTemporaryDirectory:
+            "Refused to read clipboard path outside the temporary capture directory."
         case .gitDiffFailed:
             "Could not generate the local Git diff. Check the revision and repository."
         case .gitDiffEmpty:

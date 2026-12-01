@@ -16,6 +16,16 @@ extension CLIArgumentParser {
         if mode == .terminalCapture, !copyToClipboard, !openInEditor {
             throw CLIError.missingRequired("--copy or --edit")
         }
+        try CLIArgumentSchema.validateAvailability(
+            command: mode, seen: seenOptionIDs, group: .terminalCaptureOnly)
+        if clipboardPath, let inputPath {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --clipboard-path with input file \"\(inputPath)\".")
+        }
+        if clipboardPath, readStdin || gitDiffSource != nil || imageInputPath != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --clipboard-path with another input source.")
+        }
 
         // Alternate source controls, image-input controls, `--copy`, and `--edit` are
         // render/multi-size-only (a batch needs a real input folder).
@@ -370,7 +380,7 @@ extension CLIArgumentParser {
         let resolvedInput: String
         if let imageInputPath {
             resolvedInput = imageInputPath
-        } else if readStdin || gitDiffSource != nil {
+        } else if readStdin || clipboardPath || gitDiffSource != nil {
             resolvedInput = ""
         } else {
             guard let inputPath else {
@@ -528,6 +538,7 @@ extension CLIArgumentParser {
             gitDiffPaths: gitDiffPaths,
             gitDiffContextLines: gitDiffContextLines ?? GitDiffInputLoader.defaultContextLines,
             readStdin: readStdin,
+            clipboardPath: clipboardPath,
             copyToClipboard: copyToClipboard,
             concealClipboard: concealClipboard,
             openInEditor: openInEditor,

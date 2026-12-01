@@ -9,6 +9,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case json
     case copy
     case concealClipboard
+    case clipboardPath
     case edit
     case stdin
     case gitDiff
@@ -131,6 +132,7 @@ nonisolated struct CLIOptionDefinition: Sendable {
 
     enum ValidationGroup: Sendable {
         case general
+        case terminalCaptureOnly
         case multiSizeOnly
         case batchOnly
     }
@@ -179,6 +181,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .copy, ["--copy"], .flag, synopsis: "--copy",
             description: "Copy the rendered image to the clipboard.", terminalCaptureAllowed: true),
+        definition(
+            .clipboardPath, ["--clipboard-path"], .flag, synopsis: "--clipboard-path",
+            description:
+                "Terminal-capture only: read a temporary capture file path from the clipboard (e.g. Ghostty write_screen_file:copy,vt).",
+            terminalCaptureAllowed: true, validationGroup: .terminalCaptureOnly),
         definition(
             .edit, ["--edit", "-e"], .flag, synopsis: "-e, --edit",
             description:
@@ -668,14 +675,18 @@ nonisolated enum CLIArgumentSchema {
         case .render:
             return definition.validationGroup == .general
         case .multiSize:
-            guard definition.validationGroup != .batchOnly else { return false }
+            guard definition.validationGroup != .batchOnly,
+                definition.validationGroup != .terminalCaptureOnly
+            else { return false }
             let excluded: Set<CLIOptionID> = [
                 .preset, .canvasSize, .scale, .image, .frame, .frameAppearance,
                 .copy, .concealClipboard, .edit,
             ]
             return !excluded.contains(definition.id)
         case .batch:
-            guard definition.validationGroup != .multiSizeOnly else { return false }
+            guard definition.validationGroup != .multiSizeOnly,
+                definition.validationGroup != .terminalCaptureOnly
+            else { return false }
             let excluded: Set<CLIOptionID> = [
                 .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath, .gitContext,
                 .image, .frame, .frameAppearance, .copy, .concealClipboard, .edit, .lines,
@@ -747,6 +758,7 @@ nonisolated enum CLIArgumentSchema {
             let isAllowed =
                 switch group {
                 case .general: true
+                case .terminalCaptureOnly: command == .terminalCapture
                 case .multiSizeOnly: command == .multiSize
                 case .batchOnly: command == .batch
                 }
