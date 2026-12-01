@@ -10028,12 +10028,22 @@
     },
     "Copy Image" : {
       "comment" : "Menu/toolbar command: copy the rendered image.",
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar imagen"
+          }
+        }
+      }
+    },
+    "Copy rendered image to the clipboard" : {
+      "comment" : "Recents card direct copy-image button tooltip.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar la imagen renderizada al portapapeles"
           }
         }
       }
@@ -15172,24 +15182,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escanear"
-          }
-        }
-      }
-    },
-    "These controls style this capture. New captures start from the default in Settings ▸ Style." : {
-      "comment" : "Editor inspector scope note: the inspector edits this window's per-window capture, while Settings ▸ Style is the global default new captures start from (UX audit).",
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These controls style this capture. New captures start from the default in Settings ▸ Style."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos controles dan estilo a esta captura. Las capturas nuevas parten del predeterminado en Ajustes ▸ Estilo."
           }
         }
       }

@@ -74,4 +74,24 @@ struct ModelLayerPurityTests {
             """
         )
     }
+
+    @Test func coreModulesContainNoURLSessionNetworking() throws {
+        let fileManager = FileManager.default
+        var offenders: [String] = []
+        for module in ["VitrineDomain", "VitrineRendering"] {
+            let base = Self.repositoryRoot.appendingPathComponent(module)
+            let enumerator = fileManager.enumerator(at: base, includingPropertiesForKeys: nil)
+            while let url = enumerator?.nextObject() as? URL {
+                guard url.pathExtension == "swift" else { continue }
+                let source = try String(contentsOf: url, encoding: .utf8)
+                if source.contains("URLSession") {
+                    offenders.append("\(module)/\(url.lastPathComponent)")
+                }
+            }
+        }
+        #expect(
+            offenders.isEmpty,
+            "Core modules must stay network-free; move URLSession clients to direct-download Vitrine/: \(offenders)"
+        )
+    }
 }

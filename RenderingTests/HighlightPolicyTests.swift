@@ -216,6 +216,10 @@ struct HighlightPolicyTests {
         _ = manager.terminalAttributedString(
             for: other, theme: .oneDark, font: Self.font, columns: nil)
         #expect(manager.cachedEntryCountForTesting == 2)
+
+        // Closing the editor window drops the single-slot oversized caches immediately.
+        manager.releaseOversizedDerivedCaches()
+        #expect(manager.cachedEntryCountForTesting == 0)
     }
 
 }

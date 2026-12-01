@@ -159,6 +159,21 @@ nonisolated public struct RenderBudget: Equatable, Sendable {
         return clampedHeight
     }
 
+    /// Rejects inputs whose guaranteed minimum logical height already exceeds
+    /// `maximumDimension` before SwiftUI constructs a massive view tree.
+    public func validateMinimumLogicalHeight(
+        _ minimumHeight: CGFloat,
+        scale: CGFloat
+    ) throws(RenderBudgetError) {
+        guard minimumHeight.isFinite, minimumHeight > 0 else {
+            throw .tooLarge(.invalidDimensions)
+        }
+        guard scale.isFinite, scale > 0 else {
+            throw .tooLarge(.invalidScale)
+        }
+        _ = try pixelDimension(for: minimumHeight, scale: scale)
+    }
+
     private func pixelDimension(
         for logicalDimension: CGFloat, scale: CGFloat
     ) throws(RenderBudgetError) -> Int {

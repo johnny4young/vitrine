@@ -561,175 +561,178 @@ struct BackgroundTests {
 
     // MARK: - Image store: download from URL (image-input)
 
-    @Test func downloadingFromURLImportsAndResolves() async throws {
-        // A stubbed loader returns valid PNG bytes with a 200; the image imports
-        // into the container and resolves like a picked file.
-        let store = Self.tempStore()
-        let bytes = try Self.makeSamplePNGData()
-        let url = URL(string: "https://example.com/banner.png")!
-        let reference = try await store.importImage(downloadedFrom: url) { url in
-            (bytes, Self.httpResponse(for: url))
-        }
-        let resolved = try #require(store.url(for: reference))
-        #expect(resolved.path.hasPrefix(store.directory.path))
-        #expect(store.image(for: reference) != nil)
-    }
-
-    @Test func downloadedAndLocalImportOfSameBytesDedupe() async throws {
-        // A file picked from disk and the same bytes fetched from a URL are
-        // content-addressed to one stored file — the shared store path.
-        let store = Self.tempStore()
-        let color = NSColor.systemTeal
-        let local = try store.importImage(from: Self.makeSamplePNG(color))
-        let bytes = try Self.makeSamplePNGData(color)
-        let remote = try await store.importImage(
-            downloadedFrom: URL(string: "https://example.com/x.png")!
-        ) { url in (bytes, Self.httpResponse(for: url)) }
-        #expect(local == remote)
-    }
-
-    @Test func downloadDerivesExtensionFromMIMEWhenURLHasNone() async throws {
-        // An endpoint that serves an image from a query carries no path extension;
-        // the stored name picks the extension up from the response content type.
-        let store = Self.tempStore()
-        let bytes = try Self.makeSamplePNGData()
-        let url = URL(string: "https://example.com/avatar?id=7")!
-        let reference = try await store.importImage(downloadedFrom: url) { url in
-            (bytes, Self.httpResponse(for: url, mime: "image/png"))
-        }
-        #expect(reference.fileName.hasSuffix(".png"))
-    }
-
-    @Test func downloadRejectsNonHTTPScheme() async {
-        // A non-http(s) URL is refused before any fetch, so the field can never be
-        // used to read a local file path.
-        let store = Self.tempStore()
-        var didLoad = false
-        await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
-            _ = try await store.importImage(downloadedFrom: URL(string: "file:///etc/passwd")!) {
-                _ in
-                didLoad = true
-                return (Data(), Self.httpResponse(for: URL(string: "file:///x")!))
+    #if VITRINE_DIRECT_DOWNLOAD
+        @Test func downloadingFromURLImportsAndResolves() async throws {
+            // A stubbed loader returns valid PNG bytes with a 200; the image imports
+            // into the container and resolves like a picked file.
+            let store = Self.tempStore()
+            let bytes = try Self.makeSamplePNGData()
+            let url = URL(string: "https://example.com/banner.png")!
+            let reference = try await store.importImage(downloadedFrom: url) { url in
+                (bytes, Self.httpResponse(for: url))
             }
+            let resolved = try #require(store.url(for: reference))
+            #expect(resolved.path.hasPrefix(store.directory.path))
+            #expect(store.image(for: reference) != nil)
         }
-        #expect(!didLoad)
-    }
 
-    @Test func downloadRejectsPrivateInitialHostBeforeLoading() async {
-        // The image URL field cannot be used as an SSRF gadget for loopback/link-local
-        // targets; the loader is never invoked for a refused host.
-        let store = Self.tempStore()
-        var didLoad = false
-        await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "http://169.254.169.254/latest/meta-data.png")!
-            ) { url in
-                didLoad = true
-                return (Data(), Self.httpResponse(for: url))
+        @Test func downloadedAndLocalImportOfSameBytesDedupe() async throws {
+            // A file picked from disk and the same bytes fetched from a URL are
+            // content-addressed to one stored file — the shared store path.
+            let store = Self.tempStore()
+            let color = NSColor.systemTeal
+            let local = try store.importImage(from: Self.makeSamplePNG(color))
+            let bytes = try Self.makeSamplePNGData(color)
+            let remote = try await store.importImage(
+                downloadedFrom: URL(string: "https://example.com/x.png")!
+            ) { url in (bytes, Self.httpResponse(for: url)) }
+            #expect(local == remote)
+        }
+
+        @Test func downloadDerivesExtensionFromMIMEWhenURLHasNone() async throws {
+            // An endpoint that serves an image from a query carries no path extension;
+            // the stored name picks the extension up from the response content type.
+            let store = Self.tempStore()
+            let bytes = try Self.makeSamplePNGData()
+            let url = URL(string: "https://example.com/avatar?id=7")!
+            let reference = try await store.importImage(downloadedFrom: url) { url in
+                (bytes, Self.httpResponse(for: url, mime: "image/png"))
             }
+            #expect(reference.fileName.hasSuffix(".png"))
         }
-        #expect(!didLoad)
-    }
 
-    @Test func downloadRejectsPrivateFinalResponseURL() async throws {
-        // A public URL that ends at a private host is discarded. The production session
-        // blocks these redirects before following them; this response guard keeps
-        // injected/future loaders honest too.
-        let store = Self.tempStore()
-        let bytes = try Self.makeSamplePNGData()
-        await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/banner.png")!
-            ) { _ in
-                (
-                    bytes,
-                    Self.httpResponse(for: URL(string: "http://127.0.0.1/private.png")!)
-                )
-            }
-        }
-    }
-
-    @Test func remoteImageDownloadPolicyAllowsOnlyPublicWebURLs() {
-        #expect(
-            RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
-                URL(string: "https://example.com/image.png")!))
-        #expect(
-            !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
-                URL(string: "ftp://example.com/image.png")!))
-        #expect(
-            !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
-                URL(string: "http://127.1/image.png")!))
-        #expect(
-            !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
-                URL(string: "http://[::ffff:127.0.0.1]/image.png")!))
-    }
-
-    @Test func downloadRejectsNonSuccessStatus() async throws {
-        let store = Self.tempStore()
-        let bytes = try Self.makeSamplePNGData()
-        await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/missing.png")!
-            ) { url in (bytes, Self.httpResponse(for: url, status: 404)) }
-        }
-    }
-
-    @Test func downloadRejectsOversizedPayload() async {
-        // A payload past the cap is rejected before decoding, bounding memory/disk
-        // against a hostile URL.
-        let store = Self.tempStore()
-        let huge = Data(count: RemoteImageFetcher.maxRemoteImageBytes + 1)
-        await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/big.png")!
-            ) { url in (huge, Self.httpResponse(for: url)) }
-        }
-    }
-
-    @Test func downloadPreservesBoundedLoaderTooLargeError() async {
-        // The production loader enforces the cap while streaming; `importImage`
-        // must preserve that specific error instead of remapping it to a generic
-        // network failure.
-        let store = Self.tempStore()
-        await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/big.png")!
-            ) { _ in throw BackgroundImageStore.ImportError.tooLarge }
-        }
-    }
-
-    @Test func downloadPreservesLoaderCancellation() async {
-        let store = Self.tempStore()
-        await #expect(throws: CancellationError.self) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/cancelled.png")!
-            ) { _ in throw CancellationError() }
-        }
-    }
-
-    @Test func cancelledDownloadDoesNotNormalizeAConcurrentLoaderError() async {
-        struct LoaderFailure: Error {}
-        let store = Self.tempStore()
-        let task = Task {
-            try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/cancelled.png")!
-            ) { _ in
-                do {
-                    try await Task.sleep(for: .seconds(30))
-                } catch is CancellationError {
-                    // Model a loader that normalizes its own cancellation before
-                    // returning control to BackgroundImageStore.
+        @Test func downloadRejectsNonHTTPScheme() async {
+            // A non-http(s) URL is refused before any fetch, so the field can never be
+            // used to read a local file path.
+            let store = Self.tempStore()
+            var didLoad = false
+            await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
+                _ = try await store.importImage(downloadedFrom: URL(string: "file:///etc/passwd")!)
+                {
+                    _ in
+                    didLoad = true
+                    return (Data(), Self.httpResponse(for: URL(string: "file:///x")!))
                 }
-                throw LoaderFailure()
+            }
+            #expect(!didLoad)
+        }
+
+        @Test func downloadRejectsPrivateInitialHostBeforeLoading() async {
+            // The image URL field cannot be used as an SSRF gadget for loopback/link-local
+            // targets; the loader is never invoked for a refused host.
+            let store = Self.tempStore()
+            var didLoad = false
+            await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "http://169.254.169.254/latest/meta-data.png")!
+                ) { url in
+                    didLoad = true
+                    return (Data(), Self.httpResponse(for: url))
+                }
+            }
+            #expect(!didLoad)
+        }
+
+        @Test func downloadRejectsPrivateFinalResponseURL() async throws {
+            // A public URL that ends at a private host is discarded. The production session
+            // blocks these redirects before following them; this response guard keeps
+            // injected/future loaders honest too.
+            let store = Self.tempStore()
+            let bytes = try Self.makeSamplePNGData()
+            await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/banner.png")!
+                ) { _ in
+                    (
+                        bytes,
+                        Self.httpResponse(for: URL(string: "http://127.0.0.1/private.png")!)
+                    )
+                }
             }
         }
-        await Task.yield()
-        task.cancel()
 
-        await #expect(throws: CancellationError.self) {
-            _ = try await task.value
+        @Test func remoteImageDownloadPolicyAllowsOnlyPublicWebURLs() {
+            #expect(
+                RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
+                    URL(string: "https://example.com/image.png")!))
+            #expect(
+                !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
+                    URL(string: "ftp://example.com/image.png")!))
+            #expect(
+                !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
+                    URL(string: "http://127.1/image.png")!))
+            #expect(
+                !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(
+                    URL(string: "http://[::ffff:127.0.0.1]/image.png")!))
         }
-    }
+
+        @Test func downloadRejectsNonSuccessStatus() async throws {
+            let store = Self.tempStore()
+            let bytes = try Self.makeSamplePNGData()
+            await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/missing.png")!
+                ) { url in (bytes, Self.httpResponse(for: url, status: 404)) }
+            }
+        }
+
+        @Test func downloadRejectsOversizedPayload() async {
+            // A payload past the cap is rejected before decoding, bounding memory/disk
+            // against a hostile URL.
+            let store = Self.tempStore()
+            let huge = Data(count: RemoteImageFetcher.maxRemoteImageBytes + 1)
+            await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/big.png")!
+                ) { url in (huge, Self.httpResponse(for: url)) }
+            }
+        }
+
+        @Test func downloadPreservesBoundedLoaderTooLargeError() async {
+            // The production loader enforces the cap while streaming; `importImage`
+            // must preserve that specific error instead of remapping it to a generic
+            // network failure.
+            let store = Self.tempStore()
+            await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/big.png")!
+                ) { _ in throw BackgroundImageStore.ImportError.tooLarge }
+            }
+        }
+
+        @Test func downloadPreservesLoaderCancellation() async {
+            let store = Self.tempStore()
+            await #expect(throws: CancellationError.self) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/cancelled.png")!
+                ) { _ in throw CancellationError() }
+            }
+        }
+
+        @Test func cancelledDownloadDoesNotNormalizeAConcurrentLoaderError() async {
+            struct LoaderFailure: Error {}
+            let store = Self.tempStore()
+            let task = Task {
+                try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/cancelled.png")!
+                ) { _ in
+                    do {
+                        try await Task.sleep(for: .seconds(30))
+                    } catch is CancellationError {
+                        // Model a loader that normalizes its own cancellation before
+                        // returning control to BackgroundImageStore.
+                    }
+                    throw LoaderFailure()
+                }
+            }
+            await Task.yield()
+            task.cancel()
+
+            await #expect(throws: CancellationError.self) {
+                _ = try await task.value
+            }
+        }
+    #endif
 
     @Test(arguments: [1, 10, 25])
     func remoteImageChunkCollectorAcceptsPublicBoundarySizes(megabytes: Int) throws {
@@ -754,115 +757,117 @@ struct BackgroundTests {
         #expect(collector.data.count == 8)
     }
 
-    @Test func remoteImageChunkLoaderCancelsTransportAtTheLimit() async {
-        ChunkedRemoteImageURLProtocol.recorder.reset()
+    #if VITRINE_DIRECT_DOWNLOAD
+        @Test func remoteImageChunkLoaderCancelsTransportAtTheLimit() async {
+            ChunkedRemoteImageURLProtocol.recorder.reset()
 
-        await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
-            _ = try await RemoteImageFetcher.loadBoundedRemoteImage(
-                from: URL(string: "https://chunked.test/overflow")!,
-                maxBytes: 8,
+            await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
+                _ = try await RemoteImageFetcher.loadBoundedRemoteImage(
+                    from: URL(string: "https://chunked.test/overflow")!,
+                    maxBytes: 8,
+                    configuration: Self.chunkedRemoteConfiguration())
+            }
+
+            #expect(await Self.waitForChunkedProtocolStop())
+            let snapshot = ChunkedRemoteImageURLProtocol.recorder.snapshot()
+            #expect(snapshot.started)
+            #expect(snapshot.deliveredChunks >= 3)
+        }
+
+        @Test func remoteImageChunkLoaderReturnsCompleteChunks() async throws {
+            ChunkedRemoteImageURLProtocol.recorder.reset()
+
+            let (data, response) = try await RemoteImageFetcher.loadBoundedRemoteImage(
+                from: URL(string: "https://chunked.test/success")!,
+                maxBytes: 12,
                 configuration: Self.chunkedRemoteConfiguration())
+
+            #expect(
+                data == Data(repeating: 0, count: 4) + Data(repeating: 1, count: 4)
+                    + Data(repeating: 2, count: 4))
+            #expect(response.url?.path == "/success")
+            #expect(ChunkedRemoteImageURLProtocol.recorder.snapshot().deliveredChunks == 3)
         }
 
-        #expect(await Self.waitForChunkedProtocolStop())
-        let snapshot = ChunkedRemoteImageURLProtocol.recorder.snapshot()
-        #expect(snapshot.started)
-        #expect(snapshot.deliveredChunks >= 3)
-    }
+        @Test func remoteImageChunkLoaderRejectsKnownLengthBeforeBodyDelivery() async {
+            ChunkedRemoteImageURLProtocol.recorder.reset()
 
-    @Test func remoteImageChunkLoaderReturnsCompleteChunks() async throws {
-        ChunkedRemoteImageURLProtocol.recorder.reset()
+            await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
+                _ = try await RemoteImageFetcher.loadBoundedRemoteImage(
+                    from: URL(string: "https://chunked.test/known-overflow")!,
+                    maxBytes: 8,
+                    configuration: Self.chunkedRemoteConfiguration())
+            }
 
-        let (data, response) = try await RemoteImageFetcher.loadBoundedRemoteImage(
-            from: URL(string: "https://chunked.test/success")!,
-            maxBytes: 12,
-            configuration: Self.chunkedRemoteConfiguration())
-
-        #expect(
-            data == Data(repeating: 0, count: 4) + Data(repeating: 1, count: 4)
-                + Data(repeating: 2, count: 4))
-        #expect(response.url?.path == "/success")
-        #expect(ChunkedRemoteImageURLProtocol.recorder.snapshot().deliveredChunks == 3)
-    }
-
-    @Test func remoteImageChunkLoaderRejectsKnownLengthBeforeBodyDelivery() async {
-        ChunkedRemoteImageURLProtocol.recorder.reset()
-
-        await #expect(throws: BackgroundImageStore.ImportError.tooLarge) {
-            _ = try await RemoteImageFetcher.loadBoundedRemoteImage(
-                from: URL(string: "https://chunked.test/known-overflow")!,
-                maxBytes: 8,
-                configuration: Self.chunkedRemoteConfiguration())
+            #expect(await Self.waitForChunkedProtocolStop())
+            #expect(ChunkedRemoteImageURLProtocol.recorder.snapshot().deliveredChunks == 0)
         }
 
-        #expect(await Self.waitForChunkedProtocolStop())
-        #expect(ChunkedRemoteImageURLProtocol.recorder.snapshot().deliveredChunks == 0)
-    }
+        @Test func cancellingRemoteImageChunkLoaderCancelsTransport() async {
+            ChunkedRemoteImageURLProtocol.recorder.reset()
+            let task = Task {
+                try await RemoteImageFetcher.loadBoundedRemoteImage(
+                    from: URL(string: "https://chunked.test/slow")!,
+                    maxBytes: 8,
+                    configuration: Self.chunkedRemoteConfiguration())
+            }
 
-    @Test func cancellingRemoteImageChunkLoaderCancelsTransport() async {
-        ChunkedRemoteImageURLProtocol.recorder.reset()
-        let task = Task {
-            try await RemoteImageFetcher.loadBoundedRemoteImage(
-                from: URL(string: "https://chunked.test/slow")!,
-                maxBytes: 8,
-                configuration: Self.chunkedRemoteConfiguration())
+            #expect(await Self.waitForChunkedProtocolStart())
+            task.cancel()
+            await #expect(throws: CancellationError.self) {
+                _ = try await task.value
+            }
+            #expect(await Self.waitForChunkedProtocolStop())
         }
 
-        #expect(await Self.waitForChunkedProtocolStart())
-        task.cancel()
-        await #expect(throws: CancellationError.self) {
-            _ = try await task.value
+        private static func chunkedRemoteConfiguration() -> URLSessionConfiguration {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.protocolClasses = [ChunkedRemoteImageURLProtocol.self]
+            return configuration
         }
-        #expect(await Self.waitForChunkedProtocolStop())
-    }
 
-    private static func chunkedRemoteConfiguration() -> URLSessionConfiguration {
-        let configuration = URLSessionConfiguration.ephemeral
-        configuration.protocolClasses = [ChunkedRemoteImageURLProtocol.self]
-        return configuration
-    }
-
-    private static func waitForChunkedProtocolStart() async -> Bool {
-        await waitForChunkedProtocol { $0.started }
-    }
-
-    private static func waitForChunkedProtocolStop() async -> Bool {
-        await waitForChunkedProtocol { $0.stopped }
-    }
-
-    private static func waitForChunkedProtocol(
-        _ predicate: (ChunkedRemoteImageURLProtocol.Recorder.Snapshot) -> Bool
-    ) async -> Bool {
-        for _ in 0..<100 {
-            if predicate(ChunkedRemoteImageURLProtocol.recorder.snapshot()) { return true }
-            try? await Task.sleep(for: .milliseconds(10))
+        private static func waitForChunkedProtocolStart() async -> Bool {
+            await waitForChunkedProtocol { $0.started }
         }
-        return false
-    }
 
-    @Test func downloadRejectsNonImageBytes() async {
-        // Content type is not trusted: bytes that do not decode as an image are
-        // refused even with an image MIME and a 200.
-        let store = Self.tempStore()
-        let notImage = Data("<html>nope</html>".utf8)
-        await #expect(throws: BackgroundImageStore.ImportError.notAnImage) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/page.png")!
-            ) { url in (notImage, Self.httpResponse(for: url)) }
+        private static func waitForChunkedProtocolStop() async -> Bool {
+            await waitForChunkedProtocol { $0.stopped }
         }
-    }
 
-    @Test func downloadSurfacesLoaderFailureAsDownloadFailed() async {
-        // A thrown network error (offline, DNS, sandbox-blocked) maps to one clear
-        // failure rather than leaking the underlying URLError.
-        struct Boom: Error {}
-        let store = Self.tempStore()
-        await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
-            _ = try await store.importImage(
-                downloadedFrom: URL(string: "https://example.com/x.png")!
-            ) { _ in throw Boom() }
+        private static func waitForChunkedProtocol(
+            _ predicate: (ChunkedRemoteImageURLProtocol.Recorder.Snapshot) -> Bool
+        ) async -> Bool {
+            for _ in 0..<100 {
+                if predicate(ChunkedRemoteImageURLProtocol.recorder.snapshot()) { return true }
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            return false
         }
-    }
+
+        @Test func downloadRejectsNonImageBytes() async {
+            // Content type is not trusted: bytes that do not decode as an image are
+            // refused even with an image MIME and a 200.
+            let store = Self.tempStore()
+            let notImage = Data("<html>nope</html>".utf8)
+            await #expect(throws: BackgroundImageStore.ImportError.notAnImage) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/page.png")!
+                ) { url in (notImage, Self.httpResponse(for: url)) }
+            }
+        }
+
+        @Test func downloadSurfacesLoaderFailureAsDownloadFailed() async {
+            // A thrown network error (offline, DNS, sandbox-blocked) maps to one clear
+            // failure rather than leaking the underlying URLError.
+            struct Boom: Error {}
+            let store = Self.tempStore()
+            await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
+                _ = try await store.importImage(
+                    downloadedFrom: URL(string: "https://example.com/x.png")!
+                ) { _ in throw Boom() }
+            }
+        }
+    #endif
 
     @Test func unsafeReferenceNamesNeverResolve() {
         // A hand-edited store cannot escape the backgrounds directory: names with

@@ -131,6 +131,7 @@ struct RecentsGalleryView: View {
                                     recents.updatePinned(
                                         id: capture.id, isPinned: !capture.isPinned)
                                 },
+                                copyImage: { copyImage(capture) },
                                 copySource: { copySource(capture) },
                                 renderAs: { preset in render(capture, as: preset) },
                                 delete: { pendingDeletion = capture },
@@ -424,6 +425,19 @@ struct RecentsGalleryView: View {
         }
     }
 
+    private func copyImage(_ capture: Capture) {
+        let config = recents.document(for: capture, over: settings.exportConfig)
+        var png: Data?
+        let outcome = RenderedImageCopy.copy(
+            config, output: settings.export, behavior: settings.outputBehavior,
+            scale: CGFloat(settings.effectiveExportScale), fixedSize: nil
+        ) { png = $0 }
+        feedback(ExportFeedback.copyOutcome(outcome, pngBytes: png?.count))
+        feedback.preview(png, behavior: settings.outputBehavior) {
+            RecentsGalleryWindowController.shared.show()
+        }
+    }
+
     private func copySource(_ capture: Capture) {
         feedback(
             ExportFeedback.sourceCopyOutcome(
@@ -460,6 +474,7 @@ private struct RecentsCard: View {
     let isSelectingForComparison: Bool
     let canAddToComparison: Bool
     let pin: () -> Void
+    let copyImage: () -> Void
     let copySource: () -> Void
     let renderAs: (ExportPreset) -> Void
     let delete: () -> Void
@@ -490,8 +505,11 @@ private struct RecentsCard: View {
             .help(cardHelp)
 
             if !isSelectingForComparison {
-                presetMenu
-                    .padding(Brand.Spacing.sm + Brand.Spacing.xs)
+                HStack(spacing: Brand.Spacing.xs) {
+                    copyImageButton
+                    presetMenu
+                }
+                .padding(Brand.Spacing.sm + Brand.Spacing.xs)
             }
         }
         .overlay(alignment: .topLeading) {
@@ -556,6 +574,24 @@ private struct RecentsCard: View {
         }
     }
 
+    private var copyImageButton: some View {
+        Button(action: copyImage) {
+            Image(systemName: "doc.on.doc")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(Brand.Palette.textPrimary.color)
+                .frame(width: 30, height: 30)
+                .background(.regularMaterial, in: Circle())
+                .overlay(Circle().strokeBorder(Brand.Palette.border.color))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .help("Copy rendered image to the clipboard")
+        .accessibilityLabel(
+            "\(String(localized: "Copy Image")), \(capture.language.displayName), \(themeName)"
+        )
+        .accessibilityIdentifier("recents-copy-image")
+    }
+
     private var presetMenu: some View {
         Menu {
             if capture.isPinned {
@@ -590,7 +626,7 @@ private struct RecentsCard: View {
                 .disabled(!allowsHistoryChanges)
                 .accessibilityIdentifier("recents-delete-capture")
         } label: {
-            Image(systemName: "rectangle.3.group")
+            Image(systemName: "ellipsis")
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Brand.Palette.textPrimary.color)
                 .frame(width: 30, height: 30)
