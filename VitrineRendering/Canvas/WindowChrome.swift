@@ -35,9 +35,7 @@ struct WindowChrome: View {
 
     private var dots: some View {
         HStack(spacing: Brand.Spacing.xs) {
-            dot(Color(hex: "#FF5F56"))
-            dot(Color(hex: "#FFBD2E"))
-            dot(Color(hex: "#27C93F"))
+            ForEach(Brand.windowDotColors, id: \.self) { dot($0) }
         }
     }
 

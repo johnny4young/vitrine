@@ -252,6 +252,7 @@ final class VitrineUITests: XCTestCase {
         element("canvas-dock-canvas", in: app).click()
         assertExists(element("padding-slider", in: app), in: app, timeout: 3)
         assertExists(element("padding-balance-toggle", in: app), in: app)
+        assertExists(element("canvas-frame-diagram", in: app), in: app)
         // Pressing the open pane's button closes it rather than reopening it.
         element("canvas-dock-canvas", in: app).click()
         XCTAssertTrue(element("padding-slider", in: app).waitForNonExistence(timeout: 3))
@@ -333,12 +334,13 @@ final class VitrineUITests: XCTestCase {
         ).firstMatch
     }
 
-    /// The status capsule prints the fit percentage once the card is scaled down.
+    /// The stage prints the fit percentage once the card is scaled down.
     @MainActor private func previewScale(in app: XCUIApplication) -> CGFloat {
-        // The capsule's identifier can resolve to more than one element on the CI image.
-        let capsule = app.descendants(matching: .any)
-            .matching(identifier: "editor-status-capsule").firstMatch
-        let value = capsule.value as? String ?? ""
+        let fit = app.descendants(matching: .any)
+            .matching(identifier: "editor-stage-fit").firstMatch
+        guard fit.exists else { return 1 }
+        // A plain Text exposes its words as the XCUI value on macOS; the label stays empty.
+        let value = (fit.value as? String).flatMap { $0.isEmpty ? nil : $0 } ?? fit.label
         guard let match = value.firstMatch(of: /(\d+)\s?%/), let zoom = Double(match.1) else {
             return 1
         }
@@ -380,19 +382,23 @@ final class VitrineUITests: XCTestCase {
             "editor-style-preset-picker", in: app, "Style preset picker is not reachable")
         assertHittable("editor-inspector", in: app, "Inspector is not reachable")
         assertHittable("copy-button", in: app, "Export toolbar copy action is not reachable")
-        assertHittable(
-            "editor-status-capsule", in: app, "The destination menu must be reachable")
-        hittableElement("editor-status-capsule", in: app).click()
-        chooseMenuItem("Docs / Blog", in: app)
+        // Every destination is a miniature under the piece; clicking one applies it.
+        assertExists(element("editor-caption-destinations", in: app), in: app)
+        assertExists(element("editor-destination-docs", in: app), in: app)
+        XCTAssertFalse(element("editor-destination-docs", in: app).isSelected)
+        XCTAssertTrue(element("editor-destination-fits-content", in: app).isSelected)
+        hittableElement("editor-destination-docs", in: app).click()
         XCTAssertTrue(
-            app.menuButtons.matching(
+            app.descendants(matching: .any).matching(
                 NSPredicate(
-                    format: "identifier == %@ AND value BEGINSWITH %@", "editor-status-capsule",
-                    "Docs / Blog")
+                    format: "identifier == %@ AND selected == true", "editor-destination-docs")
             ).firstMatch.waitForExistence(timeout: 3),
             "Choosing a destination must apply it")
-        hittableElement("editor-status-capsule", in: app).click()
-        chooseMenuItem("Custom", in: app)
+        let measures = element("editor-stage-measures", in: app)
+        XCTAssertTrue(
+            "\(measures.label) \(measures.value ?? "")".contains("by 800"),
+            "The stage's measures follow the destination")
+        hittableElement("editor-destination-fits-content", in: app).click()
         assertHittable(
             "command-palette-button", in: app, "The command palette button must be reachable")
         element("command-palette-button", in: app).click()
@@ -408,10 +414,31 @@ final class VitrineUITests: XCTestCase {
         }
         assertExists(element("inspector-privacy-footer", in: app), in: app)
 
-        // Advanced controls start behind the collapsed Output disclosure.
+        // The caption names the piece and checks it; its alt-text state focuses the field.
+        for part in [
+            "editor-caption-title", "editor-caption-facts", "editor-caption-theme",
+            "editor-caption-check", "editor-caption-output",
+        ] {
+            assertExists(element(part, in: app), in: app)
+        }
+        XCTAssertTrue(
+            element("editor-caption-secrets", in: app).waitForExistence(timeout: 3),
+            "The caption reports the secrets scan")
+        assertHittable(
+            "editor-caption-alt-text", in: app, "The alt-text state must open its field")
+        hittableElement("editor-caption-alt-text", in: app).click()
+        let altText = element("alternative-text-field", in: app)
+        XCTAssertTrue(
+            hasKeyboardFocus(altText),
+            "The caption's alt-text state focuses the field under the code")
+        // Output lists the description and links back to its one field.
         revealInInspector("inspector-disclosure-output", in: app)
         element("inspector-disclosure-output", in: app).click()
         assertExists(element("editor-destination-preset-picker", in: app), in: app, timeout: 3)
+        XCTAssertFalse(
+            element("editor-inspector", in: app).descendants(matching: .any)
+                .matching(identifier: "alternative-text-field").firstMatch.exists,
+            "Output must not hold a second alt-text editor")
         assertExists(element("inspector-resolution-picker", in: app), in: app)
         assertExists(element("inspector-format-picker", in: app), in: app)
 
@@ -973,7 +1000,7 @@ final class VitrineUITests: XCTestCase {
             revealToolbarAction(
                 "annotation-tool-arrow", from: "annotation-tool-picker", in: app
             ).click()
-            // Target the synthetic demo's rendered code, not the status capsule.
+            // Target the synthetic demo's rendered code, not the stage caption.
             let stage = element("editor-preview-stage", in: app).staticTexts.matching(
                 NSPredicate(format: "value BEGINSWITH %@", "import SwiftUI")
             ).firstMatch
@@ -1232,8 +1259,11 @@ final class VitrineUITests: XCTestCase {
         revealToolbarAction(
             "annotation-tool-arrow", from: "annotation-tool-picker", in: app
         ).click()
-        center.withOffset(CGVector(dx: -90, dy: -55)).press(
-            forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: 90, dy: -45)),
+        // A compact window draws the piece narrower than a fixed 180 pt arrow, and a drag
+        // that starts off the canvas draws nothing.
+        let reach = min(90, code.frame.width / 2 - 10)
+        center.withOffset(CGVector(dx: -reach, dy: -55)).press(
+            forDuration: 0.1, thenDragTo: center.withOffset(CGVector(dx: reach, dy: -45)),
             withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.15)
         revealToolbarAction(
             "annotation-tool-select", from: "annotation-tool-picker", in: app
@@ -1316,7 +1346,7 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(badge.waitForNonExistence(timeout: 5))
     }
 
-    /// The recipe bar counts a style change, reverts it, and closes without restyling.
+    /// The recipe bar lists what changed, reverts it, and closes without restyling.
     @MainActor
     func testRecipeBarRevertsAndCloses() throws {
         continueAfterFailure = false
@@ -1325,10 +1355,18 @@ final class VitrineUITests: XCTestCase {
 
         let bar = element("recipe-applied-bar", in: app)
         assertExists(bar, in: app, timeout: 8)
-        assertExists(element("recipe-bar-summary", in: app), in: app)
+        let summary = element("recipe-bar-summary", in: app)
+        assertExists(summary, in: app)
+        summary.click()
+        let changed = element("recipe-change-background", in: app)
+        assertExists(changed, in: app, timeout: 3)
+        assertExists(element("recipe-change-padding", in: app), in: app)
+        assertExists(element("recipe-kept-theme", in: app), in: app)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 3))
         let revert = element("recipe-bar-revert", in: app)
         assertHittable("recipe-bar-revert", in: app, "Revert should be reachable on the stage")
-        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by one style field")
+        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by two style fields")
         revert.click()
         let disabled = NSPredicate(format: "isEnabled == false")
         expectation(for: disabled, evaluatedWith: revert)
@@ -1391,6 +1429,36 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testPresetStripAppliesTheFolderRecipeAndSavesTheCurrentStyle() throws {
+        continueAfterFailure = false
+        let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-presets"])
+        defer { app.terminate() }
+
+        let recipe = element("preset-folder-recipe", in: app)
+        let inspector = element("editor-inspector", in: app)
+        assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 8)
+        // The recipe tile appears only once its file loads, so wait instead of reading it.
+        for _ in 0..<5
+        where !waitForHittableElement("preset-folder-recipe", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        assertHittable("preset-folder-recipe", in: app, "The folder's recipe must be reachable")
+        assertExists(element("preset-thumbnail-builtin.sunset", in: app), in: app)
+        recipe.click()
+        let theme = element("inspector-value-theme", in: app)
+        let applied = NSPredicate(format: "value == %@", "Nord")
+        wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
+
+        assertHittable("preset-save-current", in: app, "Save current must be reachable")
+        element("preset-save-current", in: app).click()
+        // The alert is a sheet; its field doesn't carry the identifier through.
+        let prompt = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 3), "Save current opens the name prompt")
+        prompt.buttons["Cancel"].click()
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
     func testPresetThumbnailApplies() throws {
         continueAfterFailure = false
         let app = launch(arguments: VitrineLaunchArguments.emptyEditor)
@@ -1411,10 +1479,24 @@ final class VitrineUITests: XCTestCase {
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 3)
         assertHittable(
             "preset-thumbnail-builtin.sunset", in: app, "A preset tile must be reachable")
-        element("preset-thumbnail-builtin.sunset", in: app).click()
+        let sunset = element("preset-thumbnail-builtin.sunset", in: app)
         let theme = element("inspector-value-theme", in: app)
+        let themeBefore = theme.value as? String
+        let preview = element("editor-stage-preview", in: app)
+
+        // Resting on a tile previews it on the stage without applying it.
+        sunset.hover()
+        assertExists(preview, in: app, timeout: 3)
+        XCTAssertEqual(theme.value as? String, themeBefore, "A hover must not change the style")
+        editor.hover()
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "Moving away ends the preview")
+
+        sunset.hover()
+        assertExists(preview, in: app, timeout: 3)
+        sunset.click()
         let applied = NSPredicate(format: "value == %@", "Dracula")
         wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
+        XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "A click applies the preview")
     }
 
     @MainActor
@@ -1607,6 +1689,17 @@ final class VitrineUITests: XCTestCase {
         ] {
             assertExists(element(identifier, in: app), in: app, timeout: 3)
         }
+        // The demo fits one slide; fewer lines per slide put a break between two.
+        XCTAssertFalse(element("carousel-break-0", in: app).exists)
+        let fewerLines = element("carousel-lines-stepper", in: app).decrementArrows.firstMatch
+        // At 7 lines the blank-line break leaves a slide short; at 6 the warning goes.
+        for _ in 0..<5 { fewerLines.click() }
+        let shortWarning = element("carousel-short-warning", in: app)
+        assertExists(shortWarning, in: app, timeout: 3)
+        fewerLines.click()
+        XCTAssertTrue(shortWarning.waitForNonExistence(timeout: 3))
+        assertExists(element("carousel-break-0", in: app), in: app, timeout: 3)
+        assertExists(element("carousel-break-hint", in: app), in: app, timeout: 3)
         XCTAssertFalse(element("carousel-cover-tile", in: app).exists)
         element("carousel-cover-toggle", in: app).click()
         assertExists(element("carousel-cover-tile", in: app), in: app, timeout: 3)
@@ -1673,9 +1766,28 @@ final class VitrineUITests: XCTestCase {
         clearFocalPoint.click()
         XCTAssertTrue(clearFocalPoint.waitForNonExistence(timeout: 3))
 
-        // With nothing selected there is nothing to estimate.
+        // Option-click crops one size on its own, leaving the shared point unset; its tag resets it.
+        let openGraph = element("multi-size-tile-opengraph", in: app)
+        assertExists(openGraph, in: app, timeout: 20)
+        XCUIElement.perform(withKeyModifiers: .option) { openGraph.click() }
+        let ownCrop = element("multi-size-own-crop-opengraph", in: app)
+        assertExists(ownCrop, in: app, timeout: 3)
+        XCTAssertFalse(element("multi-size-focal-value", in: app).exists)
+        let own = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value BEGINSWITH %@", "Own crop"), object: openGraph)
+        XCTAssertEqual(
+            XCTWaiter().wait(for: [own], timeout: 3), .completed,
+            "It reads \(String(describing: openGraph.value))")
+        ownCrop.click()
+        XCTAssertTrue(ownCrop.waitForNonExistence(timeout: 3))
+
+        // With nothing selected there is nothing to estimate or export.
         element("multi-size-select-none", in: app).click()
-        XCTAssertTrue(estimate.waitForNonExistence(timeout: 3))
+        let cleared = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "NOT (value CONTAINS %@)", "about"), object: estimate)
+        XCTAssertEqual(XCTWaiter().wait(for: [cleared], timeout: 3), .completed)
+        assertExists(element("multi-size-select-all", in: app), in: app, timeout: 3)
+        XCTAssertFalse(element("multi-size-export-confirm", in: app).isEnabled)
     }
 
     /// One license round trip: activation dismisses the paywall and unlocks Brand Kit,
@@ -2891,17 +3003,15 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
-    func testAlternativeTextDraftFillsAnEmptyFieldOnly() throws {
+    func testAlternativeTextDraftsUnderTheCodeAndOutputLinksToIt() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()
         let app = launch(arguments: VitrineLaunchArguments.editor)
         defer { app.terminate() }
-        assertExists(element("inspector-disclosure-output", in: app), in: app, timeout: 8)
-        revealInInspector("inspector-disclosure-output", in: app)
-        element("inspector-disclosure-output", in: app).click()
 
         let draft = element("alternative-text-draft-button", in: app)
-        assertExists(draft, in: app, timeout: 3)
+        assertExists(draft, in: app, timeout: 8)
+        XCTAssertTrue(draft.label.hasPrefix("Draft"), draft.label)
         draft.click()
         let field = element("alternative-text-field", in: app)
         let filled = NSPredicate { _, _ in !((field.value as? String) ?? "").isEmpty }
@@ -2909,9 +3019,25 @@ final class VitrineUITests: XCTestCase {
             XCTWaiter.wait(
                 for: [XCTNSPredicateExpectation(predicate: filled, object: nil)], timeout: 3),
             .completed)
+        waitForLabel(of: draft, toContain: "Redraft")
+
+        revealInInspector("inspector-output-alt-text-link", in: app)
+        assertHittable(
+            "inspector-output-alt-text-link", in: app, "Output must link to the alt-text field")
+        hittableElement("inspector-output-alt-text-link", in: app).click()
         XCTAssertTrue(
-            draft.waitForNonExistence(timeout: 3),
-            "A filled field must not offer to replace its text")
+            hasKeyboardFocus(field),
+            "The Output link focuses the one alt-text field")
+
+        // Text over the limit never reaches the model, so a draft must not replace it.
+        let pasteboard = NSPasteboard.general
+        pasteboard.clearContents()
+        defer { pasteboard.clearContents() }
+        pasteboard.setString(String(repeating: "x", count: 1_025), forType: .string)
+        app.typeKey("a", modifierFlags: [.command])
+        app.typeKey("v", modifierFlags: [.command])
+        assertExists(element("alternative-text-feedback", in: app), in: app, timeout: 3)
+        XCTAssertFalse(draft.isEnabled, "A rejected description can't be replaced by a draft")
     }
 
     // MARK: - Localization smoke

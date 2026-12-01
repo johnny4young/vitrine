@@ -91,7 +91,7 @@ struct ChromeContrastTests {
             ]
             for surface in surfaces {
                 let ratio = Brand.Contrast.ratio(
-                    VitrineTokens.Chrome.swatchSelectedBorder, on: surface)
+                    VitrineTokens.Chrome.selectionInk, on: surface)
                 #expect(ratio >= Brand.Contrast.aaLarge, "\(ratio):1 in \(name.rawValue)")
             }
         }
@@ -146,6 +146,7 @@ struct ChromeContrastTests {
                 ("inset", VitrineTokens.Surface.inset),
                 ("row", VitrineTokens.Surface.row),
                 ("status", VitrineTokens.Chrome.statusCapsule),
+                ("stage", VitrineTokens.Surface.stage),
             ]
             for (_, background) in surfaces {
                 #expect(NSColor(background).alphaComponent == 1)
@@ -186,6 +187,17 @@ struct ChromeContrastTests {
         }
     }
 
+    /// Check glyphs sit beside their words on the stage, so they need the 3:1 of a graphic.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func checkGlyphsReadOnTheStage(scheme: ColorScheme, highContrast: Bool) {
+        let stage = Brand.Palette.stage.resolved(scheme: scheme, highContrast: highContrast)
+        for palette in [VitrineTokens.Status.okPalette, VitrineTokens.Status.warningPalette] {
+            let glyph = palette.resolved(scheme: scheme, highContrast: highContrast)
+            let ratio = Brand.Contrast.ratio(glyph, on: stage)
+            #expect(ratio >= Brand.Contrast.aaLarge, "\(ratio):1 in \(scheme), \(highContrast)")
+        }
+    }
+
     /// The CTA stops are fixed, so one rendering covers both appearances.
     @Test(arguments: [false, true])
     func whiteCTALabelMeetsAAAcrossRenderedGradient(hovered: Bool) throws {
@@ -208,21 +220,47 @@ struct ChromeContrastTests {
             "White CTA text reaches only \(minimum):1 at brightness \(hoverBrightness)")
     }
 
-    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
-    func selectedAccentLabelMeetsAAWithTheCurrentSystemChoice(_ name: NSAppearance.Name) throws {
-        let appearance = try #require(NSAppearance(named: name))
-        appearance.performAsCurrentDrawingAppearance {
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func selectedLabelReadsOnTheSelectionFill(scheme: ColorScheme, highContrast: Bool) {
+        let ratio = Brand.Contrast.ratio(
+            VitrineTokens.Chrome.selectedLabelPalette.resolved(
+                scheme: scheme, highContrast: highContrast),
+            on: VitrineTokens.Chrome.selectionInkPalette.resolved(
+                scheme: scheme, highContrast: highContrast))
+        #expect(ratio >= Brand.Contrast.aaNormal, "\(ratio):1")
+    }
+
+    /// The outline sits on the wall and on panels, not only on the older window fills.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func selectionOutlineReadsOnTheWallAndPanel(scheme: ColorScheme, highContrast: Bool) {
+        let ink = VitrineTokens.Chrome.selectionInkPalette.resolved(
+            scheme: scheme, highContrast: highContrast)
+        for surface in [Brand.Palette.wall, Brand.Palette.panel, Brand.Palette.stage] {
             let ratio = Brand.Contrast.ratio(
-                VitrineTokens.Accent.systemContrast, on: VitrineTokens.Accent.system)
-            #expect(ratio >= 4.5, "Selected accent label is only \(ratio):1 in \(name.rawValue)")
+                ink, on: surface.resolved(scheme: scheme, highContrast: highContrast))
+            #expect(ratio >= Brand.Contrast.aaLarge, "\(ratio):1")
+        }
+    }
+
+    /// Chrome carries no brand or accent hue: selection is neutral in every appearance.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func selectionTokensCarryNoHue(scheme: ColorScheme, highContrast: Bool) throws {
+        for palette in [
+            VitrineTokens.Chrome.selectionInkPalette, VitrineTokens.Chrome.selectedLabelPalette,
+        ] {
+            let color = try #require(
+                NSColor(palette.resolved(scheme: scheme, highContrast: highContrast))
+                    .usingColorSpace(.sRGB))
+            let channels = [color.redComponent, color.greenComponent, color.blueComponent]
+            let spread = try #require(channels.max()) - (try #require(channels.min()))
+            #expect(spread < 0.05, "\(color) is not neutral")
         }
     }
 
     /// SwiftUI's display-link renderer resolves dynamic colors off the main thread.
     @Test func accentColorsResolveOffTheMainThread() async {
         for color in [
-            VitrineTokens.Accent.systemContrast, VitrineTokens.Accent.systemText,
-            VitrineTokens.Accent.systemProminentFill,
+            VitrineTokens.Accent.systemText, VitrineTokens.Accent.systemProminentFill,
         ] {
             let label = NSColor(color)
             let resolved = await Task.detached {

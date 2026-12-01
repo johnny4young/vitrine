@@ -664,6 +664,10 @@ struct CLIValidationTests: CLITestSupport {
         #expect(throws: CLIError.invalidValue(flag: "--font", value: "Comic Sans")) {
             try CLIArguments.parse(["render", "in.swift", "-o", "o.png", "--font", "Comic Sans"])
         }
+        // The app-chrome display face is never a code font.
+        #expect(throws: CLIError.invalidValue(flag: "--font", value: "Bodoni Moda")) {
+            try CLIArguments.parse(["render", "in.swift", "-o", "o.png", "--font", "Bodoni Moda"])
+        }
         #expect(throws: CLIError.invalidValue(flag: "--background", value: "neon")) {
             try CLIArguments.parse([
                 "render", "in.swift", "-o", "o.png", "--background", "neon",

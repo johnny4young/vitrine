@@ -43,21 +43,8 @@ struct FillSwatch<Fill: View>: View {
     var body: some View {
         Button(action: action) {
             fill
-                .clipShape(
-                    RoundedRectangle(cornerRadius: isSelected ? 6 : 9, style: .continuous)
-                )
-                // The gap keeps the ring readable on a fill of its own color, such as Aurora.
-                .padding(isSelected ? 3.5 : 0)
+                .insetSelection(isSelected, cornerRadius: 9)
                 .frame(width: size, height: size)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                        .strokeBorder(
-                            isSelected
-                                ? VitrineTokens.Chrome.swatchSelectedBorder
-                                : VitrineTokens.Line.border,
-                            lineWidth: isSelected ? Brand.Stroke.focus : Brand.Stroke.hairline
-                        )
-                )
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
                 .modifier(
                     DecorativeScaleEffect(

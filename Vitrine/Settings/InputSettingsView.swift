@@ -404,15 +404,11 @@ struct WebCaptureControls: View {
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
             .foregroundStyle(
-                isOn ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.secondary
+                isOn ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
             )
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(Capsule().fill(isOn ? VitrineTokens.Accent.system : Color.clear))
-            .overlay(
-                Capsule().strokeBorder(
-                    isOn ? Color.clear : VitrineTokens.Line.border, lineWidth: 1)
-            )
+            .selectionRing(isOn, in: Capsule())
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)

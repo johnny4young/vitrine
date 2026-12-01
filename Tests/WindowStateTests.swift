@@ -98,6 +98,7 @@ struct EditorWindowStateTests {
         config.shadowRadius = 40
         config.showChrome = false
         config.showShadow = false
+        config.adaptiveShadow = true
         config.showLineNumbers = true
         config.highlightedLineRanges = [1...1, 3...5]
         config.redactedLineRanges = [2...2]
@@ -131,13 +132,16 @@ struct EditorWindowStateTests {
         config.imageFrameAppearance = .dark
         config.codeSteps = ["let answer = 41", "let answer = 42\nprint(answer)"]
         config.activeCodeStep = 0
+        config.carouselBreaks = [2]
         // Not carried by the bridge. They hold non-default values so `expectedAfterRestore`
         // actually asserts the omission instead of comparing two type defaults.
         config.watermark = Watermark(text: "@vitrine")
         config.terminalColumns = 100
         config.firstLineNumber = 9
         config.slideCue = SlideCue(pageLabel: "2 / 4")
+        config.shadowBackdrop = .gradient(.forest)
         config.focalPoint = CGPoint(x: 0.25, y: 0.75)
+        config.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.1)]
         return config
     }
 
@@ -150,7 +154,9 @@ struct EditorWindowStateTests {
         expected.terminalColumns = nil  // measured from the capture, not restored state
         expected.firstLineNumber = 1  // derived per carousel slide at export
         expected.slideCue = nil  // derived per carousel slide at export
+        expected.shadowBackdrop = nil  // set where a size or slide renders transparent
         expected.focalPoint = nil  // chosen on the multi-size board for its export
+        expected.presetFocalPoints = [:]  // likewise, a size's own crop
         return expected
     }
 
@@ -187,6 +193,7 @@ struct EditorWindowStateTests {
         #expect(restored.annotations == original.annotations)
         #expect(restored.codeSteps == original.codeSteps)
         #expect(restored.activeCodeStep == original.activeCodeStep)
+        #expect(restored.carouselBreaks == original.carouselBreaks)
     }
 
     /// Restoration is wholesale — `config()` starts from a fresh `SnapshotConfig` — so a
@@ -820,5 +827,27 @@ struct SecureRestorationTests {
         // is asserted directly so a regression that disabled it would fail here.
         let delegate = AppDelegate()
         #expect(delegate.applicationSupportsSecureRestorableState(.shared))
+    }
+
+    @Test func pinnedBreaksRestoreOnlyOnLinesTheDocumentStillHas() throws {
+        var config = SnapshotConfig()
+        config.code = "a\nb\nc\n"
+        config.carouselBreaks = [3, 2]
+        #expect(EditorWindowState(config: config).config().carouselBreaks == [2, 3])
+
+        let damaged = try #require(
+            EditorWindowState.decoded(
+                from: Data(#"{"code":"a\nb\nc","carouselBreaks":[1,3,9,3,-2]}"#.utf8)))
+        #expect(damaged.config().carouselBreaks == [3])
+        let wrongType = try #require(
+            EditorWindowState.decoded(from: Data(#"{"code":"a\nb","carouselBreaks":"2"}"#.utf8)))
+        #expect(wrongType.config().carouselBreaks.isEmpty)
+    }
+
+    @Test func aDocumentWithoutPinsArchivesNoPinField() throws {
+        var config = SnapshotConfig()
+        config.code = "a\nb"
+        let data = try #require(EditorWindowState(config: config).encoded())
+        #expect(!String(decoding: data, as: UTF8.self).contains("carouselBreaks"))
     }
 }

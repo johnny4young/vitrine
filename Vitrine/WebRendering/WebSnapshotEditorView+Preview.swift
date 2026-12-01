@@ -96,7 +96,7 @@ extension WebSnapshotEditorView {
     }
 
     /// One filmstrip thumbnail — a viewport result or the composite board. Tokenized
-    /// preview tile with an accent ring when it is the selected export target, so both
+    /// preview tile with the selection outline when it is the selected export target, so both
     /// callers share one metric instead of hand-tuned sizes.
     private func resultTile(
         asset: RenderedAsset, label: Text, emphasized: Bool, isSelected: Bool,
@@ -115,9 +115,9 @@ extension WebSnapshotEditorView {
                     .overlay(
                         RoundedRectangle(cornerRadius: VitrineTokens.Radius.sm, style: .continuous)
                             .strokeBorder(
-                                isSelected
-                                    ? VitrineTokens.Accent.system : VitrineTokens.Line.border,
-                                lineWidth: isSelected ? 2 : Brand.Stroke.hairline))
+                                VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    )
+                    .selectionOutline(isSelected, cornerRadius: VitrineTokens.Radius.sm)
                 label
                     .font(
                         .system(
@@ -129,7 +129,7 @@ extension WebSnapshotEditorView {
                     )
                     .lineLimit(1)
             }
-            .frame(width: Self.tileSize.width + VitrineTokens.Spacing.xxs)
+            .frame(width: Self.tileSize.width + 2 * SelectionMetrics.outset)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(accessibilityLabel)

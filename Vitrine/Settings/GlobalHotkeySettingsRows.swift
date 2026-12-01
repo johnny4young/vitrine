@@ -104,7 +104,7 @@ struct GlobalHotkeySettingsRows: View {
         if let shortcut, let conflict {
             TokenRow(label: conflictMessage(conflict, shortcut: shortcut)) {
                 Button("Change…") { recorder.beginRecording() }
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .fixedSize()
                     .accessibilityIdentifier("settings-hotkey-change-button")
             }

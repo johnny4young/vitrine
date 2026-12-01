@@ -18,7 +18,7 @@ const { copy } = Astro.props;
 
 <BaseLayout copy={copy} includeMarketingInteractions>
   <Header locale={copy.locale} />
-  <main>
+  <main id="main-content" tabindex="-1">
     <Hero copy={copy} />
     <StyleBench copy={copy} />
     <FeatureSections copy={copy} />

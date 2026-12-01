@@ -66,6 +66,11 @@ extension Brand {
         }
     }
 
+    /// The window chrome's close, minimize and zoom dots, in order.
+    public static let windowDotColors = [
+        Color(hex: "#FF5F56"), Color(hex: "#FFBD2E"), Color(hex: "#27C93F"),
+    ]
+
     /// The Vitrine brand palette. The signature accent is a violet→azure
     /// identity shared by the app accent, focus rings, and the brand gradient.
     public enum Palette {
@@ -91,6 +96,20 @@ extension Brand {
             dark: Color(hex: "#15161C"),
             lightHighContrast: Color(hex: "#FFFFFF"),
             darkHighContrast: Color(hex: "#000000")
+        )
+
+        /// The gallery wall behind the stage; in dark appearance the darkest chrome surface.
+        /// Increased contrast deepens it to black there.
+        public static let wall = BrandColor(
+            light: Color(hex: "#ECEDF2"),
+            dark: Color(hex: "#07080C"),
+            darkHighContrast: Color(hex: "#000000")
+        )
+
+        /// Panels on the wall: inspector, sheets and grouped controls.
+        public static let panel = BrandColor(
+            light: Color(hex: "#FFFFFF"),
+            dark: Color(hex: "#101116")
         )
 
         /// Primary text on app surfaces.

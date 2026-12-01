@@ -23,6 +23,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case language
     case preset
     case presets
+    case focalPoint
     case stylePreset
     case recipe
     case canvasSize
@@ -35,6 +36,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case paddingMode
     case cornerRadius
     case shadowRadius
+    case shadowMode
     case terminalWidth
     case terminalPalette
     case terminalCursor
@@ -232,6 +234,12 @@ nonisolated enum CLIArgumentSchema {
                 "Multi-size only: comma-separated destination ids, or all (the default). Use `vitrine list presets`.",
             validationGroup: .multiSizeOnly),
         definition(
+            .focalPoint, ["--focal-point"], .value("[id=]x,y"),
+            synopsis: "--focal-point <[id=]x,y>",
+            description:
+                "Multi-size only: what a size too small for the capture keeps in view (0-1 across, down). Prefix an id to crop one size on its own; repeatable.",
+            validationGroup: .multiSizeOnly),
+        definition(
             .stylePreset, ["--style-preset"], .value("id"), synopsis: "--style-preset <id>",
             description: "Built-in presentation preset. Use `vitrine list style-presets`."),
         definition(
@@ -276,6 +284,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .shadowRadius, ["--shadow-radius"], .value("n"), synopsis: "--shadow-radius <n>",
             description: "Drop-shadow blur radius in points (0-40)."),
+        definition(
+            .shadowMode, ["--shadow-mode"], .value("off|soft|adaptive"),
+            synopsis: "--shadow-mode <off|soft|adaptive>",
+            description:
+                "Draw no shadow, a neutral one, or one tinted from the background."),
         definition(
             .terminalWidth, ["--terminal-width"], .value("n"), synopsis: "--terminal-width <n>",
             description:

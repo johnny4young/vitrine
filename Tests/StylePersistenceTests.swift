@@ -37,6 +37,7 @@ struct StyleCodecCompletenessTests {
         config.showChrome = false
         config.windowTitle = "Demo window"
         config.showShadow = false
+        config.adaptiveShadow = true
         config.showLineNumbers = true
         config.wrapColumns = 72
         config.terminalPalette = .raw
@@ -73,9 +74,12 @@ struct StyleCodecCompletenessTests {
         config.terminalColumns = 100
         config.firstLineNumber = 9
         config.slideCue = SlideCue(pageLabel: "2 / 4")
+        config.shadowBackdrop = .gradient(.forest)
         config.focalPoint = CGPoint(x: 0.25, y: 0.75)
+        config.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.1)]
         config.codeSteps = ["print('hi')", "print('hello')"]
         config.activeCodeStep = 1
+        config.carouselBreaks = [2]
         return config
     }
 
@@ -110,9 +114,12 @@ struct StyleCodecCompletenessTests {
         expected.terminalColumns = nil  // measured from the capture, not a preference
         expected.firstLineNumber = 1  // derived per carousel slide at export
         expected.slideCue = nil  // derived per carousel slide at export
+        expected.shadowBackdrop = nil  // set where a size or slide renders transparent
         expected.focalPoint = nil  // chosen on the multi-size board for its export
+        expected.presetFocalPoints = [:]  // likewise, a size's own crop
         expected.codeSteps = []  // states of one document's code, like its text
         expected.activeCodeStep = nil
+        expected.carouselBreaks = []  // lines of one document, like its redactions
         return expected
     }
 

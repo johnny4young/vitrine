@@ -148,20 +148,30 @@ extension WebSnapshotEditorView {
         }
     }
 
-    var captureSection: some View {
-        VStack(alignment: .leading, spacing: 8) {
+    /// Filled until there is a result; then Copy image is the window's one filled button.
+    @ViewBuilder private var captureButton: some View {
+        let title = model.mode == .url ? Text("Capture") : Text("Render")
+        if hasResult {
+            OutlineButton(title: title) { attemptCapture() }
+        } else {
             GradientCTAButton {
                 Image(systemName: model.mode == .url ? "camera.viewfinder" : "wand.and.stars")
                     .font(.system(size: 12, weight: .semibold))
-                Text(model.mode == .url ? "Capture" : "Render")
+                title
             } action: {
                 attemptCapture()
             }
-            .disabled(!model.canRender || model.isRendering)
-            // ⌘Return triggers the primary action, the macOS convention for a window's
-            // default button.
-            .keyboardShortcut(.return, modifiers: .command)
-            .accessibilityIdentifier("web-snapshot-capture-button")
+        }
+    }
+
+    var captureSection: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            captureButton
+                .disabled(!model.canRender || model.isRendering)
+                // ⌘Return triggers the primary action, the macOS convention for a window's
+                // default button.
+                .keyboardShortcut(.return, modifiers: .command)
+                .accessibilityIdentifier("web-snapshot-capture-button")
 
             if model.mode == .url {
                 Label {

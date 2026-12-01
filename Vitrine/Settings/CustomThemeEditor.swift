@@ -166,7 +166,7 @@ struct CustomThemeEditor: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { onCancel() }
-                    .buttonStyle(.bordered)
+                    .neutralBorderedButtonStyle()
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
                     onSave(draft.name, draft.palette())

@@ -258,7 +258,6 @@ struct WelcomeView: View {
                 Button(action: runSampleCapture) {
                     Label("Try a sample capture", systemImage: "wand.and.stars")
                 }
-                .accentProminentButtonStyle()
                 .accessibilityIdentifier("welcome-sample-capture-button")
 
                 Button("Open the editor", action: openSampleEditor)
@@ -388,7 +387,7 @@ struct WelcomeView: View {
 
     private var footer: some View {
         HStack(spacing: VitrineTokens.Spacing.sm) {
-            GhostPillButton(title: Text("Skip")) { finish() }
+            OutlineButton(title: Text("Skip")) { finish() }
                 .accessibilityIdentifier("welcome-skip-button")
             Spacer()
             GradientCTAButton {

@@ -366,7 +366,7 @@ Shortcuts and App Intents.
 - 🪧 **Social cards** — compose a 1200×630 card from your code (template, theme, background) to copy, save, or share, with **Instagram Story** and **GitHub banner** export presets.
 - 🌐 **Web snapshots** — render pasted **HTML** offline, or capture a **webpage** (direct-download build) after a first-use privacy disclosure. The requested page is fetched and rendered locally in WebKit; there is no remote screenshot service. Full-page output is clamped by total pixels and estimated working memory, and literal private-network subresources are blocked unless narrow loopback access is explicitly enabled. Pick **several viewports at once** (social · desktop · Full HD · mobile · custom) and Vitrine captures each in one pass, then composes them into a shareable **responsive board** — desktop, tablet, and phone side by side for responsive QA.
 - ⚙️ **Settings** — a seven-pane sidebar window (General, Style, Brand Kit, Library, Input, Export, About) with a pinned live preview and chip pickers for themes, fonts, and backgrounds.
-- ✨ A coherent **design system** — one token layer (colors, gradients, spacing, type) drives every surface in light and dark, and the editor stage glows with the ambient color of your background.
+- ✨ A coherent **design system** — one token layer (colors, gradients, spacing, type) drives every surface in light and dark, and the editor stage is a lit case that catches the colors of your background.
 - 🕘 **Recents gallery** — a local history of quick captures, one click from the menu bar. Disable new writes without deleting existing captures; suspected secrets require a per-capture retention decision. → [`docs/HISTORY.md`](docs/HISTORY.md). Enter **Compare** to select two to four captures in order and compose a labelled, path-free board for before/after reviews or release notes. → [`docs/COMPARISON-BOARDS.md`](docs/COMPARISON-BOARDS.md).
 - 🚀 **First-run quick-start**, offline in-app **Help**, and a **What's New** window on upgrades.
 - ⚡ **Shortcuts / App Intents** — open code in the editor (free) or render a code image *(PRO)* from Shortcuts and Spotlight. Rendering through macOS Services also requires PRO.
@@ -657,6 +657,9 @@ vitrine multi-size launch.swift --out launch-assets \
   --recipe launch.vitrine-recipe.json
 ```
 
+A capture taller than a size is cropped around `--focal-point x,y` (0–1 across and down);
+`--focal-point instagram-story=0.5,0.2` gives one size its own crop.
+
 **Make a documentation batch strict enough for CI.** Dry-run first, require at least one
 matching input, fail when anything is skipped, and retain machine-readable evidence.
 
@@ -745,7 +748,7 @@ vitrine/
 │   ├── App/               # @main, AppDelegate, main menu, window controllers
 │   ├── MenuBar/           # helper coordination, AppKit popover + quick capture
 │   ├── Onboarding/        # first-run quick-start
-│   ├── Editor/            # code editor, ambient-light stage, inspector, annotations
+│   ├── Editor/            # code editor, lit stage, inspector, annotations
 │   ├── Canvas/            # background editing controls
 │   ├── Comparison/        # session-only comparison boards
 │   ├── WebRendering/      # local URL/HTML snapshots (WebKit, on-device)

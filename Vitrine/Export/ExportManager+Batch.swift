@@ -16,6 +16,11 @@ extension ExportManager {
         case renderFailed(RenderBudgetError)
     }
 
+    /// The file a preset is written to before any suffix for a name already taken.
+    static func presetFilename(_ preset: ExportPreset, format: ExportFormat) -> String {
+        "vitrine-\(preset.id).\(format.fileExtension)"
+    }
+
     /// Renders `baseConfig` once per preset and writes one file per preset into
     /// `directory` — the PRO multi-size one-pass export.
     ///
@@ -45,7 +50,7 @@ extension ExportManager {
         let outputs: [BatchOutputFiles.Item]
         do {
             outputs = try BatchOutputFiles.plan(
-                filenames: presets.map { "vitrine-\($0.id).\(format.fileExtension)" },
+                filenames: presets.map { presetFilename($0, format: format) },
                 in: directory, textSidecars: textSidecar)
         } catch {
             onProgress?(total, total)
@@ -328,11 +333,21 @@ extension ExportManager {
     ) async -> Int? {
         var config = baseConfig
         preset.apply(to: &config)
-        let size = preset.sizing.fixedSize
-        if format == .pdf { return pdfData(config, fixedSize: size)?.count }
+        return await estimatedBytes(
+            config, fixedSize: preset.sizing.fixedSize, scale: CGFloat(preset.scale),
+            format: format, profile: profile)
+    }
+
+    /// The encoded size of one image of `config`, rendered as an export renders it.
+    /// Writes nothing, and `nil` means the export would fail too.
+    static func estimatedBytes(
+        _ config: SnapshotConfig, fixedSize: CGSize?, scale: CGFloat, format: ExportFormat,
+        profile: ColorProfile
+    ) async -> Int? {
+        if format == .pdf { return pdfData(config, fixedSize: fixedSize)?.count }
         guard
             let raster = try? renderCGImageChecked(
-                config, scale: CGFloat(preset.scale), fixedSize: size, profile: profile)
+                config, scale: scale, fixedSize: fixedSize, profile: profile)
         else { return nil }
         return await encodedByteCount(raster, format: format)
     }

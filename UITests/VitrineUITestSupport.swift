@@ -57,6 +57,16 @@ extension XCTestCase {
         app.descendants(matching: .any)[identifier]
     }
 
+    @MainActor
+    func hasKeyboardFocus(_ element: XCUIElement, timeout: TimeInterval = 3) -> Bool {
+        let focused = NSPredicate { _, _ in
+            (element.value(forKey: "hasKeyboardFocus") as? Bool) == true
+        }
+        return XCTWaiter.wait(
+            for: [XCTNSPredicateExpectation(predicate: focused, object: nil)], timeout: timeout)
+            == .completed
+    }
+
     /// Scrolls the inspector until `identifier` sits inside its visible area. A control the
     /// scroll view clips still reports hittable, and a click there lands on the footer.
     @MainActor

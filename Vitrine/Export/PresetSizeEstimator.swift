@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 import VitrineDomain
 import VitrineRendering
@@ -7,7 +8,8 @@ import VitrineRendering
 /// ``maximumMeasuredBytes`` are not measured at all.
 @Observable
 final class PresetSizeEstimator {
-    /// The inputs that change a file's bytes. Any change discards every measurement.
+    /// The inputs that change a file's bytes. A change keeps only the measurements of
+    /// presets that render the same file under it, such as sizes another size's crop skips.
     struct Input: Equatable {
         var config: SnapshotConfig
         var format: ExportFormat
@@ -17,6 +19,8 @@ final class PresetSizeEstimator {
     /// Render cost grows faster than the document: one preset blocks 44 ms at 1.3 KB and
     /// 176 ms at 3.4 KB, so this stays below the point where a block is noticeable.
     static let maximumMeasuredBytes = 2 * 1024
+    /// The same block from a large beautified image, whose text length says nothing.
+    static let maximumMeasuredPixels: CGFloat = 8_000_000
 
     private var input: Input?
     private var measuredBytes: [String: Int] = [:]
@@ -48,15 +52,22 @@ final class PresetSizeEstimator {
         return total
     }
 
+    /// One preset's measured file, once it is known for this input.
+    func bytes(of id: String, for input: Input) -> Int? {
+        self.input == input ? measuredBytes[id] : nil
+    }
+
     /// Waits out a burst of toggles, then renders what has neither a result nor a failure.
     /// Ends at the next preset once its task is cancelled or ``stop()`` is called.
     func measure(_ presets: [ExportPreset], for input: Input) async {
         currentRun += 1
         let run = currentRun
         if self.input != input {
+            let previous = self.input
             self.input = input
-            measuredBytes = [:]
-            failedPresets = []
+            let unchanged = { (id: String) in Self.rendersAlike(id, previous, input) }
+            measuredBytes = measuredBytes.filter { unchanged($0.key) }
+            failedPresets = failedPresets.filter(unchanged)
         }
         guard input.config.code.utf8.count <= Self.maximumMeasuredBytes else { return }
         let missing = presets.filter {
@@ -71,8 +82,11 @@ final class PresetSizeEstimator {
                 continue
             }
             let bytes = await measurePreset(preset, input)
-            // A result stays valid for its input, even if the run that asked was replaced.
-            guard self.input == input else { return }
+            // A result stays valid for every input that renders this preset alike, even if
+            // the run that asked was replaced.
+            guard self.input == input || Self.rendersAlike(preset.id, self.input, input) else {
+                return
+            }
             if let bytes {
                 measuredBytes[preset.id] = bytes
             } else {
@@ -80,6 +94,16 @@ final class PresetSizeEstimator {
             }
             await Task.yield()
         }
+    }
+
+    private static func rendersAlike(_ id: String, _ old: Input?, _ new: Input) -> Bool {
+        guard let old, let preset = ExportPreset.preset(withID: id) else { return false }
+        func resolved(_ input: Input) -> Input {
+            var input = input
+            preset.apply(to: &input.config)
+            return input
+        }
+        return resolved(old) == resolved(new)
     }
 
     func stop() {

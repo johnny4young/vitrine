@@ -10,11 +10,16 @@ import VitrineRendering
 /// The uppercase, letter-spaced group label above a tile.
 struct TokenGroupLabel: View {
     let title: Text
+    /// Leads a row on the stage, where it is the brightest word rather than a quiet header.
+    var isProminent = false
 
     var body: some View {
         title
-            .font(.system(size: VitrineTokens.FontSize.caption, weight: .semibold))
-            .foregroundStyle(VitrineTokens.Text.tertiary)
+            .font(
+                .system(
+                    size: VitrineTokens.FontSize.caption, weight: isProminent ? .bold : .semibold)
+            )
+            .foregroundStyle(isProminent ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary)
             .textCase(.uppercase)
             .tracking(VitrineTokens.FontSize.caption * 0.07)
     }
@@ -133,7 +138,7 @@ struct TokenRow<Content: View>: View {
 }
 
 /// The pill segmented control: a capsule track of small
-/// capsule buttons; the selected one lifts onto a card-colored pill.
+/// capsule buttons; the selected one lifts onto the neutral selection pill.
 struct TokenSegmentedPicker<Value: Hashable>: View {
     /// The selectable values, in display order, each with its visible label.
     let options: [(value: Value, label: Text)]
@@ -223,18 +228,15 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
                 .foregroundStyle(
-                    isSelected ? VitrineTokens.Accent.systemContrast : VitrineTokens.Text.secondary
+                    isSelected ? VitrineTokens.Chrome.selectedLabel : VitrineTokens.Text.secondary
                 )
                 .padding(.vertical, 4)
                 .padding(.horizontal, 10)
                 .frame(maxWidth: fillsWidth ? .infinity : nil)
                 .background {
                     if isSelected {
-                        // The selected segment lifts onto a system-accent pill so the
-                        // control follows the user's macOS accent like the rest of the
-                        // chrome (selection/links/chips), instead of a neutral white card.
                         Capsule(style: .continuous)
-                            .fill(VitrineTokens.Accent.system)
+                            .fill(VitrineTokens.Chrome.selectionInk)
                             .brandShadow(VitrineTokens.Chrome.segmentShadow)
                     }
                 }
@@ -289,28 +291,31 @@ struct TokenTextField: View {
             .padding(.vertical, 5)
             .padding(.horizontal, 10)
             .frame(width: width)
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(VitrineTokens.Chrome.fieldFill)
-            )
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(
-                        isInvalid
-                            ? VitrineTokens.Accent.destructiveText
-                            : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
-                        lineWidth: isFocused || isInvalid
-                            ? Brand.Stroke.focus : Brand.Stroke.hairline
-                    )
-            )
-            .background(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .inset(by: -1.5)
-                    .stroke(
-                        isFocused ? VitrineTokens.Line.focusGlow : .clear,
-                        lineWidth: 3
-                    )
-            )
+            .tokenFieldChrome(isFocused: isFocused, isInvalid: isInvalid)
+    }
+}
+
+extension View {
+    /// The token field's fill, hairline border, and the accent focus ring and glow while editing.
+    func tokenFieldChrome(isFocused: Bool, isInvalid: Bool = false) -> some View {
+        background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .fill(VitrineTokens.Chrome.fieldFill)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .strokeBorder(
+                    isInvalid
+                        ? VitrineTokens.Accent.destructiveText
+                        : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
+                    lineWidth: isFocused || isInvalid ? Brand.Stroke.focus : Brand.Stroke.hairline
+                )
+        )
+        .background(
+            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                .inset(by: -1.5)
+                .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
+        )
     }
 }
 
@@ -424,7 +429,8 @@ private struct ChipScrollItem: ViewModifier {
     }
 }
 
-/// A horizontally scrolling chip strip (`.hscroll`): 7 pt gaps and a hidden scroller.
+/// A horizontally scrolling chip strip (`.hscroll`): 7 pt gaps by default and a hidden
+/// scroller.
 ///
 /// While chips overflow, each edge hiding chips fades and a button pages through them, so
 /// the strip also scrolls without a trackpad. Nothing is drawn when the chips fit. Reduce
@@ -434,6 +440,8 @@ struct ChipScroll<Content: View>: View {
     let name: String
     var topPadding: CGFloat = 12
     var bottomPadding: CGFloat = 12
+    var spacing: CGFloat = 7
+    var alignment: VerticalAlignment = .center
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -446,7 +454,7 @@ struct ChipScroll<Content: View>: View {
     var body: some View {
         @Bindable var model = model
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 7) {
+            HStack(alignment: alignment, spacing: spacing) {
                 content
             }
             .padding(.top, topPadding)

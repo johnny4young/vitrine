@@ -52,11 +52,38 @@ struct CodeLaneGutterTests {
         return (window, textView)
     }
 
-    private func editor(language: Language) -> CodeEditorView.Coordinator {
+    private func editor(
+        language: Language, selectionBar: CodeSelectionBarModel? = nil
+    ) -> CodeEditorView.Coordinator {
         CodeEditorView.Coordinator(
             CodeEditorView(
                 text: .constant(""), language: language, theme: .oneDark, fontName: "SF Mono",
-                fontSize: 13, fontLigatures: false, reindentOnPaste: false))
+                fontSize: 13, fontLigatures: false, reindentOnPaste: false,
+                selectionBar: selectionBar))
+    }
+
+    @Test func selectionPublishesItsLinesAndMarksToTheBar() throws {
+        let settings = AppSettings(defaults: testDefaults())
+        let bar = CodeSelectionBarModel()
+        let coordinator = editor(language: .swift, selectionBar: bar)
+        let (window, textView) = try hostedTextView("one\ntwo\nthree", gutter: coordinator.gutter)
+        defer { window.close() }
+        let selectionChanged = Notification(
+            name: NSTextView.didChangeSelectionNotification, object: textView)
+        coordinator.syncLanes(textView, settings: settings)
+        #expect(bar.content == nil)
+
+        textView.setSelectedRange(NSRange(location: 0, length: 5))
+        coordinator.textViewDidChangeSelection(selectionChanged)
+        #expect(bar.content == .init(lines: 1...2, marks: LineMarks()))
+
+        bar.perform(.toggle(.redact, 1...2))
+        coordinator.syncLanes(textView, settings: settings)
+        #expect(bar.content?.marks == LineMarks(redacted: [1...2]))
+
+        textView.setSelectedRange(NSRange(location: 0, length: 0))
+        coordinator.textViewDidChangeSelection(selectionChanged)
+        #expect(bar.content == nil)
     }
 
     @Test func terminalCapturesShowNoLanesOrSelectionActions() throws {

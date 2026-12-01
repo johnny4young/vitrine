@@ -12,6 +12,42 @@ can never drift.
 
 ## [Unreleased]
 
+### Added
+
+- Shadow in the inspector and in Settings › Style is now Off, Soft or Adaptive. Adaptive
+  tints the shadow with a deep shade of the background (the average of a gradient, a color
+  or a photo, under its dimming), so it keeps the background's color instead of going grey;
+  with a transparent background it draws the soft shadow. The Depth slider beside the canvas
+  diagram sets how far the shadow spreads in either mode. Presets, folder recipes
+  (`adaptiveShadow`), share links and the window remember the choice, and the CLI takes
+  `--shadow-mode off|soft|adaptive`. Existing documents and presets keep the soft shadow.
+- Presets in the inspector shows the built-in looks on one row and your saved presets on the
+  next, ending with a Save current tile that names and saves the style you have now. When the
+  open file came from a folder with a recipe, that recipe joins the saved row with a folder
+  badge; click it to bring back the recipe's look without changing size, format or header.
+- Resting the pointer on a preset or theme in the inspector previews it on the stage, with a
+  Previewing chip over the card and the caption striking the theme and background it would
+  replace. Click to apply it; move away and the stage fades back to the current look. A
+  preview never changes the document, undo, Recents, exports or share links.
+- The carousel filmstrip shows a handle between slides. Drag it, or select a slide and press
+  ⌥← or ⌥→, to move lines from one slide to the next; the break you moved stays pinned to its
+  line through edits, other lines-per-slide counts and blank-line breaks, and the code pane's
+  dividers mark it. Click the pin, choose Unpin from its menu, or press Delete to let the break
+  move again; Undo takes back a move. Pins are saved with the window and travel in share
+  links; a pin goes away when its line is deleted. A watched file that changes now waits for
+  you to load it while a break is pinned, as it does for other marks.
+- The carousel sheet warns under the filmstrip when a slide holds less than half the lines of
+  the fullest one, names it, and suggests a nearby lines-per-slide count that evens the
+  slides out. The warning follows every break you move, and VoiceOver reads it out.
+- Export Sizes can crop one size on its own: Option-drag on it, or choose Crop This Size on Its
+  Own from its menu, and that size keeps its own focal point while every other size follows
+  the shared one. The size is tagged Own crop; click the tag, press Delete, or choose Use the
+  Shared Crop to hand it back, and Clear resets every size. Arrow keys move the focal point the
+  size uses, and Option-arrow gives it its own. Only the size you crop is measured again.
+  `vitrine multi-size --focal-point x,y` sets the shared point from the command line, and
+  `--focal-point <id>=x,y` crops one size; it is refused with PDF output or marks, which keep
+  every size centered.
+
 ### Changed
 
 - Replace the custom VT100 terminal screen grid engine with vendored `libghostty-vt` 1.0.2
@@ -27,12 +63,73 @@ can never drift.
   of falling back to Regular weights.
 - Upgrade `KeyboardShortcuts` to 3.1.0, `Sparkle` to 2.10.1, `XcodeGen` to 2.49.0, and the
   website toolchain to Node 26 Active LTS with Astro 7.4.13, Sharp 0.35.6, and Wrangler 4.169.1.
+- The recipe bar shows what changed instead of only counting it. Click the recipe's name to
+  list each style field you changed since the recipe applied, its recipe value struck through
+  next to the current one, and every field that still comes from the recipe. Revert stays
+  undoable, closing the bar keeps your changes, and the bar no longer covers the canvas-mode
+  button.
+- Any carousel slide can be marked short, not only the last one, and the mark moved from a
+  badge on the tile to its amber caption.
+- The filled call-to-action button (such as Copy image and Get Started) is a rounded
+  rectangle instead of a capsule, and the Welcome window's Skip button is an outline button.
+- Selection no longer takes your macOS accent or the brand violet. Selected presets, themes,
+  fonts, swatches, recents, slides and web capture sizes show a white outline (dark ink in light
+  appearance), and selected segments, Settings sidebar items and annotation tools fill with
+  that colour.
+  Keyboard focus rings, switches and sliders still follow your macOS accent.
+- Each window keeps one filled button: New Capture from Clipboard in the menu bar, Create Board
+  in Recents and the confirm button of the export sheets use the gradient button, and in a web
+  snapshot Capture becomes an outline button once there is an image to copy. The Welcome
+  window's sample capture is a plain button beside Get Started. Bordered buttons in Settings,
+  such as Install…, Save as Preset…, New Theme… and Add…, no longer take the accent, and
+  menu-bar command rows highlight with a neutral tint instead of it.
+- The app icon is a lit case: a violet-to-azure case holding code chevrons under one light,
+  on a dark tile. The menu-bar icon and the mark in empty states share one drawing, code
+  chevrons inside the four corners of the case, and in-app marks use the text colour instead
+  of the brand gradient.
+- A caption under the piece replaces the editor's status pill. It names the capture in a large
+  italic, states its language, line count, theme and background, and checks it for secrets and
+  alternative text; the theme, background and check results open their settings. The size row
+  under it shows the format, scale and an estimated file size. The fit percentage moves to the
+  stage's top-left corner.
+- The editor's stage is a lit case: a darker wall, one light from the top, a floor under the
+  piece with a short reflection, and a glow in the background's colours. Copying an image
+  brightens the light beside the button's check. Reduce Transparency and Increase Contrast keep
+  the flat stage, and exports never include any of it.
+- The editor picks a destination from miniatures instead of a menu. Under the caption, every
+  destination shows the current capture at its true shape with its pixel size, and Custom
+  shows it at its own size; clicking one applies it. Documents over 2 KB show the shapes
+  without a picture. The arrow keys move along the row, and when the stage is too narrow for
+  every size, the row scrolls to keep the chosen one in view.
+- The stage measures the piece like a drawing: dimension lines along its top and right edges
+  show the output width and height, and count to the new size as the piece eases to another
+  destination, or change at once with Reduce Motion. The piece keeps a little more room around
+  it for them, and exports never include them.
+- The inspector's Canvas section draws the frame beside its sliders: a small diagram labels the
+  padding at the side and top as it renders and the corner radius, and follows Window chrome and
+  Shadow. With Balance on, it shows the card lifted and the shadow counted in the padding, and
+  the section header reads Balanced.
+- Corner radius is named Corners in the inspector and in Settings › Style.
+- Alternative text moves beside the code: its field sits under the code (or the image) in the
+  editor's left column, above the code steps, and the inspector's Output header links to it.
+  Draft becomes Redraft once the field holds text and replaces it as one undoable edit. The
+  caption's alt-text check now focuses the field.
+- Export sizes hangs every size on two rails at one true scale, so they compare by area, with
+  a check on each to pick it and its measured file size under it. A side panel totals the
+  files with their estimated size and a bar of each size's share, picks the format and folder
+  before exporting, shows the file names, and lists what the export checks: secrets, kept
+  files, legend fit and centred sizes. Its one button counts the sizes, as in Export 8 sizes.
 
 ### Fixed
 
 - Fail loudly when `vitrine render` receives empty or whitespace-only input instead of
   silently rendering a blank card, and tolerate sparse NUL padding in terminal captures
   without breaking binary-file rejection.
+- Copy Command no longer references a folder's recipe after another document replaced the
+  file that recipe styled.
+- A shadow set to zero depth no longer draws a sharp copy of the card below it.
+- The menu bar's New Capture from Clipboard label is readable over the whole button: it used
+  the lighter brand gradient, where white text fell below normal-text contrast.
 - Reach the style pickers in a selected mark's toolbar from the keyboard when macOS keyboard
   navigation is on: Tab moves to them and the left and right arrows pick a segment, while the
   up and down arrows and Delete still move or delete the mark.

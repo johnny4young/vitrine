@@ -1,6 +1,28 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Docs" : {
+      "comment" : "Destination: images for docs and blogs.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Docs"
+          }
+        }
+      }
+    },
+    "fits content" : {
+      "comment" : "Size row: the Custom destination's image hugs its content.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "al contenido"
+          }
+        }
+      }
+    },
     "Revision range" : {
       "comment" : "Diff source chip: the diff came from a Git revision range",
       "localizations" : {
@@ -202,6 +224,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bloques"
+          }
+        }
+      }
+    },
+    "Story" : {
+      "comment" : "Destination: a vertical Instagram story.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Historia"
           }
         }
       }
@@ -466,6 +499,234 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Divide el fragmento en diapositivas de carrusel numeradas"
+          }
+        }
+      }
+    },
+    "%lld possible secrets" : {
+      "comment" : "Stage caption check line: how many likely secrets the scan found.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld possible secret"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld possible secrets"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posible secreto"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld posibles secretos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Edit theme" : {
+      "comment" : "Stage caption tooltip: the theme name opens the Theme section.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar tema"
+          }
+        }
+      }
+    },
+    "currently %@" : {
+      "comment" : "Stage caption, while previewing: the value in use.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "actualmente %@"
+          }
+        }
+      }
+    },
+    "Previewing %@" : {
+      "comment" : "Stage chip over a hovered preset or theme.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa: %@"
+          }
+        }
+      }
+    },
+    "click to apply · move away to keep %@" : {
+      "comment" : "Stage hint while a preset or theme is previewed; names the look that stays.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "haz clic para aplicar · aléjate para conservar %@"
+          }
+        }
+      }
+    },
+    "click to apply · move away to keep the current look" : {
+      "comment" : "Stage hint while a preset is previewed and no preset is applied.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "haz clic para aplicar · aléjate para conservar el aspecto actual"
+          }
+        }
+      }
+    },
+    "Review secrets" : {
+      "comment" : "Stage caption tooltip: the secrets result opens the section that can redact or edit them.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisar secretos"
+          }
+        }
+      }
+    },
+    "Edit alt text" : {
+      "comment" : "Stage caption tooltip: the alt text state opens its field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar texto alternativo"
+          }
+        }
+      }
+    },
+    "Edit background" : {
+      "comment" : "Stage caption tooltip: the background name opens the Background section.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar fondo"
+          }
+        }
+      }
+    },
+    "Untitled" : {
+      "comment" : "Stage caption title when the capture has no file name or title.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin título"
+          }
+        }
+      }
+    },
+    "on" : {
+      "comment" : "Stage caption: joins the theme to the background, as in One Dark on Aurora.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sobre"
+          }
+        }
+      }
+    },
+    "a solid color" : {
+      "comment" : "Stage caption: a solid background, as in One Dark on a solid color.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un color sólido"
+          }
+        }
+      }
+    },
+    "a custom gradient" : {
+      "comment" : "Stage caption: a custom gradient background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un degradado personalizado"
+          }
+        }
+      }
+    },
+    "an image" : {
+      "comment" : "Stage caption: an image background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "una imagen"
+          }
+        }
+      }
+    },
+    "transparent" : {
+      "comment" : "Stage caption: a transparent background.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "transparente"
+          }
+        }
+      }
+    },
+    "alt text missing" : {
+      "comment" : "Stage caption check line: the capture has no alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "falta el texto alternativo"
+          }
+        }
+      }
+    },
+    "alt text drafted" : {
+      "comment" : "Stage caption check line: the capture has alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo redactado"
+          }
+        }
+      }
+    },
+    "fit %lld%%" : {
+      "comment" : "Stage readout: the preview is scaled down to this percentage to fit.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ajuste %lld%%"
           }
         }
       }
@@ -774,6 +1035,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quita primero las cajas de desenfoque: se saldrían de lo que ocultan."
+          }
+        }
+      }
+    },
+    "Depth" : {
+      "comment" : "Inspector and Settings: label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad"
+          }
+        }
+      }
+    },
+    "Shadow depth" : {
+      "comment" : "VoiceOver label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad de la sombra"
           }
         }
       }
@@ -1435,7 +1718,7 @@
         }
       }
     },
-    "%lld changes" : {
+    "%lld fields changed" : {
       "comment" : "Editor recipe bar: how many style fields differ from the applied recipe.",
       "localizations" : {
         "en" : {
@@ -1444,13 +1727,13 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld change"
+                    "value" : "%lld field changed"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld changes"
+                    "value" : "%lld fields changed"
                   }
                 }
             }
@@ -1462,16 +1745,201 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambio"
+                    "value" : "%lld campo cambiado"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambios"
+                    "value" : "%lld campos cambiados"
                   }
                 }
             }
+          }
+        }
+      }
+    },
+    "%lld columns" : {
+      "comment" : "Recipe changes: the wrap width of the code, in columns.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld column"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columns"
+                  }
+                }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columna"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columnas"
+                  }
+                }
+            }
+          }
+        }
+      }
+    },
+    "from %@ to %@" : {
+      "comment" : "Recipe changes, VoiceOver: a style field's recipe value and its current value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %@ a %@"
+          }
+        }
+      }
+    },
+    "Changed since the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields edited after the recipe applied.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado desde la receta"
+          }
+        }
+      }
+    },
+    "Still from the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields that still hold the recipe's value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún de la receta"
+          }
+        }
+      }
+    },
+    "Shows what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint for the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Restore the recipe's look. Undo brings your changes back." : {
+      "comment" : "Editor recipe bar: tooltip of Revert.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaura el aspecto de la receta. Deshacer recupera tus cambios."
+          }
+        }
+      }
+    },
+    "Show what changed since the recipe" : {
+      "comment" : "Editor recipe bar: tooltip of the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Hides what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint while the changes popover is open.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Close recipe bar" : {
+      "comment" : "Editor recipe bar, VoiceOver label of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar la barra de receta"
+          }
+        }
+      }
+    },
+    "Recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver name of the bar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receta"
+          }
+        }
+      }
+    },
+    "Close. Your changes stay." : {
+      "comment" : "Editor recipe bar: tooltip of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar. Tus cambios se quedan."
+          }
+        }
+      }
+    },
+    "recipe.value.on" : {
+      "comment" : "Recipe changes: a style switch that is on.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        }
+      }
+    },
+    "recipe.value.off" : {
+      "comment" : "Recipe changes: a style switch, shadow or wrap that is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         }
       }
@@ -1991,12 +2459,67 @@
       }
     },
     "short" : {
-      "comment" : "Badge on the last slide of a carousel when it holds few lines compared with the others.",
+      "comment" : "Accessibility note on a carousel slide that holds few lines compared with the others.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "corta"
+          }
+        }
+      }
+    },
+    "short · %@" : {
+      "comment" : "Caption under a carousel slide that holds few lines compared with the others. %@ is its line range, such as 23–28.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "corta · %@"
+          }
+        }
+      }
+    },
+    "Slide %lld is short." : {
+      "comment" : "Warning in the carousel export sheet when one slide holds few lines compared with the others.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La diapositiva %lld es corta."
+          }
+        }
+      }
+    },
+    "%lld slides are short." : {
+      "comment" : "Warning in the carousel export sheet when several slides hold few lines compared with the others.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld diapositivas son cortas."
+          }
+        }
+      }
+    },
+    "Slide %lld is short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: which slide holds few lines compared with the others, then the lines per slide that leaves no slide short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La diapositiva %1$lld es corta. Prueba con %2$lld líneas por diapositiva."
+          }
+        }
+      }
+    },
+    "%lld slides are short. Try %lld lines per slide." : {
+      "comment" : "Warning in the carousel export sheet: how many slides hold few lines compared with the others, then the lines per slide that leaves no slide short.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld diapositivas son cortas. Prueba con %2$lld líneas por diapositiva."
           }
         }
       }
@@ -2019,6 +2542,116 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "diapositiva %1$lld · líneas %2$@"
+          }
+        }
+      }
+    },
+    "slide %lld · line %@ · pinned" : {
+      "comment" : "Label on a pinned slide boundary drawn in the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diapositiva %1$lld · línea %2$@ · fijada"
+          }
+        }
+      }
+    },
+    "slide %lld · lines %@ · pinned" : {
+      "comment" : "Label on a pinned slide boundary drawn in the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "diapositiva %1$lld · líneas %2$@ · fijada"
+          }
+        }
+      }
+    },
+    "Drag a break to move lines between slides; a moved break is pinned." : {
+      "comment" : "Hint under the carousel filmstrip.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra un corte para pasar líneas entre diapositivas; un corte movido queda fijado."
+          }
+        }
+      }
+    },
+    "Drag to move lines between slides, or select a slide and press ⌥← or ⌥→" : {
+      "comment" : "Tooltip on a break between two carousel slides.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra para pasar líneas entre diapositivas, o elige una diapositiva y pulsa ⌥← o ⌥→"
+          }
+        }
+      }
+    },
+    "Move Break" : {
+      "comment" : "Undo action name for moving or unpinning a carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover corte"
+          }
+        }
+      }
+    },
+    "Unpin this break" : {
+      "comment" : "Tooltip on the pin of a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de fijar este corte"
+          }
+        }
+      }
+    },
+    "Unpin" : {
+      "comment" : "Accessibility action that unpins a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dejar de fijar"
+          }
+        }
+      }
+    },
+    "Break between slides %lld and %lld" : {
+      "comment" : "Accessibility label of a break between two carousel slides.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corte entre las diapositivas %1$lld y %2$lld"
+          }
+        }
+      }
+    },
+    "Before line %lld" : {
+      "comment" : "Accessibility value of a carousel break: the line that opens the next slide.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de la línea %lld"
+          }
+        }
+      }
+    },
+    "Before line %lld, pinned" : {
+      "comment" : "Accessibility value of a moved carousel break.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de la línea %lld, fijado"
           }
         }
       }
@@ -2779,6 +3412,94 @@
         }
       }
     },
+    "alt text in Code" : {
+      "comment" : "Output's link to the alternative text field in the Code column.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo en Código"
+          }
+        }
+      }
+    },
+    "alt text in Image" : {
+      "comment" : "Output's link to the alternative text field in the Image column.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "texto alternativo en Imagen"
+          }
+        }
+      }
+    },
+    "Redraft" : {
+      "comment" : "Button that replaces the alternative text with a new draft.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescribir"
+          }
+        }
+      }
+    },
+    "Steps" : {
+      "comment" : "Label over the code steps under the code editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos"
+          }
+        }
+      }
+    },
+    "Draft Alternative Text" : {
+      "comment" : "Undo action name and VoiceOver label for drafting alternative text.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactar texto alternativo"
+          }
+        }
+      }
+    },
+    "Redraft Alternative Text" : {
+      "comment" : "Undo action name and VoiceOver label for replacing alternative text with a new draft.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reescribir texto alternativo"
+          }
+        }
+      }
+    },
+    "Replace the text with a new draft from the code." : {
+      "comment" : "Help for the Redraft button of the alternative text field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplaza el texto con un borrador nuevo a partir del código."
+          }
+        }
+      }
+    },
+    "Describe the code from its language, length and header." : {
+      "comment" : "Help for the Draft button of the alternative text field.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Describe el código a partir de su lenguaje, su longitud y su encabezado."
+          }
+        }
+      }
+    },
     "%@ code" : {
       "comment" : "Drafted alternative text: a programming language's code.",
       "localizations" : {
@@ -2923,7 +3644,7 @@
       }
     },
     "Existing files are kept" : {
-      "comment" : "Carousel sheet output line: an export never replaces a file.",
+      "comment" : "Carousel and multi-size export sheets: an export never replaces a file.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3355,7 +4076,7 @@
       }
     },
     "Legend: %lld hidden" : {
-      "comment" : "Status capsule: how many legend entries a fixed frame had no room for.",
+      "comment" : "Editor stage readout: how many legend entries a fixed frame had no room for.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -3394,17 +4115,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Texto de la leyenda del contador"
-          }
-        }
-      }
-    },
-    "Choose a destination preset" : {
-      "comment" : "Editor status capsule tooltip: opens the destination menu.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Elige un destino predefinido"
           }
         }
       }
@@ -3651,6 +4361,17 @@
         }
       }
     },
+    "Output size, %@" : {
+      "comment" : "VoiceOver label for the editor stage's dimension lines; the argument reads like 1600 by 900.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tamaño de salida, %@"
+          }
+        }
+      }
+    },
     "The editor has no code to use" : {
       "comment" : "Message shown when Use editor code finds an empty editor.",
       "localizations" : {
@@ -3715,6 +4436,30 @@
             "value" : "Copia el código de la ventana del editor al frente a esta tarjeta"
           }
         }
+      }
+    },
+    "shadow.mode.adaptive" : {
+      "comment" : "Shadow picker: a shadow tinted from the background's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adaptive" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Adaptativa" } }
+      }
+    },
+    "shadow.mode.off" : {
+      "comment" : "Shadow picker: no drop shadow under the card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ninguna" } }
+      }
+    },
+    "shadow.mode.soft" : {
+      "comment" : "Shadow picker: a neutral black shadow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Soft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Suave" } }
       }
     },
     "panel.prompt.export" : {
@@ -9803,17 +10548,6 @@
         }
       }
     },
-    "Drop shadow" : {
-      "comment" : "Style control toggle: drop shadow.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sombra paralela"
-          }
-        }
-      }
-    },
     "Drop to load" : {
       "comment" : "Editor drop affordance label shown while dragging a file.",
       "extractionState" : "stale",
@@ -10081,7 +10815,6 @@
     },
     "Font" : {
       "comment" : "Style control picker label: font.",
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -12086,6 +12819,39 @@
         }
       }
     },
+    "%@, recipe for %@" : {
+      "comment" : "VoiceOver label for the Presets tile of the open file's folder recipe: recipe name, then folder.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, receta de %2$@"
+          }
+        }
+      }
+    },
+    "Save current" : {
+      "comment" : "Presets tile that saves the current style as a preset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar actual"
+          }
+        }
+      }
+    },
+    "Saved, and the recipe for this folder" : {
+      "comment" : "Presets group label above saved presets and the open file's folder recipe.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardados y la receta de esta carpeta"
+          }
+        }
+      }
+    },
     "Save Current Style…" : {
       "comment" : "Button: save the current style as a preset.",
       "extractionState" : "stale",
@@ -14048,24 +14814,57 @@
         }
       }
     },
-    "Corner radius" : {
+    "%lld at the sides, %lld at the top, %lld at the bottom, corners %lld" : {
+      "comment" : "Editor canvas: VoiceOver value of the frame diagram, the padding on each edge as rendered.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld a los lados, %lld arriba, %lld abajo, esquinas %lld"
+          }
+        }
+      }
+    },
+    "Balanced" : {
+      "comment" : "Editor canvas: section summary while Balance is on.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Equilibrado"
+          }
+        }
+      }
+    },
+    "Corners" : {
       "comment" : "Editor canvas: corner-radius slider label.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Radio de esquina"
+            "value" : "Esquinas"
           }
         }
       }
     },
-    "Shadow depth" : {
-      "comment" : "Editor canvas: shadow-radius slider label.",
+    "Padding on each edge" : {
+      "comment" : "Editor canvas: VoiceOver label of the frame diagram.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Profundidad de sombra"
+            "value" : "Relleno en cada borde"
+          }
+        }
+      }
+    },
+    "Shadow" : {
+      "comment" : "Canvas: shadow-depth slider label, where zero turns the shadow off.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombra"
           }
         }
       }
@@ -15456,19 +16255,390 @@
         }
       }
     },
-    "Write one image per platform size into a folder." : {
-      "comment" : "Multi-size export subtitle.",
+    "%lld files" : {
+      "comment" : "Multi-size export: how many files the export writes; the number is drawn larger.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld file"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld files"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivo"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld archivos"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Export %lld sizes" : {
+      "comment" : "Multi-size export: the button that writes the selected sizes.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Export %lld size"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Export %lld sizes"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exportar %lld tamaño"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Exportar %lld tamaños"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "All at one scale · %@" : {
+      "comment" : "Multi-size export: every size is drawn at the same scale; the argument is a percentage.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Write one image per platform size into a folder."
+            "value" : "All at one scale · %@"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escribe una imagen por cada tamaño de plataforma en una carpeta."
+            "value" : "Todos a la misma escala · %@"
+          }
+        }
+      }
+    },
+    "not selected" : {
+      "comment" : "Multi-size export: a size that will not be written.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not selected"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "sin seleccionar"
+          }
+        }
+      }
+    },
+    "Drag on any size to choose what stays in view. Option-drag crops one size." : {
+      "comment" : "Multi-size export: how to set the focal point every size keeps in view, or one size's own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drag on any size to choose what stays in view. Option-drag crops one size."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra sobre un tamaño para elegir qué se ve. Con Opción, solo ese."
+          }
+        }
+      }
+    },
+    "Own crop" : {
+      "comment" : "Multi-size export: tag on a size cropped around its own focal point instead of the shared one.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio"
+          }
+        }
+      }
+    },
+    "Own crop. Click to use the shared crop." : {
+      "comment" : "Multi-size export: tooltip of the tag on a size cropped on its own.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop. Click to use the shared crop."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio. Haz clic para usar el recorte compartido."
+          }
+        }
+      }
+    },
+    "Use the shared crop for %@" : {
+      "comment" : "Multi-size export: VoiceOver label of the tag that hands a size back to the shared focal point. The argument is the size's name.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the shared crop for %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido en %@"
+          }
+        }
+      }
+    },
+    "Own crop, %@" : {
+      "comment" : "Multi-size export: VoiceOver value of a size cropped on its own. The argument is its focal point, such as 62% across, 48% down.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Own crop, %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorte propio, %@"
+          }
+        }
+      }
+    },
+    "Crop This Size on Its Own" : {
+      "comment" : "Multi-size export: context menu item that gives a size its own focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop This Size on Its Own"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar este tamaño por separado"
+          }
+        }
+      }
+    },
+    "Use the shared crop" : {
+      "comment" : "Multi-size export: VoiceOver action that hands a size back to the shared focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the shared crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido"
+          }
+        }
+      }
+    },
+    "Crop this size on its own" : {
+      "comment" : "Multi-size export: VoiceOver action that gives a size its own focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crop this size on its own"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recortar este tamaño por separado"
+          }
+        }
+      }
+    },
+    "Use the Shared Crop" : {
+      "comment" : "Multi-size export: context menu item that hands a size back to the shared focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the Shared Crop"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usar el recorte compartido"
+          }
+        }
+      }
+    },
+    "Folder" : {
+      "comment" : "Multi-size export: the folder the files are written to.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta"
+          }
+        }
+      }
+    },
+    "Names" : {
+      "comment" : "Multi-size export: the names the files are written with.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Names"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nombres"
+          }
+        }
+      }
+    },
+    "Choose a folder" : {
+      "comment" : "Multi-size export: help for the folder link.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose a folder"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elegir una carpeta"
+          }
+        }
+      }
+    },
+    "Some legend entries won't fit" : {
+      "comment" : "Multi-size export: a size too small for the whole counter legend.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some legend entries won't fit"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas entradas de la leyenda no cabrán"
+          }
+        }
+      }
+    },
+    "A .txt goes beside each image" : {
+      "comment" : "Multi-size export: a plain-text file is written next to each image.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A .txt goes beside each image"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Junto a cada imagen va un .txt"
+          }
+        }
+      }
+    },
+    "PDF keeps every size centered" : {
+      "comment" : "Multi-size export: PDF ignores the focal point.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF keeps every size centered"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PDF mantiene cada tamaño centrado"
+          }
+        }
+      }
+    },
+    "Marks keep every size centered" : {
+      "comment" : "Multi-size export: annotations or slide badges keep the focal point out.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marks keep every size centered"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las marcas mantienen cada tamaño centrado"
           }
         }
       }

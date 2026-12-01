@@ -42,6 +42,8 @@ public struct SharedSnapshot: Codable, Equatable {
     var diffSource: DiffSource?
     var terminalColumns: Int?
     var terminalCrop: TerminalCrop?
+    /// Absent when nothing is pinned, so such links encode as they did before.
+    var carouselBreaks: [Int]?
 
     private static let maxAnnotations = 256
     private static let maxAnnotationTextLength = 4_096
@@ -85,6 +87,9 @@ public struct SharedSnapshot: Codable, Equatable {
         self.diffLineNumbers = config.diffLineNumbers == .rows ? nil : config.diffLineNumbers
         self.diffSource = config.diffSource?.sharesInLinks == true ? config.diffSource : nil
         self.terminalColumns = config.terminalColumns.map { min(max($0, 1), 1_000) }
+        // A cropped capture keeps other rows than the ones its pins count.
+        let breaks = crop.isEmpty ? PinnedBreaks.normalized(config.carouselBreaks, in: code) : []
+        self.carouselBreaks = breaks.isEmpty ? nil : breaks
     }
 
     /// Applies this shared snapshot onto `config`, replacing its content and style.
@@ -120,13 +125,14 @@ public struct SharedSnapshot: Codable, Equatable {
         }
         config.terminalColumns = terminalColumns
         config.terminalCrop = terminalCrop ?? TerminalCrop()
+        config.carouselBreaks = carouselBreaks ?? []
     }
 
     private enum CodingKeys: String, CodingKey {
         case version, code, languageID, style, annotations, windowTitle, metadata
         case shadowRadius, highlightedLineRanges, focusHighlightedLines, diffDecorations
         case terminalColumns, altText, terminalCrop, showDiffStats, diffContextLines
-        case diffView, diffWordMarks, diffHunks, diffLineNumbers, diffSource
+        case diffView, diffWordMarks, diffHunks, diffLineNumbers, diffSource, carouselBreaks
     }
 
     public init(from decoder: Decoder) throws {
@@ -169,6 +175,11 @@ public struct SharedSnapshot: Codable, Equatable {
                 min(max($0, 1), 1_000)
             }
         terminalCrop = try? container.decodeIfPresent(TerminalCrop.self, forKey: .terminalCrop)
+        carouselBreaks = (try? container.decodeIfPresent([Int].self, forKey: .carouselBreaks))
+            .flatMap {
+                let breaks = PinnedBreaks.normalized($0, in: code)
+                return breaks.isEmpty ? nil : breaks
+            }
     }
 
     private static func sanitizedAnnotations(_ annotations: [Annotation]) -> [Annotation] {

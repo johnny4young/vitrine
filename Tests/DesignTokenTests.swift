@@ -82,13 +82,6 @@ struct BrandVocabularyTests {
     @Test func auroraIsTheDefaultBackground() {
         #expect(SnapshotConfig().background == .gradient(.aurora))
     }
-
-    @Test func brandSymbolIsSharedByMenuBarAndMarks() {
-        // A single symbol name backs both the menu-bar extra and the BrandMark,
-        // so the identity can never drift between surfaces.
-        #expect(!Brand.symbolName.isEmpty)
-        #expect(Brand.symbolName == "camera.viewfinder")
-    }
 }
 
 /// Every brand color must produce a concrete value in light, dark, and both
@@ -104,6 +97,8 @@ struct PaletteAppearanceTests {
             ("accent", Brand.Palette.accent),
             ("accentSecondary", Brand.Palette.accentSecondary),
             ("stage", Brand.Palette.stage),
+            ("wall", Brand.Palette.wall),
+            ("panel", Brand.Palette.panel),
             ("textPrimary", Brand.Palette.textPrimary),
             ("textSecondary", Brand.Palette.textSecondary),
             ("border", Brand.Palette.border),
@@ -204,6 +199,67 @@ struct ContrastTests {
         #expect(abs(ratio - 21) < 0.2)
         #expect(abs(ratio - Brand.Contrast.ratio(black, on: white)) < 0.001)
         #expect(abs(Brand.Contrast.ratio(white, on: white) - 1) < 0.001)
+    }
+}
+
+/// The wall and panel surfaces carry every chrome text tier.
+@MainActor
+@Suite("Wall and panel contrast")
+struct WallPanelContrastTests {
+    private func ratio(
+        _ text: Brand.BrandColor, on surface: Brand.BrandColor, _ scheme: ColorScheme,
+        highContrast: Bool = false
+    ) -> Double {
+        Brand.Contrast.ratio(
+            text.resolved(scheme: scheme, highContrast: highContrast),
+            on: surface.resolved(scheme: scheme, highContrast: highContrast))
+    }
+
+    /// The ratios the design system publishes, as floors.
+    @Test func publishedPairsHoldTheirRatios() {
+        #expect(ratio(Brand.Palette.textPrimary, on: Brand.Palette.panel, .dark) >= 17.3)
+        #expect(ratio(Brand.Palette.textSecondary, on: Brand.Palette.panel, .dark) >= 8.25)
+        #expect(ratio(VitrineTokens.Text.tertiaryPalette, on: Brand.Palette.panel, .dark) >= 7.0)
+        #expect(ratio(Brand.Palette.textPrimary, on: Brand.Palette.wall, .light) >= 14.65)
+        #expect(ratio(Brand.Palette.textSecondary, on: Brand.Palette.wall, .light) >= 5.55)
+    }
+
+    @Test(arguments: [
+        (ColorScheme.light, false), (.light, true), (.dark, false), (.dark, true),
+    ])
+    func everyTextTierReadsOnWallAndPanel(_ scheme: ColorScheme, _ highContrast: Bool) {
+        let tiers: [(String, Brand.BrandColor)] = [
+            ("primary", Brand.Palette.textPrimary),
+            ("secondary", Brand.Palette.textSecondary),
+            ("tertiary", VitrineTokens.Text.tertiaryPalette),
+        ]
+        for (tier, text) in tiers {
+            for (name, surface) in [("wall", Brand.Palette.wall), ("panel", Brand.Palette.panel)] {
+                let value = ratio(text, on: surface, scheme, highContrast: highContrast)
+                #expect(
+                    value >= Brand.Contrast.aaNormal,
+                    "\(tier) on \(name) is \(value) in \(scheme)/\(highContrast)")
+            }
+        }
+    }
+
+    /// The snap guide is drawn over the dark wall and panel too.
+    @Test func snapGuideReadsOnTheDarkSurfaces() {
+        for surface in [Brand.Palette.wall, Brand.Palette.panel] {
+            let value = Brand.Contrast.ratio(
+                VitrineTokens.Chrome.snapGuide,
+                on: surface.resolved(scheme: .dark, highContrast: false))
+            #expect(value >= Brand.Contrast.aaNormal)
+        }
+    }
+
+    /// The wall sits behind the stage, and panels sit above it.
+    @Test func darkSurfacesStepUpFromTheWall() {
+        func luminance(_ color: Brand.BrandColor) -> Double {
+            Brand.Contrast.relativeLuminance(color.resolved(scheme: .dark, highContrast: false))
+        }
+        #expect(luminance(Brand.Palette.wall) < luminance(Brand.Palette.panel))
+        #expect(luminance(Brand.Palette.panel) < luminance(Brand.Palette.stage))
     }
 }
 
@@ -352,5 +408,13 @@ struct AssetCatalogParityTests {
 
     @Test func brandStageMatchesCodePalette() throws {
         try expectParity(colorset: "BrandStage", palette: Brand.Palette.stage)
+    }
+
+    @Test func brandWallMatchesCodePalette() throws {
+        try expectParity(colorset: "BrandWall", palette: Brand.Palette.wall)
+    }
+
+    @Test func brandPanelMatchesCodePalette() throws {
+        try expectParity(colorset: "BrandPanel", palette: Brand.Palette.panel)
     }
 }

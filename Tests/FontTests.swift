@@ -1,4 +1,5 @@
 import AppKit
+import CoreText
 import Testing
 import VitrineRendering
 
@@ -40,6 +41,39 @@ struct FontTests {
         #expect(zero > 0)
         #expect(abs(CodeFont.advance(of: " ", in: font) - zero) < 0.01)
         #expect(abs(CodeFont.advance(of: "W", in: font) - zero) < 0.01)
+    }
+}
+
+@MainActor
+@Suite("App chrome fonts")
+struct ChromeFontTests {
+    @Test func theChromeFacesLoadFromTheBundle() throws {
+        let display = CTFontCreateWithFontDescriptor(try #require(ChromeFont.display), 22, nil)
+        #expect(CTFontCopyPostScriptName(display) as String == "BodoniModa-MediumItalic")
+        #expect(CTFontGetSymbolicTraits(display).contains(.traitItalic))
+        let medium = CTFontCreateWithFontDescriptor(try #require(ChromeFont.measureMedium), 12, nil)
+        #expect(CTFontCopyPostScriptName(medium) as String == "GeistMono-Medium")
+        #expect(NSFont(name: ChromeFont.measureRegular, size: 12) != nil)
+    }
+
+    /// Unregistered, so no font name, code-font check or trait match can reach them.
+    /// A copy the user installed system-wide may still resolve; the bundled one never does.
+    @Test func theChromeFacesAreNeverRegistered() {
+        let bundle = Bundle.main.bundleURL.standardizedFileURL.path
+        for name in ["BodoniModa-MediumItalic", "Bodoni Moda", "GeistMono-Medium"] {
+            guard let font = NSFont(name: name, size: 13) else { continue }
+            let url = CTFontCopyAttribute(font as CTFont, kCTFontURLAttribute) as? URL
+            #expect(
+                url?.standardizedFileURL.path.hasPrefix(bundle) != true,
+                "\(name) resolves to the bundled face")
+        }
+        #expect(!CodeFont.all.contains("Bodoni Moda"))
+    }
+
+    @Test func theDisplayRoleNeverDrawsBelowItsFloor() {
+        let floor = VitrineTokens.Typography.displayMinimumSize
+        #expect(VitrineTokens.Typography.displaySize(12) == floor)
+        #expect(VitrineTokens.Typography.displaySize(40) == 40)
     }
 }
 

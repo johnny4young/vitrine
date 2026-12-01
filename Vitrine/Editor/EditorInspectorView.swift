@@ -35,6 +35,8 @@ struct EditorInspectorView: View {
     var stageRegions: StageRegionModel? = nil
     /// Canvas mode collapses the column, which must stay where the user left it.
     var isCanvasMode = false
+    /// The association whose recipe styled the open document, shown in Presets.
+    var folderRecipe: RecipeGalleryModel.Entry? = nil
 
     /// Persisted, so someone who uses the thumbnails keeps them; closed renders nothing.
     @AppStorage(PresetThumbnailModel.expandedStorageKey, store: AppDefaults.current)
@@ -54,6 +56,7 @@ struct EditorInspectorView: View {
     @State private var secretScan: SecretScanReport?
     @Environment(\.foregroundImageStore) private var foregroundImageStore
     @Environment(\.undoManager) private var environmentUndoManager
+    @Environment(StagePreviewModel.self) private var stagePreview: StagePreviewModel?
 
     var body: some View {
         if let pane {
@@ -97,9 +100,11 @@ struct EditorInspectorView: View {
                     switch request?.target {
                     case .header where !showHeader: showHeader = true
                     case .header: reveal("inspector-disclosure-header", when: true, proxy)
+                    case .lines where !showLines: showLines = true
+                    case .lines: reveal("inspector-disclosure-lines", when: true, proxy)
                     case .pane(let pane):
                         reveal("inspector-section-\(pane.rawValue)", when: true, proxy)
-                    case nil: break
+                    case .altText, nil: break
                     }
                 }
         }
@@ -125,7 +130,7 @@ struct EditorInspectorView: View {
                 if settings.style.usesImageContent {
                     frameSection.id("inspector-section-frame")
                 } else {
-                    themeSection
+                    themeSection.id("inspector-section-theme")
                     typographySection.id("inspector-section-typography")
                     if settings.style.language == .terminal {
                         terminalSection
@@ -253,14 +258,16 @@ struct EditorInspectorView: View {
                         label: Text("Output"), identifier: "inspector-disclosure-output",
                         isExpanded: $showOutput
                     ) {
-                        AlternativeTextField(settings: settings)
                         outputControls
+                    } accessory: {
+                        alternativeTextLink
                     }
                     .id("inspector-disclosure-output")
 
                     PresetThumbnailSection(
                         settings: settings, themes: themes, presets: presets,
-                        model: presetThumbnails, isExpanded: $showPresets
+                        model: presetThumbnails, folderRecipe: folderRecipe,
+                        isExpanded: $showPresets
                     )
                     .id("inspector-disclosure-presets")
                 }
@@ -401,7 +408,7 @@ struct EditorInspectorView: View {
                 }
             }
             // The title/address applies only to the window and browser chrome.
-            if settings.style.imageFrame == .macOSWindow || settings.style.imageFrame == .browser {
+            if settings.style.imageFrame.hasWindowChrome {
                 InspectorRow(label: Text("Title")) {
                     TokenTextField(
                         prompt: Text(verbatim: "vitrineframe.app"),
@@ -426,7 +433,16 @@ struct EditorInspectorView: View {
             ThemeChipPicker(
                 settings: settings, themes: themes,
                 chipSize: CGSize(width: 52, height: 34), dotSize: 6,
-                topPadding: 5, bottomPadding: 6
+                topPadding: 5, bottomPadding: 6,
+                onHoverTheme: stagePreview.map { model in
+                    { [settings, themes] theme, isInside in
+                        model.pointer(
+                            StagePreviewLook(
+                                change: .theme(themes.theme(withID: theme.id)),
+                                keeping: settings.style.theme.displayName),
+                            isInside: isInside)
+                    }
+                }
             )
             .accessibilityIdentifier("style-theme-picker")
         }
@@ -513,33 +529,49 @@ struct EditorInspectorView: View {
     }
 
     private var canvasSection: some View {
-        InspectorSection(title: Text("Canvas")) {
-            InspectorRow(label: Text("Padding")) {
-                ValueSlider(
-                    label: "Padding", value: $settings.style.padding,
-                    range: SettingsDefaults.paddingRange,
-                    step: 4, identifier: "padding-slider", width: 92)
+        InspectorSection(
+            title: Text("Canvas"),
+            value: InspectorReadout.canvas(settings.style.paddingMode).map {
+                ($0, "inspector-value-canvas")
             }
-            InspectorRow(label: Text("Balance")) {
-                Toggle("Balance", isOn: $settings.style.balancesPadding)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .disabled(settings.style.locksPaddingMode)
-                    .help(
-                        settings.style.locksPaddingMode
-                            ? Text(
-                                "Remove the blur boxes first: they would slide off what they hide.")
-                            : Text(
-                                "Counts the shadow in the padding and sets the card a little above center."
-                            )
-                    )
-                    .accessibilityIdentifier("padding-balance-toggle")
+        ) {
+            HStack(alignment: .center, spacing: 14) {
+                FrameDiagram(style: settings.style)
+                VStack(alignment: .leading, spacing: 11) {
+                    InspectorRow(label: Text("Padding")) {
+                        ValueSlider(
+                            label: "Padding", value: $settings.style.padding,
+                            range: SettingsDefaults.paddingRange,
+                            step: 4, identifier: "padding-slider", width: Self.diagramSliderWidth)
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                    InspectorRow(label: Text("Balance")) {
+                        Toggle("Balance", isOn: $settings.style.balancesPadding)
+                            .toggleStyle(.switch)
+                            .labelsHidden()
+                            .disabled(settings.style.locksPaddingMode)
+                            .help(balanceHelp)
+                            .accessibilityIdentifier("padding-balance-toggle")
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                    InspectorRow(label: Text("Corners")) {
+                        ValueSlider(
+                            label: "Corners", value: $settings.style.cornerRadius,
+                            range: SettingsDefaults.cornerRadiusRange,
+                            step: 2, identifier: "corner-radius-slider",
+                            width: Self.diagramSliderWidth)
+                    }
+                    .frame(minHeight: Self.diagramRowHeight)
+                }
             }
-            InspectorRow(label: Text("Corner radius")) {
-                ValueSlider(
-                    label: "Corner radius", value: $settings.style.cornerRadius,
-                    range: SettingsDefaults.cornerRadiusRange,
-                    step: 2, identifier: "corner-radius-slider", width: 92)
+            .padding(.bottom, VitrineTokens.Spacing.xxs)
+            InspectorRow(label: Text("Shadow")) {
+                ShadowModePicker(mode: $settings.style.shadowMode)
+            }
+            InspectorRow(label: Text("Depth")) {
+                ShadowDepthSlider(
+                    depth: $settings.style.shadowRadius, mode: settings.style.shadowMode,
+                    width: Self.diagramSliderWidth)
             }
             // The code card's macOS chrome. For a beautified image the Frame section
             // owns the window/browser chrome, so these rows are hidden there.
@@ -564,21 +596,30 @@ struct EditorInspectorView: View {
                     }
                 }
             }
-            InspectorRow(label: Text("Drop shadow")) {
-                Toggle("Drop shadow", isOn: $settings.style.showShadow)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityIdentifier("drop-shadow-toggle")
-            }
-            if settings.style.showShadow {
-                InspectorRow(label: Text("Shadow depth")) {
-                    ValueSlider(
-                        label: "Shadow depth", value: $settings.style.shadowRadius,
-                        range: SettingsDefaults.shadowRadiusRange,
-                        step: 2, identifier: "shadow-radius-slider", width: 92)
-                }
-            }
         }
+    }
+
+    /// The sliders beside the frame diagram share its row with it.
+    private static let diagramSliderWidth: CGFloat = 72
+    /// A switch is taller than a slider; one row height keeps the gaps even.
+    private static let diagramRowHeight: CGFloat = 22
+
+    private var balanceHelp: Text {
+        settings.style.locksPaddingMode
+            ? Text("Remove the blur boxes first: they would slide off what they hide.")
+            : Text("Counts the shadow in the padding and sets the card a little above center.")
+    }
+
+    /// Output lists the description it carries; the one field to edit it lives under the source.
+    private var alternativeTextLink: some View {
+        CaptionLink(
+            text: settings.style.usesImageContent
+                ? String(localized: "alt text in Image") : String(localized: "alt text in Code"),
+            help: Text("Edit alt text"), identifier: "inspector-output-alt-text-link"
+        ) { [stageRegions] in stageRegions?.open(.altText) }
+        .font(.system(size: VitrineTokens.FontSize.caption))
+        .lineLimit(1)
+        .fixedSize()
     }
 
     /// The Output disclosure: destination segments in two rows,
@@ -669,6 +710,11 @@ enum InspectorReadout {
     static func background(_ background: VitrineDomain.BackgroundStyle) -> String? {
         guard case .gradient(let preset) = background else { return nil }
         return preset.rawValue
+    }
+
+    /// Manual padding is the default and needs no name.
+    static func canvas(_ mode: PaddingMode, bundle: Bundle = .main) -> String? {
+        mode == .balanced ? String(localized: "Balanced", bundle: bundle) : nil
     }
 
     static func typography(fontName: String, fontSize: Double) -> String {

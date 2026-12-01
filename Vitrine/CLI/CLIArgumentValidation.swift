@@ -234,6 +234,7 @@ extension CLIArgumentParser {
             || watermarkContentRequested
             || annotations.hasContent
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
+            || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
             || redactSecrets || focusHighlightedLines != nil || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
@@ -393,6 +394,10 @@ extension CLIArgumentParser {
             resolvedOutput = outputPath
         }
 
+        if shadowMode != nil, showShadow != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --shadow-mode with --shadow or --no-shadow.")
+        }
         if paddingMode == .balanced, !annotations.blurBoxes.points.isEmpty {
             throw CLIError.incompatibleOptions(
                 "Cannot combine --padding-mode balanced with --blur-box.")
@@ -413,6 +418,20 @@ extension CLIArgumentParser {
                 multiSizePresetIDs.isEmpty || multiSizePresetIDs.contains($0.id)
             }.map(\.id)
             : []
+        if let unexported = presetFocalPoints.keys.sorted().first(where: {
+            !resolvedMultiSizePresetIDs.contains($0)
+        }) {
+            throw CLIError.invalidValue(flag: "--focal-point", value: unexported)
+        }
+        // PDF pages are drawn centered and marks sit at fixed canvas positions, so neither crops.
+        if focalPoint != nil || !presetFocalPoints.isEmpty {
+            if resolvedFormat == .pdf {
+                throw CLIError.incompatibleOptions("Cannot combine PDF output with --focal-point.")
+            }
+            if annotations.hasContent {
+                throw CLIError.incompatibleOptions("Cannot combine annotations with --focal-point.")
+            }
+        }
 
         return CLIOptions(
             command: mode,
@@ -427,6 +446,8 @@ extension CLIArgumentParser {
                 ? .terminal : languageID.flatMap(Language.init(rawValue:)),
             presetID: resolvedPresetID,
             multiSizePresetIDs: resolvedMultiSizePresetIDs,
+            focalPoint: focalPoint,
+            presetFocalPoints: presetFocalPoints,
             stylePresetID: stylePresetID,
             recipe: recipe,
             canvasSize: resolvedCanvasSize,
@@ -488,6 +509,7 @@ extension CLIArgumentParser {
                 ? inputPath.map(CLISourceOrigin.windowTitle(forFile:)) : nil,
             showChrome: showChrome,
             showShadow: showShadow,
+            shadowMode: shadowMode,
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,

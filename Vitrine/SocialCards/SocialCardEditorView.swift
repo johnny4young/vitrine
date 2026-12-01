@@ -239,14 +239,11 @@ struct SocialCardEditorView: View {
         .accessibilityIdentifier("social-card-preview-stage")
     }
 
-    /// The output size and format, in the editor status capsule's style.
+    /// The output size and format, as a capsule.
     private var sizeCapsule: some View {
         let width = Int(SocialCardModel.defaultSize.width)
         let height = Int(SocialCardModel.defaultSize.height)
-        let format = settings.export.format
-        // A PDF is vector, so it has no pixel multiplier to report.
-        let output =
-            format == .pdf ? format.displayName : "\(format.displayName) \(settings.export.scale)×"
+        let output = ExportOutputLabel.format(settings.export.format, scale: settings.export.scale)
         return Text(verbatim: "OG · \(width) × \(height) · \(output)")
             .font(.system(size: VitrineTokens.FontSize.caption))
             .monospacedDigit()
@@ -390,27 +387,21 @@ private struct SocialCardInspector: View {
     /// the handle and project become the author/project lines and the logo is enabled.
     /// The same entitlement graph drives both the gate and its paywall.
     private var brandKitRow: some View {
-        // A tinted accent pill so the affordance clearly reads as a tappable action
-        // (not a static label). `proGated` runs it when PRO is unlocked and opens the
-        // paywall — with its "PRO" badge — when it is not.
+        // `proGated` runs it when PRO is unlocked and opens the paywall, with its
+        // "PRO" badge, when it is not.
         HStack(spacing: VitrineTokens.Spacing.xs) {
             Image(systemName: "wand.and.stars")
             Text("Use Brand Kit")
             Spacer(minLength: 0)
         }
         .font(.system(size: VitrineTokens.FontSize.subhead, weight: .medium))
-        .foregroundStyle(VitrineTokens.Accent.systemText)
+        .foregroundStyle(VitrineTokens.Text.primary)
         .padding(.horizontal, VitrineTokens.Spacing.sm)
         .padding(.vertical, VitrineTokens.Spacing.xs)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(
-            RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
-                .fill(VitrineTokens.Accent.system.opacity(0.10))
-        )
         .overlay(
             RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
-                .strokeBorder(
-                    VitrineTokens.Accent.system.opacity(0.30), lineWidth: Brand.Stroke.hairline)
+                .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
         )
         .contentShape(RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous))
         .proGated(.brandKit, entitlements: entitlements) { applyBrandKit() }

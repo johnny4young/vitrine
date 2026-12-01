@@ -2,9 +2,11 @@ import XCTest
 
 /// Locale overrides shared by every UI-test journey. They use the standard
 /// `NSArgumentDomain` keys so product code stays unaware of test-only locales.
-/// Journeys run in English; Spanish copy is pinned by the unit suite.
+/// Journeys run in English; Spanish copy is pinned by the unit suite, and only review
+/// screenshots run in Spanish.
 enum VitrineLocaleOverride {
     case english
+    case spanish
     case accentedPseudo
     case rightToLeftPseudo
 
@@ -12,6 +14,8 @@ enum VitrineLocaleOverride {
         switch self {
         case .english:
             ["-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        case .spanish:
+            ["-AppleLanguages", "(es)", "-AppleLocale", "es_MX"]
         case .accentedPseudo:
             ["-AppleLanguages", "(en-XA)", "-AppleLocale", "en_XA"]
         case .rightToLeftPseudo:

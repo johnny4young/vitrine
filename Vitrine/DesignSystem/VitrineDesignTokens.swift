@@ -24,7 +24,7 @@ enum VitrineTokens {
     enum Accent {
         /// `--accent` — #4F46E5 light / #7C8CFF dark (re-exported brand accent).
         static let base = Brand.Palette.accent.color
-        /// The accent for app chrome (selection / hover / links / chips). It follows the
+        /// The accent for focus rings, native controls and links. It follows the
         /// user's macOS accent when they picked a specific one in System Settings →
         /// Appearance → Accent color, and otherwise — on the default "Multicolor" — keeps
         /// Vitrine's brand accent. We resolve this ourselves rather than use
@@ -55,25 +55,6 @@ enum VitrineTokens {
         nonisolated static func usesSystemAccentOverride(accentColorValue: Any?) -> Bool {
             accentColorValue != nil
         }
-        /// Resolve against the actual custom-control fill, not AppKit's native
-        /// selected-control material. A system-selected white label can have low
-        /// contrast on a bright, flat accent fill in dark appearance.
-        static let systemContrast = Color(
-            nsColor: NSColor(name: nil, dynamicProvider: systemContrastProvider(brand: base)))
-
-        /// SwiftUI's asynchronous renderer resolves dynamic colors off the main thread.
-        private nonisolated static func systemContrastProvider(
-            brand: Color
-        ) -> @Sendable (NSAppearance) -> NSColor {
-            { appearance in
-                var label = NSColor.black
-                appearance.performAsCurrentDrawingAppearance {
-                    label = NSColor(Text.readable(on: system(brand: brand)))
-                }
-                return label
-            }
-        }
-
         /// The tint for control labels and fills: the system accent, stepped toward
         /// the appearance's text color only as far as 4.5:1 on a settings group needs.
         /// A bright macOS accent such as green otherwise measures about 2.3:1 as text.
@@ -166,6 +147,10 @@ enum VitrineTokens {
     enum Surface {
         /// `--stage` — preview stage + window wash (re-exported brand stage).
         static let stage = Brand.Palette.stage.color
+        /// The gallery wall behind the stage (re-exported).
+        static let wall = Brand.Palette.wall.color
+        /// Panels on the wall (re-exported).
+        static let panel = Brand.Palette.panel.color
         /// `--window` — the macOS window chrome base.
         static let window = Brand.BrandColor(
             light: Color(hex: "#ECECEE"),
@@ -186,6 +171,62 @@ enum VitrineTokens {
             light: Color(hex: "#FFFFFF"),
             dark: Color(hex: "#25262F")
         ).color
+    }
+
+    // MARK: - Stage light
+
+    /// The editor stage as a lit case: the wall, the light from the top, the floor and the
+    /// reflection under the card. Editor chrome only; no export reads it.
+    struct StageLight: Equatable {
+        let wall: Color
+        let light: Color
+        /// Nil where the light has no visible source.
+        let lamp: Color?
+        /// The cone's peak opacity while a copy lights the stage.
+        let coneOpacity: Double
+        let floorTop: Color
+        let floorBottom: Color
+        let floorLine: Color
+        let contactShadow: Color
+        let haloOpacity: Double
+        let reflectionOpacity: Double
+        /// The stage's dimension lines, and the brighter ticks that end them.
+        let measureLine: Color
+        let measureTick: Color
+
+        /// Dark: the gallery wall under a cool lamp.
+        static let gallery = StageLight(
+            wall: Brand.Palette.wall.dark,
+            light: Color(hex: "#CDD2F0"),
+            lamp: Color(hex: "#E4E8FF"),
+            coneOpacity: 0.3,
+            floorTop: Color(hex: "#0F1016"),
+            floorBottom: Color(hex: "#07080B"),
+            floorLine: .white.opacity(0.2),
+            contactShadow: .black.opacity(0.75),
+            haloOpacity: 0.1,
+            reflectionOpacity: 0.24,
+            measureLine: .white.opacity(0.28),
+            measureTick: .white.opacity(0.45))
+
+        /// Light: the shipped light stage under daylight, with no lamp.
+        static let daylight = StageLight(
+            wall: Brand.Palette.stage.light,
+            light: .white,
+            lamp: nil,
+            coneOpacity: 0.95,
+            floorTop: Color(hex: "#E5E6EC"),
+            floorBottom: Brand.Palette.stage.light,
+            floorLine: Brand.Palette.textPrimary.light.opacity(0.1),
+            contactShadow: .black.opacity(0.16),
+            haloOpacity: 0.06,
+            reflectionOpacity: 0.18,
+            measureLine: Brand.Palette.textPrimary.light.opacity(0.28),
+            measureTick: Brand.Palette.textPrimary.light.opacity(0.45))
+
+        static func resolved(for scheme: ColorScheme) -> StageLight {
+            scheme == .dark ? gallery : daylight
+        }
     }
 
     // MARK: - Text
@@ -212,6 +253,26 @@ enum VitrineTokens {
         }
     }
 
+    // MARK: - Check results
+
+    /// The glyph beside a check: passed, or worth a look. The words beside it stay neutral.
+    enum Status {
+        static let okPalette = Brand.BrandColor(
+            light: Color(hex: "#1E7A4C"),
+            dark: Color(hex: "#5EE0A0"),
+            lightHighContrast: Color(hex: "#145C38"),
+            darkHighContrast: Color(hex: "#8AF0BE")
+        )
+        static let ok = okPalette.color
+        static let warningPalette = Brand.BrandColor(
+            light: Color(hex: "#8A5A00"),
+            dark: Color(hex: "#FFC857"),
+            lightHighContrast: Color(hex: "#6B4500"),
+            darkHighContrast: Color(hex: "#FFD98A")
+        )
+        static let warning = warningPalette.color
+    }
+
     // MARK: - Hairlines & separators
 
     /// Thin lines from `tokens/colors.css`. Low-opacity so they read as glass.
@@ -228,6 +289,8 @@ enum VitrineTokens {
         static var focusRing: Color { Accent.system }
         /// `--ring-focus` — the soft outer glow behind the focus stroke.
         static var focusGlow: Color { Accent.system.opacity(0.35) }
+        /// The keyboard-focus halo outside a miniature tile's white selection outline.
+        static var focusHalo: Color { Accent.system.opacity(0.55) }
     }
 
     // MARK: - Gradients (135°, topLeading → bottomTrailing)
@@ -269,6 +332,8 @@ enum VitrineTokens {
         static let xl = Brand.Radius.xl
         /// The exported code-card corner radius.
         static let card = Brand.Radius.card
+        /// Buttons and icon buttons.
+        static let control: CGFloat = 9
     }
 
     // MARK: - Chrome component fills
@@ -300,15 +365,20 @@ enum VitrineTokens {
             light: Color(hex: "#1A1B22").opacity(0.04),
             dark: Color(hex: "#FFFFFF").opacity(0.05)
         ).color
-        /// Selected font-pill wash — the system accent at 12 % in both appearances, so
-        /// it matches the selected pill's border.
-        static var pillSelectedFill: Color { Accent.system.opacity(0.12) }
-        /// Selected gradient-swatch border — accent in light, white over the
-        /// dark stage.
-        static let swatchSelectedBorder = Brand.BrandColor(
-            light: Color(hex: "#4F46E5"),
+        /// Selection, as an outline or a fill: white over the dark wall, ink in Daylight.
+        /// Chrome carries no brand or accent colour, so the capture stays the only
+        /// coloured thing on screen.
+        static let selectionInk = selectionInkPalette.color
+        static let selectionInkPalette = Brand.BrandColor(
+            light: Color(hex: "#1A1B22"),
             dark: Color(hex: "#FFFFFF")
-        ).color
+        )
+        /// The label on a ``selectionInk`` fill.
+        static let selectedLabel = selectedLabelPalette.color
+        static let selectedLabelPalette = Brand.BrandColor(
+            light: Color(hex: "#FFFFFF"),
+            dark: Color(hex: "#101116")
+        )
         /// The guide a dragged mark shows on a snap target. One hue in both appearances,
         /// because it sits over the user's capture, not the app's chrome.
         static let snapGuide = Color(hex: "#FF2D95")
@@ -367,6 +437,8 @@ enum VitrineTokens {
     enum FontSize {
         /// 28 — welcome / about hero.
         static let largeTitle: CGFloat = 28
+        /// 17 — the largest control label.
+        static let title: CGFloat = 17
         /// 15 — group headers, emphasized labels.
         static let headline: CGFloat = 15
         /// 13 — the macOS control body size.
@@ -375,5 +447,45 @@ enum VitrineTokens {
         static let subhead: CGFloat = 12
         /// 11 — captions, badges, footnotes.
         static let caption: CGFloat = 11
+    }
+
+    // MARK: - Typography roles
+
+    /// Three voices: SF Pro for every control, Bodoni Moda Italic for the caption that
+    /// names the piece, Geist Mono for every measure.
+    enum Typography {
+        /// Bodoni's hairlines break up below this size.
+        static let displayMinimumSize: CGFloat = 22
+
+        static func displaySize(_ size: CGFloat) -> CGFloat { max(size, displayMinimumSize) }
+
+        /// The caption voice, never under ``displayMinimumSize``.
+        static func display(size: CGFloat) -> Font {
+            let size = displaySize(size)
+            return ChromeFont.font(
+                ChromeFont.display, size: size,
+                fallback: .system(size: size, weight: .medium, design: .serif).italic())
+        }
+
+        /// The regular measure face, for code that lays its text out itself.
+        static func measureFont(size: CGFloat) -> NSFont {
+            NSFont(name: ChromeFont.measureRegular, size: size)
+                ?? .monospacedSystemFont(ofSize: size, weight: .regular)
+        }
+
+        /// The measure voice: sizes, file sizes, shortcuts.
+        static func measure(size: CGFloat, weight: MeasureWeight = .regular) -> Font {
+            switch weight {
+            case .regular: Font(measureFont(size: size))
+            case .medium:
+                ChromeFont.font(
+                    ChromeFont.measureMedium, size: size,
+                    fallback: .system(size: size, weight: .medium, design: .monospaced))
+            }
+        }
+
+        enum MeasureWeight {
+            case regular, medium
+        }
     }
 }

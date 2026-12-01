@@ -6,11 +6,13 @@ General CLI rendering, sidecars, multi-size, and batch retain their existing PRO
 
 ## In the editor
 
-Expand **Output** in the inspector and write optional **Alternative text**. It describes
-this image in Markdown and HTML; it does not draw another header or change the pixels.
-The limit is 1,024 Unicode characters. Blank input restores the existing fallback;
-excess input is rejected with feedback, not silently truncated. This is explicitly
-written content, not a generated description or an automatic secret filter.
+Write optional **Alternative text** under the code (or the image) in the editor's left
+column; the inspector's **Output** header links to that field. It describes this image in
+Markdown and HTML; it does not draw another header or change the pixels. The limit is
+1,024 Unicode characters. Blank input restores the existing fallback; excess input is
+rejected with feedback, not silently truncated. **Draft** describes code from its language,
+line count and header without reading the source, and **Redraft** replaces the text with a
+new draft as one undoable edit. It is not an automatic secret filter.
 
 Choose **Export for Documentation** from the copy-options menu, compact actions menu,
 or command palette. Markdown is selected initially; HTML and plain text are optional.

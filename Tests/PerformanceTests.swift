@@ -670,8 +670,7 @@ struct PerformanceTests {
         let durations = (0..<Self.sampleCount).map { _ in
             let hosting = NSHostingView(
                 rootView: CarouselFilmstrip(
-                    input: input, hasShortTail: false,
-                    model: CarouselFilmstripModel(quietWindow: .seconds(30))))
+                    input: input, model: CarouselFilmstripModel(quietWindow: .seconds(30))))
             hosting.frame = NSRect(x: 0, y: 0, width: 392, height: 150)
             return ContinuousClock().measure { hosting.layoutSubtreeIfNeeded() }
         }

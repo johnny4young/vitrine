@@ -19,9 +19,8 @@ enum StageRegion: String, CaseIterable, Identifiable {
         }
     }
 
-    /// The dock has no header pane, so canvas mode leaves the header alone.
     func isRoutable(usesImageContent: Bool, isCanvasMode: Bool) -> Bool {
-        !isCanvasMode || target(usesImageContent: usesImageContent) != .header
+        target(usesImageContent: usesImageContent).isReachable(isCanvasMode: isCanvasMode)
     }
 
     func actionName(usesImageContent: Bool) -> String {
@@ -43,17 +42,26 @@ enum StageRegion: String, CaseIterable, Identifiable {
             code && config.showChrome ? .chrome : nil,
             code && !config.metadata.isEmpty ? .header : nil,
             .content,
-            config.showShadow ? .shadow : nil,
+            config.drawsShadow ? .shadow : nil,
             .background,
         ].compactMap { $0 }
     }
 }
 
-/// A stage click's request to open a section; the generation repeats a request for the same one.
+/// A click's request to open a section or focus the alt-text field; the generation repeats a
+/// request for the same one.
 struct InspectorReveal: Equatable {
     enum Target: Equatable {
         case pane(InspectorPane)
-        case header
+        case header, lines
+        /// The description field under the code.
+        case altText
+
+        /// Canvas mode hides the inspector and the code column; its dock opens only the panes.
+        func isReachable(isCanvasMode: Bool) -> Bool {
+            if case .pane = self { return true }
+            return !isCanvasMode
+        }
     }
 
     let target: Target
@@ -116,9 +124,11 @@ final class StageRegionModel {
     }
 
     func route(_ region: StageRegion, usesImageContent: Bool) {
-        reveal = InspectorReveal(
-            target: region.target(usesImageContent: usesImageContent),
-            generation: (reveal?.generation ?? 0) + 1)
+        open(region.target(usesImageContent: usesImageContent))
+    }
+
+    func open(_ target: InspectorReveal.Target) {
+        reveal = InspectorReveal(target: target, generation: (reveal?.generation ?? 0) + 1)
     }
 }
 
@@ -145,7 +155,7 @@ struct StageRegionRouting: ViewModifier {
                         chrome: anchors[.chrome].map { proxy[$0] },
                         header: anchors[.header].map { proxy[$0] },
                         code: anchors[.code].map { proxy[$0] },
-                        shadow: config.showShadow ? shadowStyle : nil)
+                        shadow: config.drawsShadow ? config.cardShadow : nil)
                     ZStack {
                         Color.clear.onChange(of: layout, initial: true) { model.layout = layout }
                         StageRegionOutline(
@@ -180,12 +190,6 @@ struct StageRegionRouting: ViewModifier {
                     }
                 }
             }
-    }
-
-    private var shadowStyle: Brand.ShadowStyle {
-        Brand.ShadowStyle(
-            color: Brand.Shadow.elevated.color, radius: config.effectiveShadowRadius,
-            x: Brand.Shadow.elevated.x, y: Brand.Shadow.elevated.y)
     }
 
     private func routableRegion(at point: CGPoint) -> StageRegion? {

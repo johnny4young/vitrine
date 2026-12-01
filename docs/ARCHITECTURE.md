@@ -550,7 +550,7 @@ two flags are mutually exclusive so scripts cannot request JSON and suppress it.
 `--background-color <hex>`, `--background-image <path>`, `--background-fit <fill|fit>`,
 `--background-blur <0...40>`, `--background-dimming <0...1>`, style controls
 (`--font-size`, `--padding`, `--padding-mode`, `--corner-radius`, `--shadow-radius`,
-`--wrap-columns`, `--line-numbers`, `--no-chrome`, `--shadow`, `--no-shadow`, `--highlight-lines <spec>`,
+`--shadow-mode <off|soft|adaptive>`, `--wrap-columns`, `--line-numbers`, `--no-chrome`, `--shadow`, `--no-shadow`, `--highlight-lines <spec>`,
 `--redact-lines <spec>`, `--redact-secrets`, `--focus-lines`, `--no-focus-lines`,
 `--diff-bands`, `--no-diff-bands`, `--diff-stats`, `--no-diff-stats`,
 `--diff-context <0...5>`, `--diff-view <unified|split>`, `--diff-word-marks`,
@@ -987,6 +987,7 @@ Vitrine/
 │   ├── EditorExportSheet.swift # one export/paywall presentation destination
 │   ├── EditorView+Toolbar/Stage/Annotations/DragDrop.swift
 │   │                         # focused editor regions and interactions
+│   ├── StagePreview.swift     # hovered preset/theme shown on the stage only, never in the document
 │   ├── CodeEditorView.swift   # NSViewRepresentable over NSTextView
 │   ├── LivingSnapshotSession.swift # volatile explicit-file refresh + conflict policy
 │   └── CodeFormatOperation.swift # editor-side formatting command
@@ -998,9 +999,11 @@ Vitrine/
 │   ├── BatchOutputFiles.swift # non-replacing batch file-name plan
 │   ├── BatchExportPresentation.swift # directory UI + completion policy
 │   ├── ShareManager.swift     # NSSharingService
-│   ├── MultiSizeExportView.swift # multi-size export sheet (PRO)
+│   ├── MultiSizeExportView.swift # multi-size export sheet (PRO): the size wall
+│   ├── MultiSizeExportRail.swift # its totals, output settings and pre-flight facts
+│   ├── SizeWallLayout.swift   # every size on two rails at one common scale
 │   ├── CarouselExportView.swift # multi-slide export sheet
-│   ├── CarouselFilmstrip.swift # slide tiles and the window's split and editor dividers
+│   ├── CarouselFilmstrip.swift # slide tiles, break handles, the window's split and dividers
 │   ├── CarouselCaptions.swift # per-slide captions, cover and closing card pages
 │   ├── ComparisonBoard.swift # path-free validated 2–4 item value
 │   ├── ComparisonBoardComposer.swift # equal-card deterministic composition

@@ -140,7 +140,8 @@ public struct SnapshotCanvas: View, Equatable {
                 title: config.windowTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             ),
             cornerRadius: config.cornerRadius,
-            shadow: cardShadow)
+            shadow: cardShadow,
+            shadowTint: config.shadowTintSource)
     }
 
     /// The canvas with annotations composited on top: the sharp canvas, a
@@ -393,7 +394,11 @@ public struct SnapshotCanvas: View, Equatable {
                         family: config.fontName, size: DiffStatsHeader.fontSize, ligatures: false),
                     textColor: HighlightManager.shared.gutterForegroundColor(for: config.theme))
             }
-            codeBody(diff: diff).canvasPart(.code)
+            codeBody(diff: diff)
+                // Code reads left to right in every locale, and selectable text has an
+                // unbounded ideal width under a right-to-left layout.
+                .environment(\.layoutDirection, .leftToRight)
+                .canvasPart(.code)
                 .reportsSnapCode(config, lineSpacing: Self.codeLineSpacing)
             if let cue = config.slideCue, cue.rangeLabel != nil || cue.continuationLabel != nil {
                 slideCueFooter(cue)
@@ -422,7 +427,8 @@ public struct SnapshotCanvas: View, Equatable {
                 cornerRadius: config.cornerRadius,
                 opaqueFill: NSColor(cardBackgroundColor).alphaComponent < 1
                     ? nil : cardBackgroundColor,
-                shadow: cardShadow))
+                shadow: cardShadow,
+                tint: config.shadowTintSource))
     }
 
     private static let cardHorizontalInset: CGFloat = 26
@@ -590,13 +596,7 @@ public struct SnapshotCanvas: View, Equatable {
         config.code.isEmpty ? TerminalCrop() : config.activeTerminalCrop
     }
 
-    /// The card fill: the syntax theme's background, or the terminal palette's
-    /// background (theme-matched) when rendering ANSI terminal output.
-    private var cardBackgroundColor: Color {
-        config.language == .terminal
-            ? Color(nsColor: terminalPalette.defaultBackground)
-            : HighlightManager.shared.backgroundColor(for: config.theme)
-    }
+    private var cardBackgroundColor: Color { config.cardBackgroundColor }
 
     private var highlightedCode: AttributedString {
         let placeholder = "// Paste or type code…"
@@ -657,14 +657,16 @@ private struct ImageCard: View {
     let framed: FramedImageView
     let cornerRadius: CGFloat
     let shadow: Brand.ShadowStyle
+    let shadowTint: VitrineDomain.BackgroundStyle?
 
     @Environment(\.foregroundImageStore) private var store
+    @Environment(\.backgroundImageStore) private var backgroundImages
 
     var body: some View {
         let rounded = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         switch framed.frame {
         case .macBook, .iPhone:
-            framed.brandShadow(shadow)
+            framed.brandShadow(shadow.tinted(by: shadowTint, backgroundImages: backgroundImages))
         case .macOSWindow, .browser:
             framed.clipShape(rounded).modifier(cardShadow)
         case .none:
@@ -680,7 +682,8 @@ private struct ImageCard: View {
 
     private var cardShadow: CardShadow {
         CardShadow(
-            cornerRadius: cornerRadius, opaqueFill: framed.opaqueFill(in: store), shadow: shadow)
+            cornerRadius: cornerRadius, opaqueFill: framed.opaqueFill(in: store), shadow: shadow,
+            tint: shadowTint)
     }
 }
 
@@ -691,8 +694,13 @@ private struct CardShadow: ViewModifier {
     let cornerRadius: CGFloat
     let opaqueFill: Color?
     let shadow: Brand.ShadowStyle
+    /// The background an adaptive shadow takes its colour from.
+    let tint: VitrineDomain.BackgroundStyle?
+
+    @Environment(\.backgroundImageStore) private var backgroundImages
 
     func body(content: Content) -> some View {
+        let shadow = self.shadow.tinted(by: tint, backgroundImages: backgroundImages)
         if let opaqueFill, shadow.radius > 0 {
             content.background {
                 // Inset so the fill stays out of the card's anti-aliased edge.
@@ -704,5 +712,21 @@ private struct CardShadow: ViewModifier {
         } else {
             content.brandShadow(shadow)
         }
+    }
+}
+
+extension SnapshotConfig {
+    /// The code card's fill: the syntax theme's background, or the terminal palette's
+    /// background (theme-matched) when rendering ANSI terminal output.
+    public var cardBackgroundColor: Color {
+        language == .terminal
+            ? Color(
+                nsColor: ANSIPalette.resolved(for: theme, mode: terminalPalette).defaultBackground)
+            : HighlightManager.shared.backgroundColor(for: theme)
+    }
+
+    /// Whether the card carries window dots: the code chrome, or a window or browser frame.
+    public var drawsWindowChrome: Bool {
+        usesImageContent ? imageFrame.hasWindowChrome : showChrome
     }
 }

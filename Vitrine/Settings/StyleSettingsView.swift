@@ -219,9 +219,9 @@ struct StyleSettingsView: View {
                     )
                     .accessibilityIdentifier("settings-padding-balance-toggle")
             }
-            TokenRow(label: Text("Corner radius")) {
+            TokenRow(label: Text("Corners")) {
                 ValueSlider(
-                    label: "Corner radius", value: $settings.config.cornerRadius,
+                    label: "Corners", value: $settings.config.cornerRadius,
                     range: Self.cornerRadiusRange, step: 2, identifier: "corner-radius-slider")
             }
             TokenRow(label: Text("Window chrome")) {
@@ -246,19 +246,12 @@ struct StyleSettingsView: View {
                     .accessibilityIdentifier("window-title-field")
                 }
             }
-            TokenRow(label: Text("Drop shadow")) {
-                Toggle("Drop shadow", isOn: $settings.config.showShadow)
-                    .toggleStyle(.switch)
-                    .labelsHidden()
-                    .accessibilityIdentifier("drop-shadow-toggle")
+            TokenRow(label: Text("Shadow")) {
+                ShadowModePicker(mode: $settings.config.shadowMode)
             }
-            if settings.config.showShadow {
-                TokenRow(label: Text("Shadow depth")) {
-                    ValueSlider(
-                        label: "Shadow depth", value: $settings.config.shadowRadius,
-                        range: Self.shadowRadiusRange, step: 2,
-                        identifier: "shadow-radius-slider")
-                }
+            TokenRow(label: Text("Depth")) {
+                ShadowDepthSlider(
+                    depth: $settings.config.shadowRadius, mode: settings.config.shadowMode)
             }
         }
     }
@@ -267,7 +260,6 @@ struct StyleSettingsView: View {
     static let fontSizeRange = SettingsDefaults.fontSizeRange
     static let paddingRange = SettingsDefaults.paddingRange
     static let cornerRadiusRange = SettingsDefaults.cornerRadiusRange
-    static let shadowRadiusRange = SettingsDefaults.shadowRadiusRange
 
     /// Whether the selected font ships programming ligatures, gating the toggle
     /// so it reads as inert for a font that has none.

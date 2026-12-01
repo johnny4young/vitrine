@@ -9,11 +9,13 @@ import VitrineRendering
 
 // MARK: - Buttons
 
-/// The signature gradient call-to-action capsule (`.cta`): white semibold
+/// The signature gradient call-to-action (`.cta`): white semibold
 /// label on the brand gradient, accent halo, a contrast-bounded brightness lift on hover and a
-/// 0.98 press scale. Shared by the editor toolbar, the menu-bar panel, and the
-/// Welcome window.
+/// 0.98 press scale. The one filled button of a window; every other action is an
+/// ``OutlineButton``.
 struct GradientCTAButton<Label: View>: View {
+    var fillsWidth = false
+    var verticalPadding = VitrineTokens.Spacing.xs
     @ViewBuilder var label: Label
     let action: () -> Void
 
@@ -30,13 +32,17 @@ struct GradientCTAButton<Label: View>: View {
             .foregroundStyle(.white)
             .lineLimit(1)
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.vertical, VitrineTokens.Spacing.xs)
+            .frame(maxWidth: fillsWidth ? .infinity : nil)
+            .padding(.vertical, verticalPadding)
             .padding(.horizontal, 18)
-            .background(Capsule(style: .continuous).fill(VitrineTokens.Gradients.callToAction))
+            .background(
+                RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
+                    .fill(VitrineTokens.Gradients.callToAction)
+            )
             // Keyboard focus ring (Full Keyboard Access): an accent halo shown only
             // while focused, so the unfocused CTA is unchanged.
             .overlay(
-                Capsule(style: .continuous)
+                RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
                     .inset(by: -2.5)
                     .stroke(isFocused ? VitrineTokens.Line.focusRing : .clear, lineWidth: 3)
             )
@@ -44,7 +50,9 @@ struct GradientCTAButton<Label: View>: View {
             // read as the active primary action when it does nothing.
             .brandShadow(isEnabled ? VitrineTokens.Chrome.ctaShadow : Brand.ShadowStyle.none)
             .brightness(isHovered ? VitrineTokens.Chrome.ctaHoverBrightness : 0)
-            .contentShape(Capsule(style: .continuous))
+            .contentShape(
+                RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
+            )
             // Dim + desaturate the gradient when disabled so the state is visible
             // (a custom-painted background does not honor `.disabled()` on its own).
             .saturation(isEnabled ? 1 : 0)
@@ -69,37 +77,56 @@ struct PressScaleButtonStyle: ButtonStyle {
     }
 }
 
-/// The quiet pill button (`.ghost`): hairline border, secondary label that
-/// lifts to primary on hover. The understated counterpart to the gradient CTA.
-struct GhostPillButton: View {
+/// The outline button: every action that is not the window's one filled
+/// ``GradientCTAButton``. A destructive role tints the label and border red.
+struct OutlineButton: View {
     let title: Text
+    var role: ButtonRole?
+    var fillsWidth = false
     let action: () -> Void
 
+    @Environment(\.isEnabled) private var isEnabled
     @State private var isHovered = false
+    @FocusState private var isFocused: Bool
+
+    private static var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
+    }
 
     var body: some View {
-        Button(action: action) {
+        Button(role: role, action: action) {
             title
                 .font(.system(size: VitrineTokens.FontSize.body, weight: .medium))
                 .foregroundStyle(
-                    isHovered ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
+                    role == .destructive
+                        ? VitrineTokens.Accent.destructiveText : VitrineTokens.Text.primary
                 )
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                .padding(.vertical, VitrineTokens.Spacing.xs)
-                .padding(.horizontal, 18)
-                .overlay(
-                    Capsule(style: .continuous)
-                        .strokeBorder(
-                            isHovered ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border,
-                            lineWidth: Brand.Stroke.hairline
-                        )
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .padding(.vertical, 7)
+                .padding(.horizontal, VitrineTokens.Spacing.sm)
+                .background(
+                    Self.shape.fill(isHovered ? VitrineTokens.Chrome.toolHoverFill : .clear)
                 )
-                .contentShape(Capsule(style: .continuous))
+                .overlay(Self.shape.strokeBorder(border, lineWidth: Brand.Stroke.hairline))
+                .overlay(
+                    Self.shape
+                        .inset(by: -2.5)
+                        .stroke(isFocused ? VitrineTokens.Line.focusRing : .clear, lineWidth: 2)
+                )
+                .contentShape(Self.shape)
+                .opacity(isEnabled ? 1 : 0.4)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScaleButtonStyle())
+        .focused($isFocused)
         .onHover { isHovered = $0 }
         .motionSensitiveAnimation(.easeInOut(duration: 0.12), value: isHovered)
+    }
+
+    private var border: Color {
+        if role == .destructive { return VitrineTokens.Accent.destructiveText.opacity(0.7) }
+        return isHovered ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border
     }
 }
 
@@ -122,7 +149,7 @@ struct GlassIconButton: View {
                 )
                 .frame(width: 30, height: 30)
                 .overlay(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
                         .strokeBorder(
                             isFocused
                                 ? VitrineTokens.Line.focusRing
@@ -134,11 +161,13 @@ struct GlassIconButton: View {
                 // The keyboard focus ring (Full Keyboard Access): a soft accent glow,
                 // shown only while focused so the unfocused look is unchanged.
                 .background(
-                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                    RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
                         .inset(by: -1.5)
                         .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .contentShape(
+                    RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
+                )
                 // A `.plain` button over a hand-drawn border does not dim on its own;
                 // fade it so a disabled icon button reads as inert.
                 .opacity(isEnabled ? 1 : 0.4)
@@ -161,13 +190,21 @@ extension View {
     }
 }
 
+extension View {
+    /// A native bordered button without the window's accent tint, which is meant for
+    /// switches and sliders: chrome actions stay neutral.
+    func neutralBorderedButtonStyle() -> some View {
+        buttonStyle(.bordered).tint(nil)
+    }
+}
+
 // MARK: - Menus
 
 extension View {
     /// For a `Menu` whose label draws its own chrome: a borderless menu flattens that
     /// label to a tinted glyph, dropping its border and background. Plain chrome has no
     /// focus ring of its own, so this draws one for Full Keyboard Access.
-    func customLabelMenu(cornerRadius: CGFloat = 9) -> some View {
+    func customLabelMenu(cornerRadius: CGFloat = VitrineTokens.Radius.control) -> some View {
         modifier(CustomLabelMenu(cornerRadius: cornerRadius))
     }
 }
@@ -205,12 +242,14 @@ struct GlassIconMenuLabel: View {
             .foregroundStyle(isHovered ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary)
             .frame(width: 30, height: 30)
             .overlay(
-                RoundedRectangle(cornerRadius: 9, style: .continuous)
+                RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
                     .strokeBorder(
                         isHovered ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border,
                         lineWidth: Brand.Stroke.hairline)
             )
-            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .contentShape(
+                RoundedRectangle(cornerRadius: VitrineTokens.Radius.control, style: .continuous)
+            )
             .opacity(isEnabled ? 1 : 0.4)
             .onHover { isHovered = $0 }
             .motionSensitiveAnimation(.easeInOut(duration: 0.12), value: isHovered)

@@ -113,6 +113,18 @@ struct ExportSizeEstimateTests {
         #expect(estimator.total(of: twoIDs, for: differentFormat) == 200)
     }
 
+    @Test func aSizesOwnCropRemeasuresOnlyThatSize() async {
+        let fake = FakeMeasure()
+        let estimator = estimator(fake)
+        await estimator.measure(two, for: input())
+
+        var cropped = input()
+        cropped.config.presetFocalPoints = [ExportPreset.linkedIn.id: CGPoint(x: 0.5, y: 1)]
+        await estimator.measure(two, for: cropped)
+        #expect(fake.requested == two.map(\.id) + [ExportPreset.linkedIn.id])
+        #expect(estimator.total(of: twoIDs, for: cropped) == 200)
+    }
+
     @Test func cancellingKeepsTheResultInFlightAndMeasuresNoMore() async {
         let fake = FakeMeasure()
         fake.isHeld = true
@@ -234,13 +246,13 @@ struct ExportSizeEstimateTests {
     @Test(arguments: ["en", "es"])
     func voiceOverHearsTheSameSizeWithoutSymbols(language: String) throws {
         let bundle = try localization(language)
-        let summary = ExportSizeEstimate.summary(format: .heic, bytes: 1_400_000, bundle: bundle)
+        let summary = MultiSizeExportText.output(format: .heic, bytes: 1_400_000, bundle: bundle)
         let size = Int64(1_400_000).formatted(.byteCount(style: .file))
-        #expect(summary.text == "HEIC · ~\(size)")
-        #expect(summary.spokenText.hasPrefix("HEIC, "))
-        #expect(summary.spokenText.hasSuffix(size))
-        #expect(!summary.spokenText.contains("~"))
-        #expect(!summary.spokenText.contains("·"))
+        #expect(summary.shown == "~\(size) · HEIC 1×")
+        #expect(summary.spoken.hasSuffix(", HEIC 1×"))
+        #expect(summary.spoken.contains(size))
+        #expect(!summary.spoken.contains("~"))
+        #expect(!summary.spoken.contains("·"))
     }
 
     @Test func theReservedSizeIsAsWideAsAnyEstimate() {

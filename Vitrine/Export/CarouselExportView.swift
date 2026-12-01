@@ -52,6 +52,8 @@ struct CarouselExportView: View {
     let documentGeneration: Int
     /// The split lives with the window, because the editor's dividers follow it too.
     @Bindable var splitModel: CarouselSplitModel
+    /// Writes the document's pinned breaks, which `baseConfig` then brings back.
+    let pinBreaks: ([Int]) -> Void
 
     @Environment(\.dismiss) private var dismiss
 
@@ -84,13 +86,15 @@ struct CarouselExportView: View {
     init(
         baseConfig: SnapshotConfig, profile: ColorProfile, feedback: FeedbackDisplay,
         presentation: BatchExportPresentation, splitModel: CarouselSplitModel,
-        documentGeneration: Int, brandHandle: String = BrandKitStore.shared.appliedHandle
+        documentGeneration: Int, pinBreaks: @escaping ([Int]) -> Void = { _ in },
+        brandHandle: String = BrandKitStore.shared.appliedHandle
     ) {
         self.baseConfig = baseConfig
         self.profile = profile
         self.feedback = feedback
         self.presentation = presentation
         self.splitModel = splitModel
+        self.pinBreaks = pinBreaks
         self.brandHandle = brandHandle
         self.documentGeneration = documentGeneration
         _cues = State(
@@ -109,10 +113,35 @@ struct CarouselExportView: View {
 
     private var request: SplitRequest {
         SplitRequest(
-            split: splitModel.split, code: CarouselPaginator.splittableCode(of: baseConfig))
+            split: splitModel.split.pinning(baseConfig.carouselBreaks),
+            code: CarouselPaginator.splittableCode(of: baseConfig))
     }
 
     private var pages: [CarouselPaginator.Slide] { outcome?.slides(for: request.code) ?? [] }
+
+    /// The finished split of this document; another document's would name the wrong lines.
+    private var settledOutcome: CarouselPaginator.Outcome? {
+        guard let outcome, outcome.code == request.code else { return nil }
+        return outcome
+    }
+
+    /// Read off the settled split, so a handle never offers lines of another document.
+    private var breaks: [CarouselPaginator.SlideBreak] {
+        guard let outcome = settledOutcome else { return [] }
+        return CarouselPaginator.breaks(
+            of: outcome.slides, linesPerSlide: outcome.split.linesPerSlide)
+    }
+
+    /// Follows every split, a moved break included.
+    private var shortWarning: String? { settledOutcome?.shortWarning }
+
+    private func moveBreak(_ slideBreak: CarouselPaginator.SlideBreak, to line: Int?) {
+        // Until the last move settles, the handles still show the split before it.
+        guard outcome?.split == request.split else { return }
+        let pins = CarouselPaginator.pins(
+            baseConfig.carouselBreaks, moving: slideBreak, to: line, in: request.code)
+        if pins != baseConfig.carouselBreaks { pinBreaks(pins) }
+    }
 
     private var extras: CarouselExtras {
         var extras = splitModel.extras
@@ -156,7 +185,6 @@ struct CarouselExportView: View {
             rootIdentifier: "carousel-export-sheet",
             failureNote: failureNote,
             progress: progress,
-            progressIdentifier: nil,
             cancelIdentifier: "carousel-cancel",
             cancelDisabled: isExporting,
             onCancel: { dismiss() },
@@ -191,11 +219,17 @@ struct CarouselExportView: View {
         .interactiveDismissDisabled(isExporting)
         // Synchronously, so the sheet doesn't open on an empty strip and a zero count.
         .onAppear {
-            outcome = CarouselPaginator.Outcome(split: request.split, code: request.code)
+            outcome = CarouselPaginator.Outcome(
+                split: request.split, code: request.code, suggests: false)
             splitModel.adoptDocument(generation: documentGeneration)
             refreshFit()
         }
         .task(id: request) { await refreshSplit() }
+        // A break moved from the keyboard or VoiceOver changes no tile under the pointer.
+        // Read off the latest split, which never blanks out while another document settles.
+        .onChange(of: outcome?.shortWarning) { _, warning in
+            if let warning { AccessibilityNotification.Announcement(warning).post() }
+        }
         // A fit is several layouts on the main actor, so a stepper run settles first.
         .task(id: fitRequest) {
             guard currentFit == nil else { return }
@@ -246,8 +280,28 @@ struct CarouselExportView: View {
                 }
             }
             let input = filmstripInput
+            let breaks = breaks
             CarouselFilmstrip(
-                input: input, hasShortTail: outcome?.hasShortTail ?? false, model: filmstrip)
+                input: input, model: filmstrip, shortSlides: settledOutcome?.shortSlides ?? [],
+                breaks: breaks, moveBreak: moveBreak)
+            if let shortWarning {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    CheckGlyph(kind: .warning)
+                    Text(verbatim: shortWarning)
+                        .font(.system(size: VitrineTokens.FontSize.caption))
+                        .foregroundStyle(VitrineTokens.Text.primary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("carousel-short-warning")
+            }
+            if !breaks.isEmpty {
+                Text("Drag a break to move lines between slides; a moved break is pinned.")
+                    .font(.system(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("carousel-break-hint")
+            }
             if input.tileCount > 0 { pageTextRow(input) }
             switchRow(
                 "Prefer blank-line breaks", isOn: $splitModel.split.prefersBlankLineBreaks,
@@ -432,8 +486,7 @@ struct CarouselExportView: View {
     @ViewBuilder
     private var folderLabel: some View {
         if let folder {
-            let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) }
-            Text(verbatim: CarouselPaginator.displayPath(folder, home: home))
+            Text(verbatim: CarouselPaginator.displayPath(folder, home: CarouselPaginator.userHome))
                 .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
                 .foregroundStyle(VitrineTokens.Text.secondary)
                 .help(folder.path)
@@ -455,7 +508,10 @@ struct CarouselExportView: View {
 
     private func refreshSplit() async {
         let request = request
-        guard outcome?.split != request.split || outcome?.code != request.code else { return }
+        guard
+            outcome?.split != request.split || outcome?.code != request.code
+                || outcome?.searchedSuggestion == false
+        else { return }
         let finished = await request.split.outcome(of: request.code)
         guard !Task.isCancelled else { return }
         outcome = finished

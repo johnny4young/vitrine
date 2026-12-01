@@ -218,6 +218,8 @@ struct RecentsGalleryView: View {
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
         .background(.bar)
+        // Bar actions stay neutral; the window tint is for switches and links.
+        .tint(nil)
     }
 
     @ViewBuilder private var comparisonControls: some View {
@@ -226,15 +228,19 @@ struct RecentsGalleryView: View {
                 .accessibilityIdentifier("recents-compare-cancel")
             // One slot: a single selection makes variants, so the row fits a narrow window.
             if comparisonSelection.count == 1 {
-                Button("Theme Variants") { createThemeVariantsBoard() }
-                    .accentProminentButtonStyle()
-                    .accessibilityIdentifier("recents-theme-variants-button")
+                GradientCTAButton {
+                    Text("Theme Variants")
+                } action: {
+                    createThemeVariantsBoard()
+                }
+                .accessibilityIdentifier("recents-theme-variants-button")
             } else {
-                Button("Create Board (\(comparisonSelection.count))") {
+                GradientCTAButton {
+                    Text("Create Board (\(comparisonSelection.count))")
+                } action: {
                     createComparisonBoard()
                 }
                 .disabled(!comparisonSelection.canCreateBoard)
-                .accentProminentButtonStyle()
                 .accessibilityIdentifier("recents-create-comparison-button")
             }
         } else {
@@ -260,7 +266,7 @@ struct RecentsGalleryView: View {
         Toggle(isOn: $showsPinnedOnly) {
             Label("Pinned only", systemImage: "pin")
         }
-        .toggleStyle(.button)
+        .toggleStyle(SelectionToggleStyle())
         .help("Show only pinned recent captures")
         .accessibilityHint("Show only pinned recent captures")
         .accessibilityIdentifier("recents-pinned-filter")
@@ -470,12 +476,10 @@ private struct RecentsCard: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Brand.Surface.raised, in: shape)
                 .overlay(
-                    shape.strokeBorder(
-                        comparisonIndex == nil
-                            ? Brand.Palette.border.color : VitrineTokens.Accent.system,
-                        lineWidth: comparisonIndex == nil ? Brand.Stroke.hairline : 3)
+                    shape.strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
                 )
                 .brandShadow(Brand.Shadow.card)
+                .selectionOutline(comparisonIndex != nil, cornerRadius: Brand.Radius.lg)
             }
             .buttonStyle(.plain)
             .disabled(
@@ -494,9 +498,9 @@ private struct RecentsCard: View {
             if let comparisonIndex {
                 Text(verbatim: "\(comparisonIndex + 1)")
                     .font(.caption.weight(.bold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(VitrineTokens.Chrome.selectedLabel)
                     .frame(width: 26, height: 26)
-                    .background(VitrineTokens.Accent.system, in: Circle())
+                    .background(VitrineTokens.Chrome.selectionInk, in: Circle())
                     .padding(Brand.Spacing.sm + Brand.Spacing.xs)
                     .accessibilityLabel(Text("Selected \(comparisonIndex + 1)"))
                     .accessibilityIdentifier("recents-comparison-selection")
@@ -521,7 +525,7 @@ private struct RecentsCard: View {
                 // A capture can outlive its cached thumbnail. Fall back to the brand
                 // mark so the card still reads as a Recents entry rather than a broken image.
                 Brand.Gradient.signatureWash()
-                BrandMark(size: 32)
+                BrandMark(size: 32, gradient: true)
             }
         }
         .frame(maxWidth: .infinity)

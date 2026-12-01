@@ -80,10 +80,12 @@ struct CarouselFilmstripTests {
         #expect(dividers == CarouselPaginator.dividers(for: outcome.slides, in: code))
     }
 
-    // MARK: - Short tail
+    // MARK: - Short slides
 
-    @Test func aBalancedSplitHasNoShortTail() {
-        #expect(!CarouselSplit(linesPerSlide: 8).outcome(document(lines: 27)).hasShortTail)
+    @Test func aBalancedSplitHasNoShortSlide() {
+        let outcome = CarouselSplit(linesPerSlide: 8).outcome(document(lines: 27))
+        #expect(outcome.shortSlides.isEmpty)
+        #expect(outcome.suggestedLinesPerSlide == nil)
     }
 
     @Test func aTailOfMostlyBlankRowsIsShort() {
@@ -91,7 +93,7 @@ struct CarouselFilmstripTests {
         let code = document(lines: 8) + "\nlast\n\n\n\n\n\n\n"
         let outcome = CarouselSplit(linesPerSlide: 8, prefersBlankLineBreaks: false).outcome(code)
         #expect(outcome.slides.count == 2)
-        #expect(outcome.hasShortTail)
+        #expect(outcome.shortSlides == [1])
     }
 
     @Test func aThinTailIsShortInACRLFDocumentToo() {
@@ -100,14 +102,64 @@ struct CarouselFilmstripTests {
         let split = CarouselSplit(linesPerSlide: 8, prefersBlankLineBreaks: false)
         let outcome = split.outcome(lines.joined(separator: "\r\n"))
         #expect(outcome.slides.count == 2)
-        #expect(outcome.hasShortTail)
+        #expect(outcome.shortSlides == [1])
         #expect(
-            !split.outcome(document(lines: 16).replacingOccurrences(of: "\n", with: "\r\n"))
-                .hasShortTail)
+            split.outcome(document(lines: 16).replacingOccurrences(of: "\n", with: "\r\n"))
+                .shortSlides.isEmpty)
+    }
+
+    @Test func aMovedBreakCanLeaveAnEarlierSlideShort() {
+        let split = CarouselSplit(
+            linesPerSlide: 8, prefersBlankLineBreaks: false, pinnedBreaks: [3])
+        let outcome = split.outcome(document(lines: 24))
+        #expect(outcome.slides.map(\.lineCount) == [2, 8, 7, 7])
+        #expect(outcome.shortSlides == [0])
+        // The pin made it short, so no lines per slide is suggested.
+        #expect(outcome.suggestedLinesPerSlide == nil)
+        #expect(
+            CarouselPaginator.shortWarning(
+                shortSlides: outcome.shortSlides, suggestedLinesPerSlide: nil)
+                == "Slide 1 is short.")
+    }
+
+    @Test func theSuggestionIsTheNearestLinesPerSlideWithoutAShortSlide() throws {
+        let code = document(lines: 8) + "\nlast\n\n\n\n\n\n\n"
+        let split = CarouselSplit(linesPerSlide: 8, prefersBlankLineBreaks: false)
+        let quick = CarouselPaginator.Outcome(split: split, code: code, suggests: false)
+        #expect(quick.shortSlides == [1])
+        #expect(quick.suggestedLinesPerSlide == nil && !quick.searchedSuggestion)
+        let suggestion = try #require(split.outcome(code).suggestedLinesPerSlide)
+        let distance = abs(suggestion - split.linesPerSlide)
+        #expect((1...CarouselPaginator.suggestionReach).contains(distance))
+        var trial = split
+        trial.linesPerSlide = suggestion
+        #expect(trial.outcome(code).shortSlides.isEmpty)
+        // Every nearer count, and the fewer one at the same distance, still leaves a slide short.
+        let nearer = (1..<distance).flatMap {
+            [split.linesPerSlide - $0, split.linesPerSlide + $0]
+        }
+        let tie = suggestion > split.linesPerSlide ? [split.linesPerSlide - distance] : []
+        for closer in nearer + tie where CarouselPaginator.linesPerSlideRange.contains(closer) {
+            trial.linesPerSlide = closer
+            #expect(!trial.outcome(code).shortSlides.isEmpty)
+        }
+    }
+
+    @Test func theWarningNamesTheShortSlideAndTheLinesToTry() {
+        #expect(CarouselPaginator.shortWarning(shortSlides: [], suggestedLinesPerSlide: 7) == nil)
+        #expect(
+            CarouselPaginator.shortWarning(shortSlides: [3], suggestedLinesPerSlide: 7)
+                == "Slide 4 is short. Try 7 lines per slide.")
+        #expect(
+            CarouselPaginator.shortWarning(shortSlides: [0, 3], suggestedLinesPerSlide: nil)
+                == "2 slides are short.")
+        #expect(
+            CarouselPaginator.shortWarning(shortSlides: [0, 3], suggestedLinesPerSlide: 9)
+                == "2 slides are short. Try 9 lines per slide.")
     }
 
     @Test func aLoneSlideIsNeverShort() {
-        #expect(!CarouselPaginator.hasShortTail(CarouselSplit().slides(of: "only")))
+        #expect(CarouselPaginator.shortSlides(CarouselSplit().slides(of: "only")).isEmpty)
     }
 
     // MARK: - Slide size
@@ -606,7 +658,7 @@ struct CarouselFilmstripTests {
         var interactions: FocusInteractions
         var body: some View {
             CarouselFilmstrip(
-                input: input, hasShortTail: false, model: model, focusInteractions: interactions)
+                input: input, model: model, focusInteractions: interactions)
         }
     }
 

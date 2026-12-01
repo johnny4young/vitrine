@@ -1,22 +1,16 @@
 import SwiftUI
 
-/// The shared chrome behind the export sheets.
-///
-/// The multi-size and carousel sheets are the same shape: a bold title over a subtitle,
-/// a body of choices, an optional red failure note, and a footer of Cancel · live
-/// progress · a prominent confirm button — all on a fixed-width window surface. They
-/// were built twice, and the divergence already bit: the SwiftUI identifier-clobbering
-/// fix (`.accessibilityElement(children: .contain)` before the root id) had to be
-/// applied to *both* sheets and the paywall separately. This scaffold owns that chrome
-/// once so a third export surface — and any future fix to the shared parts — lands in
-/// one place; each sheet supplies only its distinct body and its action wiring.
+/// The chrome of a single-column export sheet: a bold title over a subtitle, a body of
+/// choices, an optional red failure note, and a footer of Cancel · live progress · the
+/// gradient confirm button, on a fixed-width window surface. The carousel sheet uses it;
+/// the multi-size sheet lays out its own wall and rail.
 ///
 /// The accessibility identifiers are passed in per sheet rather than derived, so the
 /// existing UI tests keep addressing the exact ids they always have.
 struct ExportSheetScaffold<Body: View>: View {
     let title: LocalizedStringKey
     let subtitle: LocalizedStringKey?
-    /// The sheet's fixed width — the one dimension the two sheets don't share.
+    /// The sheet's fixed width.
     let width: CGFloat
     /// The root accessibility id; applied with `.contain` so the body's own ids survive.
     let rootIdentifier: String
@@ -27,9 +21,6 @@ struct ExportSheetScaffold<Body: View>: View {
 
     /// Live "completed/total" while an export runs; `nil` when idle.
     let progress: (completed: Int, total: Int)?
-    /// The accessibility id for the progress indicator, or `nil` to leave it untagged
-    /// (the carousel sheet never tagged its progress; the multi-size sheet did).
-    let progressIdentifier: String?
 
     let cancelIdentifier: String
     let cancelDisabled: Bool
@@ -42,7 +33,7 @@ struct ExportSheetScaffold<Body: View>: View {
     let confirmDisabled: Bool
     let onConfirm: () -> Void
 
-    /// The sheet's distinct body — the stepper, the preset list — between the header
+    /// The sheet's distinct body between the header
     /// and the failure note.
     @ViewBuilder let content: Body
 
@@ -56,6 +47,7 @@ struct ExportSheetScaffold<Body: View>: View {
                     Text(subtitle)
                         .font(.system(size: VitrineTokens.FontSize.subhead))
                         .foregroundStyle(VitrineTokens.Text.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
 
@@ -88,25 +80,23 @@ struct ExportSheetScaffold<Body: View>: View {
                 .accessibilityIdentifier(cancelIdentifier)
             Spacer()
             if let progress {
-                let indicator = HStack(spacing: 8) {
+                HStack(spacing: 8) {
                     ProgressView().controlSize(.small)
                     Text(verbatim: "\(progress.completed)/\(progress.total)")
                         .font(.system(size: VitrineTokens.FontSize.caption))
                         .foregroundStyle(VitrineTokens.Text.secondary)
                         .monospacedDigit()
                 }
-                if let progressIdentifier {
-                    indicator.accessibilityIdentifier(progressIdentifier)
-                } else {
-                    indicator
-                }
             }
             if showsConfirm {
-                Button(confirmTitle, action: onConfirm)
-                    .accentProminentButtonStyle()
-                    .disabled(confirmDisabled)
-                    .accessibilityIdentifier(confirmIdentifier)
-                    .keyboardShortcut(.return, modifiers: .command)
+                GradientCTAButton {
+                    Text(confirmTitle)
+                } action: {
+                    onConfirm()
+                }
+                .disabled(confirmDisabled)
+                .accessibilityIdentifier(confirmIdentifier)
+                .keyboardShortcut(.return, modifiers: .command)
             }
         }
     }

@@ -14,6 +14,29 @@ import VitrineRendering
 @MainActor
 @Suite("CLI argument parsing")
 struct CLIArgumentParsingTests: CLITestSupport {
+    @Test func shadowModeSetsTheShadowAndRejectsTheToggle() throws {
+        let base = ["render", "input.swift", "-o", "output.png"]
+        let adaptive = try CLIArguments.parse(base + ["--shadow-mode", "adaptive"])
+            .makeConfig(code: "", language: .swift)
+        #expect(adaptive.shadowMode == .adaptive)
+        let off = try CLIArguments.parse(base + ["--shadow-mode", "off"])
+            .makeConfig(code: "", language: .swift)
+        #expect(off.shadowMode == .off)
+        let flat = try CLIArguments.parse(
+            base + ["--shadow-mode", "soft", "--shadow-radius", "0"]
+        ).makeConfig(code: "", language: .swift)
+        #expect(flat.shadowRadius == 0)
+        #expect(throws: CLIError.invalidValue(flag: "--shadow-mode", value: "hard")) {
+            try CLIArguments.parse(base + ["--shadow-mode", "hard"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine --shadow-mode with --shadow or --no-shadow.")
+        ) {
+            try CLIArguments.parse(base + ["--shadow-mode", "soft", "--no-shadow"])
+        }
+    }
+
     // MARK: - Argument parsing: defaults match the app
 
     @Test func bareRenderUsesAppDefaults() throws {
@@ -124,6 +147,61 @@ struct CLIArgumentParsingTests: CLITestSupport {
                     "multi-size", "input.swift", "--out", "cards", "--presets", raw,
                 ])
             }
+        }
+    }
+
+    @Test func multiSizeFocalPointsAreSharedOrPerSize() throws {
+        let options = try CLIArguments.parse([
+            "multi-size", "input.swift", "--out", "cards",
+            "--focal-point", "0.5,0.8", "--focal-point", "instagram-story=0.25, 0",
+        ])
+        #expect(options.focalPoint == CGPoint(x: 0.5, y: 0.8))
+        #expect(options.presetFocalPoints == ["instagram-story": CGPoint(x: 0.25, y: 0)])
+
+        var story = options
+        story.presetID = "instagram-story"
+        #expect(story.makeConfig(code: "x", language: .swift).focalPoint == CGPoint(x: 0.25, y: 0))
+        var twitter = options
+        twitter.presetID = "twitter"
+        let config = twitter.makeConfig(code: "x", language: .swift)
+        #expect(config.focalPoint == CGPoint(x: 0.5, y: 0.8))
+        #expect(config.presetFocalPoints.isEmpty)
+
+        for raw in ["0.5", "0.5,1.2", "a,b", "0.5,0.5,0.5", "unknown=0.5,0.5", "=0.5,0.5"] {
+            #expect(throws: CLIError.invalidValue(flag: "--focal-point", value: raw)) {
+                try CLIArguments.parse([
+                    "multi-size", "input.swift", "--out", "cards", "--focal-point", raw,
+                ])
+            }
+        }
+        #expect(throws: CLIError.invalidValue(flag: "--focal-point", value: "linkedin")) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--presets", "twitter",
+                "--focal-point", "linkedin=0.5,0.5",
+            ])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine PDF output with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--format", "pdf",
+                "--focal-point", "0.5,0.5",
+            ])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine annotations with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "multi-size", "input.swift", "--out", "cards", "--arrow", "0.1,0.1,0.5,0.5",
+                "--focal-point", "linkedin=0.5,0.5",
+            ])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine render with --focal-point.")
+        ) {
+            try CLIArguments.parse([
+                "render", "input.swift", "--out", "card.png", "--focal-point", "0.5,0.5",
+            ])
         }
     }
 

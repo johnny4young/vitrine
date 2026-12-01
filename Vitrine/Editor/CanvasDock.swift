@@ -8,8 +8,8 @@ enum InspectorPane: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The dock's buttons. Language and destination stay in the toolbar and the status
-    /// capsule, which canvas mode keeps; an image swaps theme and type for its frame.
+    /// The dock's buttons. Language and destination stay in the toolbar and the stage
+    /// caption, which canvas mode keeps; an image swaps theme and type for its frame.
     static func dockPanes(usesImageContent: Bool) -> [InspectorPane] {
         usesImageContent
             ? [.frame, .background, .canvas] : [.theme, .typography, .background, .canvas]

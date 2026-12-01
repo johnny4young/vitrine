@@ -3,10 +3,11 @@ import Observation
 import VitrineDomain
 import VitrineRendering
 
-/// The multi-size sheet's tiles: each selected preset rendered as its export would be.
+/// Each preset rendered as its export would be, for the multi-size sheet and the editor's
+/// size row.
 /// Renders run on the main actor like the export, one preset per turn after a quiet window,
 /// and stop at the next preset once their task is cancelled. A tile is redrawn only when its
-/// content or its crop changes, so moving the focal point skips every size it doesn't reframe.
+/// content or its crop changes, so moving a focal point skips every size it doesn't reframe.
 @Observable
 final class EverySizeBoardModel {
     struct Tile: Equatable {
@@ -17,12 +18,15 @@ final class EverySizeBoardModel {
     struct Renderer {
         /// The content with its padding at its ideal size.
         var measure: (SnapshotConfig) -> CGSize
-        var draw: (SnapshotConfig, ExportPreset, FocalCrop?) -> CGImage?
+        /// Draws a config into a frame, through the crop when there is one.
+        var draw: (SnapshotConfig, CGSize, FocalCrop?) -> CGImage?
     }
 
     /// Past this size a tile render stalls the sheet on every release of a drag.
     static let maximumRenderedBytes = 2 * 1024
     static let tilePixels: CGFloat = 320
+    /// The tile of the content at its own size, which no preset pins.
+    static let fittedContentID = "fits-content"
 
     private(set) var tiles: [String: Tile] = [:]
 
@@ -43,7 +47,10 @@ final class EverySizeBoardModel {
         self.renderer = renderer
     }
 
-    func render(_ presets: [ExportPreset], for config: SnapshotConfig) async {
+    /// Renders each preset, then the content at its own size when `fittingContent` is set.
+    func render(
+        _ presets: [ExportPreset], fittingContent: Bool = false, for config: SnapshotConfig
+    ) async {
         currentRun += 1
         let run = currentRun
         guard config.code.utf8.count <= Self.maximumRenderedBytes else {
@@ -54,35 +61,50 @@ final class EverySizeBoardModel {
         try? await Task.sleep(for: debounce)
         for preset in presets {
             guard !Task.isCancelled, run == currentRun else { return }
-            var content = config
-            content.focalPoint = nil
-            preset.apply(to: &content)
-            let natural: CGSize
-            if let cached = naturals[preset.id], cached.content == content {
-                natural = cached.size
-            } else {
-                natural = renderer.measure(content)
-                naturals[preset.id] = (content, natural)
+            var focused = config
+            preset.apply(to: &focused)
+            let content = focused.unfocused
+            // A preset without a fixed size has no frame of its own to show.
+            guard let frame = preset.sizing.fixedSize, frame.width > 0, frame.height > 0 else {
+                continue
             }
-            var focused = content
-            focused.focalPoint = config.focalPoint
-            let fixedSize = preset.sizing.fixedSize
-            let crop = ExportManager.focalCrop(focused, fixedSize: fixedSize, natural: natural)
-            let key = Key(content: content, crop: crop)
-            guard renderedKeys[preset.id] != key else { continue }
-            if let image = renderer.draw(focused, preset, crop) {
-                tiles[preset.id] = Tile(
-                    image: image,
-                    geometry: FocalTileGeometry(
-                        frame: fixedSize ?? natural, natural: natural, crop: crop,
-                        wrapsToWidth: !content.usesImageContent,
-                        topShare: content.canvasTopShare))
-                renderedKeys[preset.id] = key
-            } else {
-                tiles[preset.id] = nil
-                renderedKeys[preset.id] = nil
+            let natural = naturalSize(of: content, id: preset.id)
+            let crop = ExportManager.focalCrop(focused, fixedSize: frame, natural: natural)
+            draw(focused, key: Key(content: content, crop: crop), id: preset.id) {
+                FocalTileGeometry(
+                    frame: frame, natural: natural, crop: crop,
+                    wrapsToWidth: !content.usesImageContent, topShare: content.canvasTopShare)
             }
             await Task.yield()
+        }
+        guard fittingContent, !Task.isCancelled, run == currentRun else { return }
+        let content = config.unfocused
+        let natural = naturalSize(of: content, id: Self.fittedContentID)
+        guard natural.width > 0, natural.height > 0 else { return }
+        draw(content, key: Key(content: content, crop: nil), id: Self.fittedContentID) {
+            FocalTileGeometry(frame: natural, natural: natural)
+        }
+    }
+
+    private func naturalSize(of content: SnapshotConfig, id: String) -> CGSize {
+        if let cached = naturals[id], cached.content == content { return cached.size }
+        let natural = renderer.measure(content)
+        naturals[id] = (content, natural)
+        return natural
+    }
+
+    /// Draws a tile unless its inputs are the ones it was last drawn from.
+    private func draw(
+        _ config: SnapshotConfig, key: Key, id: String, geometry: () -> FocalTileGeometry
+    ) {
+        guard renderedKeys[id] != key else { return }
+        let geometry = geometry()
+        if let image = renderer.draw(config, geometry.frame, geometry.crop) {
+            tiles[id] = Tile(image: image, geometry: geometry)
+            renderedKeys[id] = key
+        } else {
+            tiles[id] = nil
+            renderedKeys[id] = nil
         }
     }
 
@@ -92,16 +114,18 @@ final class EverySizeBoardModel {
 }
 
 extension EverySizeBoardModel.Renderer {
-    static let live = EverySizeBoardModel.Renderer(
-        measure: { ExportManager.naturalCanvasSize($0) },
-        draw: { config, preset, crop in
-            guard let frame = preset.sizing.fixedSize, frame.width > 0, frame.height > 0 else {
-                return nil
-            }
-            return try? ExportManager.renderCGImageChecked(
-                config, scale: EverySizeBoardModel.tilePixels / max(frame.width, frame.height),
-                fixedSize: frame, crop: crop, budget: .preview)
-        })
+    static let live = sized(longestSide: EverySizeBoardModel.tilePixels)
+
+    /// Renders tiles whose longest side is `longestSide` pixels.
+    static func sized(longestSide: CGFloat) -> Self {
+        Self(
+            measure: { ExportManager.naturalCanvasSize($0) },
+            draw: { config, frame, crop in
+                try? ExportManager.renderCGImageChecked(
+                    config, scale: longestSide / max(frame.width, frame.height),
+                    fixedSize: frame, crop: crop, budget: .preview)
+            })
+    }
 }
 
 /// Maps between a tile's frame and the focal point, normalized over the content and its

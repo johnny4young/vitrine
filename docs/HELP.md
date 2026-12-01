@@ -81,10 +81,12 @@ The current source bundle's newest note is **Made for code review and storytelli
 - a box can become a magnifier, arrows switch between straight, curved and elbow, and marks
   can take a hand-drawn stroke from the toolbar beside them;
 - code steps store versions of the code and animate the preview between them;
-- carousels preview their real slides, come in four sizes, and take captions plus cover and
-  closing slides;
+- carousels preview their real slides, come in four sizes, take captions plus cover and
+  closing slides, keep any break you drag to another line pinned there, and warn when a
+  slide comes out short;
 - comparison boards gain a Slider layout, theme variants, and scenes exported as PNGs or a PDF;
-- Export Sizes renders every selected platform size at once, with a focal point;
+- Export Sizes renders every selected platform size at once, with a shared focal point and an
+  own crop for any size;
 - canvas mode (⇧⌘F) hides the code and inspector columns, and clicking a part of the preview
   opens the controls that style it;
 - likely secrets are checked before copying, saving, sharing, or exporting; and

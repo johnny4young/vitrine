@@ -134,6 +134,7 @@ targets:
           # compiled as a source.
           - "Resources/Vitrine.DirectDownload.entitlements"
           - "Resources/Fonts"
+          - "Resources/ChromeFonts"
           # The command-line surface compiles into VitrineCLICore. The app keeps only
           # the files it calls itself, listed below.
           - "CLI"
@@ -144,6 +145,11 @@ targets:
         buildPhase: resources
       # Vendored Highlight.js runtime and built-in stylesheets for HighlightJSEngine.
       - path: VitrineRendering/Resources/HighlightJS
+        type: folder
+        buildPhase: resources
+      # Chrome-only faces, outside Fonts/ because ATSApplicationFontsPath also
+      # registers its subfolders. ChromeFont loads them without registering.
+      - path: Vitrine/Resources/ChromeFonts
         type: folder
         buildPhase: resources
       # `vitrine://edit` hand-off (AppDelegate) and the shell-integration snippets
@@ -386,6 +392,7 @@ targets:
           - "VitrineMenuBarHelper.entitlements"
       - path: Vitrine/MenuBar/MenuBarAnchor.swift
       - path: Vitrine/MenuBar/MenuBarHelperContract.swift
+      - path: VitrineRendering/DesignSystem/BrandMarkGeometry.swift
     settings:
       base:
         PRODUCT_NAME: VitrineMenuBarHelper

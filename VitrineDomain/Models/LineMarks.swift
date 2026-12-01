@@ -122,7 +122,7 @@ extension LineMarks {
             redacted: Self.adjust(redacted, for: edit, conservative: true))
     }
 
-    private static func adjust(
+    fileprivate static func adjust(
         _ ranges: [ClosedRange<Int>], for edit: LineEdit, conservative: Bool
     ) -> [ClosedRange<Int>] {
         let line = edit.line
@@ -166,5 +166,37 @@ extension LineMarks {
             result.append(low...high)
         }
         return LineHighlight.normalize(result)
+    }
+}
+
+/// Document lines a carousel slide must open on, each one set by moving a break. A pin
+/// follows its line through edits and goes away with it.
+public enum PinnedBreaks {
+    /// Ten 30-line slides per pin would still be a very long carousel.
+    public static let limit = 256
+
+    /// Sorted, unique, and only lines that can open a slide: never the first, never past the end.
+    public static func normalized(_ lines: [Int], lineCount: Int) -> [Int] {
+        guard lineCount > 1 else { return [] }
+        return Array(Set(lines.filter { (2...lineCount).contains($0) }).sorted().prefix(limit))
+    }
+
+    /// The pins `code` can hold, counting lines as a carousel does: a final newline opens none.
+    public static func normalized(_ lines: [Int], in code: String) -> [Int] {
+        lines.isEmpty ? [] : normalized(lines, lineCount: lineCount(of: code))
+    }
+
+    public static func lineCount(of code: String) -> Int {
+        guard !code.isEmpty else { return 0 }
+        let breaks = code.utf8.count { $0 == 0x0A }
+        return code.utf8.last == 0x0A ? breaks : breaks + 1
+    }
+
+    /// The pins after `edit`, each on the line its text moved to.
+    public static func adjusted(_ lines: [Int], for edit: LineEdit) -> [Int] {
+        let moved = lines.compactMap {
+            LineMarks.adjust([$0...$0], for: edit, conservative: false).first?.lowerBound
+        }
+        return Array(Set(moved)).sorted()
     }
 }

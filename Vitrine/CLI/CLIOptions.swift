@@ -106,6 +106,10 @@ struct CLIOptions: Equatable {
     /// Canonically ordered destination preset ids selected by `multi-size`. Empty for
     /// other commands; the parser expands an omitted `--presets` to the full catalog.
     var multiSizePresetIDs: [String] = []
+    /// What a `multi-size` image too small for its capture keeps in view, normalized over
+    /// the padded content; a size listed in `presetFocalPoints` uses its own.
+    var focalPoint: CGPoint?
+    var presetFocalPoints: [String: CGPoint] = [:]
     /// An immutable built-in style preset id (e.g. `builtin.midnight`), or `nil`
     /// to preserve the app/destination-preset presentation. The CLI deliberately
     /// excludes user presets so automation never depends on machine-local defaults.
@@ -251,6 +255,8 @@ struct CLIOptions: Equatable {
     var showChrome: Bool?
     /// Optional drop-shadow override. Nil preserves the app/preset default.
     var showShadow: Bool?
+    /// Optional shadow mode, the picker's off / soft / adaptive. Nil preserves the default.
+    var shadowMode: ShadowMode? = nil
     /// Optional highlighted line ranges, using the same 1-based inclusive model as the
     /// editor's line-highlighting control. Nil preserves the app/preset default.
     var highlightedLineRanges: [ClosedRange<Int>]?
@@ -449,8 +455,10 @@ struct CLIOptions: Equatable {
         code: String, language: Language, backgroundImageReference: ImageReference? = nil,
         watermarkLogoData: Data? = nil
     ) -> SnapshotConfig {
-        var config = SnapshotConfig().styled(
-            presetID: presetID, themeID: nil, transparent: false)
+        var base = SnapshotConfig()
+        base.focalPoint = focalPoint
+        base.presetFocalPoints = presetFocalPoints
+        var config = base.styled(presetID: presetID, themeID: nil, transparent: false)
         if let recipe {
             recipe.style.apply(to: &config, resolvingThemeWith: recipe.theme(withID:))
             // Only the window title lands here; the header metadata merges once, at the
@@ -515,6 +523,8 @@ struct CLIOptions: Equatable {
         if let padding { config.padding = padding }
         if let paddingMode { config.paddingMode = paddingMode }
         if let cornerRadius { config.cornerRadius = cornerRadius }
+        // Before the radius, so an explicit `--shadow-radius 0` stands.
+        if let shadowMode { config.shadowMode = shadowMode }
         if let shadowRadius { config.shadowRadius = shadowRadius }
         if let wrapColumns { config.wrapColumns = wrapColumns }
         if let terminalPalette { config.terminalPalette = terminalPalette }

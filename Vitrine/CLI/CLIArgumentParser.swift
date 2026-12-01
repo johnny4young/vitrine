@@ -16,6 +16,8 @@ struct CLIArgumentParser {
     var languageID: String?
     var presetID: String?
     var multiSizePresetIDs: Set<String> = []
+    var focalPoint: CGPoint?
+    var presetFocalPoints: [String: CGPoint] = [:]
     var stylePresetID: String?
     var recipePath: String?
     var canvasSize: CGSize?
@@ -27,6 +29,7 @@ struct CLIArgumentParser {
     var paddingMode: PaddingMode?
     var cornerRadius: Double?
     var shadowRadius: Double?
+    var shadowMode: ShadowMode?
     var terminalColumns: Int?
     var terminalPalette: TerminalPaletteMode?
     var terminalCursor: TerminalCursorStyle?
@@ -184,6 +187,13 @@ struct CLIArgumentParser {
             presetID = try resolvePreset(value)
         case .presets:
             multiSizePresetIDs.formUnion(try resolvePresetList(value, flag: token))
+        case .focalPoint:
+            let focal = try resolveFocalPoint(value, flag: token)
+            if let presetID = focal.presetID {
+                presetFocalPoints[presetID] = focal.point
+            } else {
+                focalPoint = focal.point
+            }
         case .stylePreset:
             stylePresetID = try resolveStylePreset(value)
         case .recipe:
@@ -208,6 +218,8 @@ struct CLIArgumentParser {
             cornerRadius = try resolveCornerRadius(value, flag: token)
         case .shadowRadius:
             shadowRadius = try resolveShadowRadius(value, flag: token)
+        case .shadowMode:
+            shadowMode = try resolveShadowMode(value, flag: token)
         case .terminalWidth:
             terminalColumns = try resolveColumns(value, flag: token)
         case .terminalPalette:

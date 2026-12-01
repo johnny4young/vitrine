@@ -11,9 +11,31 @@ extension EditorView {
     // MARK: - Columns
 
     /// The code-input column on glass: a "CODE" header with the line count and
-    /// the format action, then the live-highlighted editor. Carries the
-    /// empty-state affordance and the drop target.
+    /// the format action, the live-highlighted editor, then the alt text and steps.
     var codeColumn: some View {
+        VStack(spacing: 0) {
+            codeColumnSource
+            codeColumnFooter
+        }
+        .background(.ultraThinMaterial)
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(VitrineTokens.Line.border)
+                .frame(width: Brand.Stroke.hairline)
+        }
+        .onChange(of: settings.style.foregroundImage) { _, _ in
+            imageProcessing.cancel()
+        }
+        .onDisappear {
+            dropTask?.cancel()
+            dropTask = nil
+            imageProcessing.cancel()
+        }
+    }
+
+    /// The header and the code or image: the drop target, so text dropped on the alt-text
+    /// field below never replaces the document.
+    private var codeColumnSource: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 TokenGroupLabel(
@@ -43,11 +65,6 @@ extension EditorView {
                             .padding(.horizontal, 18)
                             .padding(.vertical, VitrineTokens.Spacing.xs)
                     }
-                    if !settings.style.codeSteps.isEmpty {
-                        codeStepStrip
-                            .padding(.horizontal, 18)
-                            .padding(.vertical, VitrineTokens.Spacing.xs)
-                    }
                     livingSnapshotNotice
                     LargeDocumentHighlightNotice(settings: settings)
                     CodeDocumentEditor(
@@ -63,26 +80,32 @@ extension EditorView {
                 }
             }
         }
-        .background(.ultraThinMaterial)
-        .overlay(alignment: .trailing) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
         // Accept a dropped source file or selected text. `.onDrop` with UTType
         // payloads is the current API; the bounded item-provider bridge runs in one
         // owned task so a replacement drop or disappearing editor cancels it.
         .onDrop(of: Self.droppableTypes, isTargeted: $isDropTargeted, perform: acceptDrop)
-        .onChange(of: settings.style.foregroundImage) { _, _ in
-            imageProcessing.cancel()
-        }
-        .onDisappear {
-            dropTask?.cancel()
-            dropTask = nil
-            imageProcessing.cancel()
-        }
         .overlay { dropAffordance }
         .accessibilityContainerIdentifier("editor-drop-target")
+    }
+
+    /// The capture's description under its source, then the code's steps.
+    private var codeColumnFooter: some View {
+        VStack(alignment: .leading, spacing: VitrineTokens.Spacing.md) {
+            AlternativeTextField(
+                settings: settings, altText: settings.style.altText,
+                usesImageContent: settings.style.usesImageContent,
+                foregroundImage: settings.style.foregroundImage, stageRegions: stageRegions)
+            if !settings.style.usesImageContent, !settings.style.codeSteps.isEmpty {
+                VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+                    TokenGroupLabel(title: Text("Steps"))
+                        .accessibilityHidden(true)
+                    codeStepStrip
+                }
+            }
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, VitrineTokens.Spacing.sm)
+        .padding(.bottom, 18)
     }
 
     static let droppableTypes: [UTType] = [.image, .fileURL, .text]
@@ -455,13 +478,12 @@ extension EditorView {
 
     // MARK: - Stage
 
-    /// The stage: the preview card floating in ambient light "cast" by the
-    /// selected background, always scaled to fit. Two radial
-    /// glows tint the neutral stage from the background's stop colors, the
-    /// card throws a matching tinted shadow, and a status capsule reports the
-    /// destination, output size, format, and zoom.
+    /// The stage: the preview card in a lit case, always scaled to fit. The card throws a
+    /// shadow tinted by its background, its top and right edges are measured in output
+    /// points, and a caption under it names the piece and reports its format and checks.
     var previewStage: some View {
         @Bindable var brandKit = brandKit
+        let previewLook = stagePreviewLook
         return GeometryReader { proxy in
             // The card's measured size reaches this content through `PreviewCardStage`,
             // which reads it in its own body. See `PreviewCardGeometry` for why the
@@ -481,7 +503,8 @@ extension EditorView {
                         canvas: SnapshotCanvas(
                             config: previewConfig, fixedSize: destination,
                             codeStepAnimation: codeStepAnimation),
-                        fadeGeneration: codeStepFade
+                        // Both only grow, so the sum changes whenever either does.
+                        fadeGeneration: codeStepFade + session.stagePreview.generation
                     )
                     .fixedSize()
                     .onGeometryChange(for: PreviewCardGeometry.Measurement.self) {
@@ -498,7 +521,7 @@ extension EditorView {
                     }
                     // Marks the export's transparent pixels, and only those.
                     .background {
-                        if case .transparent = settings.style.background {
+                        if case .transparent = stageBackground {
                             TransparencyGrid()
                         }
                     }
@@ -580,11 +603,52 @@ extension EditorView {
         }
         .onGeometryChange(for: CGSize.self, of: \.size) { stageSize = $0 }
         .clipped()
-        .overlay(alignment: .bottom) {
-            StageStatusCapsule(settings: settings, geometry: cardGeometry, stageSize: stageSize)
+        .overlay {
+            ZStack {
+                StageMeasures(settings: settings, geometry: cardGeometry, stageSize: stageSize)
+                    .opacity(previewLook == nil ? 1 : 0)
+                    .accessibilityHidden(previewLook != nil)
+                if let previewLook {
+                    StagePreviewBanner(
+                        look: previewLook, geometry: cardGeometry, stageSize: stageSize
+                    )
+                    .transition(.opacity)
+                }
+            }
+            .motionSensitiveAnimation(.easeOut(duration: 0.22), value: previewLook)
         }
-        .overlay(alignment: .topTrailing) {
-            CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+        // Once applied, by a click or any other route, the look is no longer a preview.
+        .onChange(of: previewLook == nil && session.stagePreview.look != nil) { _, applied in
+            if applied { session.stagePreview.present(nil) }
+        }
+        .background { StagePreviewInactiveWatcher(model: session.stagePreview) }
+        // An inset, so the card fits above the caption instead of under it.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            StageCaption(
+                settings: settings, config: previewConfig,
+                previewedOver: previewLook == nil ? nil : settings.renderConfiguration,
+                geometry: cardGeometry,
+                stageSize: stageSize,
+                watchedFile: session.livingSnapshot.isActive
+                    ? session.livingSnapshot.displayName : nil,
+                stageRegions: stageRegions, isCanvasMode: isCanvasMode)
+        }
+        // One strip, so the fit readout, the recipe bar and the canvas button make room for
+        // each other. The bar is sized first and the two sides split what is left, so it
+        // stays centered.
+        .overlay(alignment: .top) {
+            HStack(alignment: .top, spacing: VitrineTokens.Spacing.xs) {
+                // The spacer keeps this side when the readout has nothing to show.
+                HStack(spacing: 0) {
+                    StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                }
+                RecipeAppliedBar(session: session, settings: settings)
+                    .layoutPriority(1)
+                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         // An inset, not an overlay, so the card fits above the dock instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -605,9 +669,10 @@ extension EditorView {
             perform: acceptDrop
         )
         .overlay { if isCanvasMode { dropAffordance } }
-        .background(stageBackground)
-        .overlay(alignment: .top) {
-            RecipeAppliedBar(session: session, settings: settings)
+        .background {
+            StageLighting(
+                geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
+                confirmation: session.copyConfirmation)
         }
         // Last, outside the preview's scale: it keeps its size and never reaches an export.
         // Stage chrome joins `MarkToolbarAnchors.avoiding` to keep the toolbar off it.
@@ -657,55 +722,26 @@ extension EditorView {
         }
     }
 
-    /// The scale that keeps a card of size `card` fully visible in `stage` with a 72 pt
-    /// margin, never upscaling past its natural size.
-    static func fitScale(card: CGSize, in stage: CGSize) -> CGFloat {
-        guard card.width > 0, card.height > 0 else { return 1 }
-        return min(
-            1,
-            (stage.width - 72) / card.width,
-            (stage.height - 72) / card.height)
+    /// The background the card shows, the hovered look's while one is previewed.
+    var stageBackground: VitrineDomain.BackgroundStyle {
+        session.stagePreview.look?.applied(to: settings.renderConfiguration).background
+            ?? settings.style.background
     }
 
-    /// The neutral stage washed by two radial glows in the background's stop
-    /// colors, cross-fading over 0.6 s when the background changes.
-    var stageBackground: some View {
-        GeometryReader { proxy in
-            ZStack {
-                VitrineTokens.Surface.stage
-                if let glow = glowColors {
-                    RadialGradient(
-                        colors: [glow.0.opacity(0.22), .clear],
-                        center: UnitPoint(x: 0.38, y: 0.38),
-                        startRadius: 0,
-                        endRadius: max(proxy.size.width, proxy.size.height) * 0.62)
-                    RadialGradient(
-                        colors: [glow.1.opacity(0.16), .clear],
-                        center: UnitPoint(x: 0.68, y: 0.62),
-                        startRadius: 0,
-                        endRadius: max(proxy.size.width, proxy.size.height) * 0.55)
-                }
-            }
-            .motionSensitiveAnimation(.easeInOut(duration: 0.6), value: settings.style.background)
-        }
-        .accessibilityHidden(true)
-    }
-
-    /// The two ambient colors the stage catches from the current background:
-    /// the gradient's stop colors, a solid's own color twice, or none for an
-    /// image/transparent background (the stage stays neutral).
-    var glowColors: (Color, Color)? {
-        switch settings.style.background {
+    /// The two colors the stage catches from the current background: the gradient's end
+    /// stops, a solid's own color twice, or none for an image or transparent background.
+    var stageTint: StageTint? {
+        switch stageBackground {
         case .gradient(let preset):
             let colors = preset.colors
             guard let first = colors.first, let last = colors.last else { return nil }
-            return (first, last)
+            return StageTint(leading: first, trailing: last)
         case .customGradient(let gradient):
-            let stops = gradient.stops.sorted { $0.location < $1.location }
+            let stops = gradient.sortedStops
             guard let first = stops.first?.color, let last = stops.last?.color else { return nil }
-            return (first.color, last.color)
+            return StageTint(leading: first, trailing: last)
         case .solid(let color):
-            return (color.color, color.color)
+            return StageTint(leading: color.color, trailing: color.color)
         case .image, .transparent:
             return nil
         }
@@ -715,8 +751,8 @@ extension EditorView {
     /// stop (`drop-shadow(0 24px 48px rgba(g1, 0.28))`). The export has no such shadow, so
     /// a transparent capture must not show one around its checker.
     var ambientShadowColor: Color {
-        if case .transparent = settings.style.background { return .clear }
-        return (glowColors?.0 ?? .black).opacity(0.28)
+        if case .transparent = stageBackground { return .clear }
+        return (stageTint?.leading ?? .black).opacity(0.28)
     }
 
     /// The focused inspector column with progressive disclosure for advanced
@@ -726,7 +762,17 @@ extension EditorView {
             settings: settings, themes: themes, presets: presets, entitlements: entitlements,
             legibility: legibility, presetThumbnails: session.presetThumbnails,
             magicBackground: session.magicBackground, stageRegions: stageRegions,
-            isCanvasMode: isCanvasMode)
+            isCanvasMode: isCanvasMode, folderRecipe: folderRecipeEntry)
+    }
+
+    /// The open document's folder recipe, as the Presets strip loads it.
+    private var folderRecipeEntry: RecipeGalleryModel.Entry? {
+        guard let id = session.folderRecipeID,
+            let association = environment.workspaceRecipes.associations.first(where: {
+                $0.id == id
+            })
+        else { return nil }
+        return RecipeGalleryModel.entries([association]).first
     }
 
     /// The config the center stage renders. When the editor is empty it shows a
@@ -741,7 +787,9 @@ extension EditorView {
         // keystrokes are observed only by PreviewCodeSynchronizer.
         let code = stagedPreviewCode ?? settings.documentCode
         var config = EditorPreview.configForPreview(
-            settings.renderConfiguration, stagedCode: code)
+            session.stagePreview.look?.applied(to: settings.renderConfiguration)
+                ?? settings.renderConfiguration,
+            stagedCode: code)
         // WYSIWYG: the preview shows the same brand watermark the export will apply,
         // resolved from the observed brand kit + entitlement so it tracks
         // changes live. Off unless the user enabled it and PRO is unlocked.
@@ -766,6 +814,13 @@ extension EditorView {
             }
         }
         return config
+    }
+
+    /// The hovered preset or theme, while it would change what the stage shows.
+    var stagePreviewLook: StagePreviewLook? {
+        guard let look = session.stagePreview.look, look.changes(settings.renderConfiguration)
+        else { return nil }
+        return look
     }
 
     /// A subtle border + label shown while a drag hovers the editor, so the editor
@@ -826,8 +881,8 @@ extension EditorView {
 /// The preview card's measured, unscaled size.
 ///
 /// An observable reference the editor holds instead of `@State`, so only the views that
-/// read the size in their own bodies depend on it: `PreviewCardStage` and the status
-/// capsule. The size changes whenever the preview does — a padding or font-size step, a
+/// read the size in their own bodies depend on it: `PreviewCardStage` and the stage chrome
+/// around the card. The size changes whenever the preview does — a padding or font-size step, a
 /// staged document — and as editor state, read while laying out the stage, every such
 /// change evaluated the whole editor a second time.
 @Observable
@@ -886,7 +941,7 @@ struct PreviewCardStage<Content: View>: View {
 
     init(
         geometry: PreviewCardGeometry, stageSize: CGSize,
-        fitAnimation: Animation = .easeInOut(duration: 0.25),
+        fitAnimation: Animation = StageLayout.fitAnimation,
         morphSpring: Spring = StageFitMorph.spring,
         @ViewBuilder content: @escaping (CGSize) -> Content
     ) {
@@ -899,7 +954,7 @@ struct PreviewCardStage<Content: View>: View {
 
     var body: some View {
         let cardSize = geometry.size
-        let scale = EditorView.fitScale(card: cardSize, in: stageSize)
+        let scale = StageLayout.fitScale(card: cardSize, in: stageSize)
         let morph = geometry.morph
         content(geometry.canvasSize)
             // A drag on a card still changing shape would place a mark away from the pointer.
@@ -932,106 +987,36 @@ struct PreviewCardStage<Content: View>: View {
     }
 }
 
-/// The floating status capsule: destination · output size · format and resolution ·
-/// zoom (only when scaled down), and the one-click route to change the destination.
-///
-/// A view of its own so the card's measured size is read here, not in the editor's body.
-/// See ``PreviewCardGeometry``.
-private struct StageStatusCapsule: View {
-    let settings: AppSettings
+/// How far the card is scaled to fit, shown only when it is, and any legend entries a
+/// fixed frame had no room for.
+private struct StageFitLabel: View {
     let geometry: PreviewCardGeometry
     let stageSize: CGSize
 
     var body: some View {
-        let destinationName = destinationName
-        let details = details
-        let line = destinationName + details
-        Menu {
-            DestinationMenuOptions(settings: settings)
-        } label: {
-            HStack(spacing: 7) {
-                HStack(spacing: 0) {
-                    // Only the numbers roll. A name rolling through its letters is noise.
-                    Text(verbatim: destinationName)
-                        .contentTransition(.identity)
-                        // The new name is drawn at once, inside its width as it eases, so it
-                        // cannot run over the numbers on their way to their new place.
-                        .clipped()
-                    Text(verbatim: details)
-                        .monospacedDigit()
-                        .contentTransition(.numericText())
-                        .layoutPriority(1)
-                }
-                .font(.system(size: VitrineTokens.FontSize.caption))
-                .foregroundStyle(VitrineTokens.Text.tertiary)
-                .lineLimit(1)
-                .truncationMode(.middle)
-                Image(systemName: "chevron.down")
-                    .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(VitrineTokens.Text.secondary)
-            }
-            .padding(.vertical, 4)
-            .padding(.horizontal, VitrineTokens.Spacing.sm)
-            .background(Capsule(style: .continuous).fill(VitrineTokens.Chrome.statusCapsule))
-            .contentShape(Capsule(style: .continuous))
-            // For a destination change and not for the card growing with typing.
-            .motionSensitiveAnimation(
-                .easeOut(duration: 0.24),
-                value: StageFitReadout(
-                    destination: settings.effectiveFixedSize,
-                    morph: geometry.morph.generation))
+        if let line {
+            MeasureText(
+                text: Text(verbatim: line), size: VitrineTokens.FontSize.caption,
+                color: VitrineTokens.Text.tertiary
+            )
+            .padding(.top, 14)
+            .padding(.leading, VitrineTokens.Spacing.md)
+            .allowsHitTesting(false)
+            .accessibilityIdentifier("editor-stage-fit")
         }
-        .customLabelMenu(cornerRadius: 14)
-        .frame(maxWidth: stageSize.width > 24 ? stageSize.width - 24 : nil)
-        .help("Choose a destination preset")
-        .accessibilityLabel("Destination")
-        .accessibilityValue(Text(verbatim: line))
-        .accessibilityIdentifier("editor-status-capsule")
-        .markToolbarAvoids()
-        .padding(.bottom, 14)
     }
 
-    private var destinationName: String {
-        settings.selectedPreset?.displayName ?? String(localized: "Custom")
-    }
-
-    /// Everything after the name, with its leading separator.
-    private var details: String {
-        let cardSize = geometry.size
-        let size = settings.effectiveFixedSize ?? cardSize
-        let dimensions = "\(Int(size.width.rounded())) × \(Int(size.height.rounded()))"
-        let output = "\(settings.export.format.displayName) \(settings.effectiveExportScale)×"
-        var line = " · \(dimensions) · \(output)"
+    private var line: String? {
+        var parts: [String] = []
         if stageSize.width > 0 {
-            let zoom = Int((EditorView.fitScale(card: cardSize, in: stageSize) * 100).rounded())
-            if zoom < 100 { line += " · \(zoom)%" }
+            let fit = StageLayout.fitScale(card: geometry.size, in: stageSize)
+            let zoom = Int((fit * 100).rounded())
+            if zoom < 100 { parts.append(String(localized: "fit \(zoom)%")) }
         }
         if geometry.legendDropped > 0 {
-            line += " · " + String(localized: "Legend: \(geometry.legendDropped) hidden")
+            parts.append(String(localized: "Legend: \(geometry.legendDropped) hidden"))
         }
-        return line
-    }
-}
-
-private struct StageFitReadout: Equatable {
-    let destination: CGSize?
-    let morph: Int
-}
-
-/// Every destination by its full name. A view of its own so the capsule's size changes
-/// do not rebuild the options.
-private struct DestinationMenuOptions: View {
-    let settings: AppSettings
-
-    var body: some View {
-        Picker("Destination", selection: settings.destinationSelection) {
-            Text("Custom").tag(String?.none)
-            ForEach(ExportPreset.all) { preset in
-                Text(verbatim: preset.displayName).tag(String?.some(preset.id))
-            }
-        }
-        .pickerStyle(.inline)
-        .labelsHidden()
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 }
 
@@ -1050,6 +1035,7 @@ private struct CodeDocumentEditor: View {
     let thumbnails: PresetThumbnailModel
     let entitlements: Entitlements
     let isCollapsed: Bool
+    @State private var selectionBar = CodeSelectionBarModel()
 
     var body: some View {
         CodeEditorView(
@@ -1063,7 +1049,8 @@ private struct CodeDocumentEditor: View {
             onReplaceAllPaste: beginPastedDocument,
             onUserEdit: leaveAnnotationContext,
             slideDividers: carouselSplit.dividerLayout,
-            isHidden: isCollapsed
+            isHidden: isCollapsed,
+            selectionBar: selectionBar
         )
         .background {
             // A collapsed editor draws no dividers, so it does not lay them out either.
@@ -1072,6 +1059,9 @@ private struct CodeDocumentEditor: View {
                     settings: settings, model: carouselSplit, thumbnails: thumbnails,
                     entitlements: entitlements)
             }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            if !isCollapsed { CodeSelectionBar(model: selectionBar) }
         }
         .overlay {
             if settings.documentIsEmpty {
@@ -1108,6 +1098,7 @@ struct SlideDividerRefresher: View {
     private struct Input: Equatable {
         let code: String?
         let split: CarouselSplit
+        let pins: [Int]
         /// Text that settles back to what it was still needs its split, or a divider an edit
         /// removed stays gone after that edit is undone.
         let handoffs: Int
@@ -1115,13 +1106,15 @@ struct SlideDividerRefresher: View {
 
     var body: some View {
         let handoffs = model.showsDividers ? thumbnails.stagedHandoffs : 0
+        let style = settings.style
         let code = model.dividerSource(
-            style: settings.style, isUnlocked: entitlements.isUnlocked(.carouselExport),
+            style: style, isUnlocked: entitlements.isUnlocked(.carouselExport),
             thumbnails: thumbnails, documentGeneration: settings.documentGeneration)
+        let pins = code == nil ? [] : style.carouselBreaks
         Color.clear
             .frame(width: 0, height: 0)
-            .task(id: Input(code: code, split: model.split, handoffs: handoffs)) {
-                await model.refreshDividers(code: code)
+            .task(id: Input(code: code, split: model.split, pins: pins, handoffs: handoffs)) {
+                await model.refreshDividers(code: code, pins: pins)
             }
             .accessibilityHidden(true)
     }

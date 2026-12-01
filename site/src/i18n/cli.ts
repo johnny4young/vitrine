@@ -287,6 +287,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--padding-mode', value: '<manual|balanced>', description: both('Balanced measures the padding to the card and its shadow and sets the card a little above center.', 'Balanced mide el relleno hasta la tarjeta y su sombra, y sube un poco la tarjeta sobre el centro.') },
       { flags: '--corner-radius', value: '<0...48>', description: both('Code-card corner radius.', 'Radio de las esquinas de la tarjeta.') },
       { flags: '--shadow-radius', value: '<0...40>', description: both('Drop-shadow blur radius.', 'Radio de desenfoque de la sombra.') },
+      { flags: '--shadow-mode', value: '<off|soft|adaptive>', description: both('Draw no shadow, a neutral one, or one tinted from the background.', 'Sin sombra, una neutra o una teñida con el color del fondo.') },
       { flags: '--terminal-width', value: '<1...1000>', description: both('Pin terminal reconstruction width; vgrab -w sets this automatically.', 'Fija el ancho de reconstrucción; vgrab -w lo define automáticamente.') },
       { flags: '--terminal-palette', value: '<theme|raw>', description: both('Color terminal output with the theme palette or legible xterm colors. Only affects --language terminal.', 'Colorea la salida de terminal con la paleta del tema o colores xterm legibles. Solo afecta a --language terminal.') },
       { flags: '--terminal-cursor', value: '<hidden|block|bar>', description: both('Draw the terminal cursor where the output left it. Only affects --language terminal.', 'Dibuja el cursor de terminal donde lo dejó la salida. Solo afecta a --language terminal.') },
@@ -392,6 +393,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
     intro: both('Use stable destination sets and make partial work visible to CI.', 'Usa destinos estables y haz visible cualquier resultado parcial en CI.'),
     options: [
       { flags: '--presets', value: '<ids|all>', description: both('Multi-size destination ids, comma-separated; all is the default.', 'Destinos de multi-size separados por comas; all es el valor predeterminado.') },
+      { flags: '--focal-point', value: '<[id=]x,y>', description: both('What sizes too small for the capture keep in view, from 0 to 1 across and down; prefix an id to crop one size on its own.', 'Lo que conservan a la vista los tamaños más pequeños que la captura, de 0 a 1 a lo ancho y a lo alto; antepón un id para recortar un solo tamaño.') },
       { flags: '--recursive', description: both('Walk nested batch folders and preserve relative paths.', 'Recorre subcarpetas y conserva rutas relativas.') },
       { flags: '--dry-run', description: both('Discover and load batch inputs without writing artifacts.', 'Descubre y carga entradas sin escribir artefactos.') },
       { flags: '--include-ext', value: '<list>', description: both('Only consider comma-separated extensions.', 'Considera solo las extensiones indicadas.') },

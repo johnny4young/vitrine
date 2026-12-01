@@ -133,7 +133,7 @@ struct BrandKitSettingsSection: View {
                     Text(brandKit.logoImage == nil ? "Choose…" : "Replace…")
                 }
             }
-            .buttonStyle(.bordered)
+            .neutralBorderedButtonStyle()
             .disabled(isImportingLogo)
             .accessibilityIdentifier("brand-kit-choose-logo-button")
             if logoImportFailed {
@@ -180,7 +180,7 @@ struct BrandKitSettingsSection: View {
                             entitlements: entitlements, isWorking: $isRestoring,
                             notice: $restoreMessage
                         )
-                        .buttonStyle(.bordered)
+                        .neutralBorderedButtonStyle()
                         .accessibilityIdentifier("brand-kit-restore-button")
                     #endif
                 }

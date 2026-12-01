@@ -21,7 +21,7 @@ enum SettingsCodec {
         static let padding = "padding"
         static let paddingMode = "paddingMode"
         static let cornerRadius = "cornerRadius"
-        /// The drop-shadow blur radius ("Shadow depth" in the inspector). Added late:
+        /// The drop-shadow blur radius (the Depth slider). Added late:
         /// the slider shipped without a codec key, so the value silently reset to the
         /// default in new windows and after relaunch while every neighboring slider
         /// persisted — the window-restoration blob carried it all along.
@@ -29,6 +29,7 @@ enum SettingsCodec {
         static let showChrome = "showChrome"
         static let windowTitle = "windowTitle"
         static let showShadow = "showShadow"
+        static let adaptiveShadow = "adaptiveShadow"
         static let showLineNumbers = "showLineNumbers"
         static let wrapColumns = "wrapColumns"
         static let terminalPalette = "terminalPalette"
@@ -124,7 +125,8 @@ enum SettingsCodec {
             themeID, languageID, fontSize, padding, paddingMode, cornerRadius, shadowRadius,
             showChrome,
             windowTitle,
-            showShadow, showLineNumbers, wrapColumns, terminalPalette, terminalCursor,
+            showShadow, adaptiveShadow, showLineNumbers, wrapColumns, terminalPalette,
+            terminalCursor,
             highlightedLines, focusHighlightedLines,
             diffDecorations, showDiffStats, diffContextLines, diffView, diffWordMarks,
             diffLineNumbers, annotations, metadata,
@@ -201,6 +203,9 @@ enum SettingsCodec {
         }
         if let value = defaults.object(forKey: Keys.showShadow) as? Bool {
             config.showShadow = value
+        }
+        if let value = defaults.object(forKey: Keys.adaptiveShadow) as? Bool {
+            config.adaptiveShadow = value
         }
         if let value = defaults.object(forKey: Keys.showLineNumbers) as? Bool {
             config.showLineNumbers = value
@@ -355,6 +360,7 @@ enum SettingsCodec {
         defaults.set(config.showChrome, forKey: Keys.showChrome)
         defaults.set(config.windowTitle, forKey: Keys.windowTitle)
         defaults.set(config.showShadow, forKey: Keys.showShadow)
+        defaults.set(config.adaptiveShadow, forKey: Keys.adaptiveShadow)
         defaults.set(config.showLineNumbers, forKey: Keys.showLineNumbers)
         // `wrapColumns` is optional (nil = no wrap): clear the key when off so a later
         // read restores the default rather than a stale width.

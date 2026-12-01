@@ -126,7 +126,7 @@ public struct SocialCardCanvas: View {
     private func headlineBlock(alignment: HorizontalAlignment, compact: Bool = false) -> some View {
         VStack(alignment: alignment, spacing: Brand.Spacing.sm) {
             if model.showLogo {
-                BrandMark(size: compact ? 40 : 52)
+                BrandMark(size: compact ? 40 : 52, gradient: true)
                     .brandShadow(Brand.Shadow.card)
             }
             if let title = model.title {

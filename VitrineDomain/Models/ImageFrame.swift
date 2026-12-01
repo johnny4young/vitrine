@@ -24,6 +24,9 @@ public enum ImageFrame: String, Codable, CaseIterable, Identifiable, Sendable {
 
     public var id: String { rawValue }
 
+    /// The window and browser frames draw a title bar with window dots.
+    public var hasWindowChrome: Bool { self == .macOSWindow || self == .browser }
+
     /// Whether this frame is gated behind Vitrine PRO. The plain image and the macOS
     /// window are free (fidelity to "the free tier loses nothing"); the richer browser
     /// and device frames are the gentle upsell.
