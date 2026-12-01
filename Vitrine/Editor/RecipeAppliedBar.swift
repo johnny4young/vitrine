@@ -12,10 +12,12 @@ struct AppliedRecipe {
     var baseline: SnapshotConfig
     var documentGeneration: Int
 
-    /// Judged under the current language, so switching it alone is not a style change.
+    /// Judged under the current language and highlight, so switching either alone is not a
+    /// style change (other lines only render while something is highlighted).
     func changes(in style: SnapshotConfig) -> [StyleSnapshot.Change] {
         var reference = baseline
         reference.language = style.language
+        reference.highlightedLineRanges = style.highlightedLineRanges
         let old = Values(reference)
         let new = Values(style)
         return StyleSnapshot.changes(old: { old[$0] }, new: { new[$0] })
@@ -26,10 +28,12 @@ struct AppliedRecipe {
         in style: SnapshotConfig, changes: [StyleSnapshot.Change]
     ) -> [StyleSnapshot.Field] {
         let changed = Set(changes.map(\.field))
-        let hidden =
+        var hidden =
             style.usesImageContent
             ? Self.codeOnlyFields
             : style.language == .terminal ? [] : Self.terminalOnlyFields
+        // Other lines draw nothing until a line is highlighted.
+        if style.highlightedLineRanges.isEmpty { hidden.insert(.otherLines) }
         return StyleSnapshot.Field.allCases.filter { !changed.contains($0) && !hidden.contains($0) }
     }
 
@@ -39,22 +43,28 @@ struct AppliedRecipe {
 
     /// A beautified image swaps these for its frame picker.
     private static let codeOnlyFields: Set<StyleSnapshot.Field> = terminalOnlyFields.union([
-        .theme, .font, .ligatures, .lineNumbers, .wrap,
+        .theme, .font, .ligatures, .lineNumbers, .otherLines, .wrap,
     ])
 
     /// A style's field values, captured once. A snapshot swaps an image background for a
-    /// gradient, so the background is read raw.
+    /// gradient, so the background is read raw; other lines are read as they render.
     struct Values {
         let snapshot: StyleSnapshot
         let background: VitrineDomain.BackgroundStyle
+        let otherLines: OtherLinesMode
 
         init(_ style: SnapshotConfig) {
             snapshot = StyleSnapshot(capturing: style)
             background = style.background
+            otherLines = style.effectiveOtherLines
         }
 
         subscript(field: StyleSnapshot.Field) -> StyleSnapshot.Value {
-            field == .background ? .background(background) : field.value(in: snapshot)
+            switch field {
+            case .background: .background(background)
+            case .otherLines: .otherLines(otherLines)
+            default: field.value(in: snapshot)
+            }
         }
     }
 
@@ -65,6 +75,8 @@ struct AppliedRecipe {
         var terminalPalette: TerminalPaletteMode
         var terminalCursor: TerminalCursorStyle
         var background: VitrineDomain.BackgroundStyle
+        /// Raw, since a snapshot leaves Normal unsaid.
+        var otherLines: OtherLinesMode
 
         init(_ config: SnapshotConfig) {
             snapshot = StyleSnapshot(capturing: config)
@@ -72,6 +84,7 @@ struct AppliedRecipe {
             terminalPalette = config.terminalPalette
             terminalCursor = config.terminalCursor
             background = config.background
+            otherLines = config.otherLines
         }
 
         func apply(to config: inout SnapshotConfig) {
@@ -79,6 +92,7 @@ struct AppliedRecipe {
             config.terminalPalette = terminalPalette
             config.terminalCursor = terminalCursor
             config.background = background
+            config.otherLines = otherLines
         }
     }
 
@@ -448,6 +462,7 @@ enum RecipeFieldText {
         case .windowChrome: String(localized: "Window chrome", bundle: bundle)
         case .shadow: String(localized: "Shadow", bundle: bundle)
         case .lineNumbers: String(localized: "Line numbers", bundle: bundle)
+        case .otherLines: OtherLinesText.label(bundle: bundle)
         case .wrap: String(localized: "Wrap long lines", bundle: bundle)
         case .terminalPalette: String(localized: "ANSI palette", bundle: bundle)
         case .terminalCursor: String(localized: "Cursor", bundle: bundle)
@@ -473,6 +488,7 @@ enum RecipeFieldText {
             mode == .off
                 ? off(bundle)
                 : "\(ShadowModeText.name(mode, bundle: bundle)) · \(depth.formatted())"
+        case .otherLines(let mode): OtherLinesText.name(mode, bundle: bundle)
         case .wrap(let columns):
             columns.map { String(localized: "\($0) columns", bundle: bundle) } ?? off(bundle)
         case .terminalPalette(let mode):

@@ -103,7 +103,7 @@ struct CLIArgumentParsingTests: CLITestSupport {
         #expect(config.showLineNumbers == appDefault.showLineNumbers)
         #expect(config.highlightedLineRanges == appDefault.highlightedLineRanges)
         #expect(config.redactedLineRanges == appDefault.redactedLineRanges)
-        #expect(config.focusHighlightedLines == appDefault.focusHighlightedLines)
+        #expect(config.otherLines == appDefault.otherLines)
         #expect(config.diffDecorations == appDefault.diffDecorations)
         // Only code and language come from the input.
         #expect(config.code == "let x = 1")
@@ -321,8 +321,29 @@ struct CLIArgumentParsingTests: CLITestSupport {
         #expect(options.highlightedLineRanges == [2...2, 4...6])
         #expect(options.redactedLineRanges == [7...7, 9...10])
         #expect(options.redactSecrets)
-        #expect(options.focusHighlightedLines == true)
+        #expect(options.otherLines == .dim)
         #expect(options.diffDecorations == true)
+    }
+
+    @Test func otherLinesTakeAModeAndRefuseTheFocusSwitchBesideThem() throws {
+        for mode in OtherLinesMode.allCases {
+            let options = try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--other-lines",
+                mode.rawValue.uppercased(),
+            ])
+            #expect(options.otherLines == mode)
+            #expect(options.makeConfig(code: "", language: .swift).otherLines == mode)
+        }
+        #expect(throws: CLIError.self) {
+            try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--other-lines", "sepia",
+            ])
+        }
+        #expect(throws: CLIError.self) {
+            try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--other-lines", "blur", "--focus-lines",
+            ])
+        }
     }
 
     @Test func terminalWidthDefaultsToNilAndFlowsIntoTheConfig() throws {
@@ -508,7 +529,7 @@ struct CLIArgumentParsingTests: CLITestSupport {
         #expect(defaults.highlightedLineRanges == nil)
         #expect(defaults.redactedLineRanges == nil)
         #expect(defaults.redactSecrets == false)
-        #expect(defaults.focusHighlightedLines == nil)
+        #expect(defaults.otherLines == nil)
         #expect(defaults.diffDecorations == nil)
         #expect(defaults.showDiffStats == nil)
         #expect(defaults.diffContextLines == nil)
@@ -547,7 +568,7 @@ struct CLIArgumentParsingTests: CLITestSupport {
         #expect(!config.showShadow)
         #expect(config.highlightedLineRanges == [2...2, 4...6])
         #expect(config.redactedLineRanges == [2...2, 8...9])
-        #expect(config.focusHighlightedLines)
+        #expect(config.otherLines == .dim)
         #expect(config.diffDecorations)
 
         let ligaturesOff = try CLIArguments.parse([
@@ -561,9 +582,9 @@ struct CLIArgumentParsingTests: CLITestSupport {
             "--diff-bands", "--no-diff-bands", "--diff-stats", "--no-diff-stats",
         ])
         let lineEmphasisOffConfig = lineEmphasisOff.makeConfig(code: "", language: .swift)
-        #expect(lineEmphasisOff.focusHighlightedLines == false)
+        #expect(lineEmphasisOff.otherLines == .normal)
         #expect(lineEmphasisOff.diffDecorations == false)
-        #expect(!lineEmphasisOffConfig.focusHighlightedLines)
+        #expect(lineEmphasisOffConfig.otherLines == .normal)
         #expect(!lineEmphasisOffConfig.diffDecorations)
         #expect(lineEmphasisOff.showDiffStats == false)
         #expect(!lineEmphasisOffConfig.showDiffStats)

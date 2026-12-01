@@ -305,13 +305,13 @@ struct CodeEditorView: NSViewRepresentable {
             let codeView = textView as? CodeTextView
             let style = settings?.style
             let marks = style?.lineMarks ?? LineMarks()
-            let focus = style?.focusHighlightedLines ?? false
+            let otherLines = style?.otherLines ?? .normal
             let enabled = settings != nil && lanesApply
             let changed =
-                marks != gutter.marks || focus != gutter.focusesHighlighted
+                marks != gutter.marks || otherLines != gutter.otherLines
                 || enabled != (gutter.onAction != nil)
             gutter.marks = marks
-            gutter.focusesHighlighted = focus
+            gutter.otherLines = otherLines
             performLaneAction = { [weak settings, weak textView] action in
                 guard let settings else { return }
                 Self.apply(action, to: settings, undoManager: textView?.undoManager)
@@ -339,7 +339,7 @@ struct CodeEditorView: NSViewRepresentable {
             updated.apply(action)
             guard
                 updated.lineMarks != settings.style.lineMarks
-                    || updated.focusHighlightedLines != settings.style.focusHighlightedLines
+                    || updated.otherLines != settings.style.otherLines
             else { return }
             setLineMarks(from: updated, on: settings, undoManager: undoManager)
         }
@@ -355,7 +355,7 @@ struct CodeEditorView: NSViewRepresentable {
             var style = previous
             style.highlightedLineRanges = source.highlightedLineRanges
             style.redactedLineRanges = source.redactedLineRanges
-            style.focusHighlightedLines = source.focusHighlightedLines
+            style.otherLines = source.otherLines
             settings.style = style
         }
 

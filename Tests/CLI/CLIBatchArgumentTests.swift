@@ -46,7 +46,7 @@ struct CLIBatchArgumentTests: CLITestSupport {
         #expect(options.highlightedLineRanges == [3...3, 7...9])
         #expect(options.redactedLineRanges == [4...5])
         #expect(options.redactSecrets)
-        #expect(options.focusHighlightedLines == true)
+        #expect(options.otherLines == .dim)
         #expect(options.diffDecorations == true)
         #expect(options.failOnEmpty)
         #expect(options.noOverwrite)

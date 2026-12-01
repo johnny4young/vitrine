@@ -29,6 +29,7 @@ public struct SharedSnapshot: Codable, Equatable {
     var altText: SnapshotAltText?
     var shadowRadius: Double
     var highlightedLineRanges: [ClosedRange<Int>]
+    /// What builds without `style.otherLines` read, so they still dim a blurred or greyed link.
     var focusHighlightedLines: Bool
     var diffDecorations: Bool
     var showDiffStats: Bool
@@ -77,7 +78,7 @@ public struct SharedSnapshot: Codable, Equatable {
         self.shadowRadius = SettingsDefaults.clampShadowRadius(config.shadowRadius)
         self.highlightedLineRanges = Self.sanitizedLineRanges(
             config.highlightedLineRanges, lineCount: Self.lineCount(in: code))
-        self.focusHighlightedLines = config.focusHighlightedLines
+        self.focusHighlightedLines = config.effectiveOtherLines.focusesHighlighted
         self.diffDecorations = config.diffDecorations
         self.showDiffStats = config.showDiffStats
         self.diffContextLines = config.diffContextLines.map(SettingsDefaults.clampDiffContextLines)
@@ -106,7 +107,8 @@ public struct SharedSnapshot: Codable, Equatable {
         config.altText = altText
         config.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
         config.highlightedLineRanges = highlightedLineRanges
-        config.focusHighlightedLines = focusHighlightedLines
+        config.otherLines =
+            style.otherLines ?? OtherLinesMode(focusesHighlighted: focusHighlightedLines)
         config.diffDecorations = diffDecorations
         config.showDiffStats = showDiffStats
         config.diffContextLines = diffContextLines

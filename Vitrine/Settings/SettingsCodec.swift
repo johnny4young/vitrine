@@ -36,6 +36,8 @@ enum SettingsCodec {
         static let terminalCursor = "terminalCursor"
         static let highlightedLines = "highlightedLines"
         static let focusHighlightedLines = "focusHighlightedLines"
+        /// Blur or grey; normal and dim live in `focusHighlightedLines` alone.
+        static let otherLines = "otherLines"
         static let diffDecorations = "diffDecorations"
         static let showDiffStats = "showDiffStats"
         static let diffContextLines = "diffContextLines"
@@ -127,7 +129,7 @@ enum SettingsCodec {
             windowTitle,
             showShadow, adaptiveShadow, showLineNumbers, wrapColumns, terminalPalette,
             terminalCursor,
-            highlightedLines, focusHighlightedLines,
+            highlightedLines, focusHighlightedLines, otherLines,
             diffDecorations, showDiffStats, diffContextLines, diffView, diffWordMarks,
             diffLineNumbers, annotations, metadata,
             gradientPreset,
@@ -225,8 +227,13 @@ enum SettingsCodec {
         {
             config.terminalCursor = value
         }
-        if let value = defaults.object(forKey: Keys.focusHighlightedLines) as? Bool {
-            config.focusHighlightedLines = value
+        let focus = defaults.object(forKey: Keys.focusHighlightedLines) as? Bool
+        if let focus { config.otherLines = OtherLinesMode(focusesHighlighted: focus) }
+        // A build without the modes leaves this key behind when it turns the switch off.
+        if focus != false,
+            let value = defaults.string(forKey: Keys.otherLines).flatMap(OtherLinesMode.init)
+        {
+            config.otherLines = value
         }
         if let value = defaults.object(forKey: Keys.diffDecorations) as? Bool {
             config.diffDecorations = value
@@ -371,7 +378,9 @@ enum SettingsCodec {
         }
         defaults.set(config.terminalPalette.rawValue, forKey: Keys.terminalPalette)
         defaults.set(config.terminalCursor.rawValue, forKey: Keys.terminalCursor)
-        defaults.set(config.focusHighlightedLines, forKey: Keys.focusHighlightedLines)
+        defaults.set(config.otherLines.focusesHighlighted, forKey: Keys.focusHighlightedLines)
+        // Nil removes the key, so normal and dim live in the focus switch alone.
+        defaults.set(config.otherLines.beyondFocus?.rawValue, forKey: Keys.otherLines)
         defaults.set(config.diffDecorations, forKey: Keys.diffDecorations)
         defaults.set(config.showDiffStats, forKey: Keys.showDiffStats)
         if let lines = config.diffContextLines {

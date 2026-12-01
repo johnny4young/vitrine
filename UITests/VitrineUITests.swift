@@ -1156,7 +1156,7 @@ final class VitrineUITests: XCTestCase {
             .withOffset(CGVector(dx: 20, dy: 20)).click()
         let highlight = app.menuItems["code-lane-highlight"]
         assertExists(highlight, in: app, timeout: 3)
-        for id in ["code-lane-redact", "code-lane-clear", "code-lane-focus"] {
+        for id in ["code-lane-redact", "code-lane-clear", "code-lane-other-lines"] {
             assertExists(app.menuItems[id], in: app)
         }
         chooseMenuItem(highlight)

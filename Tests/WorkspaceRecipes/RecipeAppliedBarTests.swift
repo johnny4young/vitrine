@@ -16,6 +16,19 @@ struct RecipeAppliedBarTests {
             baseline: settings.style, documentGeneration: settings.documentGeneration)
     }
 
+    @Test func highlightingALineIsNotAnOtherLinesChange() {
+        var baseline = SnapshotConfig()
+        baseline.otherLines = .blur
+        let recipe = AppliedRecipe(
+            associationID: UUID(), name: "Docs", workspaceName: "docs", baseline: baseline,
+            documentGeneration: 0)
+        var style = baseline
+        style.highlightedLineRanges = [2...2]
+        #expect(recipe.changes(in: style).isEmpty)
+        style.otherLines = .grey
+        #expect(recipe.changes(in: style).map(\.field) == [.otherLines])
+    }
+
     /// Clicks along the bar's middle, where XCUITest clicks a button, until Revert answers.
     @Test func revertTakesAClickAtItsCenter() async throws {
         let environment = AppEnvironment(defaults: testDefaults())

@@ -76,9 +76,9 @@ struct CodeLinesView: View {
     let textColor: Color
     /// The band color drawn behind a highlighted row.
     let highlightColor: Color
-    /// Fade the rows that are not highlighted, so the highlighted ones read as the
-    /// subject — the "focus" mode. No effect without a highlight.
-    var dimsUnfocused: Bool = false
+    /// How the rows that are not highlighted are drawn, so the highlighted ones read as the
+    /// subject. The caller passes `normal` when nothing is highlighted.
+    var otherLines: OtherLinesMode = .normal
     /// Band added (`+`) lines green and removed (`-`) lines red, GitHub-style. When
     /// on, the diff band takes precedence over the plain highlight band.
     var diffDecorations: Bool = false
@@ -102,7 +102,7 @@ struct CodeLinesView: View {
             codeColumnWidth == nil,
             gutterLabels == nil,
             redactedRanges.isEmpty,
-            !dimsUnfocused,
+            otherLines == .normal,
             wordMarks.isEmpty
         else { return false }
         let scalars = joinedText.characters
@@ -326,9 +326,10 @@ struct CodeLinesView: View {
         // Negative inset cancels the horizontal padding so highlighted and plain
         // rows share the same left edge; the band simply extends past the text.
         .padding(.horizontal, -Brand.Spacing.xs)
-        // Focus mode: fade the rows outside the highlight so the highlighted ones
-        // read as the subject. A no-op when focus is off or this row is highlighted.
-        .opacity(dimsUnfocused && !isHighlighted ? 0.34 : 1)
+        .modifier(
+            OtherLineTreatment(
+                mode: isHighlighted ? .normal : otherLines, pointSize: font.pointSize)
+        )
         .reportingDiffLine(row: lineNumber, sides: sides, wanted: commentSlots)
     }
 
@@ -477,5 +478,21 @@ public enum LineSplitter {
         }
         result.append(AttributedString(attributed[lineStart..<attributed.endIndex]))
         return result
+    }
+}
+
+/// Tones down a row outside the highlight. Redacted rows keep their own, stronger blur.
+private struct OtherLineTreatment: ViewModifier {
+    let mode: OtherLinesMode
+    let pointSize: CGFloat
+
+    func body(content: Content) -> some View {
+        switch mode {
+        case .normal: content
+        case .dim: content.opacity(0.34)
+        // Scaled with the type, so every size reads equally out of focus.
+        case .blur: content.blur(radius: max(1.5, pointSize * 0.14)).opacity(0.7)
+        case .grey: content.grayscale(1).opacity(0.55)
+        }
     }
 }

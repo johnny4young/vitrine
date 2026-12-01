@@ -34,7 +34,7 @@ public struct ThemeLegibility: Equatable {
         let terminalCrop: TerminalCrop
         let redactedLineRanges: [ClosedRange<Int>]
         let highlightedLineRanges: [ClosedRange<Int>]
-        let focusHighlightedLines: Bool
+        let otherLines: OtherLinesMode
         let diffDecorations: Bool
         let usesLineRows: Bool
         let usesImageContent: Bool
@@ -53,7 +53,7 @@ public struct ThemeLegibility: Equatable {
             terminalCrop = config.activeTerminalCrop
             redactedLineRanges = terminalCrop.localRanges(config.redactedLineRanges)
             highlightedLineRanges = terminalCrop.localRanges(config.highlightedLineRanges)
-            focusHighlightedLines = config.focusHighlightedLines
+            otherLines = config.effectiveOtherLines
             diffDecorations = config.diffDecorations
             usesLineRows = config.usesLineRows
             usesImageContent = config.usesImageContent
@@ -228,7 +228,7 @@ public struct ThemeLegibility: Equatable {
         var count: Int
     }
 
-    /// Non-whitespace glyphs per color and surface, skipping redacted rows, rows dimmed by focus,
+    /// Non-whitespace glyphs per color and surface, skipping redacted rows, rows the other-lines mode tones down,
     /// and runs with no color of their own, which take theirs from the environment. A theme or a
     /// terminal can paint a run's own background, which is then what its text sits on.
     private static func glyphCounts(
@@ -248,7 +248,8 @@ public struct ThemeLegibility: Equatable {
                 of: "\n", range: NSRange(location: location, length: limit - location))
             let end = newline.location == NSNotFound ? limit : newline.location
             let isHighlighted = LineHighlight.contains(highlights, line: line)
-            let isDimmed = input.usesLineRows && input.focusHighlightedLines && !isHighlighted
+            // Every mode but normal fades, blurs or greys these rows on purpose.
+            let isDimmed = input.usesLineRows && input.otherLines != .normal && !isHighlighted
             if !isDimmed, !LineHighlight.contains(redactions, line: line) {
                 let first =
                     end > location

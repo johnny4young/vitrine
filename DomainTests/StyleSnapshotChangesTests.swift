@@ -9,7 +9,8 @@ struct StyleSnapshotChangesTests {
 
     @Test func everyStoredKeyBelongsToOneField() throws {
         let full = StyleSnapshot(
-            themeID: "nord", paddingMode: .balanced, adaptiveShadow: true, wrapColumns: 80,
+            themeID: "nord", paddingMode: .balanced, adaptiveShadow: true, otherLines: .blur,
+            wrapColumns: 80,
             terminalPalette: .raw,
             terminalCursor: .bar, background: .gradient(.forest))
         let object = try JSONSerialization.jsonObject(with: JSONEncoder().encode(full))
@@ -20,7 +21,8 @@ struct StyleSnapshotChangesTests {
             .padding: ["padding", "paddingMode"], .corners: ["cornerRadius"],
             .windowChrome: ["showChrome"],
             .shadow: ["showShadow", "shadowRadius", "adaptiveShadow"],
-            .lineNumbers: ["showLineNumbers"], .wrap: ["wrapColumns"],
+            .lineNumbers: ["showLineNumbers"], .otherLines: ["otherLines"],
+            .wrap: ["wrapColumns"],
             .terminalPalette: ["terminalPalette"], .terminalCursor: ["terminalCursor"],
             .background: ["background"],
         ]
@@ -73,6 +75,14 @@ struct StyleSnapshotChangesTests {
         var hidden = base
         hidden.showShadow = false
         #expect(edited.changes(from: hidden).isEmpty)
+    }
+
+    @Test func otherLinesReadNormalWhenTheStyleLeavesThemAlone() {
+        var edited = base
+        edited.otherLines = .grey
+        #expect(
+            edited.changes(from: base)
+                == [.init(field: .otherLines, old: .otherLines(.normal), new: .otherLines(.grey))])
     }
 
     @Test func aHiddenShadowDepthIsNotAChange() {

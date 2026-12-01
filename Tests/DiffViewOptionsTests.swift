@@ -151,7 +151,7 @@ struct DiffViewOptionsTests {
         config.diffContextLines = 0
         let folded = try render(config).height
         config.highlightedLineRanges = [5...5]
-        config.focusHighlightedLines = true
+        config.otherLines = .dim
         #expect(try render(config).height > folded)
     }
 

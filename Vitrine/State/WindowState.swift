@@ -133,7 +133,10 @@ struct EditorWindowState: Codable, Equatable {
     var terminalPalette: TerminalPaletteMode?
     var terminalCursor: TerminalCursorStyle?
     var terminalCrop: TerminalCrop?
+    /// The focus switch older builds read; `otherLines` adds the modes past dim.
     var focusHighlightedLines: Bool
+    /// `nil` for normal and dim, so a blob that never chose blur or grey is unchanged.
+    var otherLines: OtherLinesMode?
     var diffDecorations: Bool
     var showDiffStats: Bool
     var diffContextLines: Int?
@@ -184,7 +187,8 @@ struct EditorWindowState: Codable, Equatable {
         terminalPalette = config.terminalPalette
         terminalCursor = config.terminalCursor
         terminalCrop = config.terminalCrop.isEmpty ? nil : config.terminalCrop
-        focusHighlightedLines = config.focusHighlightedLines
+        focusHighlightedLines = config.otherLines.focusesHighlighted
+        otherLines = config.otherLines.beyondFocus
         diffDecorations = config.diffDecorations
         showDiffStats = config.showDiffStats
         diffContextLines = config.diffContextLines
@@ -261,7 +265,7 @@ struct EditorWindowState: Codable, Equatable {
         config.terminalPalette = terminalPalette ?? .theme
         config.terminalCursor = terminalCursor ?? .hidden
         config.terminalCrop = terminalCrop ?? TerminalCrop()
-        config.focusHighlightedLines = focusHighlightedLines
+        config.otherLines = otherLines ?? OtherLinesMode(focusesHighlighted: focusHighlightedLines)
         config.diffDecorations = diffDecorations
         config.showDiffStats = showDiffStats
         config.diffContextLines = diffContextLines.map(SettingsDefaults.clampDiffContextLines)
@@ -286,7 +290,8 @@ struct EditorWindowState: Codable, Equatable {
         case adaptiveShadow
         case showLineNumbers, highlightedLines, redactedLines, background, metadata, altText
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
-        case windowTitle, wrapColumns, focusHighlightedLines, diffDecorations, annotations
+        case windowTitle, wrapColumns, focusHighlightedLines, otherLines, diffDecorations
+        case annotations
         case codeSteps, activeCodeStep, carouselBreaks
         case showDiffStats, diffContextLines, diffView, diffWordMarks, diffHunks, diffLineNumbers
         case diffSource
@@ -351,7 +356,8 @@ struct EditorWindowState: Codable, Equatable {
         terminalCrop = try? container.decodeIfPresent(TerminalCrop.self, forKey: .terminalCrop)
         focusHighlightedLines =
             (try? container.decode(Bool.self, forKey: .focusHighlightedLines))
-            ?? fallback.focusHighlightedLines
+            ?? fallback.otherLines.focusesHighlighted
+        otherLines = (try? container.decode(OtherLinesMode.self, forKey: .otherLines))?.beyondFocus
         diffDecorations =
             (try? container.decode(Bool.self, forKey: .diffDecorations)) ?? fallback.diffDecorations
         showDiffStats =

@@ -268,8 +268,8 @@ struct CLIOptions: Equatable {
     /// Automatically scan the rendered visible text for likely secrets and redact the
     /// matching rows before the image or copyable sidecars are written.
     var redactSecrets: Bool = false
-    /// Optional focus-mode override. Nil preserves the app/preset default.
-    var focusHighlightedLines: Bool?
+    /// Optional override for how non-highlighted rows draw. Nil preserves the app/preset default.
+    var otherLines: OtherLinesMode?
     /// Optional GitHub-style diff-band override. Nil preserves the app/preset default.
     var diffDecorations: Bool?
     var showDiffStats: Bool?
@@ -565,7 +565,7 @@ struct CLIOptions: Equatable {
             config.redactedLineRanges = LineHighlight.normalize(
                 config.redactedLineRanges + secretRanges)
         }
-        if let focusHighlightedLines { config.focusHighlightedLines = focusHighlightedLines }
+        if let otherLines { config.otherLines = otherLines }
         if let diffDecorations { config.diffDecorations = diffDecorations }
         if let showDiffStats { config.showDiffStats = showDiffStats }
         if let diffContextLines { config.diffContextLines = diffContextLines }

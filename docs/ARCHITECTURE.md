@@ -552,6 +552,7 @@ two flags are mutually exclusive so scripts cannot request JSON and suppress it.
 (`--font-size`, `--padding`, `--padding-mode`, `--corner-radius`, `--shadow-radius`,
 `--shadow-mode <off|soft|adaptive>`, `--wrap-columns`, `--line-numbers`, `--no-chrome`, `--shadow`, `--no-shadow`, `--highlight-lines <spec>`,
 `--redact-lines <spec>`, `--redact-secrets`, `--focus-lines`, `--no-focus-lines`,
+`--other-lines <normal|dim|blur|grey>`,
 `--diff-bands`, `--no-diff-bands`, `--diff-stats`, `--no-diff-stats`,
 `--diff-context <0...5>`, `--diff-view <unified|split>`, `--diff-word-marks`,
 `--no-diff-word-marks`, `--diff-hunks <list>`,

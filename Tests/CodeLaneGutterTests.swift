@@ -17,8 +17,8 @@ struct CodeLaneGutterTests {
         #expect(config.redactedLineRanges == [5...6])
         config.apply(.clear(5...5))
         #expect(config.lineMarks == LineMarks(highlighted: [4...4], redacted: [6...6]))
-        config.apply(.toggleFocus)
-        #expect(config.focusHighlightedLines)
+        config.apply(.otherLines(.grey))
+        #expect(config.otherLines == .grey)
     }
 
     @Test func selectionMapsToTheLinesItTouches() {
@@ -257,16 +257,24 @@ struct CodeLaneGutterTests {
         let highlight = try #require(item("code-lane-highlight"))
         let redact = try #require(item("code-lane-redact"))
         let clear = try #require(item("code-lane-clear"))
-        let focus = try #require(item("code-lane-focus"))
+        let otherLines = try #require(item("code-lane-other-lines"))
+        let modes = try #require(otherLines.submenu)
+        let blur = try #require(
+            modes.items.first { $0.accessibilityIdentifier() == "code-lane-other-lines-blur" })
         #expect(menu.items.first?.title.hasSuffix(" 3–4") == true)
         #expect(highlight.state == .on)
         #expect(redact.state == .off)
         #expect(clear.isEnabled)
-        #expect(focus.isEnabled)
+        #expect(otherLines.isEnabled)
+        #expect(modes.items.map(\.state) == [.on, .off, .off, .off])
 
         menu.performActionForItem(at: try #require(menu.items.firstIndex(of: redact)))
-        menu.performActionForItem(at: try #require(menu.items.firstIndex(of: focus)))
-        #expect(received == [.toggle(.redact, 3...4), .toggleFocus])
+        modes.performActionForItem(at: try #require(modes.items.firstIndex(of: blur)))
+        #expect(received == [.toggle(.redact, 3...4), .otherLines(.blur)])
+
+        gutter.otherLines = .grey
+        let grey = try #require(gutter.menu(for: 3...3).items.last?.submenu)
+        #expect(grey.items.map(\.state) == [.off, .off, .off, .on])
 
         gutter.marks = LineMarks()
         let empty = gutter.menu(for: 7...7)
@@ -275,7 +283,7 @@ struct CodeLaneGutterTests {
             empty.items.first { $0.accessibilityIdentifier() == "code-lane-clear" }?.isEnabled
                 == false)
         #expect(
-            empty.items.first { $0.accessibilityIdentifier() == "code-lane-focus" }?.isEnabled
+            empty.items.first { $0.accessibilityIdentifier() == "code-lane-other-lines" }?.isEnabled
                 == false)
     }
 }

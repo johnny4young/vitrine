@@ -82,10 +82,15 @@ public struct SnapshotConfig: Equatable {
     /// exporting text. Content-bound, so a new capture clears it (see `clearContentMarks`).
     public var redactedLineRanges: [ClosedRange<Int>] = []
 
-    /// Dim the non-highlighted lines so the highlighted ones stand out — the "focus"
-    /// mode. Off by default, and has no effect without a highlight, so the
-    /// default render is unchanged.
-    public var focusHighlightedLines: Bool = false
+    /// How the lines outside the highlight are drawn so the highlighted ones stand out.
+    /// Normal by default; see `effectiveOtherLines` for what renders.
+    public var otherLines: OtherLinesMode = .normal
+
+    /// `otherLines` as it renders: without a visible highlight (none, or all cropped away)
+    /// every line is the subject.
+    public var effectiveOtherLines: OtherLinesMode {
+        activeTerminalCrop.localRanges(highlightedLineRanges).isEmpty ? .normal : otherLines
+    }
 
     /// Paint added (`+`) lines green and removed (`-`) lines red, GitHub-style, for
     /// diffs. Off by default so the default render is unchanged; when on it switches

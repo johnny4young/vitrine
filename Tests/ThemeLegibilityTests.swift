@@ -206,12 +206,12 @@ struct ThemeLegibilityTests {
         #expect(abs(ink.ratio - 2.32) < 0.05)
     }
 
-    @Test func focusWithNothingHighlightedDimsEveryRowSoNothingIsClaimed() throws {
+    @Test func otherLinesWithNothingHighlightedLeaveEveryRowMeasured() throws {
         let theme = try theme(background: "#FFFFFF", foreground: "#EEEEEE")
         var document = config("let x = 1", theme: theme)
         document.showLineNumbers = true
-        document.focusHighlightedLines = true
-        #expect(measure(document) == nil)
+        document.otherLines = .dim
+        #expect(try #require(measure(document)).isWeak)
     }
 
     @Test func aTranslucentCardOverASolidWithNoShadowIsMeasured() throws {
@@ -307,13 +307,14 @@ struct ThemeLegibilityTests {
         #expect(try #require(measure(document)).lowInks.isEmpty)
     }
 
-    @Test func rowsDimmedByFocusAreNotMeasured() throws {
+    @Test(arguments: [OtherLinesMode.dim, .blur, .grey])
+    func rowsTheOtherLinesModeTonesDownAreNotMeasured(mode: OtherLinesMode) throws {
         let theme = try theme(background: "#FFFFFF", foreground: "#111111", comment: "#EEEEEE")
         var document = config("// faint\nlet x = 1", theme: theme, language: .swift)
         document.highlightedLineRanges = [2...2]
         #expect(try #require(measure(document)).isWeak)
 
-        document.focusHighlightedLines = true
+        document.otherLines = mode
         #expect(try #require(measure(document)).lowInks.isEmpty)
     }
 
@@ -374,7 +375,13 @@ struct ThemeLegibilityTests {
         #expect(changes { $0.terminalPalette = .raw })
         #expect(changes { $0.redactedLineRanges = [1...1] })
         #expect(changes { $0.highlightedLineRanges = [1...1] })
-        #expect(changes { $0.focusHighlightedLines = true })
+        // Without a highlight the mode draws nothing, so it can't change the result.
+        #expect(!changes { $0.otherLines = .blur })
+        var highlighted = base
+        highlighted.highlightedLineRanges = [1...1]
+        var blurred = highlighted
+        blurred.otherLines = .blur
+        #expect(ThemeLegibility.Input(blurred) != ThemeLegibility.Input(highlighted))
         #expect(changes { $0.diffDecorations = true })
     }
 
