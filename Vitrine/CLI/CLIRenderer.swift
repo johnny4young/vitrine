@@ -59,9 +59,7 @@ enum CLIRenderer {
     @discardableResult
     static func run(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        },
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
         pasteboard: NSPasteboard = .general
     ) throws -> String {
         let background = try CLIRenderResources.prepareBackground(options)
@@ -94,9 +92,7 @@ enum CLIRenderer {
     @discardableResult
     static func runMultiSize(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        }
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil
     ) throws -> String {
         let background = try CLIRenderResources.prepareBackground(options)
         defer { background.removeTemporaryFiles() }
@@ -315,9 +311,7 @@ enum CLIRenderer {
     @discardableResult
     static func openInEditor(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile = {
-            try FileInputLoader.load(from: $0)
-        },
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
         stage: (EditorHandoff.Payload) -> URL? = { EditorHandoff.stage($0) },
         open: (URL) -> Bool = { NSWorkspace.shared.open($0) }
     ) throws -> String {
@@ -391,22 +385,37 @@ enum CLIRenderer {
     /// inferred one; otherwise the loader's inference wins, exactly as the editor does.
     private static func loadCode(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?
     ) throws -> (FileInputLoader.LoadedFile, Language) {
         let loaded = try loadInput(options, fileLoader: fileLoader)
         let language = options.language ?? loaded.language
         if options.sourceLines != nil, language == .terminal {
             throw CLIError.incompatibleOptions("--lines does not apply to terminal output.")
         }
-        return (try CLISourceLines.slice(loaded, to: options.sourceLines), language)
+        let sliced = try CLISourceLines.slice(loaded, to: options.sourceLines)
+        if !options.openInEditor,
+            sliced.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        {
+            let sourcePath: String
+            if options.readStdin {
+                sourcePath = stdinPath
+            } else if options.gitDiffSource != nil {
+                sourcePath = loaded.filename.isEmpty ? "git diff" : loaded.filename
+            } else {
+                sourcePath = options.inputPath
+            }
+            throw CLIError.inputEmpty(path: sourcePath)
+        }
+        return (sliced, language)
     }
 
     /// Loads a generated Git diff, stdin, or an input file and translates every
     /// low-level failure into the matching stable `CLIError`.
     private static func loadInput(
         _ options: CLIOptions,
-        fileLoader: (URL) throws -> FileInputLoader.LoadedFile
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?
     ) throws -> FileInputLoader.LoadedFile {
+        let allowTerminalNULPadding = options.language == .terminal
         if let source = options.gitDiffSource {
             do {
                 return try GitDiffInputLoader.load(
@@ -430,7 +439,9 @@ enum CLIRenderer {
                 try FileHandle.standardInput.read(upToCount: $0)
             }
             do {
-                return try FileInputLoader.decode(data: data, filename: options.stdinFilename ?? "")
+                return try FileInputLoader.decode(
+                    data: data, filename: options.stdinFilename ?? "",
+                    allowTerminalNULPadding: allowTerminalNULPadding)
             } catch FileInputLoader.LoadError.binaryFile {
                 throw CLIError.inputNotText(path: stdinPath)
             } catch FileInputLoader.LoadError.tooLarge {
@@ -441,7 +452,11 @@ enum CLIRenderer {
         }
         let inputURL = URL(fileURLWithPath: options.inputPath)
         do {
-            return try fileLoader(inputURL)
+            if let fileLoader {
+                return try fileLoader(inputURL)
+            }
+            return try FileInputLoader.load(
+                from: inputURL, allowTerminalNULPadding: allowTerminalNULPadding)
         } catch FileInputLoader.LoadError.binaryFile {
             throw CLIError.inputNotText(path: options.inputPath)
         } catch FileInputLoader.LoadError.tooLarge {

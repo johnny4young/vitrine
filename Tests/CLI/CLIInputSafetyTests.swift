@@ -166,6 +166,41 @@ struct CLIInputSafetyTests: CLITestSupport {
         }
     }
 
+    @Test func renderRefusesEmptyOrWhitespaceSource() throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let empty = directory.appendingPathComponent("empty.swift")
+        let output = directory.appendingPathComponent("out.png")
+        try "   \n\t  ".write(to: empty, atomically: true, encoding: .utf8)
+        let options = try CLIArguments.parse(["render", empty.path, "--out", output.path])
+        #expect(throws: CLIError.inputEmpty(path: empty.path)) {
+            try CLIRenderer.run(options)
+        }
+        #expect(!FileManager.default.fileExists(atPath: output.path))
+    }
+
+    @Test func terminalLanguageToleratesSparseNULPaddingAndRejectsBinary() throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let padded = directory.appendingPathComponent("pty.ansi")
+        let output = directory.appendingPathComponent("out.png")
+        try Data("\u{1B}[32mhello terminal world\u{1B}[0m\0\n".utf8).write(to: padded)
+        let options = try CLIArguments.parse([
+            "render", padded.path, "--language", "terminal", "--out", output.path,
+        ])
+        _ = try CLIRenderer.run(options)
+        #expect(FileManager.default.fileExists(atPath: output.path))
+
+        let binary = directory.appendingPathComponent("blob.bin")
+        try Data(repeating: 0, count: 64).write(to: binary)
+        let binaryOptions = try CLIArguments.parse([
+            "render", binary.path, "--language", "terminal", "--out", output.path,
+        ])
+        #expect(throws: CLIError.inputNotText(path: binary.path)) {
+            try CLIRenderer.run(binaryOptions)
+        }
+    }
+
     // MARK: - Clipboard
 
     @Test func clipboardOnlyCopyRejectsANonPNGFormat() {

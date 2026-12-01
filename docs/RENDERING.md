@@ -8,8 +8,8 @@ Mac, color-managed, and exported without a hosted dependency.
 
 | Input | Local implementation | Network required |
 | --- | --- | --- |
-| Code and diff | Highlightr plus SwiftUI canvas | No |
-| Terminal and recordings | ANSI/VT grid plus SwiftUI canvas | No |
+| Code and diff | Vendored Highlight.js (JavaScriptCore) plus SwiftUI canvas | No |
+| Terminal and recordings | `libghostty-vt` VT engine plus SwiftUI canvas | No |
 | Social card | SwiftUI templates | No |
 | Imported image | ImageIO plus SwiftUI framing and annotations | No |
 | HTML | Isolated offscreen WebKit view | No; remote requests are blocked |

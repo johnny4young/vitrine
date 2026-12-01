@@ -41,6 +41,8 @@ nonisolated enum CLIError: Error, Equatable {
     case invalidRecipe(String)
     /// The input file decoded but is not text (likely a binary file).
     case inputNotText(path: String)
+    /// The input source is empty or whitespace-only, leaving nothing to render.
+    case inputEmpty(path: String)
     /// The requested local Git diff could not be generated without exposing raw Git output.
     case gitDiffFailed
     /// Git completed successfully but the selected revision/pathspecs produced no diff.
@@ -119,6 +121,8 @@ nonisolated enum CLIError: Error, Equatable {
             message
         case .inputNotText(let path):
             "The input file at \"\(path)\" is not text."
+        case .inputEmpty(let path):
+            "The input source at \"\(path)\" is empty, so there is nothing to render."
         case .gitDiffFailed:
             "Could not generate the local Git diff. Check the revision and repository."
         case .gitDiffEmpty:

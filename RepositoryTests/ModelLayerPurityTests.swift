@@ -28,8 +28,9 @@ struct ModelLayerPurityTests {
     /// - Compression: share-link payload codec (pure bytes in, bytes out).
     /// - Darwin: `inet_aton`/`inet_pton` address parsing and descriptor-level bounded
     ///   file reads (`open`/`fstat`) — POSIX, not Apple UI.
+    /// - GhosttyVt: pure C-ABI VT terminal emulator (MIT); zero UI or networking.
     private static let allowedImports: Set<String> = [
-        "Foundation", "CoreGraphics", "Compression", "Darwin", "CryptoKit",
+        "Foundation", "CoreGraphics", "Compression", "Darwin", "CryptoKit", "GhosttyVt",
     ]
 
     @Test func domainImportsOnlyAllowlistedFrameworks() throws {

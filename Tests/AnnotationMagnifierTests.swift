@@ -190,8 +190,10 @@ struct AnnotationMagnifierTests {
         base.redactedLineRanges = [5...5]
         other.redactedLineRanges = [5...5]
         let inside = region(0.37, 0.37, 0.63, 0.63)
-        // The first render after adding a redaction can differ from the next ones by one level.
+        // Warm up both renders before comparing full-frame PNG bytes so Metal/CoreText
+        // initialization does not introduce a 1-LSB first-frame difference outside the lens.
         _ = try image(base)
+        _ = try image(other)
         #expect(try maxDifference(image(base), image(other), in: inside) == 0)
         #expect(try png(base) == png(other), "a magnified redacted line must not reveal its text")
     }

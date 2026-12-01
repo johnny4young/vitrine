@@ -68,6 +68,7 @@ fi
 # (project.yml: CODE_SIGN_ENTITLEMENTS: ${VITRINE_ENTITLEMENTS_FILE}). The DMG is the
 # direct-download build, so it signs with the superset (network + Sparkle XPC).
 "$(dirname "$0")/fetch-sparkle.sh"
+"$(dirname "$0")/fetch-ghostty-vt.sh"
 export VITRINE_ENTITLEMENTS_FILE="$DIRECT_DOWNLOAD_ENTITLEMENTS"
 echo "==> Generating project (entitlements: $VITRINE_ENTITLEMENTS_FILE)"
 xcodegen generate

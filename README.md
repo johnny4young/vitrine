@@ -347,7 +347,7 @@ Shortcuts and App Intents.
 
 - 🍫 Native **menu-bar app** (`NSStatusItem`, `LSUIElement` — no Dock icon, no app switcher).
 - ⌨️ Configurable **global hotkey**, opt-in for new installations, via [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts).
-- 🌈 **Syntax highlighting** for 33 shipped syntax languages via [Highlightr](https://github.com/raspu/Highlightr) (Highlight.js), plus Terminal and Plain Text modes. Use `vitrine list languages --json` to inspect the catalog shipped by your build.
+- 🌈 **Syntax highlighting** for 33 shipped syntax languages via vendored [Highlight.js](https://highlightjs.org) (JavaScriptCore), plus Terminal (`libghostty-vt`) and Plain Text modes. Use `vitrine list languages --json` to inspect the catalog shipped by your build.
 - 🖥️ **Terminal output → image** — paste or drop colored terminal output (`git`, test runners, build logs) and Vitrine renders the ANSI/SGR styling (16 / 256 / truecolor, bold · italic · underline · strikethrough · inverse, plus OSC 8 hyperlinks); the palette follows your theme. The basic **`vgrab` shell helper is free**: it captures a command's output with its color intact and adds a compact project, current Git branch when available, and command header so the image keeps its context when shared (`--no-context` restores an output-only capture). It also supports **full-screen TUIs** (`htop`, `vim`, `lazygit`), whose final screen Vitrine reconstructs with a cell-buffer emulator — wide CJK and emoji included. `vpane` and general CLI automation remain PRO, and dropping an **asciinema** recording (`.cast`) replays it into the same renderer. → [`docs/TERMINAL.md`](docs/TERMINAL.md).
 - 🖼️ **Beautify any image** — drop, paste, or quick-capture any screenshot (not just code) and render it on the same backgrounds, padding, and shadow, optionally wrapped in a macOS-window, browser, or MacBook / iPhone device frame. The frame chrome auto-tints to the image's top-edge color so it blends in (Light/Dark are manual overrides). Browser and device frames are PRO.
 - 🧹 **Tidy indentation on paste** — pasted code is re-indented by structure (braces, JSX tags, JSON), with a Settings toggle, undo with ⌘Z, and ⌥⌘F to format on demand.
@@ -457,7 +457,8 @@ entitlement-by-entitlement audit table for each distribution channel is in
 | ---------------- | ------------------------------------------------------------- |
 | Language          | **Swift 6**                                                  |
 | UI                | **SwiftUI** + AppKit (`NSStatusItem`, `NSPopover`, `NSTextView`, `NSPasteboard`) |
-| Highlighting      | [Highlightr](https://github.com/raspu/Highlightr)            |
+| Highlighting      | Vendored [Highlight.js](https://highlightjs.org) (JavaScriptCore) |
+| Terminal VT       | [libghostty-vt](https://github.com/ghostty-org/ghostty) (`GhosttyVt` XCFramework) |
 | Global hotkey     | [KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts) |
 | Auto-updates      | [Sparkle](https://sparkle-project.org) (direct-download channel) |
 | View → image      | `ImageRenderer` (built-in)                                    |

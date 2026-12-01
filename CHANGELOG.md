@@ -50,6 +50,19 @@ can never drift.
 
 ### Changed
 
+- Replace the custom VT100 terminal screen grid engine with vendored `libghostty-vt` 1.0.2
+  (MIT XCFramework), bringing real xterm/kitty/DEC 2027 grapheme, OSC 8 hyperlink, and ITU
+  colon-separated SGR (`38:2::r:g:b`, `38:5:n`, `4:0..5`) fidelity to terminal captures and
+  full-screen TUI recordings.
+- Replace the unmaintained `Highlightr` Swift package with vendored Highlight.js 11.11.1
+  running directly in system `JavaScriptCore` alongside the 13 built-in stylesheets.
+- Eliminate the 1.5-second idle polling timer in the menu-bar helper and main app lifecycle
+  using event-driven process exit sources (`DispatchSource` + `NSWorkspace` notifications)
+  and KVO visibility observation for zero idle wakeups.
+- Ship real Bold and Italic faces for bundled `JetBrains Mono` and `Fira Code` fonts instead
+  of falling back to Regular weights.
+- Upgrade `KeyboardShortcuts` to 3.1.0, `Sparkle` to 2.10.1, `XcodeGen` to 2.49.0, and the
+  website toolchain to Node 26 Active LTS with Astro 7.4.13, Sharp 0.35.6, and Wrangler 4.169.1.
 - The recipe bar shows what changed instead of only counting it. Click the recipe's name to
   list each style field you changed since the recipe applied, its recipe value struck through
   next to the current one, and every field that still comes from the recipe. Revert stays
@@ -109,6 +122,9 @@ can never drift.
 
 ### Fixed
 
+- Fail loudly when `vitrine render` receives empty or whitespace-only input instead of
+  silently rendering a blank card, and tolerate sparse NUL padding in terminal captures
+  without breaking binary-file rejection.
 - Copy Command no longer references a folder's recipe after another document replaced the
   file that recipe styled.
 - A shadow set to zero depth no longer draws a sharp copy of the card below it.

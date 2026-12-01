@@ -23,7 +23,7 @@ struct GlobalShortcutMigrationTests {
         first.appSettings.resetToDefaults()
         _ = AppEnvironment(defaults: defaults, entitlements: Entitlements(provider: FreeProvider()))
         #expect(defaults.object(forKey: GlobalShortcutMigration.shortcutKey) == nil)
-        #expect(KeyboardShortcuts.Name.quickCapture.defaultShortcut == nil)
+        #expect(KeyboardShortcuts.Name.quickCapture.initialShortcut == nil)
     }
 
     @Test(arguments: [false, true])
