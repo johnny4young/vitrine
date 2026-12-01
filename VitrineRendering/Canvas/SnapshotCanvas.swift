@@ -140,7 +140,8 @@ public struct SnapshotCanvas: View, Equatable {
                 title: config.windowTitle.trimmingCharacters(in: .whitespacesAndNewlines)
             ),
             cornerRadius: config.cornerRadius,
-            shadow: cardShadow)
+            shadow: cardShadow,
+            shadowTint: config.shadowTintSource)
     }
 
     /// The canvas with annotations composited on top: the sharp canvas, a
@@ -426,7 +427,8 @@ public struct SnapshotCanvas: View, Equatable {
                 cornerRadius: config.cornerRadius,
                 opaqueFill: NSColor(cardBackgroundColor).alphaComponent < 1
                     ? nil : cardBackgroundColor,
-                shadow: cardShadow))
+                shadow: cardShadow,
+                tint: config.shadowTintSource))
     }
 
     private static let cardHorizontalInset: CGFloat = 26
@@ -500,16 +502,21 @@ public struct SnapshotCanvas: View, Equatable {
                 wordMarks: wordMarks(rows: rows, diff: diff),
                 gutterLabels: gutter?.labels,
                 gutterColumns: gutter?.columns,
-                commentSlots: config.diffCommentSlots
+                commentSlots: config.diffCommentSlots,
+                joinedText: rows.count > CodeLinesView.compactRowThreshold ? highlightedCode : nil
             )
             // An empty capture's placeholder is not a diff, so it shows once, full width.
             if config.diffUsesSplitView, !config.code.isEmpty, let diff {
+                let omitHeaders =
+                    config.showDiffStats
+                    && diff.singleFilePath(redacting: config.redactedLineRanges) != nil
                 SplitDiffLinesView(
                     lines: lines,
                     rows: diff.splitRows(
                         displayRows ?? diff.rowKinds.indices.map { .line($0 + 1) },
                         firstLineNumber: config.firstLineNumber,
-                        redacting: config.redactedLineRanges),
+                        redacting: config.redactedLineRanges,
+                        omitFileHeaders: omitHeaders),
                     numbering: config.diffFileNumbering
                 )
                 .textSelection(.enabled)
@@ -655,14 +662,16 @@ private struct ImageCard: View {
     let framed: FramedImageView
     let cornerRadius: CGFloat
     let shadow: Brand.ShadowStyle
+    let shadowTint: VitrineDomain.BackgroundStyle?
 
     @Environment(\.foregroundImageStore) private var store
+    @Environment(\.backgroundImageStore) private var backgroundImages
 
     var body: some View {
         let rounded = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         switch framed.frame {
         case .macBook, .iPhone:
-            framed.brandShadow(shadow)
+            framed.brandShadow(shadow.tinted(by: shadowTint, backgroundImages: backgroundImages))
         case .macOSWindow, .browser:
             framed.clipShape(rounded).modifier(cardShadow)
         case .none:
@@ -678,7 +687,8 @@ private struct ImageCard: View {
 
     private var cardShadow: CardShadow {
         CardShadow(
-            cornerRadius: cornerRadius, opaqueFill: framed.opaqueFill(in: store), shadow: shadow)
+            cornerRadius: cornerRadius, opaqueFill: framed.opaqueFill(in: store), shadow: shadow,
+            tint: shadowTint)
     }
 }
 
@@ -689,8 +699,13 @@ private struct CardShadow: ViewModifier {
     let cornerRadius: CGFloat
     let opaqueFill: Color?
     let shadow: Brand.ShadowStyle
+    /// The background an adaptive shadow takes its colour from.
+    let tint: VitrineDomain.BackgroundStyle?
+
+    @Environment(\.backgroundImageStore) private var backgroundImages
 
     func body(content: Content) -> some View {
+        let shadow = self.shadow.tinted(by: tint, backgroundImages: backgroundImages)
         if let opaqueFill, shadow.radius > 0 {
             content.background {
                 // Inset so the fill stays out of the card's anti-aliased edge.

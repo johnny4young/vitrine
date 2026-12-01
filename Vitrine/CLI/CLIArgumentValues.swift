@@ -140,9 +140,9 @@ extension CLIArgumentParser {
         return CGSize(width: width, height: height)
     }
 
-    /// Validates a code font family against the same catalog exposed in the editor.
+    /// Validates a code font family against bundled, system, and installed monospaced fonts.
     func resolveFont(_ raw: String) throws -> String {
-        guard CodeFont.all.contains(raw) else {
+        guard CodeFont.isSupported(raw) else {
             throw CLIError.invalidValue(flag: "--font", value: raw)
         }
         return raw
@@ -426,6 +426,13 @@ extension CLIArgumentParser {
     /// Parses and range-checks the code-card corner radius in points.
     func resolveCornerRadius(_ raw: String, flag: String) throws -> Double {
         guard let value = Double(raw), SettingsDefaults.cornerRadiusRange.contains(value) else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
+        }
+        return value
+    }
+
+    func resolveShadowMode(_ raw: String, flag: String) throws -> ShadowMode {
+        guard let value = ShadowMode(rawValue: raw.lowercased()) else {
             throw CLIError.invalidValue(flag: flag, value: raw)
         }
         return value

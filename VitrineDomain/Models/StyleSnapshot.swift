@@ -37,10 +37,13 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
     public var showChrome: Bool
     /// Whether the drop shadow is drawn.
     public var showShadow: Bool
-    /// Drop-shadow blur radius in points (the Shadow slider), clamped to its documented
+    /// Drop-shadow blur radius in points (the Depth slider), clamped to its documented
     /// range. Part of the shadow look alongside `showShadow`; presets saved before this
     /// field existed decode to the type default.
     public var shadowRadius: Double
+    /// `true` tints the shadow from the background (`ShadowMode.adaptive`); `nil` is the
+    /// neutral shadow, so styles that never chose adaptive encode as before.
+    public var adaptiveShadow: Bool?
     /// Whether a line-number gutter is drawn.
     public var showLineNumbers: Bool
     /// Optional code soft-wrap column count; `nil` keeps the card size-to-content.
@@ -67,6 +70,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         showChrome: Bool = true,
         showShadow: Bool = true,
         shadowRadius: Double = SettingsDefaults.shadowRadius,
+        adaptiveShadow: Bool = false,
         showLineNumbers: Bool = false,
         wrapColumns: Int? = nil,
         terminalPalette: TerminalPaletteMode? = nil,
@@ -83,6 +87,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         self.showChrome = showChrome
         self.showShadow = showShadow
         self.shadowRadius = SettingsDefaults.clampShadowRadius(shadowRadius)
+        self.adaptiveShadow = adaptiveShadow ? true : nil
         self.showLineNumbers = showLineNumbers
         self.wrapColumns = wrapColumns.map(SettingsDefaults.clampWrapColumns)
         self.terminalPalette = terminalPalette == .theme ? nil : terminalPalette
@@ -101,7 +106,8 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case themeID, fontName, fontSize, fontLigatures, padding, paddingMode, cornerRadius
-        case showChrome, showShadow, shadowRadius, showLineNumbers, wrapColumns, background
+        case showChrome, showShadow, shadowRadius, adaptiveShadow, showLineNumbers, wrapColumns
+        case background
         case terminalPalette, terminalCursor
     }
 
@@ -136,6 +142,7 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         // default so an older file applies exactly as it did when it was saved.
         shadowRadius = SettingsDefaults.clampShadowRadius(
             try value(Double.self, .shadowRadius) ?? SettingsDefaults.shadowRadius)
+        adaptiveShadow = try value(Bool.self, .adaptiveShadow) == true ? true : nil
         showLineNumbers = try value(Bool.self, .showLineNumbers) ?? false
         wrapColumns = try value(Int.self, .wrapColumns).map(SettingsDefaults.clampWrapColumns)
         let palette = try value(TerminalPaletteMode.self, .terminalPalette)
@@ -146,6 +153,13 @@ public struct StyleSnapshot: Hashable, Codable, Sendable {
         // than failing the whole snapshot.
         let decodedBackground = try value(BackgroundStyle.self, .background) ?? .gradient(.aurora)
         background = Self.portableBackground(decodedBackground)
+    }
+}
+
+extension StyleSnapshot {
+    /// The shadow as it renders: off when hidden or without depth.
+    public var shadowMode: ShadowMode {
+        ShadowMode(showShadow: showShadow, radius: shadowRadius, adaptive: adaptiveShadow == true)
     }
 }
 

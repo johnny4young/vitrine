@@ -44,9 +44,8 @@ distribution-channel contract in one place. A new user can follow the
 - Swift 6.2, SwiftUI, and focused AppKit integration; why it stays Swift is recorded in
   [ADR 0002](decisions/0002-swift-stack-rust-on-demand.md)
 - XcodeGen, with `project.yml` as the project source of truth
-- Highlightr behind a narrow rendering adapter for syntax highlighting; the maintenance
-  tradeoff and replacement gates are recorded in
-  [ADR 0001](decisions/0001-syntax-highlighting-engine.md)
+- Vendored Highlight.js (JavaScriptCore) behind `HighlightJSEngine` / `HighlightManager`
+  for syntax highlighting, and `libghostty-vt` (MIT XCFramework) for VT terminal emulation
 - WebKit for local HTML and user-requested webpage rendering
 - Vision for on-device OCR
 - ImageRenderer and ImageIO for color-managed raster export

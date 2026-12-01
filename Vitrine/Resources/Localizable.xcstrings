@@ -1039,6 +1039,28 @@
         }
       }
     },
+    "Depth" : {
+      "comment" : "Inspector and Settings: label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad"
+          }
+        }
+      }
+    },
+    "Shadow depth" : {
+      "comment" : "VoiceOver label of the shadow depth slider.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profundidad de la sombra"
+          }
+        }
+      }
+    },
     "Balance" : {
       "comment" : "Switch that measures the canvas padding to the card and its shadow",
       "localizations" : {
@@ -1696,7 +1718,7 @@
         }
       }
     },
-    "%lld changes" : {
+    "%lld fields changed" : {
       "comment" : "Editor recipe bar: how many style fields differ from the applied recipe.",
       "localizations" : {
         "en" : {
@@ -1705,13 +1727,13 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld change"
+                    "value" : "%lld field changed"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld changes"
+                    "value" : "%lld fields changed"
                   }
                 }
             }
@@ -1723,16 +1745,201 @@
               "one" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambio"
+                    "value" : "%lld campo cambiado"
                   }
                 },
               "other" : {
                   "stringUnit" : {
                     "state" : "translated",
-                    "value" : "%lld cambios"
+                    "value" : "%lld campos cambiados"
                   }
                 }
             }
+          }
+        }
+      }
+    },
+    "%lld columns" : {
+      "comment" : "Recipe changes: the wrap width of the code, in columns.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld column"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columns"
+                  }
+                }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columna"
+                  }
+                },
+              "other" : {
+                  "stringUnit" : {
+                    "state" : "translated",
+                    "value" : "%lld columnas"
+                  }
+                }
+            }
+          }
+        }
+      }
+    },
+    "from %@ to %@" : {
+      "comment" : "Recipe changes, VoiceOver: a style field's recipe value and its current value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "de %@ a %@"
+          }
+        }
+      }
+    },
+    "Changed since the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields edited after the recipe applied.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiado desde la receta"
+          }
+        }
+      }
+    },
+    "Still from the recipe" : {
+      "comment" : "Recipe changes popover: group of the style fields that still hold the recipe's value.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aún de la receta"
+          }
+        }
+      }
+    },
+    "Shows what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint for the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Muestra qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Restore the recipe's look. Undo brings your changes back." : {
+      "comment" : "Editor recipe bar: tooltip of Revert.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restaura el aspecto de la receta. Deshacer recupera tus cambios."
+          }
+        }
+      }
+    },
+    "Show what changed since the recipe" : {
+      "comment" : "Editor recipe bar: tooltip of the recipe name button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Hides what changed since the recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver hint while the changes popover is open.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oculta qué cambió desde la receta"
+          }
+        }
+      }
+    },
+    "Close recipe bar" : {
+      "comment" : "Editor recipe bar, VoiceOver label of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar la barra de receta"
+          }
+        }
+      }
+    },
+    "Recipe" : {
+      "comment" : "Editor recipe bar, VoiceOver name of the bar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receta"
+          }
+        }
+      }
+    },
+    "Close. Your changes stay." : {
+      "comment" : "Editor recipe bar: tooltip of the close button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cerrar. Tus cambios se quedan."
+          }
+        }
+      }
+    },
+    "recipe.value.on" : {
+      "comment" : "Recipe changes: a style switch that is on.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sí"
+          }
+        }
+      }
+    },
+    "recipe.value.off" : {
+      "comment" : "Recipe changes: a style switch, shadow or wrap that is off.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No"
           }
         }
       }
@@ -3692,13 +3899,13 @@
         }
       }
     },
-    "Needs Shell integration. vpane also needs tmux, and PRO without -e." : {
+    "Needs Shell integration. vpane also needs tmux." : {
       "comment" : "Prerequisites of the vgrab and vpane commands.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Requiere la integración del shell. vpane también requiere tmux y, sin -e, PRO."
+            "value" : "Requiere la integración del shell. vpane también requiere tmux."
           }
         }
       }
@@ -4231,6 +4438,30 @@
         }
       }
     },
+    "shadow.mode.adaptive" : {
+      "comment" : "Shadow picker: a shadow tinted from the background's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Adaptive" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Adaptativa" } }
+      }
+    },
+    "shadow.mode.off" : {
+      "comment" : "Shadow picker: no drop shadow under the card.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Off" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Ninguna" } }
+      }
+    },
+    "shadow.mode.soft" : {
+      "comment" : "Shadow picker: a neutral black shadow.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Soft" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Suave" } }
+      }
+    },
     "panel.prompt.export" : {
       "comment" : "Save and folder panel button that exports (a verb, unlike the Export pane title).",
       "extractionState" : "manual",
@@ -4711,12 +4942,20 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Exporta tus temas personalizados a un archivo JSON. Solo se guardan en el archivo que elijas; no se envía nada a ninguna parte." } }
       }
     },
-    "Choose a Vitrine theme file (.json) to add its themes." : {
+    "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file." : {
       "comment" : "Open panel message for importing custom themes.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose a Vitrine theme file (.json) to add its themes." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige un archivo de temas de Vitrine (.json) para agregar sus temas." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige un archivo de temas de Vitrine (.json), Ghostty, iTerm2 (.itermcolors) o VS Code." } }
+      }
+    },
+    "Imported Theme" : {
+      "comment" : "Fallback display name when an imported external theme carries no name.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Imported Theme" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Tema importado" } }
       }
     },
     "Export Diagnostics" : {
@@ -9797,12 +10036,22 @@
     },
     "Copy Image" : {
       "comment" : "Menu/toolbar command: copy the rendered image.",
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar imagen"
+          }
+        }
+      }
+    },
+    "Copy rendered image to the clipboard" : {
+      "comment" : "Recents card direct copy-image button tooltip.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar la imagen renderizada al portapapeles"
           }
         }
       }
@@ -10584,7 +10833,6 @@
     },
     "Font" : {
       "comment" : "Style control picker label: font.",
-      "extractionState" : "stale",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -12589,6 +12837,39 @@
         }
       }
     },
+    "%@, recipe for %@" : {
+      "comment" : "VoiceOver label for the Presets tile of the open file's folder recipe: recipe name, then folder.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, receta de %2$@"
+          }
+        }
+      }
+    },
+    "Save current" : {
+      "comment" : "Presets tile that saves the current style as a preset.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardar actual"
+          }
+        }
+      }
+    },
+    "Saved, and the recipe for this folder" : {
+      "comment" : "Presets group label above saved presets and the open file's folder recipe.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardados y la receta de esta carpeta"
+          }
+        }
+      }
+    },
     "Save Current Style…" : {
       "comment" : "Button: save the current style as a preset.",
       "extractionState" : "stale",
@@ -14584,17 +14865,6 @@
         }
       }
     },
-    "No shadow" : {
-      "comment" : "VoiceOver value of the Shadow slider at zero, where the shadow is off.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sin sombra"
-          }
-        }
-      }
-    },
     "Padding on each edge" : {
       "comment" : "Editor canvas: VoiceOver label of the frame diagram.",
       "localizations" : {
@@ -14920,24 +15190,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Escanear"
-          }
-        }
-      }
-    },
-    "These controls style this capture. New captures start from the default in Settings ▸ Style." : {
-      "comment" : "Editor inspector scope note: the inspector edits this window's per-window capture, while Settings ▸ Style is the global default new captures start from (UX audit).",
-      "extractionState" : "stale",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "These controls style this capture. New captures start from the default in Settings ▸ Style."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos controles dan estilo a esta captura. Las capturas nuevas parten del predeterminado en Ajustes ▸ Estilo."
           }
         }
       }

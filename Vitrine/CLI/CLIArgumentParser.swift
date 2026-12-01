@@ -29,6 +29,7 @@ struct CLIArgumentParser {
     var paddingMode: PaddingMode?
     var cornerRadius: Double?
     var shadowRadius: Double?
+    var shadowMode: ShadowMode?
     var terminalColumns: Int?
     var terminalPalette: TerminalPaletteMode?
     var terminalCursor: TerminalCursorStyle?
@@ -89,6 +90,7 @@ struct CLIArgumentParser {
     var batchIncludeExtensions: Set<String> = []
     var batchExcludeExtensions: Set<String> = []
     var readStdin = false
+    var clipboardPath = false
     var gitDiffSource: GitDiffInputLoader.Source?
     var gitDiffPaths: [String] = []
     var gitDiffContextLines: Int?
@@ -217,6 +219,8 @@ struct CLIArgumentParser {
             cornerRadius = try resolveCornerRadius(value, flag: token)
         case .shadowRadius:
             shadowRadius = try resolveShadowRadius(value, flag: token)
+        case .shadowMode:
+            shadowMode = try resolveShadowMode(value, flag: token)
         case .terminalWidth:
             terminalColumns = try resolveColumns(value, flag: token)
         case .terminalPalette:
@@ -416,6 +420,8 @@ struct CLIArgumentParser {
             gitDiffContextLines = try resolveGitContextLines(value, flag: token)
         case .concealClipboard:
             concealClipboard = true
+        case .clipboardPath:
+            clipboardPath = true
         case .copy:
             copyToClipboard = true
         case .edit:

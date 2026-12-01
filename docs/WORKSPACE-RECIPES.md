@@ -57,6 +57,11 @@ count, and a refresh of a live file keeps the bar. **Revert** restores those fie
 be undone without touching code or marks. Closing the bar keeps the style. The editor never
 writes to the recipe file.
 
+While that file stays open, the inspector's **Presets** section shows the recipe in its saved
+row, before Save current, with a folder badge, even after the bar is closed. Clicking it applies only the
+recipe's look, like a preset; size, format and header stay as they are. Opening or pasting
+another document removes the tile, and Copy Command stops referencing that recipe.
+
 Association lookup happens only for a file you explicitly drop. Vitrine does not watch
 the folder, scan repository contents, infer a conventional recipe filename, or read Git
 configuration. Removing an association deletes neither the folder nor the recipe file,

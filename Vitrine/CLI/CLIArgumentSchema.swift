@@ -9,6 +9,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case json
     case copy
     case concealClipboard
+    case clipboardPath
     case edit
     case stdin
     case gitDiff
@@ -36,6 +37,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case paddingMode
     case cornerRadius
     case shadowRadius
+    case shadowMode
     case terminalWidth
     case terminalPalette
     case terminalCursor
@@ -130,6 +132,7 @@ nonisolated struct CLIOptionDefinition: Sendable {
 
     enum ValidationGroup: Sendable {
         case general
+        case terminalCaptureOnly
         case multiSizeOnly
         case batchOnly
     }
@@ -178,6 +181,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .copy, ["--copy"], .flag, synopsis: "--copy",
             description: "Copy the rendered image to the clipboard.", terminalCaptureAllowed: true),
+        definition(
+            .clipboardPath, ["--clipboard-path"], .flag, synopsis: "--clipboard-path",
+            description:
+                "Terminal-capture only: read a temporary capture file path from the clipboard (e.g. Ghostty write_screen_file:copy,vt).",
+            terminalCaptureAllowed: true, validationGroup: .terminalCaptureOnly),
         definition(
             .edit, ["--edit", "-e"], .flag, synopsis: "-e, --edit",
             description:
@@ -283,6 +291,11 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .shadowRadius, ["--shadow-radius"], .value("n"), synopsis: "--shadow-radius <n>",
             description: "Drop-shadow blur radius in points (0-40)."),
+        definition(
+            .shadowMode, ["--shadow-mode"], .value("off|soft|adaptive"),
+            synopsis: "--shadow-mode <off|soft|adaptive>",
+            description:
+                "Draw no shadow, a neutral one, or one tinted from the background."),
         definition(
             .terminalWidth, ["--terminal-width"], .value("n"), synopsis: "--terminal-width <n>",
             description:
@@ -646,6 +659,42 @@ nonisolated enum CLIArgumentSchema {
         options.map(renderedHelp).joined(separator: "\n")
     }
 
+    /// Renders only the options valid for `command`, keeping `vitrine <subcommand> --help` focused.
+    static func helpText(for command: CLIOptions.Command) -> String {
+        options.filter { isSupported($0, in: command) }
+            .map(renderedHelp)
+            .joined(separator: "\n")
+    }
+
+    private static func isSupported(
+        _ definition: CLIOptionDefinition, in command: CLIOptions.Command
+    ) -> Bool {
+        switch command {
+        case .terminalCapture:
+            return definition.terminalCaptureAllowed || definition.id == .help
+        case .render:
+            return definition.validationGroup == .general
+        case .multiSize:
+            guard definition.validationGroup != .batchOnly,
+                definition.validationGroup != .terminalCaptureOnly
+            else { return false }
+            let excluded: Set<CLIOptionID> = [
+                .preset, .canvasSize, .scale, .image, .frame, .frameAppearance,
+                .copy, .concealClipboard, .edit,
+            ]
+            return !excluded.contains(definition.id)
+        case .batch:
+            guard definition.validationGroup != .multiSizeOnly,
+                definition.validationGroup != .terminalCaptureOnly
+            else { return false }
+            let excluded: Set<CLIOptionID> = [
+                .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath, .gitContext,
+                .image, .frame, .frameAppearance, .copy, .concealClipboard, .edit, .lines,
+            ]
+            return !excluded.contains(definition.id)
+        }
+    }
+
     /// Renders stable 80-column help from the same synopsis and description the parser
     /// uses. Long option signatures take their own line; descriptions continue at the
     /// shared column instead of carrying hand-aligned whitespace in a second catalog.
@@ -709,6 +758,7 @@ nonisolated enum CLIArgumentSchema {
             let isAllowed =
                 switch group {
                 case .general: true
+                case .terminalCaptureOnly: command == .terminalCapture
                 case .multiSizeOnly: command == .multiSize
                 case .batchOnly: command == .batch
                 }

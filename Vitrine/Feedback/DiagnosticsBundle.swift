@@ -201,7 +201,7 @@ struct DiagnosticsSettingsSnapshot: Equatable {
     var padding: Double
     var cornerRadius: Double
     var showChrome: Bool
-    var showShadow: Bool
+    var shadowMode: ShadowMode
     var backgroundKind: String
     var autoCopy: Bool
     var alsoSaveToFile: Bool
@@ -232,7 +232,7 @@ struct DiagnosticsSettingsSnapshot: Equatable {
             ("padding", String(format: "%.0f", padding)),
             ("cornerRadius", String(format: "%.0f", cornerRadius)),
             ("showChrome", String(showChrome)),
-            ("showShadow", String(showShadow)),
+            ("shadowMode", shadowMode.rawValue),
             ("background", backgroundKind),
             ("autoCopy", String(autoCopy)),
             ("alsoSaveToFile", String(alsoSaveToFile)),

@@ -38,17 +38,29 @@ enum CustomThemeFileExchange {
             logLabel: "custom themes")
     }
 
+    /// Content types accepted by the import panel: Vitrine JSON, VS Code JSON,
+    /// iTerm2 `.itermcolors` plists, and extensionless Ghostty theme files.
+    static var importableContentTypes: [UTType] {
+        var types: [UTType] = [.json, .propertyList, .plainText, .data]
+        if let iterm = UTType(filenameExtension: "itermcolors") {
+            types.insert(iterm, at: 1)
+        }
+        return types
+    }
+
     /// Presents an open panel and imports themes from the chosen file. Returns the
     /// number added on success, or throws the import error on an invalid file so the
     /// caller can show clear validation copy. Returns `0` if the user cancels.
     static func importWithOpenPanel(store: CustomThemeStore) throws -> Int {
         let panel = NSOpenPanel()
-        panel.allowedContentTypes = [contentType]
+        panel.allowedContentTypes = importableContentTypes
         panel.allowsMultipleSelection = false
         panel.canChooseDirectories = false
         panel.title = String(localized: "Import Themes")
         panel.prompt = String(localized: "Import")
-        panel.message = String(localized: "Choose a Vitrine theme file (.json) to add its themes.")
+        panel.message = String(
+            localized:
+                "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file.")
 
         Log.export.info("Presenting custom theme import open panel")
         guard panel.runModal() == .OK, let url = panel.url else {
@@ -75,6 +87,7 @@ enum CustomThemeFileExchange {
         } catch {
             throw CustomThemeDocument.ImportError.notAThemeFile
         }
-        return try store.importThemes(from: data)
+        let suggestedName = url.deletingPathExtension().lastPathComponent
+        return try store.importThemes(from: data, suggestedName: suggestedName)
     }
 }

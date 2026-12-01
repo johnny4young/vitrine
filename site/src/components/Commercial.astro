@@ -1,10 +1,9 @@
 ---
-import { content, type SiteCopy } from '~/i18n/content';
+import type { SiteCopy } from '~/i18n/content';
 import { currentVersion } from '~/lib/project';
 
 interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
-const labels = content[copy.locale].ui;
 
 const releaseVersion = '2.0.0';
 
@@ -15,138 +14,50 @@ if (releaseVersion !== currentVersion) {
 }
 ---
 
-<section id="whats-new" class="section ground-surface" style="--h: 1; --hm: 1">
-  <div class="wrap section__in">
-    <div class="section-head">
-      <h2 class="title" data-copy="cl.title" set:html={copy.home["cl.title"]}></h2>
-      <p class="lead" data-copy="cl.lead" set:html={copy.home["cl.lead"]}></p>
-    </div>
-    <div class="cl-grid grid">
-      <article class="changelog card span-6" data-release-version={releaseVersion}>
-        <p class="ver"><span data-copy="cl.version" set:html={copy.home["cl.version"]}></span> {releaseVersion}</p>
-        <h3 data-copy="cl.headline" set:html={copy.home["cl.headline"]}></h3>
-        <ul>
-          <li data-copy="cl.h1" set:html={copy.home["cl.h1"]}></li>
-          <li data-copy="cl.h2" set:html={copy.home["cl.h2"]}></li>
-          <li data-copy="cl.h3" set:html={copy.home["cl.h3"]}></li>
-          <li data-copy="cl.h4" set:html={copy.home["cl.h4"]}></li>
-        </ul>
-        <a class="more ly-link link" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">
-          <span data-copy="cl.more" set:html={copy.home["cl.more"]}></span>
-        </a>
-      </article>
-      <div class="cl-visual span-6 start-7">
-        <div class="drawing-frame">
-          <svg viewBox="0 0 600 400" width="600" height="400" role="img" aria-label={copy.home["cl.headline"]}>
-            <rect x="20" y="20" width="560" height="360" rx="16" class="diag-panel" />
-            <circle cx="48" cy="48" r="5" fill="#ff5f57" />
-            <circle cx="64" cy="48" r="5" fill="#febc2e" />
-            <circle cx="80" cy="48" r="5" fill="#28c840" />
-            <rect x="36" y="78" width="256" height="276" rx="10" class="diag-inset" />
-            <rect x="308" y="78" width="256" height="276" rx="10" class="diag-inset" />
-            <rect x="52" y="102" width="160" height="10" rx="5" class="diag-line" />
-            <rect x="52" y="128" width="224" height="26" rx="6" class="diag-del" />
-            <rect x="64" y="137" width="136" height="8" rx="4" class="diag-del-ink" />
-            <rect x="52" y="168" width="190" height="10" rx="5" class="diag-line" />
-            <rect x="52" y="192" width="144" height="10" rx="5" class="diag-line" />
-            <rect x="324" y="102" width="160" height="10" rx="5" class="diag-line" />
-            <rect x="324" y="128" width="224" height="26" rx="6" class="diag-add" />
-            <rect x="336" y="137" width="156" height="8" rx="4" class="diag-add-ink" />
-            <rect x="324" y="168" width="190" height="10" rx="5" class="diag-line" />
-            <rect x="324" y="192" width="174" height="10" rx="5" class="diag-line diag-line--accent" />
-            <circle cx="440" cy="264" r="62" class="diag-lens" />
-            <line x1="486" y1="308" x2="528" y2="348" class="diag-arrow" />
-            <rect x="404" y="250" width="72" height="10" rx="5" class="diag-line diag-line--strong" />
-            <rect x="404" y="268" width="54" height="8" rx="4" class="diag-line diag-line--accent" />
-          </svg>
-        </div>
-      </div>
-    </div>
+<!-- ============ CHANGELOG ============ -->
+<section id="whats-new" style="padding-top:0">
+  <div class="wrap">
+    <span class="eyebrow" data-copy="cl.eyebrow" set:html={copy.home["cl.eyebrow"]}></span>
+    <h2 class="title" data-copy="cl.title" set:html={copy.home["cl.title"]}></h2>
+    <p class="lead" data-copy="cl.lead" set:html={copy.home["cl.lead"]}></p>
+    <article class="changelog" data-release-version={releaseVersion}>
+      <p class="ver"><span data-copy="cl.version" set:html={copy.home["cl.version"]}></span> {releaseVersion}</p>
+      <h3 data-copy="cl.headline" set:html={copy.home["cl.headline"]}></h3>
+      <ul>
+        <li data-copy="cl.h1" set:html={copy.home["cl.h1"]}></li>
+        <li data-copy="cl.h2" set:html={copy.home["cl.h2"]}></li>
+        <li data-copy="cl.h3" set:html={copy.home["cl.h3"]}></li>
+        <li data-copy="cl.h4" set:html={copy.home["cl.h4"]}></li>
+      </ul>
+      <a class="more" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md" data-copy="cl.more" set:html={copy.home["cl.more"]}></a>
+    </article>
   </div>
 </section>
 
-<section id="pro" class="section section--pricing ground-base" style="--h: 1; --hm: 1">
-  <div class="wrap section__in">
-    <div class="section-head">
-      <h2 class="title" data-copy="pro.title" set:html={copy.home["pro.title"]}></h2>
-      <p class="lead" data-copy="pro.lead" set:html={copy.home["pro.lead"]}></p>
-    </div>
-    <div class="pricing-grid grid">
-      <div class="core-column card span-5">
-        <div class="plan-head">
-          <div>
-            <p class="t-label muted">{labels.freeBadge}</p>
-            <h3>{labels.freePlan}</h3>
-          </div>
-          <div class="plan-icon" aria-hidden="true">
-            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="3"></rect>
-              <path d="M8 9l3 3-3 3M13 15h3"></path>
-            </svg>
-          </div>
-        </div>
-        <ul class="pro-list">
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span>{labels.freeB1}</span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span>{labels.freeB2}</span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span>{labels.freeB3}</span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span>{labels.freeB4}</span>
-          </li>
-        </ul>
+<!-- ============ PRO ============ -->
+<section id="pro" style="padding-top:0">
+  <div class="wrap">
+    <div class="pro-layout">
+      <div class="pro-copy">
+        <span class="eyebrow">Vitrine PRO</span>
+        <h2 class="title" data-copy="pro.title" set:html={copy.home["pro.title"]}></h2>
+        <p class="lead" data-copy="pro.lead" set:html={copy.home["pro.lead"]}></p>
         <p class="pro-eval" data-copy="pro.evaluation" set:html={copy.home["pro.evaluation"]}></p>
-        <div class="plan-cta">
-          <a class="btn btn--secondary" href="#install">
-            <span data-copy="pro.cta2" set:html={copy.home["pro.cta2"]}></span>
-          </a>
-        </div>
       </div>
-
-      <div class="plan-card card card--featured span-6 start-7">
-        <div class="plan-head">
-          <div>
-            <p class="pro-badge" data-copy="pro.badge" set:html={copy.home["pro.badge"]}></p>
-            <h3>{labels.proPlan}</h3>
-          </div>
-          <div class="pro-price">
-            <span class="pro-now t-stat">$19.99</span>
-            <span class="pro-was">$25</span>
-          </div>
-        </div>
+      <div class="pro-card">
+        <div class="pro-price"><span class="pro-now">$19.99</span><span class="pro-was">$25</span><span class="pro-badge" data-copy="pro.badge" set:html={copy.home["pro.badge"]}></span></div>
         <p class="pro-note" data-copy="pro.note" set:html={copy.home["pro.note"]}></p>
         <ul class="pro-list">
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span data-copy="pro.l1" set:html={copy.home["pro.l1"]}></span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span data-copy="pro.l2" set:html={copy.home["pro.l2"]}></span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span data-copy="pro.l3" set:html={copy.home["pro.l3"]}></span>
-          </li>
-          <li>
-            <span class="chk" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span>
-            <span data-copy="pro.l4" set:html={copy.home["pro.l4"]}></span>
-          </li>
+          <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span> <span data-copy="pro.l1" set:html={copy.home["pro.l1"]}></span></li>
+          <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span> <span data-copy="pro.l2" set:html={copy.home["pro.l2"]}></span></li>
+          <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span> <span data-copy="pro.l3" set:html={copy.home["pro.l3"]}></span></li>
+          <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span> <span data-copy="pro.l4" set:html={copy.home["pro.l4"]}></span></li>
         </ul>
-        <div class="plan-cta">
-          <a class="btn btn--primary" href="https://johnny4young.lemonsqueezy.com/checkout/buy/314e7d43-efa1-41be-a319-7474628e5185">
-            <span data-copy="pro.cta1" set:html={copy.home["pro.cta1"]}></span>
-          </a>
+        <div class="cta pro-cta">
+          <a class="btn btn-primary" href="https://johnny4young.lemonsqueezy.com/checkout/buy/314e7d43-efa1-41be-a319-7474628e5185"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 3.5L12 5l4 6.5L20 8l-1.4 9.5H5.4z"></path></svg><span data-copy="pro.cta1" set:html={copy.home["pro.cta1"]}></span></a>
+          <a class="btn btn-ghost" data-download href="/download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 19.5h14"></path></svg><span data-copy="pro.cta2" set:html={copy.home["pro.cta2"]}></span></a>
         </div>
-        <p class="pro-foot" data-copy="pro.foot" set:html={copy.home["pro.foot"]}></p>
+        <p class="meta pro-foot" data-copy="pro.foot" set:html={copy.home["pro.foot"]}></p>
       </div>
     </div>
   </div>

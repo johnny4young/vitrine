@@ -340,11 +340,13 @@ struct ImageBackgroundEditor: View {
     var imageStore: BackgroundImageStore
 
     @State private var importError: String?
-    @State private var urlText = ""
     @State private var isImporting = false
     @State private var importTask: Task<Void, Never>?
-    @State private var isDownloading = false
-    @State private var downloadTask: Task<Void, Never>?
+    #if VITRINE_DIRECT_DOWNLOAD
+        @State private var urlText = ""
+        @State private var isDownloading = false
+        @State private var downloadTask: Task<Void, Never>?
+    #endif
     /// One generation shared by the local import and the URL download. Only the
     /// latest request may commit `image.reference`, surface an error, or clear the
     /// in-flight state — a slow earlier operation of either kind can therefore
@@ -370,41 +372,41 @@ struct ImageBackgroundEditor: View {
             isImporting = false
         }
 
-        // Downloading from a URL is a network action, so it appears only in a build
-        // that carries the network-client entitlement (the direct-download DMG). In
-        // the App Store build the App Sandbox would block the request anyway, so the
-        // field is hidden rather than shown disabled.
-        if NetworkCapability.isURLCaptureEnabled {
-            HStack(spacing: 6) {
-                TextField("Image URL", text: $urlText, prompt: Text(verbatim: "https://…"))
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .onSubmit(startDownload)
-                    .accessibilityIdentifier("background-image-url-field")
+        #if VITRINE_DIRECT_DOWNLOAD
+            // Downloading from a URL is a network action, so it appears only in a build
+            // that carries the network-client entitlement (the direct-download DMG).
+            if NetworkCapability.isURLCaptureEnabled {
+                HStack(spacing: 6) {
+                    TextField("Image URL", text: $urlText, prompt: Text(verbatim: "https://…"))
+                        .textFieldStyle(.roundedBorder)
+                        .autocorrectionDisabled()
+                        .onSubmit(startDownload)
+                        .accessibilityIdentifier("background-image-url-field")
 
-                Button(action: startDownload) {
-                    if isDownloading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Image(systemName: "square.and.arrow.down")
+                    Button(action: startDownload) {
+                        if isDownloading {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Image(systemName: "square.and.arrow.down")
+                        }
                     }
+                    .disabled(isDownloading || parsedURL == nil)
+                    .accessibilityLabel("Download image")
+                    .accessibilityIdentifier("background-image-url-add")
                 }
-                .disabled(isDownloading || parsedURL == nil)
-                .accessibilityLabel("Download image")
-                .accessibilityIdentifier("background-image-url-add")
-            }
-            .onDisappear {
-                downloadTask?.cancel()
-                downloadTask = nil
-                isDownloading = false
-            }
+                .onDisappear {
+                    downloadTask?.cancel()
+                    downloadTask = nil
+                    isDownloading = false
+                }
 
-            Text(
-                "Vitrine downloads the image directly from the URL you enter — nothing else is sent."
-            )
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-        }
+                Text(
+                    "Vitrine downloads the image directly from the URL you enter — nothing else is sent."
+                )
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            }
+        #endif
 
         if let message = importError {
             Text(message)
@@ -460,9 +462,11 @@ struct ImageBackgroundEditor: View {
         imageRequestGeneration += 1
         let generation = imageRequestGeneration
         importTask?.cancel()
-        downloadTask?.cancel()
-        downloadTask = nil
-        isDownloading = false
+        #if VITRINE_DIRECT_DOWNLOAD
+            downloadTask?.cancel()
+            downloadTask = nil
+            isDownloading = false
+        #endif
         isImporting = true
         importError = nil
         importTask = Task {
@@ -492,52 +496,54 @@ struct ImageBackgroundEditor: View {
         }
     }
 
-    /// The entered text parsed into a fetchable image URL, or `nil` when it is not a
-    /// well-formed `http(s)` URL — also the disabled state for the download button.
-    private var parsedURL: URL? {
-        let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, let url = URL(string: trimmed),
-            let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
-            url.host?.isEmpty == false
-        else { return nil }
-        return url
-    }
+    #if VITRINE_DIRECT_DOWNLOAD
+        /// The entered text parsed into a fetchable image URL, or `nil` when it is not a
+        /// well-formed `http(s)` URL — also the disabled state for the download button.
+        private var parsedURL: URL? {
+            let trimmed = urlText.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !trimmed.isEmpty, let url = URL(string: trimmed),
+                let scheme = url.scheme?.lowercased(), scheme == "http" || scheme == "https",
+                url.host?.isEmpty == false
+            else { return nil }
+            return url
+        }
 
-    private func startDownload() {
-        guard let url = parsedURL, !isDownloading else { return }
-        imageRequestGeneration += 1
-        let generation = imageRequestGeneration
-        downloadTask?.cancel()
-        importTask?.cancel()
-        importTask = nil
-        isImporting = false
-        isDownloading = true
-        importError = nil
-        downloadTask = Task {
-            defer {
-                if generation == imageRequestGeneration {
-                    downloadTask = nil
-                    isDownloading = false
+        private func startDownload() {
+            guard let url = parsedURL, !isDownloading else { return }
+            imageRequestGeneration += 1
+            let generation = imageRequestGeneration
+            downloadTask?.cancel()
+            importTask?.cancel()
+            importTask = nil
+            isImporting = false
+            isDownloading = true
+            importError = nil
+            downloadTask = Task {
+                defer {
+                    if generation == imageRequestGeneration {
+                        downloadTask = nil
+                        isDownloading = false
+                    }
                 }
-            }
-            do {
-                let reference = try await imageStore.importImage(downloadedFrom: url)
-                guard await imageStore.preloadImage(for: reference) != nil else {
-                    throw BackgroundImageStore.ImportError.notAnImage
+                do {
+                    let reference = try await imageStore.importImage(downloadedFrom: url)
+                    guard await imageStore.preloadImage(for: reference) != nil else {
+                        throw BackgroundImageStore.ImportError.notAnImage
+                    }
+                    try Task.checkCancellation()
+                    guard generation == imageRequestGeneration else { return }
+                    image.reference = reference
+                    urlText = ""
+                } catch is CancellationError {
+                    return
+                } catch let error as BackgroundImageStore.ImportError {
+                    guard !Task.isCancelled, generation == imageRequestGeneration else { return }
+                    importError = error.message
+                } catch {
+                    guard !Task.isCancelled, generation == imageRequestGeneration else { return }
+                    importError = BackgroundImageStore.ImportError.downloadFailed.message
                 }
-                try Task.checkCancellation()
-                guard generation == imageRequestGeneration else { return }
-                image.reference = reference
-                urlText = ""
-            } catch is CancellationError {
-                return
-            } catch let error as BackgroundImageStore.ImportError {
-                guard !Task.isCancelled, generation == imageRequestGeneration else { return }
-                importError = error.message
-            } catch {
-                guard !Task.isCancelled, generation == imageRequestGeneration else { return }
-                importError = BackgroundImageStore.ImportError.downloadFailed.message
             }
         }
-    }
+    #endif
 }

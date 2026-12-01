@@ -139,7 +139,6 @@ extension EditorView {
                 environment.workspaceRecipes.applyRecipe(
                     for: $0, to: settings, themes: environment.customThemes)
             }
-            session.appliedRecipeID = applied?.association.id
             if applied != nil {
                 Log.capture.info("Applied a workspace recipe to an explicitly loaded file")
             }
@@ -149,6 +148,7 @@ extension EditorView {
             settings.noteDocumentReplaced()
             // Taken after the file loads, so the baseline has the document's language.
             session.appliedRecipe = applied.map { AppliedRecipe($0, settings: settings) }
+            session.linkFolderRecipe(applied?.association.id)
         }
         environment.appSettings.noteLanguageUsed(settings.config.language)
         if startsLivingSnapshot {

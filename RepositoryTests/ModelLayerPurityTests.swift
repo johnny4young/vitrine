@@ -28,8 +28,9 @@ struct ModelLayerPurityTests {
     /// - Compression: share-link payload codec (pure bytes in, bytes out).
     /// - Darwin: `inet_aton`/`inet_pton` address parsing and descriptor-level bounded
     ///   file reads (`open`/`fstat`) — POSIX, not Apple UI.
+    /// - GhosttyVt: pure C-ABI VT terminal emulator (MIT); zero UI or networking.
     private static let allowedImports: Set<String> = [
-        "Foundation", "CoreGraphics", "Compression", "Darwin", "CryptoKit",
+        "Foundation", "CoreGraphics", "Compression", "Darwin", "CryptoKit", "GhosttyVt",
     ]
 
     @Test func domainImportsOnlyAllowlistedFrameworks() throws {
@@ -71,6 +72,26 @@ struct ModelLayerPurityTests {
             VitrineRendering or Vitrine, or add the framework to the allowlist with a reason:
             \(listed)
             """
+        )
+    }
+
+    @Test func coreModulesContainNoURLSessionNetworking() throws {
+        let fileManager = FileManager.default
+        var offenders: [String] = []
+        for module in ["VitrineDomain", "VitrineRendering"] {
+            let base = Self.repositoryRoot.appendingPathComponent(module)
+            let enumerator = fileManager.enumerator(at: base, includingPropertiesForKeys: nil)
+            while let url = enumerator?.nextObject() as? URL {
+                guard url.pathExtension == "swift" else { continue }
+                let source = try String(contentsOf: url, encoding: .utf8)
+                if source.contains("URLSession") {
+                    offenders.append("\(module)/\(url.lastPathComponent)")
+                }
+            }
+        }
+        #expect(
+            offenders.isEmpty,
+            "Core modules must stay network-free; move URLSession clients to direct-download Vitrine/: \(offenders)"
         )
     }
 }

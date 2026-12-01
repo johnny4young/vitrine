@@ -55,6 +55,58 @@
 			</array>
 		</dict>
 	</array>
+	<!-- Document opening (`open -a Vitrine <file>` and "Open With → Vitrine"):
+	     handles .vt/.ansi terminal captures and plain-text dumps such as Ghostty's
+	     `write_screen_file` temp .txt files. `Alternate` on plain text keeps Vitrine
+	     from overriding the user's default text editor. -->
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Terminal Capture</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Default</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>com.johnny4young.vitrine.vt-capture</string>
+			</array>
+		</dict>
+		<dict>
+			<key>CFBundleTypeName</key>
+			<string>Plain Text Capture</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>LSHandlerRank</key>
+			<string>Alternate</string>
+			<key>LSItemContentTypes</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+		</dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict>
+			<key>UTTypeIdentifier</key>
+			<string>com.johnny4young.vitrine.vt-capture</string>
+			<key>UTTypeDescription</key>
+			<string>Terminal Capture (.vt / .ansi)</string>
+			<key>UTTypeConformsTo</key>
+			<array>
+				<string>public.plain-text</string>
+			</array>
+			<key>UTTypeTagSpecification</key>
+			<dict>
+				<key>public.filename-extension</key>
+				<array>
+					<string>vt</string>
+					<string>ansi</string>
+				</array>
+			</dict>
+		</dict>
+	</array>
 	<key>NSHumanReadableCopyright</key>
 	<string>© 2026 johnny4young. MIT-licensed.</string>
 	<!-- The direct-download build's Ed25519 license-signing private key (base64 of the raw

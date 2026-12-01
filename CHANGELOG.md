@@ -14,6 +14,17 @@ can never drift.
 
 ### Added
 
+- Shadow in the inspector and in Settings › Style is now Off, Soft or Adaptive. Adaptive
+  tints the shadow with a deep shade of the background (the average of a gradient, a color
+  or a photo, under its dimming), so it keeps the background's color instead of going grey;
+  with a transparent background it draws the soft shadow. The Depth slider beside the canvas
+  diagram sets how far the shadow spreads in either mode. Presets, folder recipes
+  (`adaptiveShadow`), share links and the window remember the choice, and the CLI takes
+  `--shadow-mode off|soft|adaptive`. Existing documents and presets keep the soft shadow.
+- Presets in the inspector shows the built-in looks on one row and your saved presets on the
+  next, ending with a Save current tile that names and saves the style you have now. When the
+  open file came from a folder with a recipe, that recipe joins the saved row with a folder
+  badge; click it to bring back the recipe's look without changing size, format or header.
 - Resting the pointer on a preset or theme in the inspector previews it on the stage, with a
   Previewing chip over the card and the caption striking the theme and background it would
   replace. Click to apply it; move away and the stage fades back to the current look. A
@@ -39,6 +50,37 @@ can never drift.
 
 ### Changed
 
+- Split diff cards omit redundant `diff --git` / `index` / `---` / `+++` headers for
+  single-file diffs when the stats header is active, and strip the leading `+` / `-` / ` `
+  prefix inside split cells while keeping diff tinting and word-level change marks.
+- CLI usage errors now print a compact three-line hint instead of the full help catalog,
+  `vitrine <subcommand> --help` scopes options to that subcommand, `USAGE` advertises
+  `--copy` across file, image, and Git diff modes, and oversized `--git-diff`/`--git-staged`
+  renders suggest `--git-path`, `--diff-hunks`, and `--diff-context`.
+- `vitrine render --image` now accepts `--recipe` and applies canvas-compatible style and
+  output fields (background, padding, corners, shadow, preset, scale, format) without
+  leaking code-only theme or metadata headers.
+- Unify `vgrab` in `vitrine shell-init` over `vitrine run` (native Git context, credential
+  masking, private scratch cleanup, preserved header on `-e`) and route `vpane` through the
+  free `terminal-capture` subcommand.
+- Replace the custom VT100 terminal screen grid engine with vendored `libghostty-vt` 1.0.2
+  (MIT XCFramework), bringing real xterm/kitty/DEC 2027 grapheme, OSC 8 hyperlink, and ITU
+  colon-separated SGR (`38:2::r:g:b`, `38:5:n`, `4:0..5`) fidelity to terminal captures and
+  full-screen TUI recordings.
+- Replace the unmaintained `Highlightr` Swift package with vendored Highlight.js 11.11.1
+  running directly in system `JavaScriptCore` alongside the 13 built-in stylesheets.
+- Eliminate the 1.5-second idle polling timer in the menu-bar helper and main app lifecycle
+  using event-driven process exit sources (`DispatchSource` + `NSWorkspace` notifications)
+  and KVO visibility observation for zero idle wakeups.
+- Ship real Bold and Italic faces for bundled `JetBrains Mono` and `Fira Code` fonts instead
+  of falling back to Regular weights.
+- Upgrade `KeyboardShortcuts` to 3.1.0, `Sparkle` to 2.10.1, `XcodeGen` to 2.49.0, and the
+  website toolchain to Node 26 Active LTS with Astro 7.4.13, Sharp 0.35.6, and Wrangler 4.169.1.
+- The recipe bar shows what changed instead of only counting it. Click the recipe's name to
+  list each style field you changed since the recipe applied, its recipe value struck through
+  next to the current one, and every field that still comes from the recipe. Revert stays
+  undoable, closing the bar keeps your changes, and the bar no longer covers the canvas-mode
+  button.
 - Any carousel slide can be marked short, not only the last one, and the mark moved from a
   badge on the tile to its amber caption.
 - The filled call-to-action button (such as Copy image and Get Started) is a rounded
@@ -80,8 +122,7 @@ can never drift.
   padding at the side and top as it renders and the corner radius, and follows Window chrome and
   Shadow. With Balance on, it shows the card lifted and the shadow counted in the padding, and
   the section header reads Balanced.
-- Corner radius is named Corners, and one Shadow slider replaces the Drop shadow switch and
-  Shadow depth slider in the inspector and in Settings › Style: zero turns the shadow off.
+- Corner radius is named Corners in the inspector and in Settings › Style.
 - Alternative text moves beside the code: its field sits under the code (or the image) in the
   editor's left column, above the code steps, and the inspector's Output header links to it.
   Draft becomes Redraft once the field holds text and replaces it as one undoable edit. The
@@ -94,6 +135,11 @@ can never drift.
 
 ### Fixed
 
+- Fail loudly when `vitrine render` receives empty or whitespace-only input instead of
+  silently rendering a blank card, and tolerate sparse NUL padding in terminal captures
+  without breaking binary-file rejection.
+- Copy Command no longer references a folder's recipe after another document replaced the
+  file that recipe styled.
 - A shadow set to zero depth no longer draws a sharp copy of the card below it.
 - The menu bar's New Capture from Clipboard label is readable over the whole button: it used
   the lighter brand gradient, where white text fell below normal-text contrast.

@@ -1346,7 +1346,7 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(badge.waitForNonExistence(timeout: 5))
     }
 
-    /// The recipe bar counts a style change, reverts it, and closes without restyling.
+    /// The recipe bar lists what changed, reverts it, and closes without restyling.
     @MainActor
     func testRecipeBarRevertsAndCloses() throws {
         continueAfterFailure = false
@@ -1355,10 +1355,18 @@ final class VitrineUITests: XCTestCase {
 
         let bar = element("recipe-applied-bar", in: app)
         assertExists(bar, in: app, timeout: 8)
-        assertExists(element("recipe-bar-summary", in: app), in: app)
+        let summary = element("recipe-bar-summary", in: app)
+        assertExists(summary, in: app)
+        summary.click()
+        let changed = element("recipe-change-background", in: app)
+        assertExists(changed, in: app, timeout: 3)
+        assertExists(element("recipe-change-padding", in: app), in: app)
+        assertExists(element("recipe-kept-theme", in: app), in: app)
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(changed.waitForNonExistence(timeout: 3))
         let revert = element("recipe-bar-revert", in: app)
         assertHittable("recipe-bar-revert", in: app, "Revert should be reachable on the stage")
-        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by one style field")
+        XCTAssertTrue(revert.isEnabled, "The demo baseline differs by two style fields")
         revert.click()
         let disabled = NSPredicate(format: "isEnabled == false")
         expectation(for: disabled, evaluatedWith: revert)
@@ -1418,6 +1426,36 @@ final class VitrineUITests: XCTestCase {
         let changed = NSPredicate(format: "value != %@", before ?? "")
         wait(for: [expectation(for: changed, evaluatedWith: angle)], timeout: 3)
         assertExists(shuffle, in: app)
+    }
+
+    @MainActor
+    func testPresetStripAppliesTheFolderRecipeAndSavesTheCurrentStyle() throws {
+        continueAfterFailure = false
+        let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-presets"])
+        defer { app.terminate() }
+
+        let recipe = element("preset-folder-recipe", in: app)
+        let inspector = element("editor-inspector", in: app)
+        assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 8)
+        // The recipe tile appears only once its file loads, so wait instead of reading it.
+        for _ in 0..<5
+        where !waitForHittableElement("preset-folder-recipe", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        assertHittable("preset-folder-recipe", in: app, "The folder's recipe must be reachable")
+        assertExists(element("preset-thumbnail-builtin.sunset", in: app), in: app)
+        recipe.click()
+        let theme = element("inspector-value-theme", in: app)
+        let applied = NSPredicate(format: "value == %@", "Nord")
+        wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
+
+        assertHittable("preset-save-current", in: app, "Save current must be reachable")
+        element("preset-save-current", in: app).click()
+        // The alert is a sheet; its field doesn't carry the identifier through.
+        let prompt = app.windows.firstMatch.sheets.firstMatch
+        XCTAssertTrue(prompt.waitForExistence(timeout: 3), "Save current opens the name prompt")
+        prompt.buttons["Cancel"].click()
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
     }
 
     @MainActor
@@ -2377,12 +2415,13 @@ final class VitrineUITests: XCTestCase {
         XCTAssertGreaterThan(board.pixelsWide, 1_000)
         XCTAssertGreaterThan(board.pixelsHigh, 500)
 
-        // Scenes save the current view, list with a name and a duration, and can be removed.
+        // Scenes stay collapsed until needed, then save/list/export views and remove cleanly.
+        hittableElement("comparison-board-disclosure-scenes", in: app).click()
         for control in [
             "comparison-board-view-zoom-slider", "comparison-board-view-x-slider",
             "comparison-board-view-y-slider", "comparison-board-export-scenes-png",
         ] {
-            assertExists(element(control, in: app), in: app)
+            assertExists(element(control, in: app), in: app, timeout: 3)
         }
         let scenePDF = element("comparison-board-export-scenes-pdf", in: app)
         XCTAssertFalse(scenePDF.isEnabled, "Nothing to export before a scene exists")

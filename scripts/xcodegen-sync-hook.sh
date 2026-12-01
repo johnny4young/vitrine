@@ -13,5 +13,7 @@ file="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty' 2>/dev/n
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 command -v xcodegen >/dev/null 2>&1 || exit 0
 
+./scripts/fetch-sparkle.sh >/dev/null 2>&1 || true
+./scripts/fetch-ghostty-vt.sh >/dev/null 2>&1 || true
 xcodegen generate >/dev/null 2>&1 || true
 exit 0

@@ -81,6 +81,7 @@ bootstrap:
 ## project: generate Vitrine.xcodeproj from project.yml
 project: bootstrap
 	./scripts/fetch-sparkle.sh
+	./scripts/fetch-ghostty-vt.sh
 	$(XCODEGEN) generate
 
 ## open: open the generated project in Xcode
@@ -112,7 +113,7 @@ build-release: project
 		ONLY_ACTIVE_ARCH=NO ARCHS=arm64 $(RESULT_BUNDLE_FLAG) build
 
 ## cli: build the command-line renderer. The built `vitrine-cli` binary lands
-## in DerivedData next to its bundled Fonts/ and the Highlightr resource bundle; the
+## in DerivedData next to its bundled Fonts/ and HighlightJS/ resources; the
 ## xcodebuild log's final line prints CODESIGNING_FOLDER_PATH, or use:
 ##   xcodebuild -project $(PROJECT) -scheme $(CLI_SCHEME) -showBuildSettings | \
 ##     awk '/ BUILT_PRODUCTS_DIR /{print $$3"/vitrine-cli"}'

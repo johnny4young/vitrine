@@ -90,31 +90,167 @@ struct CodeLinesView: View {
     var gutterColumns: Int?
     /// The rows pinned comments are placed against.
     var commentSlots: Set<DiffLineSlot> = []
+    /// Pre-joined text for the compact large-document path (`rows.count > compactRowThreshold`).
+    var joinedText: AttributedString? = nil
+
+    static let compactRowThreshold = 200
+
+    private var usesCompactLargeLayout: Bool {
+        guard rows.count > Self.compactRowThreshold,
+            let joinedText,
+            displayRows == nil,
+            codeColumnWidth == nil,
+            gutterLabels == nil,
+            redactedRanges.isEmpty,
+            !dimsUnfocused,
+            wordMarks.isEmpty
+        else { return false }
+        let scalars = joinedText.characters
+        var newlineCount = 0
+        for character in scalars {
+            if character == "\n" {
+                newlineCount += 1
+            } else if character == "\r" || character == "\r\n" || character == "\u{2028}"
+                || character == "\u{2029}"
+            {
+                return false
+            }
+        }
+        return newlineCount + 1 == rows.count
+    }
 
     var body: some View {
         let metrics =
             gutterColumns.map { GutterMetrics(font: font, digitColumns: $0) }
             ?? GutterMetrics(font: font, lineCount: rows.count + firstLineNumber - 1)
-        VStack(alignment: .leading, spacing: lineSpacing) {
-            let shown = displayRows ?? rows.indices.map { .line($0 + 1) }
-            ForEach(Array(shown.enumerated()), id: \.offset) { _, shownRow in
-                switch shownRow {
-                case .line(let number) where rows.indices.contains(number - 1):
-                    row(
-                        rows[number - 1], lineNumber: number, metrics: metrics,
-                        gutterLabel: gutterLabels.flatMap {
-                            $0.indices.contains(number - 1) ? $0[number - 1] : nil
-                        })
-                case .line:
-                    EmptyView()
-                case .fold:
-                    foldMarker(metrics: metrics)
-                case .hunk(let additions, let deletions):
-                    foldedHunk(additions: additions, deletions: deletions, metrics: metrics)
+        if usesCompactLargeLayout, let joinedText {
+            compactLargeBody(joinedText: joinedText, metrics: metrics)
+        } else {
+            VStack(alignment: .leading, spacing: lineSpacing) {
+                let shown = displayRows ?? rows.indices.map { .line($0 + 1) }
+                ForEach(Array(shown.enumerated()), id: \.offset) { _, shownRow in
+                    switch shownRow {
+                    case .line(let number) where rows.indices.contains(number - 1):
+                        row(
+                            rows[number - 1], lineNumber: number, metrics: metrics,
+                            gutterLabel: gutterLabels.flatMap {
+                                $0.indices.contains(number - 1) ? $0[number - 1] : nil
+                            })
+                    case .line:
+                        EmptyView()
+                    case .fold:
+                        foldMarker(metrics: metrics)
+                    case .hunk(let additions, let deletions):
+                        foldedHunk(additions: additions, deletions: deletions, metrics: metrics)
+                    }
                 }
             }
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// Renders multi-hundred-line unwrapped documents with one `Text` + one `Canvas` band layer
+    /// instead of thousands of per-row SwiftUI `HStack`s, keeping keystroke layout passes fast.
+    private func compactLargeBody(
+        joinedText: AttributedString, metrics: GutterMetrics
+    ) -> some View {
+        let rowCount = rows.count
+        let bands = compactRowBands
+        let activeComments = commentSlots.filter { rows.indices.contains($0.row - 1) }
+            .sorted { lhs, rhs in
+                lhs.row != rhs.row ? lhs.row < rhs.row : lhs.side.rawValue < rhs.side.rawValue
+            }
+        return HStack(alignment: .top, spacing: 0) {
+            if showLineNumbers {
+                Text(verbatim: compactGutterText)
+                    .font(Font(font))
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .lineSpacing(lineSpacing * 2)
+                    .foregroundStyle(textColor.opacity(0.4))
+                    .fixedSize(horizontal: true, vertical: false)
+                    .frame(width: metrics.numberWidth, alignment: .trailing)
+                    .padding(.trailing, GutterMetrics.trailingGap)
+                    .accessibilityHidden(true)
+            }
+            Text(compactDisplayText(joinedText))
+                .font(Font(font))
+                .foregroundStyle(textColor)
+                .multilineTextAlignment(.leading)
+                .lineSpacing(lineSpacing * 2)
+                .fixedSize(horizontal: true, vertical: false)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Brand.Spacing.xs)
+        .padding(.vertical, lineSpacing / 2)
+        .background {
+            if !bands.isEmpty {
+                Canvas { context, size in
+                    guard rowCount > 0 else { return }
+                    let step = (size.height + lineSpacing) / CGFloat(rowCount)
+                    let bandHeight = max(0, step - lineSpacing)
+                    for band in bands {
+                        let rect = CGRect(
+                            x: 0, y: CGFloat(band.index) * step,
+                            width: size.width, height: bandHeight)
+                        context.fill(Path(rect), with: .color(band.color))
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .overlay {
+            if !activeComments.isEmpty {
+                GeometryReader { proxy in
+                    let step =
+                        rowCount > 0
+                        ? (proxy.size.height + lineSpacing) / CGFloat(rowCount) : 0
+                    let bandHeight = max(0, step - lineSpacing)
+                    ZStack(alignment: .topLeading) {
+                        ForEach(activeComments, id: \.self) { slot in
+                            Color.clear
+                                .frame(width: proxy.size.width, height: bandHeight)
+                                .reportingDiffLine(
+                                    row: slot.row, sides: [slot.side], wanted: commentSlots
+                                )
+                                .offset(y: CGFloat(slot.row - 1) * step)
+                        }
+                    }
+                }
+                .allowsHitTesting(false)
+            }
+        }
+        .padding(.horizontal, -Brand.Spacing.xs)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// Keeps a trailing empty line from collapsing so `size.height` matches `rows.count`.
+    private func compactDisplayText(_ joinedText: AttributedString) -> AttributedString {
+        guard rows.last?.characters.isEmpty == true else { return joinedText }
+        var padded = joinedText
+        var placeholder = AttributedString("\u{200B}")
+        placeholder.font = Font(font)
+        padded.append(placeholder)
+        return padded
+    }
+
+    private var compactGutterText: String {
+        (0..<rows.count).map { index in
+            "\(index + firstLineNumber)"
+        }.joined(separator: "\n")
+    }
+
+    private var compactRowBands: [(index: Int, color: Color)] {
+        var result: [(Int, Color)] = []
+        for (index, line) in rows.enumerated() {
+            let lineNumber = index + 1
+            if diffDecorations, let diff = Self.diffBand(firstCharacter: line.characters.first) {
+                result.append((index, diff))
+            } else if LineHighlight.contains(highlightedRanges, line: lineNumber) {
+                result.append((index, highlightColor))
+            }
+        }
+        return result
     }
 
     /// Stands in for folded lines, aligned with the code column. A glyph rather than
@@ -152,12 +288,15 @@ struct CodeLinesView: View {
     func row(
         _ line: AttributedString, lineNumber: Int, metrics: GutterMetrics,
         gutterLabel: String? = nil, fillsHeight: Bool = false, showsGutter: Bool = true,
-        sides: [DiffLineAnchor.Side] = [.old, .new]
+        sides: [DiffLineAnchor.Side] = [.old, .new], stripDiffPrefix: Bool = false
     )
         -> some View
     {
         let isHighlighted = LineHighlight.contains(highlightedRanges, line: lineNumber)
         let isRedacted = LineHighlight.contains(redactedRanges, line: lineNumber)
+        let markedLine = isRedacted ? line : Self.marking(line, spans: wordMarks[lineNumber])
+        let displayLine =
+            stripDiffPrefix && !isRedacted ? Self.strippingDiffPrefix(markedLine) : markedLine
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             if showLineNumbers, showsGutter {
                 // Verbatim: a line number is a locale-neutral numeral, not catalog
@@ -175,9 +314,7 @@ struct CodeLinesView: View {
             // rendered text is a neutral placeholder — not the original source blurred —
             // so accessibility, text selection, and rich clipboard paths cannot recover
             // the secret the image is meant to hide.
-            lineText(
-                isRedacted ? line : Self.marking(line, spans: wordMarks[lineNumber]),
-                isRedacted: isRedacted)
+            lineText(displayLine, isRedacted: isRedacted)
             Spacer(minLength: 0)
         }
         // A full-bleed band so the highlight reads as a selected row across the
@@ -238,6 +375,15 @@ struct CodeLinesView: View {
             return diff
         }
         return isHighlighted ? highlightColor : Color.clear
+    }
+
+    /// Drops the unified-diff prefix (`+`, `-`, or ` `) once word marks and row bands have
+    /// been computed, since split columns already distinguish old and new sides visually.
+    static func strippingDiffPrefix(_ line: AttributedString) -> AttributedString {
+        guard let first = line.characters.first, first == "+" || first == "-" || first == " "
+        else { return line }
+        let next = line.characters.index(after: line.startIndex)
+        return AttributedString(line[next...])
     }
 
     /// `line` with a stronger tint behind each changed span. A text attribute, so the tint

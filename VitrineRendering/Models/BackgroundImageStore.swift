@@ -1,5 +1,4 @@
 import AppKit
-import CryptoKit
 import ImageIO
 import UniformTypeIdentifiers
 import VitrineDomain
@@ -112,9 +111,7 @@ nonisolated public struct BackgroundImageStore: Sendable {
             guard environment["VITRINE_MEMORY_IMAGE_STORE_ISOLATED"] == "1",
                 let suite = environment["VITRINE_USER_DEFAULTS_SUITE"], !suite.isEmpty
             else { return nil }
-            let digest = SHA256.hash(data: Data(suite.utf8))
-                .map { String(format: "%02x", $0) }
-                .joined()
+            let digest = Data(suite.utf8).sha256Hex
             return temporaryDirectory.appendingPathComponent(
                 "vitrine-memory-images-\(digest)", isDirectory: true)
         #else
@@ -171,67 +168,14 @@ nonisolated public struct BackgroundImageStore: Sendable {
         return reference
     }
 
-    /// Downloads the image at a remote `url` and imports it into the container,
-    /// returning a stable reference to the copy (image-input polish).
-    ///
-    /// This is the network sibling of `importImage(from:)`: the user types an image
-    /// URL into the background editor and Vitrine fetches it **directly from that
-    /// host** — nothing is uploaded and nothing routes through a Vitrine service.
-    /// The fetch is only ever reachable from a build that carries
-    /// `com.apple.security.network.client`; without it the App Sandbox blocks the
-    /// connection outright, so the entitlement is the real boundary (the editor also
-    /// hides the field). The `load` closure is injectable so the fetch → validate →
-    /// store path is unit-testable without a live network.
-    ///
-    /// The bytes and decoded dimensions are validated and capped before being written
-    /// through the same content-addressed
-    /// store as a user-picked file, so an identical remote and local image dedupe to
-    /// one file.
-    public func importImage(
-        downloadedFrom url: URL,
-        using load: (URL) async throws -> (Data, URLResponse) = { url in
-            try await RemoteImageFetcher.loadBoundedRemoteImage(from: url)
-        }
-    ) async throws -> ImageReference {
-        guard RemoteImageFetcher.isAllowedRemoteImageDownloadURL(url) else {
-            throw ImportError.downloadFailed
-        }
-
-        let data: Data
-        let response: URLResponse
-        do {
-            (data, response) = try await load(url)
-        } catch is CancellationError {
-            throw CancellationError()
-        } catch let importError as ImportError {
-            try Task.checkCancellation()
-            throw importError
-        } catch {
-            try Task.checkCancellation()
-            throw ImportError.downloadFailed
-        }
-
-        // The production loader blocks private-host redirects before following them. Keep
-        // this response check as a defense-in-depth guard for injected loaders and any future
-        // URLSession path.
-        if !RemoteImageFetcher.isAllowedRemoteImageDownloadURL(response.url ?? url) {
-            throw ImportError.downloadFailed
-        }
-        if let http = response as? HTTPURLResponse, !(200..<300).contains(http.statusCode) {
-            throw ImportError.downloadFailed
-        }
-        return try await persistImageConcurrently(
-            data,
-            preferredExtension: sanitizedExtension(for: url, mimeType: response.mimeType))
-    }
-
     /// Moves post-download validation, hashing, and disk persistence off the caller's actor.
+    @_spi(DirectDownload)
     @concurrent
-    private func persistImageConcurrently(
+    public func persistImageConcurrently(
         _ data: Data, preferredExtension ext: String
     ) async throws -> ImageReference {
         try Task.checkCancellation()
-        let reference = try store(data, preferredExtension: ext)
+        let reference = try store(data, preferredExtension: sanitizedExtension(ext))
         try Task.checkCancellation()
         return reference
     }
@@ -299,9 +243,10 @@ nonisolated public struct BackgroundImageStore: Sendable {
     /// import paths, so identical bytes always collapse to a single stored file.
     private func store(_ data: Data, preferredExtension ext: String) throws -> ImageReference {
         try Self.validateImageData(data)
-        let ext = ext.isEmpty ? inferredExtension(from: data) : ext
-        let digest = SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
-        let fileName = ext.isEmpty ? digest : "\(digest).\(ext)"
+        let safeExt = sanitizedExtension(ext)
+        let resolvedExt = safeExt.isEmpty ? inferredExtension(from: data) : safeExt
+        let digest = data.sha256Hex
+        let fileName = resolvedExt.isEmpty ? digest : "\(digest).\(resolvedExt)"
         let destination = directory.appendingPathComponent(fileName, isDirectory: false)
 
         do {
@@ -389,7 +334,8 @@ nonisolated public struct BackgroundImageStore: Sendable {
     /// Like `sanitizedExtension(for:)` but falls back to the response MIME type when
     /// the URL has no usable image path extension — common for endpoints that serve
     /// an image from a query (e.g. `…/avatar?id=7`).
-    private func sanitizedExtension(for url: URL, mimeType: String?) -> String {
+    @_spi(DirectDownload)
+    public func sanitizedExtension(for url: URL, mimeType: String?) -> String {
         let fromPath = sanitizedExtension(for: url)
         if !fromPath.isEmpty { return fromPath }
         guard let mimeType,

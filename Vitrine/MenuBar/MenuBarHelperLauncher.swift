@@ -14,6 +14,7 @@ enum MenuBarHelperLauncher {
     /// Internal so tests can stand in a finished process.
     static var launchedProcess: Process?
     private static var sessionToken: String?
+    private static var onTerminationHandler: (@MainActor @Sendable () -> Void)?
 
     /// Sandbox inheritance requires the parent and child to carry the same real
     /// signing team. Ad-hoc source builds have no team identifier, so launching the
@@ -39,13 +40,16 @@ enum MenuBarHelperLauncher {
     }
 
     @discardableResult
-    static func launch() -> Bool {
+    static func launch(onTermination: (@MainActor @Sendable () -> Void)? = nil) -> Bool {
+        if let onTermination { onTerminationHandler = onTermination }
         if launchedProcess?.isRunning == true { return true }
         // NSWorkspace can drop the helper before Process records its exit, so the
         // caller's earlier check may have missed an unplaced report.
         guard !helperReportedUnplaced, let executableURL else { return false }
 
+        let preservedHandler = onTerminationHandler
         stop()
+        onTerminationHandler = preservedHandler
 
         let process = Process()
         process.executableURL = executableURL
@@ -54,12 +58,20 @@ enum MenuBarHelperLauncher {
             String(ProcessInfo.processInfo.processIdentifier),
             token,
         ]
+        process.terminationHandler = { finished in
+            let finishedPID = finished.processIdentifier
+            Task { @MainActor in
+                guard launchedProcess?.processIdentifier == finishedPID else { return }
+                onTerminationHandler?()
+            }
+        }
         do {
             try process.run()
             launchedProcess = process
             sessionToken = token
             return true
         } catch {
+            process.terminationHandler = nil
             launchedProcess = nil
             sessionToken = nil
             Log.app.error(
@@ -70,6 +82,8 @@ enum MenuBarHelperLauncher {
     }
 
     static func stop() {
+        onTerminationHandler = nil
+        launchedProcess?.terminationHandler = nil
         if launchedProcess?.isRunning == true { launchedProcess?.terminate() }
         launchedProcess = nil
         sessionToken = nil

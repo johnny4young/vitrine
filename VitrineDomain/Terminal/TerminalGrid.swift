@@ -106,4 +106,24 @@ public struct TerminalScreen: Sendable {
         self.rows = Array(repeating: [], count: self.screenRows)
         self.scrollBottom = self.screenRows - 1
     }
+
+    mutating func apply(_ snapshot: GhosttyTerminalEngine.Snapshot) {
+        rows = snapshot.rows
+        cursorRow = snapshot.cursorRow
+        cursorCol = snapshot.cursorCol
+        cursorVisible = snapshot.cursorVisible
+        if snapshot.inAltScreen {
+            primaryStash = (rows: [], row: 0, col: 0, pendingWrap: false, top: 0, bottom: 0)
+            altSnapshot = snapshot.finalFrame
+            capturedAltFrame = nil
+        } else if snapshot.hasCapturedAltFrame {
+            primaryStash = nil
+            capturedAltFrame = snapshot.finalFrame
+            altSnapshot = nil
+        } else {
+            primaryStash = nil
+            capturedAltFrame = nil
+            altSnapshot = nil
+        }
+    }
 }

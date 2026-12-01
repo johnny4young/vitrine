@@ -131,15 +131,24 @@ final class CustomThemeStore {
     func adopt(_ stored: StoredCustomTheme) -> Theme? {
         let incoming = stored.theme
         guard !isBuiltIn(id: incoming.id), let palette = incoming.palette else { return nil }
-        if let existing = customThemes.first(where: { $0.id == incoming.id }) {
-            if existing.palette == palette { return existing }
-            if let copy = customThemes.first(where: { $0.palette == palette }) { return copy }
+        if let adopted = adoptedTheme(stored) { return adopted }
+        if customThemes.contains(where: { $0.id == incoming.id }) {
             return addTheme(named: incoming.displayName, palette: palette)
         }
         let adopted = Theme(
             id: incoming.id, displayName: uniqueName(incoming.displayName), palette: palette)
         customThemes.append(adopted)
         return adopted
+    }
+
+    /// The stored theme `adopt` would reuse for `stored`, without adding one.
+    func adoptedTheme(_ stored: StoredCustomTheme) -> Theme? {
+        let incoming = stored.theme
+        guard let palette = incoming.palette,
+            let existing = customThemes.first(where: { $0.id == incoming.id })
+        else { return nil }
+        if existing.palette == palette { return existing }
+        return customThemes.first { $0.palette == palette }
     }
 
     /// Deletes a custom theme by id. Built-ins cannot be deleted, so an id that is
@@ -175,8 +184,19 @@ final class CustomThemeStore {
     ///
     /// - Returns: the themes that were added.
     @discardableResult
-    func importThemes(from data: Data) throws -> [Theme] {
-        let incoming = try CustomThemeDocument.themes(from: data)
+    func importThemes(from data: Data, suggestedName: String? = nil) throws -> [Theme] {
+        let incoming: [Theme]
+        do {
+            incoming = try CustomThemeDocument.themes(from: data)
+        } catch CustomThemeDocument.ImportError.notAThemeFile {
+            if let external = ExternalThemeImporter.parse(
+                data, suggestedName: suggestedName ?? String(localized: "Imported Theme"))
+            {
+                incoming = [external]
+            } else {
+                throw CustomThemeDocument.ImportError.notAThemeFile
+            }
+        }
         let added = incoming.map { theme in
             // Re-key onto a fresh id and de-duplicate the name so the import is
             // purely additive and can never shadow an existing or built-in theme.

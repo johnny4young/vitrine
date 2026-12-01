@@ -622,9 +622,6 @@ extension EditorView {
             if applied { session.stagePreview.present(nil) }
         }
         .background { StagePreviewInactiveWatcher(model: session.stagePreview) }
-        .overlay(alignment: .topLeading) {
-            StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
-        }
         // An inset, so the card fits above the caption instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             StageCaption(
@@ -636,8 +633,22 @@ extension EditorView {
                     ? session.livingSnapshot.displayName : nil,
                 stageRegions: stageRegions, isCanvasMode: isCanvasMode)
         }
-        .overlay(alignment: .topTrailing) {
-            CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+        // One strip, so the fit readout, the recipe bar and the canvas button make room for
+        // each other. The bar is sized first and the two sides split what is left, so it
+        // stays centered.
+        .overlay(alignment: .top) {
+            HStack(alignment: .top, spacing: VitrineTokens.Spacing.xs) {
+                // The spacer keeps this side when the readout has nothing to show.
+                HStack(spacing: 0) {
+                    StageFitLabel(geometry: cardGeometry, stageSize: stageSize)
+                        .fixedSize()
+                    Spacer(minLength: 0)
+                }
+                RecipeAppliedBar(session: session, settings: settings)
+                    .layoutPriority(1)
+                CanvasModeButton(isCanvasMode: isCanvasMode) { session.isCanvasMode.toggle() }
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
         // An inset, not an overlay, so the card fits above the dock instead of under it.
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -662,9 +673,6 @@ extension EditorView {
             StageLighting(
                 geometry: cardGeometry, stageSize: stageSize, tint: stageTint,
                 confirmation: session.copyConfirmation)
-        }
-        .overlay(alignment: .top) {
-            RecipeAppliedBar(session: session, settings: settings)
         }
         // Last, outside the preview's scale: it keeps its size and never reaches an export.
         // Stage chrome joins `MarkToolbarAnchors.avoiding` to keep the toolbar off it.
@@ -754,7 +762,17 @@ extension EditorView {
             settings: settings, themes: themes, presets: presets, entitlements: entitlements,
             legibility: legibility, presetThumbnails: session.presetThumbnails,
             magicBackground: session.magicBackground, stageRegions: stageRegions,
-            isCanvasMode: isCanvasMode)
+            isCanvasMode: isCanvasMode, folderRecipe: folderRecipeEntry)
+    }
+
+    /// The open document's folder recipe, as the Presets strip loads it.
+    private var folderRecipeEntry: RecipeGalleryModel.Entry? {
+        guard let id = session.folderRecipeID,
+            let association = environment.workspaceRecipes.associations.first(where: {
+                $0.id == id
+            })
+        else { return nil }
+        return RecipeGalleryModel.entries([association]).first
     }
 
     /// The config the center stage renders. When the editor is empty it shows a
@@ -831,7 +849,7 @@ extension EditorView {
     /// Fills the editor from the clipboard, detecting the language so the empty
     /// state's "Paste Code" action produces an immediately useful preview.
     func pasteFromClipboard() {
-        guard let text = NSPasteboard.general.string(forType: .string), !text.isEmpty else {
+        guard let text = QuickCapture.readClipboardText(), !text.isEmpty else {
             return
         }
         let intake = beginPastedDocument(text)

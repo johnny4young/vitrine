@@ -73,6 +73,17 @@ public enum ExportManager {
             RenderSignpost.renderName, "scale=\(Double(scale)) length=\(config.code.count)")
         defer { signposter.endInterval(RenderSignpost.renderName, state) }
 
+        let hasFoldedDiff =
+            config.diffOptionsApply && (config.diffContextLines != nil || config.diffHunks != nil)
+        if fixedSize == nil, !config.usesImageContent, !config.code.isEmpty,
+            config.language != .terminal, !config.diffUsesSplitView, !hasFoldedDiff,
+            config.fontSize.isFinite, config.fontSize > 0
+        {
+            let lines = LineSplitter.lineCount(of: config.code)
+            let minimumHeight = CGFloat(lines) * config.fontSize
+            try budget.validateMinimumLogicalHeight(minimumHeight, scale: scale)
+        }
+
         let normalizedImage: CGImage
         if let fixedSize, let crop {
             normalizedImage = try renderCGImageChecked(

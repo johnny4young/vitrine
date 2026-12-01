@@ -74,7 +74,7 @@ struct WorkspaceRecipeCommandsSection: View {
 
     private var terminalPrerequisites: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("Needs Shell integration. vpane also needs tmux, and PRO without -e.")
+            Text("Needs Shell integration. vpane also needs tmux.")
                 .font(.system(size: VitrineTokens.FontSize.caption))
                 .foregroundStyle(VitrineTokens.Text.tertiary)
                 .fixedSize(horizontal: false, vertical: true)

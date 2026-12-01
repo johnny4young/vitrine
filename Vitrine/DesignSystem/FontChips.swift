@@ -76,6 +76,6 @@ struct FontChipPicker: View {
     }
 
     private var filteredFonts: [String] {
-        CodeFont.all.filter { LocalSearch.matchesAllTerms(query, in: [$0]) }
+        CodeFont.available.filter { LocalSearch.matchesAllTerms(query, in: [$0]) }
     }
 }

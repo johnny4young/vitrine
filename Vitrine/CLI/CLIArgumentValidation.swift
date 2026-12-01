@@ -16,6 +16,16 @@ extension CLIArgumentParser {
         if mode == .terminalCapture, !copyToClipboard, !openInEditor {
             throw CLIError.missingRequired("--copy or --edit")
         }
+        try CLIArgumentSchema.validateAvailability(
+            command: mode, seen: seenOptionIDs, group: .terminalCaptureOnly)
+        if clipboardPath, let inputPath {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --clipboard-path with input file \"\(inputPath)\".")
+        }
+        if clipboardPath, readStdin || gitDiffSource != nil || imageInputPath != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --clipboard-path with another input source.")
+        }
 
         // Alternate source controls, image-input controls, `--copy`, and `--edit` are
         // render/multi-size-only (a batch needs a real input folder).
@@ -234,6 +244,7 @@ extension CLIArgumentParser {
             || watermarkContentRequested
             || annotations.hasContent
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
+            || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
             || redactSecrets || focusHighlightedLines != nil || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
@@ -246,11 +257,6 @@ extension CLIArgumentParser {
         }
 
         if imageInputPath != nil {
-            if recipe != nil {
-                throw CLIError.incompatibleOptions(
-                    "Cannot combine --image with --recipe; workspace recipes configure code captures."
-                )
-            }
             if openInEditor {
                 throw CLIError.incompatibleOptions("Cannot combine --image with --edit.")
             }
@@ -374,7 +380,7 @@ extension CLIArgumentParser {
         let resolvedInput: String
         if let imageInputPath {
             resolvedInput = imageInputPath
-        } else if readStdin || gitDiffSource != nil {
+        } else if readStdin || clipboardPath || gitDiffSource != nil {
             resolvedInput = ""
         } else {
             guard let inputPath else {
@@ -393,6 +399,10 @@ extension CLIArgumentParser {
             resolvedOutput = outputPath
         }
 
+        if shadowMode != nil, showShadow != nil {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --shadow-mode with --shadow or --no-shadow.")
+        }
         if paddingMode == .balanced, !annotations.blurBoxes.points.isEmpty {
             throw CLIError.incompatibleOptions(
                 "Cannot combine --padding-mode balanced with --blur-box.")
@@ -504,6 +514,7 @@ extension CLIArgumentParser {
                 ? inputPath.map(CLISourceOrigin.windowTitle(forFile:)) : nil,
             showChrome: showChrome,
             showShadow: showShadow,
+            shadowMode: shadowMode,
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,
@@ -527,6 +538,7 @@ extension CLIArgumentParser {
             gitDiffPaths: gitDiffPaths,
             gitDiffContextLines: gitDiffContextLines ?? GitDiffInputLoader.defaultContextLines,
             readStdin: readStdin,
+            clipboardPath: clipboardPath,
             copyToClipboard: copyToClipboard,
             concealClipboard: concealClipboard,
             openInEditor: openInEditor,

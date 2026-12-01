@@ -391,7 +391,8 @@ struct EditorView: View {
                     }
                     if ProcessInfo.processInfo.arguments.contains("--demo-recipe-bar") {
                         var baseline = settings.style
-                        baseline.showLineNumbers.toggle()
+                        baseline.background = .gradient(.forest)
+                        baseline.padding += 8
                         session.appliedRecipe = AppliedRecipe(
                             associationID: UUID(), name: "Documentation", workspaceName: "docs",
                             baseline: baseline, documentGeneration: settings.documentGeneration)
@@ -437,6 +438,8 @@ struct EditorView: View {
     /// The preset prompt, load errors, and the replace/append drop dialog.
     private func withDialogs(_ content: some View) -> some View {
         content
+            // The Presets strip asks through its model, so the inspector takes no closure.
+            .onChange(of: session.presetThumbnails.saveRequests) { promptToSavePreset() }
             .alert("Save Preset", isPresented: $showSavePresetPrompt) {
                 TextField("Name", text: $savePresetName)
                     .accessibilityIdentifier("editor-save-preset-name-field")

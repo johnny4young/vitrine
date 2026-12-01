@@ -53,23 +53,10 @@ struct RecipeAppliedBarTests {
                         eventNumber: 0, clickCount: 1, pressure: 1))
                 window.sendEvent(event)
             }
-            if recipe.changedFields(in: settings.style).isEmpty { break }
+            if recipe.changes(in: settings.style).isEmpty { break }
         }
-        #expect(recipe.changedFields(in: settings.style).isEmpty)
+        #expect(recipe.changes(in: settings.style).isEmpty)
         #expect(session.appliedRecipe != nil)
-    }
-
-    @Test func changedFieldsNameOnlyWhatDiffers() {
-        let base = StyleSnapshot(
-            themeID: Theme.nord.id, padding: 40, wrapColumns: 72, background: .gradient(.forest))
-        var edited = base
-        #expect(edited.changedFields(from: base).isEmpty)
-
-        edited.padding = 64
-        edited.themeID = Theme.dracula.id
-        edited.wrapColumns = nil
-        #expect(edited.changedFields(from: base) == ["padding", "themeID", "wrapColumns"])
-        #expect(base.changedFields(from: edited) == ["padding", "themeID", "wrapColumns"])
     }
 
     @Test func codeEditsAndLanguageSwitchesAreNotStyleChanges() {
@@ -81,11 +68,11 @@ struct RecipeAppliedBarTests {
         settings.config.code = "let typed = true"
         settings.config.highlightedLineRanges = [1...1]
         settings.config.language = .terminal
-        #expect(recipe.changedFields(in: settings.style).isEmpty)
+        #expect(recipe.changes(in: settings.style).isEmpty)
 
         settings.style.fontSize += 2
         settings.style.showChrome.toggle()
-        #expect(recipe.changedFields(in: settings.style) == ["fontSize", "showChrome"])
+        #expect(recipe.changes(in: settings.style).map(\.field) == [.font, .windowChrome])
     }
 
     @Test func anImageBackgroundIsCountedAndRevertedAsItIs() {
@@ -94,10 +81,15 @@ struct RecipeAppliedBarTests {
             ImageBackground(reference: ImageReference(fileName: "team.png")))
         settings.style.background = image
         let recipe = applied(settings)
-        #expect(recipe.changedFields(in: settings.style).isEmpty)
+        #expect(recipe.changes(in: settings.style).isEmpty)
 
         settings.style.background = .gradient(.forest)
-        #expect(recipe.changedFields(in: settings.style) == ["background"])
+        #expect(
+            recipe.changes(in: settings.style) == [
+                .init(
+                    field: .background, old: .background(image),
+                    new: .background(.gradient(.forest)))
+            ])
         AppliedRecipe.restore(
             AppliedRecipe.Look(recipe.baseline), to: settings, undoManager: nil)
         #expect(settings.style.background == image)
@@ -117,7 +109,7 @@ struct RecipeAppliedBarTests {
         AppliedRecipe.restore(
             AppliedRecipe.Look(recipe.baseline), to: settings, undoManager: nil)
 
-        #expect(recipe.changedFields(in: settings.style).isEmpty)
+        #expect(recipe.changes(in: settings.style).isEmpty)
         #expect(settings.style.theme.id == recipe.baseline.theme.id)
         #expect(settings.style.terminalCursor == .block)
         #expect(settings.config.code == "echo hi")
@@ -166,5 +158,82 @@ struct RecipeAppliedBarTests {
         settings.noteDocumentReplaced()
         session.livingSnapshot.onRefresh?(settings.documentGeneration - 1)
         #expect(session.appliedRecipe?.documentGeneration == replaced)
+    }
+
+    @Test func theFolderRecipeBelongsToTheLoadedDocumentAndItsLiveRefreshes() {
+        let environment = AppEnvironment(defaults: testDefaults())
+        let settings = AppSettings(defaults: testDefaults())
+        let session = EditorSession(
+            identity: EditorWindowIdentity(index: 72), environment: environment,
+            feedback: .noOp, presentation: .noOp, settings: settings)
+        let id = UUID()
+        session.folderRecipe = FolderRecipeLink(
+            associationID: id, documentGeneration: settings.documentGeneration)
+        #expect(session.folderRecipeID == id)
+
+        let refreshed = settings.documentGeneration
+        settings.noteDocumentReplaced()
+        session.livingSnapshot.onRefresh?(refreshed)
+        #expect(session.folderRecipeID == id)
+
+        // Pasting or opening another document replaces the file the recipe styled.
+        settings.noteDocumentReplaced()
+        #expect(session.folderRecipeID == nil)
+    }
+
+    @Test func keptFieldsAreTheUnchangedOnesThisContentDraws() {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.config.language = .swift
+        let recipe = applied(settings)
+        settings.style.padding += 8
+        let changes = recipe.changes(in: settings.style)
+        #expect(changes.map(\.field) == [.padding])
+
+        let kept = recipe.keptFields(in: settings.style, changes: changes)
+        #expect(!kept.contains(.padding))
+        #expect(kept.contains(.theme) && kept.contains(.background))
+        #expect(!kept.contains(.terminalCursor) && !kept.contains(.terminalPalette))
+
+        settings.config.language = .terminal
+        #expect(recipe.keptFields(in: settings.style, changes: changes).contains(.terminalCursor))
+    }
+
+    @Test func fieldsReadAsNamesAndValues() {
+        let names = RecipeFieldText.ThemeNames(.nord, .dracula)
+        #expect(RecipeFieldText.value(.theme(id: "nord"), themes: names) == "Nord")
+        #expect(
+            RecipeFieldText.value(.padding(32, balanced: true), themes: names) == "32 · Balanced")
+        #expect(RecipeFieldText.value(.shadow(.off, depth: 0), themes: names) == "Off")
+        #expect(RecipeFieldText.value(.shadow(.soft, depth: 20), themes: names) == "Soft · 20")
+        #expect(
+            RecipeFieldText.value(.shadow(.adaptive, depth: 12), themes: names) == "Adaptive · 12")
+        #expect(RecipeFieldText.value(.wrap(columns: 80), themes: names) == "80 columns")
+        #expect(
+            RecipeFieldText.value(.background(.gradient(.forest)), themes: names) == "Forest")
+        #expect(
+            RecipeFieldText.chip(.theme, .theme(id: "dracula"), themes: names)
+                == "Theme · Dracula")
+        #expect(
+            RecipeFieldText.chip(
+                .font, .font(name: "JetBrains Mono", size: 14), themes: names)
+                == "JetBrains Mono 14")
+        #expect(
+            RecipeFieldText.value(.font(name: "JetBrains Mono", size: 12.5), themes: names)
+                == "JetBrains Mono 12.5")
+        #expect(RecipeFieldText.count(1) == "1 field changed")
+        #expect(RecipeFieldText.count(2) == "2 fields changed")
+    }
+
+    @Test func fieldsReadInSpanish() throws {
+        let spanish = try #require(
+            Bundle.main.path(forResource: "es", ofType: "lproj").flatMap(Bundle.init(path:)))
+        let names = RecipeFieldText.ThemeNames(.nord)
+        #expect(RecipeFieldText.count(2, bundle: spanish) == "2 campos cambiados")
+        #expect(
+            RecipeFieldText.chip(.lineNumbers, .toggle(false), themes: names, bundle: spanish)
+                == "Números de línea · No")
+        #expect(
+            RecipeFieldText.value(.wrap(columns: 80), themes: names, bundle: spanish)
+                == "80 columnas")
     }
 }

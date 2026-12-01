@@ -47,6 +47,7 @@ struct CarouselPageCanvas: View {
         let band = CarouselPage.captionBandHeight(for: size)
         let short = min(size.width, size.height)
         var capture = config
+        capture.shadowBackdrop = config.background
         capture.background = .transparent
         return VStack(spacing: 0) {
             SnapshotCanvas(

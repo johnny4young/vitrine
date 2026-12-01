@@ -3,15 +3,102 @@ import Foundation
 extension TerminalScreen {
     // MARK: - Convenience
 
-    /// Replays `text` at an inferred width and height and returns the final screen as
-    /// styled runs, ready for ``ANSIRenderer``.
+    /// Replays `text` at an inferred width and height through `libghostty-vt` and returns
+    /// the final screen as styled runs, ready for ``ANSIRenderer``.
     public static func runs(
         _ text: String, columns: Int? = nil, cursor: TerminalCursorStyle = .hidden
     ) -> [ANSIRun] {
-        var screen = TerminalScreen(
-            columns: columns ?? inferColumns(text), rows: inferRows(text))
-        screen.feed(text)
-        return screen.runs(cursor: cursor)
+        let inferred = inferDimensions(text)
+        return GhosttyTerminalEngine.runs(
+            text, columns: columns ?? inferred.columns, rows: inferred.rows, cursor: cursor)
+    }
+
+    /// Infers both width and height in a single pass instead of scanning the scalar array twice.
+    static func inferDimensions(_ text: String) -> (columns: Int, rows: Int) {
+        let scalars = Array(text.unicodeScalars)
+        var maxWidth = 80
+        var lineWidth = 0
+        var maxRow = 0
+        var index = 0
+        while index < scalars.count {
+            let scalar = scalars[index]
+            if scalar == "\u{1B}", index + 1 < scalars.count {
+                switch scalars[index + 1] {
+                case "[":
+                    let (params, finalByte, end) = ANSIParser.scanCSI(scalars, from: index + 2)
+                    if let finalByte, !params.hasPrefix("?"),
+                        !ANSIParser.hasPrivateParameterPrefix(params)
+                    {
+                        let nums = params.split(separator: ";", omittingEmptySubsequences: false)
+                            .map { Int($0) ?? 0 }
+                        if finalByte == "H" || finalByte == "f" {
+                            if let row = nums.first { maxRow = max(maxRow, min(row, 300)) }
+                            let col = nums.count > 1 ? min(max(1, nums[1]), 1000) : 1
+                            lineWidth = col - 1
+                            maxWidth = max(maxWidth, col)
+                        } else if finalByte == "d", let row = nums.first {
+                            maxRow = max(maxRow, min(row, 300))
+                        } else if finalByte == "G" {
+                            let col = min(max(1, nums.first ?? 1), 1000)
+                            lineWidth = col - 1
+                            maxWidth = max(maxWidth, col)
+                        } else if finalByte == "C" {
+                            let delta = min(max(1, nums.first ?? 1), 1000)
+                            lineWidth = min(lineWidth + delta, 1000)
+                            maxWidth = max(maxWidth, lineWidth)
+                        } else if finalByte == "D" {
+                            let delta = min(max(1, nums.first ?? 1), 1000)
+                            lineWidth = max(0, lineWidth - delta)
+                        } else if finalByte == "E" || finalByte == "F" {
+                            lineWidth = 0
+                        } else if finalByte == "r", nums.count > 1 {
+                            maxRow = max(maxRow, min(nums[1], 300))
+                        }
+                    }
+                    index = end
+                    continue
+                case "]":
+                    let (_, end) = ANSIParser.scanOSC(scalars, from: index + 2)
+                    index = end
+                    continue
+                default:
+                    let nextScalar = scalars[index + 1]
+                    if nextScalar == "\u{1B}" {
+                        index += 1
+                        continue
+                    }
+                    if ANSIParser.isStringSequenceIntroducer(nextScalar) {
+                        index = ANSIParser.skipStringSequence(scalars, from: index + 2)
+                        continue
+                    }
+                    if (0x20...0x2F).contains(nextScalar.value) {
+                        var cursor = index + 1
+                        while cursor < scalars.count,
+                            (0x20...0x2F).contains(scalars[cursor].value)
+                        {
+                            cursor += 1
+                        }
+                        if cursor < scalars.count, (0x30...0x7E).contains(scalars[cursor].value) {
+                            index = cursor + 1
+                        } else {
+                            index = cursor
+                        }
+                    } else {
+                        index += 2
+                    }
+                    continue
+                }
+            }
+            if scalar == "\n" || scalar == "\r" {
+                lineWidth = 0
+            } else if scalar.value >= 0x20, scalar.value != 0x7F {
+                lineWidth = min(lineWidth + CharacterWidth.displayWidth(scalar), 1000)
+                maxWidth = max(maxWidth, lineWidth)
+            }
+            index += 1
+        }
+        let rows = maxRow == 0 ? 40 : min(max(maxRow, 24), 300)
+        return (columns: min(maxWidth, 1000), rows: rows)
     }
 
     /// Whether the stream's last cursor-visibility escape hid the cursor, for line mode,

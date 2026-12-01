@@ -5,7 +5,6 @@ import VitrineRendering
 #if DEBUG
 
     import AppKit
-    import CryptoKit
     import KeyboardShortcuts
 
     /// Handles explicit development and UI-automation launch arguments.
@@ -53,6 +52,27 @@ import VitrineRendering
             defaults.set(true, forKey: "historyRecoveryFixtureSeeded")
         }
 
+        /// Two saved presets, an opened Presets section, and the docs recipe as the folder
+        /// recipe of the open document.
+        private func seedPresetStripDemo() {
+            var docsDark = SnapshotConfig()
+            StyleSnapshot(themeID: Theme.nord.id, background: .gradient(.night))
+                .apply(to: &docsDark)
+            var releaseNotes = SnapshotConfig()
+            StyleSnapshot(themeID: Theme.dracula.id, background: .gradient(.ocean))
+                .apply(to: &releaseNotes)
+            environment.presets.savePreset(named: "Docs dark", from: docsDark)
+            environment.presets.savePreset(named: "Release notes", from: releaseNotes)
+            RecipeGalleryModel.seedDemo(in: environment.workspaceRecipes)
+            AppDefaults.current.set(true, forKey: PresetThumbnailModel.expandedStorageKey)
+            let editor = EditorWindowController.shared
+            editor.show()
+            let session = editor.session(for: .primary)
+            session.linkFolderRecipe(
+                environment.workspaceRecipes.associations
+                    .first { $0.recipeFilename == "documentation.vitrine-recipe.json" }?.id)
+        }
+
         /// Development launch hooks (manual UI testing + the screenshot/UI-smoke tours);
         /// none of these run on a normal user launch. `--demo` preloads sample code;
         /// `--demo-large-document` preloads a source just above the interactive-highlighting ceiling;
@@ -69,6 +89,7 @@ import VitrineRendering
         /// `--copy-preview-stays` keeps the copy preview until it is dismissed, and
         /// `--demo-copy-preview` shows one of the current document without copying;
         /// `--demo-stage-preview` previews the Sunset preset on the stage as a hover would;
+        /// `--demo-presets` saves two presets and gives the open document a folder recipe;
         /// `--show-help` / `--show-welcome` force those windows open past their gates;
         /// `--seen-old-version` seeds an older last-seen version and then presents What's
         /// New through its real version gate; `--skip-onboarding` just marks the
@@ -123,6 +144,10 @@ import VitrineRendering
                 settings.style.highlightedLineRanges = [7...9]
                 settings.style.redactedLineRanges = [4...4]
                 settings.style.focusHighlightedLines = true
+            }
+            if arguments.contains("--demo-adaptive-shadow") {
+                settings.style.background = .gradient(.sunset)
+                settings.style.shadowMode = .adaptive
             }
             if arguments.contains("--demo-terminal") {
                 var demo = settings.config
@@ -273,6 +298,12 @@ import VitrineRendering
                 editor.session(for: .primary).stagePreview.present(
                     StagePreviewLook(
                         preset: .sunset, themes: environment.customThemes, keeping: nil))
+            }
+            if arguments.contains("--demo-presets"),
+                ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false
+            {
+                seedPresetStripDemo()
+                didOpenWindow = true
             }
             if arguments.contains("--copy-preview-stays") {
                 CopyPreviewController.shared.holdsUntilDismissed = true
@@ -592,7 +623,7 @@ import VitrineRendering
                         guard let png = ExportManager.pngData(from: image) else {
                             throw RenderError.renderFailed
                         }
-                        return SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+                        return png.sha256Hex
                     },
                     observe: { completedIteration in
                         try await MemoryJourneyProbe.record(
@@ -693,7 +724,7 @@ import VitrineRendering
             let safe = (window.title.isEmpty ? "window" : window.title)
                 .replacingOccurrences(of: " ", with: "-")
             try? png.write(to: directory.appendingPathComponent("ui-\(safe)-\(tag).png"))
-            return SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+            return png.sha256Hex
         }
 
         /// Flattens a `cacheDisplay` capture over the window's background color.

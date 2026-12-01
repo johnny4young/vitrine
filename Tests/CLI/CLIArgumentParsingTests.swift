@@ -14,6 +14,29 @@ import VitrineRendering
 @MainActor
 @Suite("CLI argument parsing")
 struct CLIArgumentParsingTests: CLITestSupport {
+    @Test func shadowModeSetsTheShadowAndRejectsTheToggle() throws {
+        let base = ["render", "input.swift", "-o", "output.png"]
+        let adaptive = try CLIArguments.parse(base + ["--shadow-mode", "adaptive"])
+            .makeConfig(code: "", language: .swift)
+        #expect(adaptive.shadowMode == .adaptive)
+        let off = try CLIArguments.parse(base + ["--shadow-mode", "off"])
+            .makeConfig(code: "", language: .swift)
+        #expect(off.shadowMode == .off)
+        let flat = try CLIArguments.parse(
+            base + ["--shadow-mode", "soft", "--shadow-radius", "0"]
+        ).makeConfig(code: "", language: .swift)
+        #expect(flat.shadowRadius == 0)
+        #expect(throws: CLIError.invalidValue(flag: "--shadow-mode", value: "hard")) {
+            try CLIArguments.parse(base + ["--shadow-mode", "hard"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions(
+                "Cannot combine --shadow-mode with --shadow or --no-shadow.")
+        ) {
+            try CLIArguments.parse(base + ["--shadow-mode", "soft", "--no-shadow"])
+        }
+    }
+
     // MARK: - Argument parsing: defaults match the app
 
     @Test func bareRenderUsesAppDefaults() throws {

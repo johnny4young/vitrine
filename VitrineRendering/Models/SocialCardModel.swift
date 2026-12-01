@@ -1,5 +1,4 @@
 import CoreGraphics
-import CryptoKit
 import Foundation
 import VitrineDomain
 
@@ -214,8 +213,7 @@ public struct SocialCardModel: Equatable {
             "font=\(fontName)@\(fontSize)",
             "background=\(background.diagnosticsKind)",
         ].joined(separator: "|")
-        let digest = SHA256.hash(data: Data(descriptor.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return Data(descriptor.utf8).sha256Hex
     }
 }
 

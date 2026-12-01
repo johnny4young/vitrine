@@ -1,83 +1,25 @@
 ---
-import ResponsiveImage from '~/components/ResponsiveImage.astro';
-import { content, type SiteCopy } from '~/i18n/content';
+import type { SiteCopy } from '~/i18n/content';
 
 interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
-const home = copy.locale === 'es' ? '/es' : '/';
-const cli = copy.locale === 'es' ? '/es/cli' : '/cli';
-const labels = content[copy.locale].ui;
 ---
 
-<footer id="install" class="footer closing footer--statement ground-surface" style="--h: 1; --hm: 1">
+<!-- ============ INSTALL ============ -->
+<section id="install" class="install" style="padding-top:0">
   <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="closing-grid grid">
-        <div class="closing-main span-5">
-          <h2 class="title" data-copy="inst.title" set:html={copy.home["inst.title"]}></h2>
-          <p class="lead" data-copy="inst.lead" set:html={copy.home["inst.lead"]}></p>
-          <div class="terminal ui">
-            <span class="prompt" aria-hidden="true">$</span>
-            <code id="brew-cmd">brew install --cask johnny4young/tap/vitrine</code>
-            <button
-              id="copy-brew"
-              type="button"
-              aria-label={copy.ui.copyCommand}
-              data-copied-label={copy.ui.copied}
-              data-error-label={copy.ui.copyError}
-            >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="8.5" y="8.5" width="11" height="11" rx="2"></rect>
-                <path d="M5.5 15.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5"></path>
-              </svg>
-              <span>{copy.ui.copy}</span>
-            </button>
-          </div>
-          <p id="install-feedback" role="status" aria-live="polite"></p>
-          <div class="btn-row">
-            <a class="btn btn--primary" data-download href="/download">
-              <span data-copy="inst.dmg" set:html={copy.home["inst.dmg"]}></span>
-            </a>
-            <a class="btn btn--secondary" href="https://github.com/johnny4young/vitrine#getting-started">
-              <span data-copy="inst.src" set:html={copy.home["inst.src"]}></span>
-            </a>
-          </div>
-        </div>
-        <div class="closing-badge span-6 start-7" aria-hidden="true">
-          <div class="closing-card">
-            <ResponsiveImage src="/vitrine-icon.png" alt="" sizes="72px" width={72} height={72} loading="lazy" />
-            <p class="closing-spec">macOS 26+ · Apple silicon</p>
-            <p class="closing-chan">{labels.closingChan}</p>
-          </div>
-        </div>
-      </div>
+    <span class="eyebrow" data-copy="inst.eyebrow" set:html={copy.home["inst.eyebrow"]}></span>
+    <h2 class="title" data-copy="inst.title" set:html={copy.home["inst.title"]}></h2>
+    <p class="lead" data-copy="inst.lead" style="margin-inline:auto" set:html={copy.home["inst.lead"]}></p>
+    <div class="terminal">
+      <span class="prompt">$</span>
+      <code id="brew-cmd">brew install --cask johnny4young/tap/vitrine</code>
+      <button id="copy-brew" aria-label={copy.ui.copyCommand} data-copied-label={copy.ui.copied} data-error-label={copy.ui.copyError}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="8.5" y="8.5" width="11" height="11" rx="2"></rect><path d="M5.5 15.5H5a1.5 1.5 0 0 1-1.5-1.5V5A1.5 1.5 0 0 1 5 3.5h9A1.5 1.5 0 0 1 15.5 5v.5"></path></svg> <span>{copy.ui.copy}</span></button>
     </div>
-
-    <div class="closing__links">
-      <div class="footer-row footer__legal">
-        <a class="brand footer__brand" href={`${home}#top`}>
-          <ResponsiveImage src="/vitrine-icon.png" alt="" sizes="24px" width={24} height={24} loading="lazy" />
-          <span>Vitrine</span>
-        </a>
-        <div class="flinks">
-          <a class="flink" href={cli}>CLI</a>
-          <a class="flink" href="https://github.com/johnny4young/vitrine">GitHub</a>
-          <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">{labels.changelog}</a>
-          <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/docs/PERMISSIONS.md">{labels.privacy}</a>
-          <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/LICENSE">{labels.license}</a>
-        </div>
-        <span class="pill">
-          <span>{labels.pill}</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="10.5" width="14" height="9" rx="2"></rect>
-            <path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"></path>
-          </svg>
-        </span>
-      </div>
-      <p class="note">
-        <span>{labels.prefix} </span>
-        <a class="ly-link link" href="https://github.com/johnny4young">johnny4young</a>.
-      </p>
+    <p id="install-feedback" role="status" aria-live="polite"></p>
+    <div class="cta" style="display:flex;gap:12px;flex-wrap:wrap;justify-content:center;margin-top:22px">
+      <a class="btn btn-primary" data-download href="/download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 19.5h14"></path></svg><span data-copy="inst.dmg" set:html={copy.home["inst.dmg"]}></span></a>
+      <a class="btn btn-ghost" href="https://github.com/johnny4young/vitrine#getting-started"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6l5 6-5 6M13 18h6"></path></svg><span data-copy="inst.src" set:html={copy.home["inst.src"]}></span></a>
     </div>
   </div>
-</footer>
+</section>

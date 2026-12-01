@@ -1,0 +1,565 @@
+import Foundation
+import GhosttyVt
+
+/// Replays a terminal VT byte stream through `libghostty-vt` into `TerminalCell` rows,
+/// preserving Vitrine's symbolic `ANSIColor` palette indices, OSC 8 hyperlinks, cursor
+/// visibility/position, and pre-clear alternate-screen snapshots (`htop`, `nvim`, `lazygit`).
+enum GhosttyTerminalEngine {
+    struct Snapshot: Sendable {
+        var rows: [[TerminalCell]]
+        var finalFrame: [[TerminalCell]]
+        var cursorRow: Int
+        var cursorCol: Int
+        var cursorVisible: Bool
+        var inAltScreen: Bool
+        var hasCapturedAltFrame: Bool
+    }
+
+    /// Replays `text` on a fresh `GhosttyTerminal` sized to `columns` × `screenRows`.
+    /// Each call owns its terminal handle locally so it stays safe from any actor or task.
+    static func replay(_ text: String, columns: Int, rows screenRows: Int) -> Snapshot {
+        let clampedCols = UInt16(clamping: max(1, min(columns, 1000)))
+        let clampedRows = UInt16(clamping: max(1, min(screenRows, 1000)))
+        let rowCount = Int(clampedRows)
+
+        var terminal: GhosttyTerminal?
+        guard ghostty_terminal_new(nil, &terminal, clampedCols, clampedRows) == GHOSTTY_SUCCESS,
+            let terminal
+        else { return emptySnapshot(rows: rowCount) }
+        defer { ghostty_terminal_free(terminal) }
+
+        let hasCR = text.contains("\r")
+        configure(terminal, enableLineFeedNewline: !hasCR)
+
+        var renderState: GhosttyRenderState?
+        guard ghostty_render_state_new(nil, &renderState) == GHOSTTY_SUCCESS, let renderState
+        else { return emptySnapshot(rows: rowCount) }
+        defer { ghostty_render_state_free(renderState) }
+
+        var rowIterator: GhosttyRenderStateRowIterator?
+        guard
+            ghostty_render_state_row_iterator_new(nil, &rowIterator) == GHOSTTY_SUCCESS,
+            let rowIterator
+        else { return emptySnapshot(rows: rowCount) }
+        defer { ghostty_render_state_row_iterator_free(rowIterator) }
+
+        var rowCells: GhosttyRenderStateRowCells?
+        guard
+            ghostty_render_state_row_cells_new(nil, &rowCells) == GHOSTTY_SUCCESS,
+            let rowCells
+        else { return emptySnapshot(rows: rowCount) }
+        defer { ghostty_render_state_row_cells_free(rowCells) }
+
+        var capturedAltFrame: [[TerminalCell]]?
+        var altSnapshot: [[TerminalCell]]?
+        var dirtySinceSnapshot = false
+        var graphemeBuf = [UInt8](repeating: 0, count: 64)
+
+        func snapshotCurrentFrame() -> [[TerminalCell]] {
+            dirtySinceSnapshot = false
+            return readFrame(
+                terminal: terminal,
+                renderState: renderState,
+                rowIterator: rowIterator,
+                rowCells: rowCells,
+                rowCount: rowCount,
+                graphemeBuf: &graphemeBuf)
+        }
+
+        // Split writes only at alt-screen enter/leave and in-alt full clears so TUI
+        // captures preserve the last painted frame before the app wipes or exits alt screen.
+        var copy = text
+        copy.withUTF8 { buffer in
+            let count = buffer.count
+            guard let base = buffer.baseAddress, count > 0 else { return }
+
+            var chunkStart = 0
+            var index = 0
+            while index < count {
+                guard buffer[index] == 0x1B, index + 1 < count else {
+                    index += 1
+                    continue
+                }
+                let next = buffer[index + 1]
+                if next == 0x1B {
+                    index += 1
+                    continue
+                }
+                if next == 0x5D {  // OSC
+                    index = skipOSC(buffer, from: index + 2)
+                    continue
+                }
+                if isStringIntroducer(next) {  // DCS / SOS / PM / APC
+                    index = skipStringSequence(buffer, from: index + 2)
+                    continue
+                }
+                guard next == 0x5B else {  // CSI
+                    if (0x20...0x2F).contains(next) {
+                        var cursor = index + 1
+                        while cursor < count, (0x20...0x2F).contains(buffer[cursor]) {
+                            cursor += 1
+                        }
+                        if cursor < count, (0x30...0x7E).contains(buffer[cursor]) {
+                            index = cursor + 1
+                        } else {
+                            index = cursor
+                        }
+                    } else {
+                        index += 2
+                    }
+                    continue
+                }
+
+                let (paramStart, paramEnd, hasIntermediates, finalByte, seqEnd) = scanCSI(
+                    buffer, from: index + 2)
+                guard let finalByte, !hasIntermediates else {
+                    index = seqEnd
+                    continue
+                }
+                guard
+                    let boundary = classifyBoundary(
+                        buffer: buffer, paramStart: paramStart, paramEnd: paramEnd,
+                        finalByte: finalByte)
+                else {
+                    index = seqEnd
+                    continue
+                }
+
+                if index > chunkStart {
+                    ghostty_terminal_vt_write(
+                        terminal, base.advanced(by: chunkStart), index - chunkStart)
+                    dirtySinceSnapshot = true
+                }
+
+                let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
+                switch boundary {
+                case .enterAlt:
+                    if !onAlt {
+                        altSnapshot = nil
+                        capturedAltFrame = nil
+                        dirtySinceSnapshot = false
+                        // Full-screen TUIs use bare LF as vertical cursor-down (cud1), not CRLF.
+                        setLineFeedNewline(terminal, enabled: false)
+                    }
+                case .leaveAlt:
+                    if onAlt {
+                        let live = dirtySinceSnapshot ? snapshotCurrentFrame() : nil
+                        if let live, isPopulated(live) {
+                            capturedAltFrame = live
+                        } else if let fallback = altSnapshot, isPopulated(fallback) {
+                            capturedAltFrame = fallback
+                        } else {
+                            capturedAltFrame = nil
+                        }
+                        altSnapshot = nil
+                    }
+                case .eraseDisplayAll:
+                    if onAlt, dirtySinceSnapshot {
+                        let live = snapshotCurrentFrame()
+                        if isPopulated(live) { altSnapshot = live }
+                    }
+                case .eraseDisplayBelow:
+                    if onAlt, dirtySinceSnapshot, cursorPosition(of: terminal) == (0, 0) {
+                        let live = snapshotCurrentFrame()
+                        if isPopulated(live) { altSnapshot = live }
+                    }
+                }
+
+                ghostty_terminal_vt_write(terminal, base.advanced(by: index), seqEnd - index)
+                if boundary == .leaveAlt, onAlt, !hasCR {
+                    setLineFeedNewline(terminal, enabled: true)
+                }
+                chunkStart = seqEnd
+                index = seqEnd
+            }
+
+            if chunkStart < count {
+                ghostty_terminal_vt_write(
+                    terminal, base.advanced(by: chunkStart), count - chunkStart)
+            }
+        }
+
+        let liveRows = snapshotCurrentFrame()
+        let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
+        let (cursorRow, cursorCol) = cursorPosition(of: terminal)
+        var visible = true
+        _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
+
+        let finalFrame: [[TerminalCell]]
+        let hasCapturedAlt: Bool
+        if onAlt {
+            finalFrame = isPopulated(liveRows) ? liveRows : (altSnapshot ?? liveRows)
+            hasCapturedAlt = false
+        } else if let alt = capturedAltFrame, isPopulated(alt) {
+            finalFrame = alt
+            hasCapturedAlt = true
+        } else {
+            finalFrame = liveRows
+            hasCapturedAlt = false
+        }
+
+        return Snapshot(
+            rows: liveRows,
+            finalFrame: finalFrame,
+            cursorRow: cursorRow,
+            cursorCol: cursorCol,
+            cursorVisible: visible,
+            inAltScreen: onAlt,
+            hasCapturedAltFrame: hasCapturedAlt)
+    }
+
+    /// Replays `text` and flattens the final frame into styled runs using the same
+    /// trimming and cursor-overlay policy as ``TerminalScreen``.
+    static func runs(
+        _ text: String, columns: Int, rows screenRows: Int, cursor style: TerminalCursorStyle
+    ) -> [ANSIRun] {
+        let snapshot = replay(text, columns: columns, rows: screenRows)
+        var screen = TerminalScreen(columns: columns, rows: screenRows)
+        screen.apply(snapshot)
+        return screen.runs(cursor: style)
+    }
+
+    // MARK: - Terminal setup
+
+    private static func configure(_ terminal: GhosttyTerminal, enableLineFeedNewline: Bool) {
+        // Bounded screen without scrollback matches TUI viewport replay and caps RAM.
+        var maxScrollback: Int = 0
+        _ = ghostty_terminal_set(
+            terminal, GHOSTTY_TERMINAL_OPT_SCROLLBACK_MAX_LINES, &maxScrollback)
+        // Untrusted captures must not allocate Kitty graphics buffers.
+        var imageLimit: UInt64 = 0
+        _ = ghostty_terminal_set(
+            terminal, GHOSTTY_TERMINAL_OPT_KITTY_IMAGE_STORAGE_LIMIT, &imageLimit)
+
+        var graphemeConfig = GhosttyTerminalModeConfig(
+            mode: ghostty_mode_new(2027, false), value: true)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_MODE_DEFAULT, &graphemeConfig)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_MODE, &graphemeConfig)
+
+        if enableLineFeedNewline {
+            setLineFeedNewline(terminal, enabled: true)
+        }
+    }
+
+    private static func setLineFeedNewline(_ terminal: GhosttyTerminal, enabled: Bool) {
+        var config = GhosttyTerminalModeConfig(mode: ghostty_mode_new(20, true), value: enabled)
+        _ = ghostty_terminal_set(terminal, GHOSTTY_TERMINAL_OPT_MODE, &config)
+    }
+
+    private static func activeScreen(of terminal: GhosttyTerminal) -> GhosttyTerminalScreen {
+        var screen = GHOSTTY_TERMINAL_SCREEN_PRIMARY
+        _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_ACTIVE_SCREEN, &screen)
+        return screen
+    }
+
+    private static func cursorPosition(of terminal: GhosttyTerminal) -> (row: Int, col: Int) {
+        var x: UInt16 = 0
+        var y: UInt16 = 0
+        _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_X, &x)
+        _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_Y, &y)
+        return (Int(y), Int(x))
+    }
+
+    // MARK: - Reading RenderState into TerminalCell rows
+
+    private static func readFrame(
+        terminal: GhosttyTerminal,
+        renderState: GhosttyRenderState,
+        rowIterator: GhosttyRenderStateRowIterator,
+        rowCells: GhosttyRenderStateRowCells,
+        rowCount: Int,
+        graphemeBuf: inout [UInt8]
+    ) -> [[TerminalCell]] {
+        guard ghostty_render_state_update(renderState, terminal) == GHOSTTY_SUCCESS else {
+            return Array(repeating: [], count: rowCount)
+        }
+        var iteratorRef: GhosttyRenderStateRowIterator? = rowIterator
+        guard
+            ghostty_render_state_get(
+                renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iteratorRef)
+                == GHOSTTY_SUCCESS
+        else {
+            return Array(repeating: [], count: rowCount)
+        }
+
+        var rows: [[TerminalCell]] = []
+        rows.reserveCapacity(rowCount)
+        var rowIndex: UInt32 = 0
+
+        while ghostty_render_state_row_iterator_next(rowIterator) {
+            var cellsRef: GhosttyRenderStateRowCells? = rowCells
+            guard
+                ghostty_render_state_row_get(
+                    rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cellsRef) == GHOSTTY_SUCCESS
+            else {
+                rows.append([])
+                rowIndex += 1
+                continue
+            }
+
+            var row: [TerminalCell] = []
+            var colIndex: UInt16 = 0
+            while ghostty_render_state_row_cells_next(rowCells) {
+                var rawCell: GhosttyCell = 0
+                _ = ghostty_render_state_row_cells_get(
+                    rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &rawCell)
+
+                var wide = GHOSTTY_CELL_WIDE_NARROW
+                _ = ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_WIDE, &wide)
+
+                let style = readStyle(
+                    terminal: terminal,
+                    rowCells: rowCells,
+                    rawCell: rawCell,
+                    rowIndex: rowIndex,
+                    colIndex: colIndex)
+
+                switch wide {
+                case GHOSTTY_CELL_WIDE_SPACER_TAIL:
+                    row.append(TerminalCell(content: .continuation, style: style))
+                case GHOSTTY_CELL_WIDE_SPACER_HEAD:
+                    row.append(TerminalCell(content: .grapheme(" "), style: style))
+                default:
+                    let text = readGrapheme(rowCells: rowCells, buffer: &graphemeBuf)
+                    row.append(TerminalCell(content: .grapheme(text), style: style))
+                }
+                colIndex &+= 1
+            }
+
+            // Trim trailing unstyled blank cells so each row stops at its last drawn column.
+            while let last = row.last, last.isBlank { row.removeLast() }
+            rows.append(row)
+            rowIndex += 1
+        }
+
+        while rows.count < rowCount { rows.append([]) }
+        return rows
+    }
+
+    private static func readStyle(
+        terminal: GhosttyTerminal,
+        rowCells: GhosttyRenderStateRowCells,
+        rawCell: GhosttyCell,
+        rowIndex: UInt32,
+        colIndex: UInt16
+    ) -> ANSIStyle {
+        var contentTag = GHOSTTY_CELL_CONTENT_CODEPOINT
+        _ = ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_CONTENT_TAG, &contentTag)
+
+        var style = ANSIStyle()
+        switch contentTag {
+        case GHOSTTY_CELL_CONTENT_BG_COLOR_PALETTE:
+            var idx: GhosttyColorPaletteIndex = 0
+            if ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_COLOR_PALETTE, &idx) == GHOSTTY_SUCCESS {
+                style.background = .indexed(Int(idx))
+            }
+        case GHOSTTY_CELL_CONTENT_BG_COLOR_RGB:
+            var rgb = GhosttyColorRgb(r: 0, g: 0, b: 0)
+            if ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_COLOR_RGB, &rgb) == GHOSTTY_SUCCESS {
+                style.background = .rgb(rgb.r, rgb.g, rgb.b)
+            }
+        default:
+            var hasStyling = false
+            _ = ghostty_render_state_row_cells_get(
+                rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_HAS_STYLING, &hasStyling)
+            if hasStyling {
+                var ghosttyStyle = GhosttyStyle()
+                if ghostty_render_state_row_cells_get(
+                    rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_STYLE, &ghosttyStyle)
+                    == GHOSTTY_SUCCESS
+                {
+                    style = mapStyle(ghosttyStyle)
+                }
+            }
+        }
+
+        var hasHyperlink = false
+        _ = ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_HAS_HYPERLINK, &hasHyperlink)
+        if hasHyperlink {
+            style.hyperlink = readHyperlinkURI(terminal: terminal, row: rowIndex, col: colIndex)
+        }
+        return style
+    }
+
+    private static func mapStyle(_ raw: GhosttyStyle) -> ANSIStyle {
+        var style = ANSIStyle()
+        style.foreground = mapColor(raw.fg_color)
+        style.background = mapColor(raw.bg_color)
+        let flags = raw.flags
+        // Bit layout frozen by libghostty-vt style.h (GhosttyStyleFlags):
+        // 0=bold, 1=italic, 2=faint, 4=inverse, 6=strikethrough, 8..10=underline.
+        style.bold = (flags & (1 << 0)) != 0
+        style.italic = (flags & (1 << 1)) != 0
+        style.dim = (flags & (1 << 2)) != 0
+        style.inverse = (flags & (1 << 4)) != 0
+        style.strikethrough = (flags & (1 << 6)) != 0
+        style.underline = ((flags >> 8) & 0x7) != 0
+        return style
+    }
+
+    private static func mapColor(_ raw: GhosttyStyleColor) -> ANSIColor {
+        switch UInt32(raw.tag) {
+        case GHOSTTY_STYLE_COLOR_PALETTE.rawValue:
+            return .indexed(Int(raw.value.palette))
+        case GHOSTTY_STYLE_COLOR_RGB.rawValue:
+            let rgb = raw.value.rgb
+            return .rgb(rgb.r, rgb.g, rgb.b)
+        default:
+            return .default
+        }
+    }
+
+    private static func readGrapheme(
+        rowCells: GhosttyRenderStateRowCells, buffer: inout [UInt8]
+    ) -> String {
+        var result: GhosttyResult = GHOSTTY_SUCCESS
+        var written = 0
+        buffer.withUnsafeMutableBufferPointer { ptr in
+            var buf = GhosttyBuffer(ptr: ptr.baseAddress, cap: ptr.count, len: 0)
+            result = ghostty_render_state_row_cells_get(
+                rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &buf)
+            written = buf.len
+        }
+        if result == GHOSTTY_OUT_OF_SPACE, written > buffer.count, written <= 4096 {
+            buffer = [UInt8](repeating: 0, count: written)
+            buffer.withUnsafeMutableBufferPointer { ptr in
+                var buf = GhosttyBuffer(ptr: ptr.baseAddress, cap: ptr.count, len: 0)
+                result = ghostty_render_state_row_cells_get(
+                    rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_GRAPHEMES_UTF8, &buf)
+                written = buf.len
+            }
+        }
+        guard result == GHOSTTY_SUCCESS, written > 0 else { return " " }
+        return String(decoding: buffer[..<written], as: UTF8.self)
+    }
+
+    private static func readHyperlinkURI(
+        terminal: GhosttyTerminal, row: UInt32, col: UInt16
+    ) -> String? {
+        let point = GhosttyPoint(
+            tag: GHOSTTY_POINT_TAG_ACTIVE,
+            value: GhosttyPointValue(coordinate: GhosttyPointCoordinate(x: col, y: row)))
+        var ref = GhosttyGridRef()
+        guard ghostty_terminal_grid_ref(terminal, point, &ref) == GHOSTTY_SUCCESS else {
+            return nil
+        }
+        var needed = 0
+        let probe = ghostty_grid_ref_hyperlink_uri(&ref, nil, 0, &needed)
+        guard probe == GHOSTTY_OUT_OF_SPACE, needed > 0, needed <= 8192 else { return nil }
+        var bytes = [UInt8](repeating: 0, count: needed)
+        var written = 0
+        let readResult = bytes.withUnsafeMutableBufferPointer { ptr in
+            ghostty_grid_ref_hyperlink_uri(&ref, ptr.baseAddress, ptr.count, &written)
+        }
+        guard readResult == GHOSTTY_SUCCESS, written > 0 else { return nil }
+        return String(decoding: bytes[..<written], as: UTF8.self)
+    }
+
+    private static func emptySnapshot(rows: Int) -> Snapshot {
+        Snapshot(
+            rows: Array(repeating: [], count: rows),
+            finalFrame: Array(repeating: [], count: rows),
+            cursorRow: 0, cursorCol: 0, cursorVisible: true,
+            inAltScreen: false, hasCapturedAltFrame: false)
+    }
+
+    private static func isPopulated(_ frame: [[TerminalCell]]) -> Bool {
+        frame.contains { row in row.contains { !$0.isErased } }
+    }
+
+    // MARK: - Single-pass UTF-8 alt-screen boundary scanner
+
+    private enum Boundary {
+        case enterAlt
+        case leaveAlt
+        case eraseDisplayAll
+        case eraseDisplayBelow
+    }
+
+    private static func isStringIntroducer(_ byte: UInt8) -> Bool {
+        byte == 0x50 || byte == 0x58 || byte == 0x5E || byte == 0x5F  // P, X, ^, _
+    }
+
+    private static func skipOSC(_ buffer: UnsafeBufferPointer<UInt8>, from start: Int) -> Int {
+        var i = start
+        while i < buffer.count {
+            let b = buffer[i]
+            if b == 0x07 || b == 0x18 || b == 0x1A { return i + 1 }
+            if b == 0x1B {
+                return (i + 1 < buffer.count && buffer[i + 1] == 0x5C) ? i + 2 : i
+            }
+            i += 1
+        }
+        return i
+    }
+
+    private static func skipStringSequence(
+        _ buffer: UnsafeBufferPointer<UInt8>, from start: Int
+    ) -> Int {
+        var i = start
+        while i < buffer.count {
+            let b = buffer[i]
+            if b == 0x18 || b == 0x1A { return i + 1 }
+            if b == 0x1B {
+                return (i + 1 < buffer.count && buffer[i + 1] == 0x5C) ? i + 2 : i
+            }
+            i += 1
+        }
+        return i
+    }
+
+    private static func scanCSI(
+        _ buffer: UnsafeBufferPointer<UInt8>, from start: Int
+    ) -> (paramStart: Int, paramEnd: Int, hasIntermediates: Bool, finalByte: UInt8?, end: Int) {
+        var i = start
+        while i < buffer.count, (0x30...0x3F).contains(buffer[i]) { i += 1 }
+        let paramEnd = i
+        let intermediateStart = i
+        while i < buffer.count, (0x20...0x2F).contains(buffer[i]) { i += 1 }
+        let hasIntermediates = i > intermediateStart
+        if i < buffer.count, (0x40...0x7E).contains(buffer[i]) {
+            return (start, paramEnd, hasIntermediates, buffer[i], i + 1)
+        }
+        return (start, paramEnd, hasIntermediates, nil, i)
+    }
+
+    private static func classifyBoundary(
+        buffer: UnsafeBufferPointer<UInt8>, paramStart: Int, paramEnd: Int, finalByte: UInt8
+    ) -> Boundary? {
+        let paramLen = paramEnd - paramStart
+        if finalByte == 0x4A {  // 'J' (ED)
+            if paramLen == 0 { return .eraseDisplayBelow }
+            var value = 0
+            for i in paramStart..<paramEnd {
+                let b = buffer[i]
+                guard b >= 0x30, b <= 0x39 else { return nil }
+                value = min(value * 10 + Int(b - 0x30), 100)
+            }
+            if value == 2 { return .eraseDisplayAll }
+            if value == 0 { return .eraseDisplayBelow }
+            return nil
+        }
+        guard finalByte == 0x68 || finalByte == 0x6C, paramLen > 1, buffer[paramStart] == 0x3F
+        else { return nil }
+        // Validate the full DEC private mode parameter list before accepting a boundary.
+        var mode = 0
+        var hasDigits = false
+        var matchedAlt = false
+        for i in (paramStart + 1)...paramEnd {
+            if i == paramEnd || buffer[i] == 0x3B {
+                if hasDigits, mode == 1049 || mode == 47 || mode == 1047 {
+                    matchedAlt = true
+                }
+                mode = 0
+                hasDigits = false
+            } else if buffer[i] >= 0x30, buffer[i] <= 0x39 {
+                mode = min(mode * 10 + Int(buffer[i] - 0x30), 100_000)
+                hasDigits = true
+            } else {
+                return nil
+            }
+        }
+        guard matchedAlt else { return nil }
+        return finalByte == 0x68 ? .enterAlt : .leaveAlt
+    }
+}
