@@ -255,9 +255,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         config.terminalColumns = handoff.columns
         config.diffSource = config.language == .diff ? handoff.diffSource : nil
         config.diffSource?.loadID = UUID()
-        config.metadata.filename = handoff.filename
-        config.metadata.title = handoff.title
-        config.metadata.caption = nil
+        if let filename = handoff.filename { config.metadata.filename = filename }
+        if let title = handoff.title { config.metadata.title = title }
         return config
     }
 
