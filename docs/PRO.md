@@ -160,8 +160,8 @@ editor, matching the free Open Code in Editor intent. It cannot copy, save an im
 sidecars, or accept render-only style options. Closing the editor does not create an export.
 `render` image output, `multi-size`, and `batch` remain PRO. `CLICommandLine` authorizes the
 validated operation before AppKit initialization or input reads; free handoffs never inspect
-the activation token. `CLIRenderer` stays independently testable. `vpane` uses `render`, so its
-image output requires PRO while `vpane -e` only opens the editor and is free.
+the activation token. `CLIRenderer` stays independently testable. Both `vgrab` and `vpane`
+use the free `terminal-capture` / `vitrine run` paths with and without `-e`.
 `vitrine batch <dir> --out <dir>` fans the per-file render over a folder;
 `--recursive` opts into nested folders while preserving their relative output paths, and
 `--fail-on-skipped` turns any skipped file into a non-zero automation exit after the

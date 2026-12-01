@@ -652,6 +652,38 @@ nonisolated enum CLIArgumentSchema {
         options.map(renderedHelp).joined(separator: "\n")
     }
 
+    /// Renders only the options valid for `command`, keeping `vitrine <subcommand> --help` focused.
+    static func helpText(for command: CLIOptions.Command) -> String {
+        options.filter { isSupported($0, in: command) }
+            .map(renderedHelp)
+            .joined(separator: "\n")
+    }
+
+    private static func isSupported(
+        _ definition: CLIOptionDefinition, in command: CLIOptions.Command
+    ) -> Bool {
+        switch command {
+        case .terminalCapture:
+            return definition.terminalCaptureAllowed || definition.id == .help
+        case .render:
+            return definition.validationGroup == .general
+        case .multiSize:
+            guard definition.validationGroup != .batchOnly else { return false }
+            let excluded: Set<CLIOptionID> = [
+                .preset, .canvasSize, .scale, .image, .frame, .frameAppearance,
+                .copy, .concealClipboard, .edit,
+            ]
+            return !excluded.contains(definition.id)
+        case .batch:
+            guard definition.validationGroup != .multiSizeOnly else { return false }
+            let excluded: Set<CLIOptionID> = [
+                .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath, .gitContext,
+                .image, .frame, .frameAppearance, .copy, .concealClipboard, .edit, .lines,
+            ]
+            return !excluded.contains(definition.id)
+        }
+    }
+
     /// Renders stable 80-column help from the same synopsis and description the parser
     /// uses. Long option signatures take their own line; descriptions continue at the
     /// shared column instead of carrying hand-aligned whitespace in a second catalog.

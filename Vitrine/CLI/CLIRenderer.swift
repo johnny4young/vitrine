@@ -146,9 +146,14 @@ enum CLIRenderer {
             config.watermark?.logoImage = watermarkLogo?.image
             // Every preset carries the same source, so one warning covers them.
             if outputs.isEmpty { CLIPreflightNotice.report(config) }
-            let dimensions = try CLIOutputWriter.renderAndWrite(
-                config, options: presetOptions, backgroundStore: background.store,
-                to: outputURL)
+            let dimensions: (width: Int, height: Int)
+            do {
+                dimensions = try CLIOutputWriter.renderAndWrite(
+                    config, options: presetOptions, backgroundStore: background.store,
+                    to: outputURL)
+            } catch CLIError.renderTooLarge where options.gitDiffSource != nil {
+                throw CLIError.gitDiffRenderTooLarge
+            }
             outputs.append(
                 MultiSizeOutputSummary(
                     preset: preset.id, output: outputURL.path,
@@ -232,9 +237,13 @@ enum CLIRenderer {
 
         var artifact: CLIOutputWriter.WrittenArtifact?
         if let outputURL = optionalOutputURL {
-            artifact = try CLIOutputWriter.renderAndWriteArtifact(
-                config, options: options, backgroundStore: backgroundStore,
-                foregroundStore: foregroundStore, to: outputURL)
+            do {
+                artifact = try CLIOutputWriter.renderAndWriteArtifact(
+                    config, options: options, backgroundStore: backgroundStore,
+                    foregroundStore: foregroundStore, to: outputURL)
+            } catch CLIError.renderTooLarge where options.gitDiffSource != nil {
+                throw CLIError.gitDiffRenderTooLarge
+            }
         }
 
         // `--copy`: put the rendered image on the clipboard (the share-now flow). A
@@ -257,6 +266,9 @@ enum CLIRenderer {
             case .failed:
                 throw CLIError.renderFailed
             case .renderFailed(let error):
+                if case .tooLarge = error, options.gitDiffSource != nil {
+                    throw CLIError.gitDiffRenderTooLarge
+                }
                 throw CLIError.renderFailure(error)
             }
             Log.export.notice("CLI copied an image to the clipboard")
@@ -324,7 +336,9 @@ enum CLIRenderer {
                 GitDiffInputLoader.provenance(
                     source: $0, paths: options.gitDiffPaths,
                     contextLines: options.gitDiffContextLines)
-            })
+            },
+            filename: options.metadataFilename,
+            title: options.metadataTitle)
         guard let url = stage(payload) else {
             throw CLIError.editorHandoffFailed
         }

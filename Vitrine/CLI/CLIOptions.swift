@@ -460,10 +460,14 @@ struct CLIOptions: Equatable {
         base.presetFocalPoints = presetFocalPoints
         var config = base.styled(presetID: presetID, themeID: nil, transparent: false)
         if let recipe {
-            recipe.style.apply(to: &config, resolvingThemeWith: recipe.theme(withID:))
-            // Only the window title lands here; the header metadata merges once, at the
-            // end of this method, where explicit CLI flags take precedence per field.
-            config.windowTitle = recipe.metadata.windowTitle ?? config.windowTitle
+            if inputKind == .image {
+                recipe.style.applyCanvasStyle(to: &config)
+            } else {
+                recipe.style.apply(to: &config, resolvingThemeWith: recipe.theme(withID:))
+                // Only the window title lands here; the header metadata merges once, at the
+                // end of this method, where explicit CLI flags take precedence per field.
+                config.windowTitle = recipe.metadata.windowTitle ?? config.windowTitle
+            }
         }
         resolvedStylePreset?.style.apply(to: &config)
         config = config.styled(presetID: nil, themeID: themeID, transparent: transparent)
@@ -575,13 +579,14 @@ struct CLIOptions: Equatable {
             } else {
                 nil
             }
+        let recipeHeader = inputKind == .image ? nil : recipe?.metadata.header
         config.altText = altText
         config.metadata = SnapshotMetadata(
             filename: metadataFilename ?? inferredMetadataFilename
-                ?? recipe?.metadata.header.filename,
-            title: metadataTitle ?? recipe?.metadata.header.title,
-            caption: metadataCaption ?? recipe?.metadata.header.caption,
-            showLanguageBadge: showLanguageBadge)
+                ?? recipeHeader?.filename,
+            title: metadataTitle ?? recipeHeader?.title,
+            caption: metadataCaption ?? recipeHeader?.caption,
+            showLanguageBadge: inputKind == .image ? false : showLanguageBadge)
         return config
     }
 

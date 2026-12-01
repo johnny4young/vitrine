@@ -41,6 +41,10 @@ enum EditorHandoff {
     static let diffRepositoryKey = "diff-repository"
     static let diffPathKey = "diff-path"
     static let diffContextKey = "diff-context"
+    /// Optional metadata header labels carried from `vitrine run --edit` / `vgrab -e`.
+    static let filenameKey = "filename"
+    static let titleKey = "title"
+    private static let maximumHeaderBytes = 512
 
     /// What a handoff carries: the source text plus the hints the editor can apply.
     struct Payload: Equatable {
@@ -48,6 +52,8 @@ enum EditorHandoff {
         var language: Language?
         var columns: Int? = nil
         var diffSource: DiffSource? = nil
+        var filename: String? = nil
+        var title: String? = nil
     }
     /// The prefix the per-handoff token is appended to, to form a unique pasteboard name.
     private static let pasteboardPrefix = "app.vitrine.edit-handoff"
@@ -77,6 +83,12 @@ enum EditorHandoff {
             queryItems.append(URLQueryItem(name: columnsKey, value: String(columns)))
         }
         if let source = payload.diffSource { queryItems += Self.queryItems(for: source) }
+        if let filename = sanitizedHeader(payload.filename, truncate: true) {
+            queryItems.append(URLQueryItem(name: filenameKey, value: filename))
+        }
+        if let title = sanitizedHeader(payload.title, truncate: true) {
+            queryItems.append(URLQueryItem(name: titleKey, value: title))
+        }
         components.queryItems = queryItems
         guard let url = components.url else {
             // Do not leave the user's content staged when the matching one-shot URL could
@@ -109,9 +121,36 @@ enum EditorHandoff {
         let columns = queryItems.first { $0.name == columnsKey }?.value
             .flatMap { Int($0) }
             .flatMap { columnsRange.contains($0) ? $0 : nil }
+        let filename = sanitizedHeader(queryItems.first { $0.name == filenameKey }?.value)
+        let title = sanitizedHeader(queryItems.first { $0.name == titleKey }?.value)
         return Payload(
             content: content, language: languageID.flatMap(Language.init(rawValue:)),
-            columns: columns, diffSource: diffSource(in: queryItems))
+            columns: columns, diffSource: diffSource(in: queryItems),
+            filename: filename, title: title)
+    }
+
+    private static func sanitizedHeader(_ raw: String?, truncate: Bool = false) -> String? {
+        guard let raw else { return nil }
+        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty,
+            !trimmed.unicodeScalars.contains(where: isDisallowedHeaderScalar)
+        else { return nil }
+        if trimmed.utf8.count <= maximumHeaderBytes { return trimmed }
+        guard truncate else { return nil }
+        let ellipsisBytes = "…".utf8.count
+        var out = ""
+        for character in trimmed {
+            let candidate = out + String(character)
+            if candidate.utf8.count + ellipsisBytes > maximumHeaderBytes { break }
+            out = candidate
+        }
+        return out.isEmpty ? nil : out + "…"
+    }
+
+    private static func isDisallowedHeaderScalar(_ scalar: UnicodeScalar) -> Bool {
+        scalar.value < 0x20 || scalar.value == 0x7F
+            || (0x80...0x9F).contains(scalar.value)
+            || scalar.value == 0x2028 || scalar.value == 0x2029
     }
 
     private static func queryItems(for source: DiffSource) -> [URLQueryItem] {

@@ -152,12 +152,15 @@ struct CodeLinesView: View {
     func row(
         _ line: AttributedString, lineNumber: Int, metrics: GutterMetrics,
         gutterLabel: String? = nil, fillsHeight: Bool = false, showsGutter: Bool = true,
-        sides: [DiffLineAnchor.Side] = [.old, .new]
+        sides: [DiffLineAnchor.Side] = [.old, .new], stripDiffPrefix: Bool = false
     )
         -> some View
     {
         let isHighlighted = LineHighlight.contains(highlightedRanges, line: lineNumber)
         let isRedacted = LineHighlight.contains(redactedRanges, line: lineNumber)
+        let markedLine = isRedacted ? line : Self.marking(line, spans: wordMarks[lineNumber])
+        let displayLine =
+            stripDiffPrefix && !isRedacted ? Self.strippingDiffPrefix(markedLine) : markedLine
         HStack(alignment: .firstTextBaseline, spacing: 0) {
             if showLineNumbers, showsGutter {
                 // Verbatim: a line number is a locale-neutral numeral, not catalog
@@ -175,9 +178,7 @@ struct CodeLinesView: View {
             // rendered text is a neutral placeholder — not the original source blurred —
             // so accessibility, text selection, and rich clipboard paths cannot recover
             // the secret the image is meant to hide.
-            lineText(
-                isRedacted ? line : Self.marking(line, spans: wordMarks[lineNumber]),
-                isRedacted: isRedacted)
+            lineText(displayLine, isRedacted: isRedacted)
             Spacer(minLength: 0)
         }
         // A full-bleed band so the highlight reads as a selected row across the
@@ -238,6 +239,15 @@ struct CodeLinesView: View {
             return diff
         }
         return isHighlighted ? highlightColor : Color.clear
+    }
+
+    /// Drops the unified-diff prefix (`+`, `-`, or ` `) once word marks and row bands have
+    /// been computed, since split columns already distinguish old and new sides visually.
+    static func strippingDiffPrefix(_ line: AttributedString) -> AttributedString {
+        guard let first = line.characters.first, first == "+" || first == "-" || first == " "
+        else { return line }
+        let next = line.characters.index(after: line.startIndex)
+        return AttributedString(line[next...])
     }
 
     /// `line` with a stronger tint behind each changed span. A text attribute, so the tint

@@ -10,12 +10,11 @@ nonisolated enum CLIUsage {
         USAGE:
           vitrine run [--copy | --edit] [--terminal-width <n>] [--no-context] [--title-from-command] [--redact-secrets] [--] <command> [args…]
           vitrine terminal-capture <capture-file> (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]
-          vitrine render <input-file> --out <image> [--lines <first-last>] [options]
-          vitrine render --image <input-image> --out <image> [options]
-          vitrine render --stdin --copy [options]
-          vitrine render --stdin --out <image> [--stdin-name <name>] [options]
-          vitrine render --git-diff <revision-range> [--git-path <path>]... --out <image> [options]
-          vitrine render --git-staged [--git-path <path>]... --out <image> [options]
+          vitrine render <input-file> (--out <image> | --copy) [--lines <first-last>] [options]
+          vitrine render --image <input-image> (--out <image> | --copy) [--recipe <path>] [options]
+          vitrine render --stdin (--copy | --out <image>) [--stdin-name <name>] [options]
+          vitrine render --git-diff <revision-range> [--git-path <path>]... (--out <image> | --copy) [options]
+          vitrine render --git-staged [--git-path <path>]... (--out <image> | --copy) [options]
           vitrine render (<input-file> | --stdin | --git-diff <range> | --git-staged) --edit [options]
           vitrine multi-size (<input-file> | --stdin | --git-diff <range> | --git-staged) --out <output-folder> [--presets <ids>] [options]
           vitrine batch <input-folder> --out <output-folder> [options]
@@ -26,9 +25,9 @@ nonisolated enum CLIUsage {
           vitrine shell-init [zsh|bash|fish]   Print the terminal-capture shell helpers.
 
         ACCESS:
-          `vgrab` and `vitrine run` use the constrained terminal-capture command and are
-          free. General render, multi-size, batch, and vpane image output require PRO.
-          `render --edit` (including vpane -e) is a free editor handoff, with no output.
+          `vgrab`, `vpane`, and `vitrine run` use the constrained terminal-capture command
+          and are free. General render, multi-size, and batch image output require PRO.
+          `render --edit` is a free editor handoff, with no output.
 
         OPTIONS:
         \(CLIArgumentSchema.helpText)
@@ -36,4 +35,79 @@ nonisolated enum CLIUsage {
         Code rendering is fully local: it never needs the network, screen recording,
         or Accessibility permissions.
         """
+
+    /// Focused `--help` output for a single render-family subcommand.
+    static func text(for command: CLIOptions.Command) -> String {
+        """
+        vitrine \(command.rawValue) — \(summary(for: command))
+
+        USAGE:
+        \(usageLines(for: command))
+
+        OPTIONS:
+        \(CLIArgumentSchema.helpText(for: command))
+        """
+    }
+
+    /// Two-line hint printed beneath a CLI usage error instead of the full 100+ line help wall.
+    static func compactErrorHint(for commandName: String?) -> String {
+        if let commandName, let command = CLIArgumentSchema.command(named: commandName) {
+            return """
+                Usage: \(primaryUsageLine(for: command))
+                Run `vitrine \(command.rawValue) --help` for all options.
+                """
+        }
+        if commandName == "run" {
+            return """
+                Usage: vitrine run [--copy | --edit] [--terminal-width <n>] [--no-context] [--] <command> [args…]
+                Run `vitrine run --help` for all options.
+                """
+        }
+        return """
+            Usage: vitrine <run|render|multi-size|batch|terminal-capture|recipe|list|shell-init|version> [options]
+            Run `vitrine --help` for full usage.
+            """
+    }
+
+    private static func summary(for command: CLIOptions.Command) -> String {
+        switch command {
+        case .render: "render code, terminal output, Git diffs, or images to a shareable image."
+        case .multiSize: "render one source to multiple destination sizes into a folder."
+        case .batch: "render every text source in a folder into an output folder."
+        case .terminalCapture: "free terminal-output capture used by vgrab, vpane, and vitrine run."
+        }
+    }
+
+    private static func primaryUsageLine(for command: CLIOptions.Command) -> String {
+        switch command {
+        case .render:
+            "vitrine render (<input-file> | --stdin | --image <file> | --git-diff <range> | --git-staged) (--out <image> | --copy | --edit) [options]"
+        case .multiSize:
+            "vitrine multi-size (<input-file> | --stdin | --git-diff <range> | --git-staged) --out <output-folder> [--presets <ids>] [options]"
+        case .batch:
+            "vitrine batch <input-folder> --out <output-folder> [options]"
+        case .terminalCapture:
+            "vitrine terminal-capture <capture-file> (--copy | --edit) [--terminal-width <n>] [--redact-secrets]"
+        }
+    }
+
+    private static func usageLines(for command: CLIOptions.Command) -> String {
+        switch command {
+        case .render:
+            """
+              vitrine render <input-file> (--out <image> | --copy) [--lines <first-last>] [options]
+              vitrine render --image <input-image> (--out <image> | --copy) [--recipe <path>] [options]
+              vitrine render --stdin (--copy | --out <image>) [--stdin-name <name>] [options]
+              vitrine render --git-diff <revision-range> [--git-path <path>]... (--out <image> | --copy) [options]
+              vitrine render --git-staged [--git-path <path>]... (--out <image> | --copy) [options]
+              vitrine render (<input-file> | --stdin | --git-diff <range> | --git-staged) --edit [options]
+            """
+        case .multiSize:
+            "  " + primaryUsageLine(for: .multiSize)
+        case .batch:
+            "  " + primaryUsageLine(for: .batch)
+        case .terminalCapture:
+            "  vitrine terminal-capture <capture-file> (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]"
+        }
+    }
 }

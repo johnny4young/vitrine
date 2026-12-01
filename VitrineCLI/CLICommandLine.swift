@@ -134,15 +134,18 @@ public enum CLICommandLine {
             if !options.quiet { print(summary) }
             exit(0)
         } catch let error as CLIError {
-            // `--help` is not a failure: print usage to stdout and exit cleanly.
+            // `--help` is not a failure: print subcommand-scoped or global usage and exit 0.
             if case .helpRequested = error {
-                print(error.message)
+                if let command = rawArguments.first.flatMap(CLIArgumentSchema.command(named:)) {
+                    print(CLIUsage.text(for: command))
+                } else {
+                    print(error.message)
+                }
                 exit(0)
             }
             printError("error: " + error.message)
             if error.isUsageError {
-                printError("")
-                printError(CLIUsage.text)
+                printError(CLIUsage.compactErrorHint(for: rawArguments.first))
             }
             exit(error.exitCode)
         } catch {

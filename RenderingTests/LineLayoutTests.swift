@@ -149,4 +149,22 @@ struct GutterMetricsTests {
         #expect(small.digitWidth > 0)
         #expect(large.digitWidth > small.digitWidth)
     }
+
+    @Test func strippingDiffPrefixDropsLeadingMarkerAfterWordMarks() {
+        let added = CodeLinesView.marking(AttributedString("+let count = 2"), spans: [13..<14])
+        let stripped = CodeLinesView.strippingDiffPrefix(added)
+        #expect(String(stripped.characters) == "let count = 2")
+        let lastIndex = stripped.characters.index(before: stripped.endIndex)
+        #expect(
+            stripped[lastIndex...][AttributeScopes.SwiftUIAttributes.BackgroundColorAttribute.self]
+                != nil)
+
+        #expect(
+            String(CodeLinesView.strippingDiffPrefix(AttributedString("-old")).characters) == "old")
+        #expect(
+            String(CodeLinesView.strippingDiffPrefix(AttributedString(" ctx")).characters) == "ctx")
+        #expect(
+            String(CodeLinesView.strippingDiffPrefix(AttributedString("@@ -1 +1 @@")).characters)
+                == "@@ -1 +1 @@")
+    }
 }

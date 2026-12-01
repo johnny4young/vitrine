@@ -139,8 +139,8 @@ same open file before mutation, and appends only the helper block; it never reco
 or replaces the user's startup file.
 
 (Install the CLI itself from Vitrine ▸ Settings ▸ General ▸ Command-line tool ▸
-Install…. Basic `vgrab` capture is free. General `vitrine render`, `multi-size`, `batch`,
-and `vpane` automation remain PRO.)
+Install…. `vgrab`, `vpane`, and `vitrine run` are free. General `vitrine render`, `multi-size`,
+and `batch` automation remain PRO.)
 
 Then, in a new shell:
 
