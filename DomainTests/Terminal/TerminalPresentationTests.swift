@@ -63,7 +63,9 @@ struct TerminalCursorTests {
     }
 
     @Test func resetsMakeAHiddenCursorVisibleOnTheGrid() {
-        #expect(inverted(runs("abc\u{1B}[?25l\u{1B}c\u{1B}[1;2H", .block)) == "b")
+        // RIS (`ESC c`) is a full reset that clears the screen and restores DECTCEM;
+        // DECSTR (`ESC [!p`) is a soft reset that keeps the screen and restores DECTCEM.
+        #expect(inverted(runs("old\u{1B}[?25l\u{1B}cabc\u{1B}[1;2H", .block)) == "b")
         #expect(inverted(runs("abc\u{1B}[?25l\u{1B}[!p\u{1B}[1;2H", .block)) == "b")
     }
 

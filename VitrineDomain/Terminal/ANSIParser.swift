@@ -280,22 +280,21 @@ public enum ANSIParser {
     // MARK: - SGR application
 
     /// Applies one SGR sequence's parameters to `style`. An empty parameter string is
-    /// `ESC[m`, equivalent to `ESC[0m` (full reset).
+    /// `ESC[m`, equivalent to `ESC[0m` (full reset). Supports both semicolon (`38;2;r;g;b`)
+    /// and ITU T.416 colon subparameter forms (`38:2::r:g:b`, `38:5:n`, `4:3`).
     public static func applySGR(_ params: String, to style: ANSIStyle) -> ANSIStyle {
         var style = style
-        // An empty fragment is 0 by convention (`ESC[;1m` ≡ `0;1`). A non-empty
-        // fragment that is not a plain integer — notably the ITU colon form some
-        // modern emitters use (`38:5:196`, `4:3`) — maps to -1 and is ignored by the
-        // switch below; mapping it to 0 would misread it as a full SGR reset and
-        // wipe accumulated attributes.
-        let codes =
-            params.isEmpty
-            ? [0]
-            : params.split(separator: ";", omittingEmptySubsequences: false)
-                .map { $0.isEmpty ? 0 : (Int($0) ?? -1) }
+        let tokens: [Substring] =
+            params.isEmpty ? ["0"] : params.split(separator: ";", omittingEmptySubsequences: false)
         var index = 0
-        while index < codes.count {
-            let code = codes[index]
+        while index < tokens.count {
+            let token = tokens[index]
+            if token.contains(":") {
+                applyColonSGR(token, to: &style)
+                index += 1
+                continue
+            }
+            let code = token.isEmpty ? 0 : (Int(token) ?? -1)
             switch code {
             case 0:
                 // An SGR reset clears the graphic rendition but not an open OSC 8
@@ -325,28 +324,33 @@ public enum ANSIParser {
             case 38, 48:
                 // Extended color: `38;5;n` (indexed) or `38;2;r;g;b` (truecolor); 48 = bg.
                 let setForeground = code == 38
-                guard index + 1 < codes.count else {
+                guard index + 1 < tokens.count else {
                     index += 1
                     continue
                 }
-                let mode = codes[index + 1]
-                if mode == 5, index + 2 < codes.count {
-                    let resolved = ANSIColor.indexed(max(0, min(255, codes[index + 2])))
-                    if setForeground {
-                        style.foreground = resolved
-                    } else {
-                        style.background = resolved
+                let mode = tokens[index + 1].isEmpty ? 0 : (Int(tokens[index + 1]) ?? -1)
+                if mode == 5, index + 2 < tokens.count {
+                    if let value = parseOptionalSGRNumber(tokens[index + 2]) {
+                        let resolved = ANSIColor.indexed(max(0, min(255, value)))
+                        if setForeground {
+                            style.foreground = resolved
+                        } else {
+                            style.background = resolved
+                        }
                     }
                     index += 2
-                } else if mode == 2, index + 4 < codes.count {
-                    let resolved = ANSIColor.rgb(
-                        UInt8(clamping: codes[index + 2]),
-                        UInt8(clamping: codes[index + 3]),
-                        UInt8(clamping: codes[index + 4]))
-                    if setForeground {
-                        style.foreground = resolved
-                    } else {
-                        style.background = resolved
+                } else if mode == 2, index + 4 < tokens.count {
+                    if let r = parseOptionalSGRNumber(tokens[index + 2]),
+                        let g = parseOptionalSGRNumber(tokens[index + 3]),
+                        let b = parseOptionalSGRNumber(tokens[index + 4])
+                    {
+                        let resolved = ANSIColor.rgb(
+                            UInt8(clamping: r), UInt8(clamping: g), UInt8(clamping: b))
+                        if setForeground {
+                            style.foreground = resolved
+                        } else {
+                            style.background = resolved
+                        }
                     }
                     index += 4
                 }
@@ -356,5 +360,62 @@ public enum ANSIParser {
             index += 1
         }
         return style
+    }
+
+    private static func parseOptionalSGRNumber(_ token: Substring) -> Int? {
+        token.isEmpty ? 0 : Int(token)
+    }
+
+    private static func applyColonSGR(_ token: Substring, to style: inout ANSIStyle) {
+        let parts = token.split(separator: ":", omittingEmptySubsequences: false)
+        guard let head = parts.first.flatMap({ Int($0) }) else { return }
+        switch head {
+        case 4:
+            // Underline substyle: `4:0` off; `4:1`..`4:5` (straight, double, curly, dotted, dashed).
+            let sub = parts.count > 1 ? (parts[1].isEmpty ? 0 : (Int(parts[1]) ?? -1)) : 1
+            if sub == 0 {
+                style.underline = false
+            } else if (1...5).contains(sub) {
+                style.underline = true
+            }
+        case 38, 48:
+            guard parts.count >= 3, let mode = Int(parts[1]) else { return }
+            let setForeground = head == 38
+            let resolved: ANSIColor?
+            if mode == 5, let idx = parseOptionalSGRNumber(parts[2]) {
+                resolved = .indexed(max(0, min(255, idx)))
+            } else if mode == 2, parts.count >= 6,
+                let r = parseOptionalSGRNumber(parts[3]),
+                let g = parseOptionalSGRNumber(parts[4]),
+                let b = parseOptionalSGRNumber(parts[5])
+            {
+                // Standard ITU T.416 form includes a colorspace slot: `38:2:<cs>:r:g:b`.
+                resolved = .rgb(UInt8(clamping: r), UInt8(clamping: g), UInt8(clamping: b))
+            } else if mode == 2, parts.count == 5, parts[2].isEmpty,
+                let r = parseOptionalSGRNumber(parts[3]),
+                let g = parseOptionalSGRNumber(parts[4])
+            {
+                // ITU T.416 with empty colorspace and omitted trailing blue channel (`38:2::r:g`).
+                resolved = .rgb(UInt8(clamping: r), UInt8(clamping: g), 0)
+            } else if mode == 2, parts.count == 5, !parts[2].isEmpty,
+                let r = Int(parts[2]),
+                let g = parseOptionalSGRNumber(parts[3]),
+                let b = parseOptionalSGRNumber(parts[4])
+            {
+                // Shorthand without colorspace slot: `38:2:r:g:b`.
+                resolved = .rgb(UInt8(clamping: r), UInt8(clamping: g), UInt8(clamping: b))
+            } else {
+                resolved = nil
+            }
+            if let resolved {
+                if setForeground {
+                    style.foreground = resolved
+                } else {
+                    style.background = resolved
+                }
+            }
+        default:
+            break
+        }
     }
 }

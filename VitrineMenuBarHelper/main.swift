@@ -15,7 +15,9 @@ private final class MenuBarHelperDelegate: NSObject, NSApplicationDelegate {
 
     private let configuration: MenuBarHelperConfiguration
     private var statusItem: NSStatusItem?
-    private var watchdog: Timer?
+    private var ownerExitSource: DispatchSourceProcess?
+    private var workspaceTerminationObserver: NSObjectProtocol?
+    private var visibilityObservation: NSKeyValueObservation?
     private var placementCheck: Task<Void, Never>?
 
     init?(arguments: [String] = CommandLine.arguments) {
@@ -51,13 +53,47 @@ private final class MenuBarHelperDelegate: NSObject, NSApplicationDelegate {
         item.isVisible = true
         statusItem = item
 
-        watchdog = Timer.scheduledTimer(
-            timeInterval: 1.5,
-            target: self,
-            selector: #selector(checkOwner),
-            userInfo: nil,
-            repeats: true)
+        // Event-driven lifetime checks keep the idle helper at zero periodic wakeups.
+        // Observe both NSWorkspace termination (reliable under App Sandbox) and kqueue
+        // process exit (covers SIGKILL/crash when permitted).
+        visibilityObservation = item.observe(\.isVisible, options: [.new]) { [weak self] _, _ in
+            Task { @MainActor [weak self] in self?.checkOwner() }
+        }
+        let ownerPID = configuration.appProcessID
+        workspaceTerminationObserver = NSWorkspace.shared.notificationCenter.addObserver(
+            forName: NSWorkspace.didTerminateApplicationNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] notification in
+            let app =
+                notification.userInfo?[NSWorkspace.applicationUserInfoKey]
+                as? NSRunningApplication
+            if app == nil || app?.processIdentifier == ownerPID {
+                Task { @MainActor [weak self] in self?.checkOwner() }
+            }
+        }
+        let source = DispatchSource.makeProcessSource(
+            identifier: ownerPID, eventMask: .exit, queue: .main)
+        source.setEventHandler { [weak self] in
+            Task { @MainActor [weak self] in self?.checkOwner() }
+        }
+        source.resume()
+        ownerExitSource = source
+        checkOwner()
+
         placementCheck = Task { [weak self] in await self?.exitUnlessPlaced() }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        placementCheck?.cancel()
+        visibilityObservation?.invalidate()
+        visibilityObservation = nil
+        if let observer = workspaceTerminationObserver {
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+            workspaceTerminationObserver = nil
+        }
+        ownerExitSource?.cancel()
+        ownerExitSource = nil
     }
 
     /// A blocked item still reads as visible, so the app learns about it only from this

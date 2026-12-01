@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var isInDockFallback = false
     private var helperRetry = MenuBarHelperRetryPolicy()
     private var helperRetryTask: Task<Void, Never>?
+    private var isTerminating = false
     let environment: AppEnvironment
     let feedback: CaptureFeedbackPresenter
     let launchArguments: AppLaunchArgumentHandler
@@ -438,46 +439,69 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func startHelperPresenceLoop() {
         menuBarPresenceTask?.cancel()
         menuBarPresenceTask = Task {
-            while !Task.isCancelled {
-                if MenuBarHelperLauncher.helperReportedUnplaced {
-                    await fallBackFromUnplacedHelper()
-                    return
-                }
-                if !MenuBarHelperLauncher.isHelperRunning() {
-                    guard MenuBarHelperLauncher.launch() else {
-                        StatusItemController.shared.attach()
-                        do {
-                            try await Task.sleep(for: .seconds(2))
-                        } catch {
-                            return
-                        }
-                        continue
-                    }
+            await ensureHelperPresence()
+        }
+    }
 
-                    // Process.run() returns before NSWorkspace registers the child.
-                    // Give that registration a bounded window before retaining the
-                    // in-process fallback.
-                    for _ in 0..<20 where !MenuBarHelperLauncher.isHelperRunning() {
-                        do {
-                            try await Task.sleep(for: .milliseconds(100))
-                        } catch {
-                            return
-                        }
-                    }
-                }
-
-                if MenuBarHelperLauncher.isHelperRunning() {
-                    StatusItemController.shared.detach()
-                } else {
-                    StatusItemController.shared.attach()
-                }
-
+    /// Launches the menu-bar helper and relies on `Process.terminationHandler` instead of
+    /// polling so an idle app performs zero periodic wakeups.
+    private func ensureHelperPresence() async {
+        while !Task.isCancelled && !isTerminating {
+            if MenuBarHelperLauncher.helperReportedUnplaced {
+                await fallBackFromUnplacedHelper()
+                return
+            }
+            let launched = MenuBarHelperLauncher.launch { [weak self] in
+                self?.handleHelperTermination()
+            }
+            if !launched {
+                StatusItemController.shared.attach()
                 do {
                     try await Task.sleep(for: .seconds(2))
                 } catch {
                     return
                 }
+                continue
             }
+
+            // Process.run() returns before NSWorkspace registers the child.
+            for _ in 0..<20 where !MenuBarHelperLauncher.isHelperRunning() {
+                do {
+                    try await Task.sleep(for: .milliseconds(100))
+                } catch {
+                    return
+                }
+            }
+
+            if MenuBarHelperLauncher.isHelperRunning() {
+                StatusItemController.shared.detach()
+                return
+            }
+
+            StatusItemController.shared.attach()
+            do {
+                try await Task.sleep(for: .seconds(2))
+            } catch {
+                return
+            }
+        }
+    }
+
+    private func handleHelperTermination() {
+        guard !isTerminating else { return }
+        menuBarPresenceTask?.cancel()
+        menuBarPresenceTask = Task {
+            if MenuBarHelperLauncher.helperReportedUnplaced {
+                await fallBackFromUnplacedHelper()
+                return
+            }
+            StatusItemController.shared.attach()
+            do {
+                try await Task.sleep(for: .seconds(2))
+            } catch {
+                return
+            }
+            await ensureHelperPresence()
         }
     }
 
@@ -646,12 +670,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        isTerminating = true
         Log.app.notice("Vitrine terminating")
         // The primary editor session survives window close by design, so clean shutdown
         // is its normal opportunity to clear ephemeral draft objects promptly.
         EditorWindowController.shared.discardAllSessions()
         hotkeyTask?.cancel()
         menuBarPresenceTask?.cancel()
+        helperRetryTask?.cancel()
         DistributedNotificationCenter.default().removeObserver(
             self, name: MenuBarAnchor.notificationName, object: nil)
         DistributedNotificationCenter.default().removeObserver(

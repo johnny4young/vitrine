@@ -15,6 +15,14 @@ struct FontTests {
         #expect(NSFont(name: family, size: 13) != nil, "bundled font '\(family)' is not registered")
     }
 
+    @Test(arguments: ["JetBrains Mono", "Fira Code"])
+    func primaryBundledFontsResolveRealBoldWeight(_ family: String) throws {
+        let regular = try #require(NSFont(name: family, size: 13))
+        let bold = CodeFont.styled(regular, bold: true, italic: false)
+        let traits = CTFontGetSymbolicTraits(bold as CTFont)
+        #expect(traits.contains(.traitBold), "\(family) must resolve a real bold face")
+    }
+
     @Test func catalogIsComplete() {
         #expect(CodeFont.all.contains(CodeFont.default))
         #expect(CodeFont.all.contains("SF Mono"))

@@ -45,6 +45,9 @@ jobs:
       - name: Fetch pinned Sparkle framework
         run: ./scripts/fetch-sparkle.sh
 
+      - name: Fetch pinned libghostty-vt XCFramework
+        run: ./scripts/fetch-ghostty-vt.sh
+
       - name: Generate project
         run: xcodegen generate
 
