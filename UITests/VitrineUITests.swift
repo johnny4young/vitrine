@@ -771,7 +771,8 @@ final class VitrineUITests: XCTestCase {
         assertExists(field, in: app, timeout: 3)
         field.typeText("Trim first\r")
 
-        let row = stageText("+    let trimmed", in: app)
+        // Split diff cells omit the leading `+` marker (color and column convey additions).
+        let row = stageText("    let trimmed", in: app)
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 3)
         assertExists(comment, in: app, timeout: 3)
@@ -788,7 +789,8 @@ final class VitrineUITests: XCTestCase {
             ])
         defer { app.terminate() }
 
-        let row = stageText("+    let trimmed", in: app)
+        // Split diff cells omit the leading `+` marker (color and column convey additions).
+        let row = stageText("    let trimmed", in: app)
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 8)
         assertExists(comment, in: app, timeout: 3)
