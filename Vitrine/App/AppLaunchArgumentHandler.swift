@@ -5,7 +5,6 @@ import VitrineRendering
 #if DEBUG
 
     import AppKit
-    import CryptoKit
     import KeyboardShortcuts
 
     /// Handles explicit development and UI-automation launch arguments.
@@ -624,7 +623,7 @@ import VitrineRendering
                         guard let png = ExportManager.pngData(from: image) else {
                             throw RenderError.renderFailed
                         }
-                        return SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+                        return png.sha256Hex
                     },
                     observe: { completedIteration in
                         try await MemoryJourneyProbe.record(
@@ -725,7 +724,7 @@ import VitrineRendering
             let safe = (window.title.isEmpty ? "window" : window.title)
                 .replacingOccurrences(of: " ", with: "-")
             try? png.write(to: directory.appendingPathComponent("ui-\(safe)-\(tag).png"))
-            return SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()
+            return png.sha256Hex
         }
 
         /// Flattens a `cacheDisplay` capture over the window's background color.

@@ -542,6 +542,9 @@ extension EditorWindowController: NSWindowDelegate {
             sessions[index]?.discard()
             sessions[index] = nil
         }
+        if windows.isEmpty {
+            HighlightManager.shared.releaseOversizedDerivedCaches()
+        }
     }
 
     /// Tears down every session's ephemeral store, including the primary's.
@@ -556,6 +559,7 @@ extension EditorWindowController: NSWindowDelegate {
             session.discard()
             sessions[index] = nil
         }
+        HighlightManager.shared.releaseOversizedDerivedCaches()
     }
 
     /// Archives the window's current draft config into its restorable state, so secure

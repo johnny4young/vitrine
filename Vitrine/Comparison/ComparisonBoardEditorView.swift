@@ -21,6 +21,7 @@ struct ComparisonBoardEditorView: View {
     @State private var editingCaption: UUID?
     @State private var sceneExport: Task<Void, Never>?
     @State private var sceneProgress: (completed: Int, total: Int)?
+    @State private var showScenes = false
     @FocusState private var focusedField: Field?
 
     var settings: AppSettings { environment.appSettings }
@@ -46,6 +47,9 @@ struct ComparisonBoardEditorView: View {
                 captionFrames: { draft.captionFrames },
                 wipe: { draft.wipe },
                 render: { try draft.composePreview(profile: settings.export.colorProfile) })
+        }
+        .onAppear {
+            if !draft.scenes.isEmpty { showScenes = true }
         }
         .onDisappear { sceneExport?.cancel() }
     }
@@ -307,7 +311,13 @@ struct ComparisonBoardEditorView: View {
                         .accessibilityIdentifier("comparison-board-footer-toggle")
                 }
 
-                inspectorSection("Scenes") { scenesEditor }
+                InspectorDisclosure(
+                    label: Text("Scenes"),
+                    identifier: "comparison-board-disclosure-scenes",
+                    isExpanded: $showScenes
+                ) {
+                    scenesEditor
+                }
 
                 inspectorSection("Captures") {
                     ForEach(Array(draft.items.enumerated()), id: \.element.id) { index, item in

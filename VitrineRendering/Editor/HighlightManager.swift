@@ -144,6 +144,16 @@ public final class HighlightManager {
         _ = attributedString(for: "let x = 0", language: .swift, theme: .oneDark, font: font)
     }
 
+    /// Drops the single-slot oversized document caches when an editor window closes
+    /// so large uncacheable buffers are not retained while idle.
+    public func releaseOversizedDerivedCaches() {
+        lastHighlight.removeAll()
+        lastSwiftUI.removeAll()
+        lastLines.removeAll()
+        lastTerminal.removeAll()
+        lastTerminalLines.removeAll()
+    }
+
     /// Highlights `code` for `language`, using `theme` and the given `font`. Falls
     /// back to plain monospaced text if highlighting is unavailable. Built-in themes
     /// use `BuiltInStylesheet`; custom themes use `CustomThemeRenderer` with their palette.

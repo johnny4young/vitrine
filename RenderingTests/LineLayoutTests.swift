@@ -167,4 +167,63 @@ struct GutterMetricsTests {
             String(CodeLinesView.strippingDiffPrefix(AttributedString("@@ -1 +1 @@")).characters)
                 == "@@ -1 +1 @@")
     }
+
+    @Test func compactLargeLayoutMatchesRowLayoutHeightAndRendersDiffBands() throws {
+        let code = (1...220).map { index in
+            index % 5 == 0 ? "+let added\(index) = \(index)" : " let line\(index) = \(index)"
+        }.joined(separator: "\n")
+        let font = Self.font()
+        let full = HighlightManager.shared.swiftUIAttributedString(
+            for: code, language: .diff, theme: .oneDark, font: font)
+        let rows = HighlightManager.shared.swiftUIAttributedLines(
+            for: code, language: .diff, theme: .oneDark, font: font)
+
+        let compact = CodeLinesView(
+            rows: rows,
+            showLineNumbers: true,
+            highlightedRanges: [10...12],
+            font: font,
+            lineSpacing: 4,
+            textColor: .white,
+            highlightColor: .blue.opacity(0.2),
+            diffDecorations: true,
+            commentSlots: [DiffLineSlot(row: 20, side: .new)],
+            joinedText: full
+        )
+        let expanded = CodeLinesView(
+            rows: rows,
+            showLineNumbers: true,
+            highlightedRanges: [10...12],
+            font: font,
+            lineSpacing: 4,
+            textColor: .white,
+            highlightColor: .blue.opacity(0.2),
+            diffDecorations: true,
+            commentSlots: [DiffLineSlot(row: 20, side: .new)],
+            joinedText: nil
+        )
+
+        let compactImage = try #require(ImageRenderer(content: compact).cgImage)
+        let expandedImage = try #require(ImageRenderer(content: expanded).cgImage)
+        #expect(abs(compactImage.height - expandedImage.height) <= 2)
+        #expect(abs(compactImage.width - expandedImage.width) <= 2)
+
+        // Trailing newline keeps matching height via zero-width placeholder.
+        let trailingCode = code + "\n"
+        let trailingFull = HighlightManager.shared.swiftUIAttributedString(
+            for: trailingCode, language: .diff, theme: .oneDark, font: font)
+        let trailingRows = HighlightManager.shared.swiftUIAttributedLines(
+            for: trailingCode, language: .diff, theme: .oneDark, font: font)
+        let trailingCompact = CodeLinesView(
+            rows: trailingRows, showLineNumbers: false, highlightedRanges: [], font: font,
+            lineSpacing: 4, textColor: .white, highlightColor: .clear, diffDecorations: true,
+            joinedText: trailingFull)
+        let trailingExpanded = CodeLinesView(
+            rows: trailingRows, showLineNumbers: false, highlightedRanges: [], font: font,
+            lineSpacing: 4, textColor: .white, highlightColor: .clear, diffDecorations: true,
+            joinedText: nil)
+        let trailingCompactImg = try #require(ImageRenderer(content: trailingCompact).cgImage)
+        let trailingExpandedImg = try #require(ImageRenderer(content: trailingExpanded).cgImage)
+        #expect(abs(trailingCompactImg.height - trailingExpandedImg.height) <= 2)
+    }
 }

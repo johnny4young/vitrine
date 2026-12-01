@@ -240,4 +240,44 @@ struct RenderBudgetTests {
                 pdf: { nil })
         }
     }
+
+    @Test("Minimum logical height pre-check rejects oversized unbounded code before layout")
+    func minimumLogicalHeightPreCheckRejectsHugeCodeFast() throws {
+        #expect(throws: RenderBudgetError.tooLarge(.dimension(actual: 30_000, maximum: 16_384))) {
+            try RenderBudget.export.validateMinimumLogicalHeight(15_000, scale: 2)
+        }
+        #expect(throws: RenderBudgetError.tooLarge(.invalidDimensions)) {
+            try RenderBudget.export.validateMinimumLogicalHeight(0, scale: 2)
+        }
+        #expect(throws: RenderBudgetError.tooLarge(.invalidScale)) {
+            try RenderBudget.export.validateMinimumLogicalHeight(100, scale: 0)
+        }
+
+        var config = ExportTestFixtures.sampleConfig()
+        config.code = (1...2_000).map { "let line\($0) = \($0)" }.joined(separator: "\n")
+        config.fontSize = 14
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            #expect(throws: RenderBudgetError.self) {
+                _ = try ExportManager.renderCGImageChecked(config, scale: 2, budget: .export)
+            }
+        }
+        #expect(
+            elapsed < .milliseconds(500),
+            "Oversized unbounded code should reject before SwiftUI layout")
+    }
+
+    @Test("Pre-check does not reject folded diffs or fixed-size exports")
+    func minimumLogicalHeightPreCheckSkipsFoldedDiffs() throws {
+        var config = ExportTestFixtures.sampleConfig()
+        config.language = .diff
+        config.diffDecorations = true
+        config.diffHunks = [1]
+        let filler = (1...2_000).map { " unchanged \($0)" }.joined(separator: "\n")
+        config.code = "@@ -1,3 +1,3 @@\n-let old = 1\n+let new = 2\n" + filler
+        config.diffContextLines = 1
+        let image = try ExportManager.renderCGImageChecked(config, scale: 1, budget: .export)
+        #expect(image.width > 0)
+        #expect(image.height > 0)
+    }
 }

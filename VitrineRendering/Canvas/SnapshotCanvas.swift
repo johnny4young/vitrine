@@ -502,7 +502,8 @@ public struct SnapshotCanvas: View, Equatable {
                 wordMarks: wordMarks(rows: rows, diff: diff),
                 gutterLabels: gutter?.labels,
                 gutterColumns: gutter?.columns,
-                commentSlots: config.diffCommentSlots
+                commentSlots: config.diffCommentSlots,
+                joinedText: rows.count > CodeLinesView.compactRowThreshold ? highlightedCode : nil
             )
             // An empty capture's placeholder is not a diff, so it shows once, full width.
             if config.diffUsesSplitView, !config.code.isEmpty, let diff {

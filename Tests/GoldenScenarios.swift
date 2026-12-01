@@ -1,5 +1,4 @@
 import CoreGraphics
-import CryptoKit
 import Foundation
 import SwiftUI
 import VitrineDomain
@@ -183,8 +182,7 @@ enum GoldenScenario: String, CaseIterable, Sendable {
         // Only when on, so every manual fingerprint in the manifest stays valid.
         let mode = c.paddingMode == .manual ? [] : ["paddingMode=\(c.paddingMode.rawValue)"]
         let descriptor = (fields + mode).joined(separator: "|")
-        let digest = SHA256.hash(data: Data(descriptor.utf8))
-        return digest.map { String(format: "%02x", $0) }.joined()
+        return Data(descriptor.utf8).sha256Hex
     }
 
     /// A small, deterministic Swift snippet shared by every scenario. Chosen to
