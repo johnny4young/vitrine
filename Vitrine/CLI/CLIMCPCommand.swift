@@ -16,7 +16,7 @@ enum CLIMCPCommand {
         to stdout. Exposes local tools without network access:
           list_catalog      Inspect valid themes, languages, fonts, presets, and backgrounds
           validate_recipe   Validate a workspace recipe file
-          render_snippet    Render code to a PNG/PDF/HEIC/AVIF file or clipboard (PRO for files)
+          render_snippet    Render code to a PNG/PDF/HEIC/AVIF file or clipboard (PRO)
           render_terminal   Render ANSI/VT output to clipboard (free) or file (PRO)
         """
 
@@ -443,7 +443,7 @@ enum CLIMCPCommand {
         [
             "name": "render_snippet",
             "description":
-                "Render a code or diff snippet locally to an image file or the macOS clipboard.",
+                "Render a code or diff snippet locally to an image file or the macOS clipboard (PRO).",
             "inputSchema": [
                 "type": "object",
                 "properties": [
@@ -473,10 +473,11 @@ enum CLIMCPCommand {
                         "type": "boolean", "description": "Redact detected secrets.",
                     ],
                     "out": [
-                        "type": "string", "description": "Output image file path (requires PRO).",
+                        "type": "string", "description": "Output image file path.",
                     ],
                     "copy": [
-                        "type": "boolean", "description": "Copy to clipboard when out is omitted.",
+                        "type": "boolean",
+                        "description": "Copy rendered PNG to the clipboard when out is omitted.",
                     ],
                 ],
                 "required": ["code"],

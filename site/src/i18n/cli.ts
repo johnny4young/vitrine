@@ -180,10 +180,10 @@ export const cliExamples: CLIExample[] = [
       'vgrab preserves color and adds the project, Git branch when available, and exact command above the result.',
       'vgrab conserva el color y añade el proyecto, la rama Git cuando existe y el comando exacto sobre el resultado.',
     ),
-    code: 'vgrab npm test\nvgrab -e git status\nvgrab --no-context date\nvitrine run -- swift test',
+    code: 'vgrab npm test\nvgrab -e git status\nvgrab --no-context date\nvghostty -e\nvitrine run -- swift test',
     note: both(
-      'Basic vgrab capture is free. Use --no-context whenever arguments, paths, or branch names should stay private.',
-      'La captura básica con vgrab es gratis. Usa --no-context cuando los argumentos, rutas o nombres de rama deban mantenerse privados.',
+      'vgrab, vpane, vghostty, and vitrine run are free. Run vitrine shell-init ghostty for 1-shortcut Ghostty capture, and use --no-context whenever arguments, paths, or branch names should stay private.',
+      'vgrab, vpane, vghostty y vitrine run son gratis. Ejecuta vitrine shell-init ghostty para capturar Ghostty en un atajo y usa --no-context cuando los argumentos, rutas o nombres de rama deban mantenerse privados.',
     ),
   },
   {
@@ -254,6 +254,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
     options: [
       { flags: '--stdin', description: both('Read source text from standard input, up to 5 MB.', 'Lee texto desde la entrada estándar, hasta 5 MB.') },
       { flags: '--stdin-name', value: '<name>', description: both('Infer language and default metadata from a filename hint without reading that file.', 'Infiere lenguaje y metadatos desde un nombre sin leer ese archivo.') },
+      { flags: '--clipboard-path', description: both('With terminal-capture (and vghostty), read the path to a temporary Ghostty screen dump from the clipboard instead of passing a file argument.', 'Con terminal-capture (y vghostty), lee desde el portapapeles la ruta de un volcado temporal de Ghostty en lugar de pasar un archivo.') },
       { flags: '--image', value: '<path>', description: both('Beautify one local image instead of rendering text.', 'Embellece una imagen local en lugar de renderizar texto.') },
       { flags: '--git-diff', value: '<range>', description: both('Load a local revision or range with /usr/bin/git, without a shell or network fetch.', 'Carga una revisión o rango local con /usr/bin/git, sin shell ni descarga de red.') },
       { flags: '--git-staged', description: both('Load only changes staged in the current repository.', 'Carga solo los cambios preparados en el repositorio actual.') },

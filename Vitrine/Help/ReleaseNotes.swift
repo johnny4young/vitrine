@@ -57,6 +57,43 @@ enum ReleaseNotes {
     /// "What's New" list both assume index `0` is newest.
     static let all: [ReleaseNote] = [
         ReleaseNote(
+            version: "2.1.0",
+            headline: "Sharper stage, Ghostty engine, richer presets",
+            ledHighlights: [
+                "A lit stage.":
+                    "The editor places your capture inside a lit case with edge dimensions, a "
+                    + "live caption with secret and alt-text checks, and true-shape destination "
+                    + "miniatures.",
+                "Real Ghostty terminal engine.":
+                    "Terminal captures now run on libghostty-vt for true TUI fidelity, with "
+                    + "one-shortcut Ghostty capture via vghostty, --clipboard-path, and direct "
+                    + ".vt/.ansi file opening.",
+                "Blur or grey other lines.":
+                    "Other lines under a highlight can stay Normal, Dim, Blur out of focus, or "
+                    + "turn Grey without syntax colors.",
+                "Adaptive shadow.":
+                    "Shadow can tint itself from the background color, gradient, or photo so "
+                    + "cards keep a natural glow instead of turning grey.",
+                "Hover presets and recipe diffs.":
+                    "Presets sit at the top of the inspector with saved looks and folder "
+                    + "recipes, live hover preview on the stage, and a recipe bar that shows "
+                    + "each changed field.",
+                "Cleaner split diffs.":
+                    "Split diff cards drop redundant file headers and leading +/- markers "
+                    + "inside cells while keeping tinting and word-level change marks.",
+                "Pin breaks, crop one size.":
+                    "Drag carousel filmstrip handles to pin slide breaks with short-slide "
+                    + "warnings, and Option-drag a single platform card in Export Sizes to give "
+                    + "it its own focal point.",
+                "Import themes and system fonts.":
+                    "Bring in Ghostty, iTerm2, and VS Code themes from Settings, pick any "
+                    + "installed monospaced font, and enjoy true Bold and Italic bundled fonts.",
+                "Built-in MCP and zero wakeups.":
+                    "Run vitrine mcp over stdio for local AI coding agents, keep terminal RTF "
+                    + "colors on paste, and rely on an event-driven menu-bar helper with zero "
+                    + "idle polling.",
+            ]),
+        ReleaseNote(
             version: "2.0.0",
             headline: "Made for code review and storytelling",
             ledHighlights: [

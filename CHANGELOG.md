@@ -12,8 +12,26 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-01
+
 ### Added
 
+- Ghostty terminal workflow in one shortcut: `vitrine shell-init ghostty` prints Ghostty
+  keybinds and an opt-in `--with-vlast` shell snippet, `vitrine terminal-capture --clipboard-path`
+  reads a Ghostty-dumped capture file path directly from the clipboard (`vghostty` wraps it for
+  zsh, bash, and fish), and the app opens `.vt`, `.ansi`, and `screen.txt` terminal capture files
+  via drag-and-drop, Finder Open With, or `open -a Vitrine`.
+- Theme importers for Ghostty, iTerm2 (`.itermcolors`), and VS Code JSON themes in Settings ▸
+  Library.
+- Installed monospaced fonts picker in the editor and Settings ▸ Style powered by CoreText,
+  alongside the bundled fonts.
+- Automatic RTF-to-ANSI clipboard extraction (`RichClipboardANSI`) during New Capture from
+  Clipboard and empty-stage Paste when styled terminal output was copied from Ghostty, iTerm2,
+  Apple Terminal, kitty, WezTerm, Alacritty, or Warp, while keeping IDE code pastes untouched.
+- Built-in Model Context Protocol server (`vitrine mcp`) over stdio so local AI coding agents
+  can render code, diffs, and terminal captures offline without network access.
+- Website competitor comparison pages (`/compare/carbon`, `/compare/ray-so`, and
+  `/compare/freeze`) in English and Spanish.
 - Lines in the inspector replaces the Focus highlighted switch with Other lines: Normal, Dim,
   Blur or Grey. Blur softens the lines outside the highlight out of focus and Grey takes their
   syntax colors away; Dim fades them as Focus highlighted did. The same choice sits under a
@@ -57,6 +75,10 @@ can never drift.
 
 ### Changed
 
+- Streamline the editor inspector by moving Presets to the top, collapse Scenes by default in
+  Comparison Board, speed up oversized documents with a compact single-`Text` layout and
+  oversized highlight cache release, and isolate remote image fetching inside
+  `Vitrine/WebRendering` (`RemoteImageFetcher`).
 - Split diff cards omit redundant `diff --git` / `index` / `---` / `+++` headers for
   single-file diffs when the stats header is active, and strip the leading `+` / `-` / ` `
   prefix inside split cells while keeping diff tinting and word-level change marks.
@@ -79,8 +101,8 @@ can never drift.
 - Eliminate the 1.5-second idle polling timer in the menu-bar helper and main app lifecycle
   using event-driven process exit sources (`DispatchSource` + `NSWorkspace` notifications)
   and KVO visibility observation for zero idle wakeups.
-- Ship real Bold and Italic faces for bundled `JetBrains Mono` and `Fira Code` fonts instead
-  of falling back to Regular weights.
+- Ship real Bold and Italic faces for bundled `JetBrains Mono` and a real Bold face for
+  `Fira Code` instead of falling back to Regular weights.
 - Upgrade `KeyboardShortcuts` to 3.1.0, `Sparkle` to 2.10.1, `XcodeGen` to 2.49.0, and the
   website toolchain to Node 26 Active LTS with Astro 7.4.13, Sharp 0.35.6, and Wrangler 4.169.1.
 - The recipe bar shows what changed instead of only counting it. Click the recipe's name to
@@ -142,6 +164,9 @@ can never drift.
 
 ### Fixed
 
+- Draw carousel slide divider labels with Core Text instead of string drawing so `CGContext`
+  text matrices and multi-byte/combining characters never corrupt adjacent lines, and serialize
+  the Swift Testing app-hosted test run in CI.
 - Turning on line numbers no longer fades every line when Focus highlighted stayed on after the
   highlight was cleared; the lines outside a highlight only change while something is
   highlighted.
@@ -2051,7 +2076,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnny4young/vitrine/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/johnny4young/vitrine/compare/v1.2.3...v1.3.0
 [1.2.3]: https://github.com/johnny4young/vitrine/compare/v1.2.2...v1.2.3

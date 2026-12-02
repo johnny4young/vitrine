@@ -18445,6 +18445,234 @@
           }
         }
       }
+    },
+    "Sharper stage, Ghostty engine, richer presets" : {
+      "comment" : "What's New headline for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escenario más nítido, motor Ghostty y presets más ricos"
+          }
+        }
+      }
+    },
+    "A lit stage." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un escenario iluminado."
+          }
+        }
+      }
+    },
+    "The editor places your capture inside a lit case with edge dimensions, a live caption with secret and alt-text checks, and true-shape destination miniatures." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El editor coloca tu captura en una vitrina iluminada con medidas en los bordes, una leyenda activa con revisión de secretos y texto alternativo, y miniaturas a escala real de cada destino."
+          }
+        }
+      }
+    },
+    "Real Ghostty terminal engine." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Motor de terminal Ghostty."
+          }
+        }
+      }
+    },
+    "Terminal captures now run on libghostty-vt for true TUI fidelity, with one-shortcut Ghostty capture via vghostty, --clipboard-path, and direct .vt/.ansi file opening." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las capturas de terminal ahora usan libghostty-vt para fidelidad TUI real, con captura de Ghostty en un atajo mediante vghostty, --clipboard-path y apertura directa de archivos .vt y .ansi."
+          }
+        }
+      }
+    },
+    "Blur or grey other lines." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Difumina o agrisa otras líneas."
+          }
+        }
+      }
+    },
+    "Other lines under a highlight can stay Normal, Dim, Blur out of focus, or turn Grey without syntax colors." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las líneas fuera de un resaltado pueden quedar normales, atenuadas, difuminadas o en gris sin colores de sintaxis."
+          }
+        }
+      }
+    },
+    "Adaptive shadow." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sombra adaptativa."
+          }
+        }
+      }
+    },
+    "Shadow can tint itself from the background color, gradient, or photo so cards keep a natural glow instead of turning grey." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La sombra puede teñirse con el color, degradado o foto del fondo para mantener un resplandor natural en lugar de volverse gris."
+          }
+        }
+      }
+    },
+    "Hover presets and recipe diffs." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Previsualiza presets y cambios."
+          }
+        }
+      }
+    },
+    "Presets sit at the top of the inspector with saved looks and folder recipes, live hover preview on the stage, and a recipe bar that shows each changed field." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los presets suben al inicio del inspector con tus estilos guardados y la receta de la carpeta, vista previa al pasar el cursor y una barra que muestra cada campo modificado."
+          }
+        }
+      }
+    },
+    "Cleaner split diffs." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diffs divididos más limpios."
+          }
+        }
+      }
+    },
+    "Split diff cards drop redundant file headers and leading +/- markers inside cells while keeping tinting and word-level change marks." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las tarjetas de diff dividido omiten encabezados repetidos y los signos +/- iniciales dentro de cada celda, manteniendo el tinte y las marcas por palabra."
+          }
+        }
+      }
+    },
+    "Pin breaks, crop one size." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fija cortes y recorta uno."
+          }
+        }
+      }
+    },
+    "Drag carousel filmstrip handles to pin slide breaks with short-slide warnings, and Option-drag a single platform card in Export Sizes to give it its own focal point." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra las asas de la tira del carrusel para fijar cortes con avisos de diapositiva corta, y Option-arrastra una sola tarjeta en Exportar tamaños para darle su propio punto focal."
+          }
+        }
+      }
+    },
+    "Import themes and system fonts." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa temas y fuentes."
+          }
+        }
+      }
+    },
+    "Bring in Ghostty, iTerm2, and VS Code themes from Settings, pick any installed monospaced font, and enjoy true Bold and Italic bundled fonts." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Importa temas de Ghostty, iTerm2 y VS Code desde Ajustes, elige cualquier fuente monoespaciada instalada y usa negrita y cursiva reales en las fuentes incluidas."
+          }
+        }
+      }
+    },
+    "Built-in MCP and zero wakeups." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MCP integrado y cero despertares."
+          }
+        }
+      }
+    },
+    "Run vitrine mcp over stdio for local AI coding agents, keep terminal RTF colors on paste, and rely on an event-driven menu-bar helper with zero idle polling." : {
+      "comment" : "What's New highlight for version 2.1.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ejecuta vitrine mcp sobre stdio para agentes locales de código, conserva los colores RTF al pegar desde tu terminal y usa un asistente de barra de menús por eventos sin sondeo en reposo."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
