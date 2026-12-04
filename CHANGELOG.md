@@ -12,6 +12,13 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- A comment pinned to a diff line is drawn as a card with its file line ("Line 12") under the
+  text, and sits after the line's code instead of over it. When the code fills the row, the card
+  moves below the line at its column's trailing edge. The card is white on dark themes and dark
+  on light ones.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added

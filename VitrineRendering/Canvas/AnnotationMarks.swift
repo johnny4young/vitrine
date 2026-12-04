@@ -216,15 +216,12 @@ struct HighlighterMark: View {
 struct TextMark: View {
     let annotation: Annotation
     let size: CGSize
-    /// The width the text wraps at, for a pinned comment; a free callout never wraps.
-    var textWidth: CGFloat?
 
     var body: some View {
         if !annotation.text.isEmpty {
             Text(annotation.text)
                 .font(.system(size: fontSize, weight: .bold, design: .rounded))
                 .foregroundStyle(annotation.color.color)
-                .wrapping(at: textWidth)
                 .padding(.horizontal, fontSize * 0.5)
                 .padding(.vertical, fontSize * 0.28)
                 .background(
@@ -245,6 +242,127 @@ struct TextMark: View {
             NSFont(descriptor: $0, size: size)
         }
             ?? bold
+    }
+}
+
+/// A comment pinned to a diff line, drawn as a card: its text over a mono line naming the
+/// file line, with a dot in the mark's color. The frame comes from `DiffCommentLayout`, which
+/// measures with the same metrics, so the card covers exactly the space the layout reserved.
+struct CommentCard: View {
+    let annotation: Annotation
+    let placement: DiffCommentLayout.Placement
+    let palette: CommentCardPalette
+
+    var body: some View {
+        if !annotation.text.isEmpty {
+            let metrics = CommentCardMetrics(thickness: annotation.thickness)
+            let frame = placement.frame
+            VStack(alignment: .leading, spacing: metrics.spacing) {
+                Text(annotation.text)
+                    .font(Font(metrics.bodyFont))
+                    .foregroundStyle(palette.text)
+                    .frame(width: placement.textWidth, alignment: .leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let meta = CommentCardMetrics.meta(line: placement.line) {
+                    HStack(spacing: metrics.dotGap) {
+                        Circle()
+                            .fill(annotation.color.color)
+                            .frame(width: metrics.dotSize, height: metrics.dotSize)
+                        Text(verbatim: meta)
+                            .font(Font(metrics.metaFont))
+                            .foregroundStyle(palette.meta)
+                    }
+                }
+            }
+            .padding(.horizontal, metrics.horizontalPadding)
+            .padding(.vertical, metrics.verticalPadding)
+            .frame(width: frame.width, height: frame.height, alignment: .topLeading)
+            .background {
+                let shape = RoundedRectangle(
+                    cornerRadius: metrics.cornerRadius, style: .continuous)
+                shape.fill(palette.surface)
+                    .overlay(shape.strokeBorder(palette.edge, lineWidth: Brand.Stroke.hairline))
+                    .brandShadow(
+                        Brand.ShadowStyle(
+                            color: .black.opacity(0.32), radius: metrics.fontSize * 0.9, x: 0,
+                            y: metrics.fontSize * 0.35))
+            }
+            .position(x: frame.midX, y: frame.midY)
+        }
+    }
+}
+
+/// A pinned comment's colors. The card takes the opposite lightness of the code theme, so it
+/// reads as a layer over the code on any theme.
+struct CommentCardPalette: Equatable {
+    let surface: Color
+    let edge: Color
+    let text: Color
+    let meta: Color
+
+    static let light = CommentCardPalette(
+        surface: Color(hex: "#FFFFFF"), edge: .black.opacity(0.08),
+        text: Color(hex: "#1A1B22"), meta: Color(hex: "#5C5F6B"))
+
+    static let dark = CommentCardPalette(
+        surface: Color(hex: "#24252D"), edge: .white.opacity(0.12),
+        text: Color(hex: "#F4F4F6"), meta: Color(hex: "#A8AAB5"))
+}
+
+/// The sizes a pinned comment's card is drawn and measured with, scaled from the mark's size.
+nonisolated struct CommentCardMetrics {
+    let fontSize: CGFloat
+    let bodyFont: NSFont
+    let metaFont: NSFont
+    let horizontalPadding: CGFloat
+    let verticalPadding: CGFloat
+    let spacing: CGFloat
+    let cornerRadius: CGFloat
+    let dotSize: CGFloat
+    let dotGap: CGFloat
+
+    init(thickness: Double) {
+        fontSize = TextMark.fontSize(for: thickness)
+        bodyFont = .systemFont(ofSize: fontSize, weight: .regular)
+        metaFont = .monospacedSystemFont(
+            ofSize: max(10, (fontSize * 0.72).rounded()), weight: .medium)
+        horizontalPadding = (fontSize * 0.85).rounded()
+        verticalPadding = (fontSize * 0.6).rounded()
+        spacing = (fontSize * 0.15).rounded()
+        cornerRadius = (fontSize * 0.6).rounded()
+        dotSize = (metaFont.pointSize * 0.6).rounded()
+        dotGap = (metaFont.pointSize * 0.5).rounded()
+    }
+
+    /// The meta line under the body, or `nil` when the row names no file line.
+    static func meta(line: Int?) -> String? {
+        line.map { String(localized: "Line \($0)") }
+    }
+
+    /// The meta line's dot and label, or `nil` when there is none.
+    func metaSize(line: Int?) -> CGSize? {
+        guard let meta = Self.meta(line: line) else { return nil }
+        let label = (meta as NSString).size(withAttributes: [.font: metaFont])
+        return CGSize(
+            width: dotSize + dotGap + ceil(label.width) + 1,
+            height: ceil(max(label.height, dotSize)))
+    }
+
+    /// The body wrapped at `limit`; its width is the width the text wraps at.
+    func bodySize(_ text: String, wrapAt limit: CGFloat) -> CGSize {
+        let limit = max(limit, 1)
+        let bounds = ((text.isEmpty ? "Note" : text) as NSString).boundingRect(
+            with: CGSize(width: limit, height: .greatestFiniteMagnitude),
+            options: [.usesLineFragmentOrigin, .usesFontLeading],
+            attributes: [.font: bodyFont])
+        return CGSize(width: min(ceil(bounds.width) + 1, limit), height: ceil(bounds.height))
+    }
+
+    /// The card around a measured body and meta line.
+    func cardSize(body: CGSize, meta: CGSize?) -> CGSize {
+        CGSize(
+            width: max(body.width, meta?.width ?? 0) + horizontalPadding * 2,
+            height: body.height + (meta.map { spacing + $0.height } ?? 0) + verticalPadding * 2)
     }
 }
 
@@ -375,6 +493,13 @@ public nonisolated enum AnnotationMarkBounds {
             return annotation.rect(in: size).insetBy(dx: -weight / 2, dy: -weight / 2)
         case .highlighter, .blur, .spotlight:
             return annotation.rect(in: size)
+        case .text where annotation.lineAnchor != nil:
+            // Unwrapped with a meta line: the canvas reports only where it placed the card.
+            let metrics = CommentCardMetrics(thickness: weight)
+            let card = metrics.cardSize(
+                body: metrics.bodySize(annotation.text, wrapAt: .greatestFiniteMagnitude),
+                meta: metrics.metaSize(line: annotation.lineAnchor?.row))
+            return centered(at: from, width: card.width, height: card.height)
         case .text:
             let fontSize = TextMark.fontSize(for: weight)
             let text = (annotation.text as NSString).size(withAttributes: [
@@ -395,16 +520,5 @@ public nonisolated enum AnnotationMarkBounds {
 
     private static func centered(at point: CGPoint, width: CGFloat, height: CGFloat) -> CGRect {
         CGRect(x: point.x - width / 2, y: point.y - height / 2, width: width, height: height)
-    }
-}
-
-extension View {
-    @ViewBuilder
-    fileprivate func wrapping(at width: CGFloat?) -> some View {
-        if let width {
-            frame(width: width, alignment: .leading).fixedSize(horizontal: false, vertical: true)
-        } else {
-            self
-        }
     }
 }

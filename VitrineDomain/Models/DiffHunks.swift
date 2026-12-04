@@ -75,14 +75,8 @@ extension DiffDocument {
         redacting redactions: [ClosedRange<Int>] = []
     ) -> (labels: [String], columns: Int) {
         let numbers = sideLineNumbers(firstLineNumber: firstLineNumber, redacting: redactions)
-        let sides = rowKinds.indices.map { index -> (old: Int?, new: Int?) in
-            guard let pair = numbers[index] else { return (nil, nil) }
-            switch rowKinds[index] {
-            case .context: return (pair.old, pair.new)
-            case .deletion: return (pair.old, nil)
-            case .addition: return (nil, pair.new)
-            case .outside, .hunkHeader, .note: return (nil, nil)
-            }
+        let sides = rowKinds.indices.map { index in
+            Self.sideNumbers(of: rowKinds[index], at: numbers[index])
         }
         let highest = sides.reduce(1) { max($0, $1.old ?? 0, $1.new ?? 0) }
         let digits = max(2, String(highest).count)

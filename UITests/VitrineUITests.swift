@@ -753,6 +753,18 @@ final class VitrineUITests: XCTestCase {
         ).firstMatch
     }
 
+    /// A pinned comment sits beside or just below its row and never covers the row's text.
+    @MainActor
+    private func assertComment(
+        _ comment: XCUIElement, isPinnedTo row: XCUIElement, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let reach = row.frame.height * 3
+        XCTAssertFalse(comment.frame.intersects(row.frame), file: file, line: line)
+        XCTAssertLessThan(comment.frame.minY, row.frame.maxY + reach, file: file, line: line)
+        XCTAssertGreaterThan(comment.frame.maxY, row.frame.minY - reach, file: file, line: line)
+    }
+
     @MainActor
     func testShiftCommandMPinsACommentToTheCaretRow() throws {
         continueAfterFailure = false
@@ -775,7 +787,7 @@ final class VitrineUITests: XCTestCase {
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 3)
         assertExists(comment, in: app, timeout: 3)
-        XCTAssertLessThan(abs(comment.frame.midY - row.frame.midY), row.frame.height)
+        assertComment(comment, isPinnedTo: row)
     }
 
     @MainActor
@@ -793,7 +805,7 @@ final class VitrineUITests: XCTestCase {
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 8)
         assertExists(comment, in: app, timeout: 3)
-        XCTAssertLessThan(abs(comment.frame.midY - row.frame.midY), row.frame.height)
+        assertComment(comment, isPinnedTo: row)
         // The added line sits in the new column, so the comment does too.
         XCTAssertGreaterThanOrEqual(comment.frame.minX, row.frame.minX)
     }

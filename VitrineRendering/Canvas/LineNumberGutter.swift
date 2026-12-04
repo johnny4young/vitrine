@@ -156,6 +156,7 @@ struct CodeLinesView: View {
     ) -> some View {
         let rowCount = rows.count
         let bands = compactRowBands
+        let textLeading = Brand.Spacing.xs + gutterWidth(metrics)
         let activeComments = commentSlots.filter { rows.indices.contains($0.row - 1) }
             .sorted { lhs, rhs in
                 lhs.row != rhs.row ? lhs.row < rhs.row : lhs.side.rawValue < rhs.side.rawValue
@@ -209,7 +210,18 @@ struct CodeLinesView: View {
                     ZStack(alignment: .topLeading) {
                         ForEach(activeComments, id: \.self) { slot in
                             Color.clear
-                                .frame(width: proxy.size.width, height: bandHeight)
+                                .frame(
+                                    width: compactTextWidth(
+                                        row: slot.row,
+                                        available: proxy.size.width - textLeading),
+                                    height: bandHeight
+                                )
+                                .reportingDiffLine(
+                                    \.text, row: slot.row, sides: [slot.side],
+                                    wanted: commentSlots
+                                )
+                                .padding(.leading, textLeading)
+                                .frame(width: proxy.size.width, alignment: .leading)
                                 .reportingDiffLine(
                                     row: slot.row, sides: [slot.side], wanted: commentSlots
                                 )
@@ -222,6 +234,21 @@ struct CodeLinesView: View {
         }
         .padding(.horizontal, -Brand.Spacing.xs)
         .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// The space the line numbers and their gap take before the code.
+    func gutterWidth(_ metrics: GutterMetrics) -> CGFloat {
+        showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0
+    }
+
+    /// The width of one row's text in the single-`Text` layout, from the cell advance (no text
+    /// layout); a proportional font, or a tab or non-ASCII character whose cell width is not
+    /// one advance, reports the full row so its comment goes below it.
+    private func compactTextWidth(row: Int, available: CGFloat) -> CGFloat {
+        guard font.isFixedPitch, rows.indices.contains(row - 1) else { return available }
+        let characters = rows[row - 1].characters
+        guard characters.allSatisfy({ $0.isASCII && $0 != "\t" }) else { return available }
+        return ceil(CGFloat(characters.count) * CodeFont.advance(of: "0", in: font))
     }
 
     /// Keeps a trailing empty line from collapsing so `size.height` matches `rows.count`.
@@ -261,7 +288,7 @@ struct CodeLinesView: View {
             .foregroundStyle(textColor.opacity(0.4))
             .padding(
                 .leading,
-                showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0
+                gutterWidth(metrics)
             )
             .padding(.vertical, lineSpacing / 2)
             .accessibilityHidden(true)
@@ -276,7 +303,7 @@ struct CodeLinesView: View {
         }
         .font(Font(font))
         .monospacedDigit()
-        .padding(.leading, showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0)
+        .padding(.leading, gutterWidth(metrics))
         .padding(.vertical, lineSpacing / 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Added: \(additions), removed: \(deletions)"))
@@ -314,7 +341,7 @@ struct CodeLinesView: View {
             // rendered text is a neutral placeholder — not the original source blurred —
             // so accessibility, text selection, and rich clipboard paths cannot recover
             // the secret the image is meant to hide.
-            lineText(displayLine, isRedacted: isRedacted)
+            lineText(displayLine, isRedacted: isRedacted, row: lineNumber, sides: sides)
             Spacer(minLength: 0)
         }
         // A full-bleed band so the highlight reads as a selected row across the
@@ -337,7 +364,9 @@ struct CodeLinesView: View {
     /// occupies a full row (a zero-width space placeholder) so blank lines keep
     /// the gutter numbering and vertical rhythm intact rather than collapsing.
     @ViewBuilder
-    private func lineText(_ line: AttributedString, isRedacted: Bool) -> some View {
+    private func lineText(
+        _ line: AttributedString, isRedacted: Bool, row: Int, sides: [DiffLineAnchor.Side]
+    ) -> some View {
         Group {
             if isRedacted {
                 redactedText(for: line)
@@ -350,6 +379,8 @@ struct CodeLinesView: View {
                 textForLine(line)
             }
         }
+        // Before the column frame, so a pinned comment sees where the text ends.
+        .reportingDiffLine(\.text, row: row, sides: sides, wanted: commentSlots)
         .frame(width: codeColumnWidth, alignment: .leading)
     }
 
