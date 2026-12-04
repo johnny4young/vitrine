@@ -75,6 +75,8 @@ final class ClipboardMonitor {
         }
         inspected = source
         didReadCaptureText = false
+        // The previous clipboard's text must not preview while the new one is read.
+        captureText = nil
 
         let known = ClipboardInspector.content(types: source.types)
         if source.inspection != .read || !clipboardHasFacts { show(known) }
@@ -130,6 +132,10 @@ final class ClipboardMonitor {
             let isCurrent = period == watchPeriod
             show(result ?? .text(nil), captureText: isCurrent ? text : nil)
             didReadCaptureText = isCurrent && target.inspection == .read
+            // The surface reopened while this read ran: read for it now, not on the next tick.
+            if !isCurrent, readKeepingText != nil, watcher != nil, target.inspection == .read {
+                startInspection()
+            }
         }
     }
 

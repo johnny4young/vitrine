@@ -29,7 +29,10 @@ nonisolated public enum RichClipboardANSI {
         from pasteboard: NSPasteboard = .general,
         matching plainText: String
     ) -> String? {
-        guard !plainText.isEmpty, !ANSIParser.containsANSI(plainText) else { return nil }
+        // Listing types reads no data, so plain-text clipboards skip language detection.
+        guard !plainText.isEmpty, pasteboard.availableType(from: [.rtf]) != nil,
+            !ANSIParser.containsANSI(plainText)
+        else { return nil }
         let sourceBundle = pasteboard.string(forType: sourceBundleType) ?? ""
         let fromKnownTerminal = knownTerminalBundlePrefixes.contains {
             sourceBundle.hasPrefix($0)

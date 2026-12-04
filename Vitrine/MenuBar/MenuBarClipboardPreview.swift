@@ -81,6 +81,7 @@ struct MenuBarClipboardPreviewBox: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
     @State private var image: CGImage?
+    @State private var renderFailed = false
     @State private var width: CGFloat = 312
 
     var body: some View {
@@ -100,12 +101,14 @@ struct MenuBarClipboardPreviewBox: View {
         .task(id: request) {
             guard let request else {
                 image = nil
+                renderFailed = false
                 return
             }
             // Lets the panel finish presenting before the main-actor render.
             await Task.yield()
             guard !Task.isCancelled else { return }
             image = MenuBarClipboardPreview.render(request)
+            renderFailed = image == nil
         }
     }
 
@@ -122,7 +125,9 @@ struct MenuBarClipboardPreviewBox: View {
     @ViewBuilder private var content: some View {
         switch subject {
         case .render:
-            if let image {
+            if renderFailed {
+                symbol("doc.text")
+            } else if let image {
                 Image(image, scale: displayScale, label: Text("Preview of the next capture"))
                     .resizable()
                     .interpolation(.high)
@@ -136,11 +141,15 @@ struct MenuBarClipboardPreviewBox: View {
         case .waiting:
             EmptyView()
         case .symbol(let name):
-            Image(systemName: name)
-                .font(.system(size: 22, weight: .light))
-                .foregroundStyle(VitrineTokens.Text.tertiary)
-                .frame(maxWidth: .infinity, maxHeight: Self.height)
-                .accessibilityHidden(true)
+            symbol(name)
         }
+    }
+
+    private func symbol(_ name: String) -> some View {
+        Image(systemName: name)
+            .font(.system(size: 22, weight: .light))
+            .foregroundStyle(VitrineTokens.Text.tertiary)
+            .frame(maxWidth: .infinity, maxHeight: Self.height)
+            .accessibilityHidden(true)
     }
 }

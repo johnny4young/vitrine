@@ -758,6 +758,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // The primary editor session survives window close by design, so clean shutdown
         // is its normal opportunity to clear ephemeral draft objects promptly.
         EditorWindowController.shared.discardAllSessions()
+        CopyPreview.removeDragFiles(olderThan: 0)
         hotkeyTask?.cancel()
         menuBarPresenceTask?.cancel()
         helperRetryTask?.cancel()

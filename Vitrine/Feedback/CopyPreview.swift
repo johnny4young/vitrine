@@ -87,7 +87,7 @@ extension CopyPreview {
     /// A SwiftUI drag of `png`: the image for apps that take image data, and a file named like
     /// the preview's drops for Finder, written only when a drop asks for it.
     static func dragItem(png: Data, at date: Date = .now) -> NSItemProvider {
-        removeStaleDragFiles()
+        removeDragFiles()
         let name = fileName(at: date)
         let provider = NSItemProvider()
         provider.suggestedName = (name as NSString).deletingPathExtension
@@ -108,20 +108,21 @@ extension CopyPreview {
     }
 
     /// Drops older than a minute have been copied by their targets; newer ones may not be yet.
-    private static func removeStaleDragFiles(now: Date = .now) {
+    /// Quitting passes zero, so no render outlives the app.
+    static func removeDragFiles(olderThan age: TimeInterval = 60, now: Date = .now) {
         let manager = FileManager.default
         let folders =
             (try? manager.contentsOfDirectory(
                 at: dragFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
         for folder in folders {
             let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
-            if let created, now.timeIntervalSince(created) > 60 {
+            if let created, now.timeIntervalSince(created) >= age {
                 try? manager.removeItem(at: folder)
             }
         }
     }
 
-    nonisolated private static var dragFolder: URL {
+    nonisolated static var dragFolder: URL {
         URL.temporaryDirectory.appending(path: "Drags", directoryHint: .isDirectory)
     }
 

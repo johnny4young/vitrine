@@ -81,6 +81,61 @@ struct MenuBarClipboardPreviewTests {
         #expect(state.captureText == Self.code)
     }
 
+    /// Reads the pasteboard as the live reader does, holding every read after the first.
+    private func reader(gate: ReadGate) -> ClipboardReader {
+        let reads = ReadCounter()
+        return ClipboardReader(
+            read: { _, _ in nil }, detectsWebURL: { _, _ in false },
+            readKeepingText: { name, _ in
+                if await reads.next() > 1 { await gate.wait() }
+                let text = QuickCapture.readClipboardText(from: NSPasteboard(name: name))
+                let facts = text.flatMap { ClipboardInspector.facts(of: $0) }
+                return ClipboardReading(content: .text(facts), captureText: text)
+            })
+    }
+
+    @Test func reopeningDuringAReadReadsAgainWithoutWaitingForATick() async {
+        let pasteboard = pasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString(Self.code, forType: .string)
+        let gate = ReadGate()
+        let state = MenuBarPanelState(
+            pasteboard: pasteboard, reader: reader(gate: gate), watchInterval: .seconds(3600),
+            access: .alwaysAllow)
+        state.refreshClipboard()
+        await state.clipboardInspectionFinished()
+        state.stopWatchingClipboard()
+
+        state.refreshClipboard()
+        state.stopWatchingClipboard()
+        state.refreshClipboard()
+        state.startWatchingClipboard()
+        defer { state.stopWatchingClipboard() }
+        await gate.open()
+        await state.clipboardInspectionFinished()
+        #expect(state.captureText == Self.code)
+    }
+
+    @Test func aNewClipboardDoesNotPreviewTheOldTextWhileItIsRead() async {
+        let pasteboard = pasteboard()
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.setString(Self.code, forType: .string)
+        let gate = ReadGate()
+        let state = MenuBarPanelState(
+            pasteboard: pasteboard, reader: reader(gate: gate), access: .alwaysAllow)
+        state.refreshClipboard()
+        await state.clipboardInspectionFinished()
+        #expect(state.captureText == Self.code)
+
+        pasteboard.clearContents()
+        pasteboard.setString("let other = 2\n", forType: .string)
+        state.refreshClipboard()
+        #expect(state.captureText == nil)
+        await gate.open()
+        await state.clipboardInspectionFinished()
+        #expect(state.captureText == "let other = 2\n")
+    }
+
     @Test func previewIsDecidedWhenThePanelOpens() async {
         let pasteboard = pasteboard()
         defer { pasteboard.releaseGlobally() }
@@ -277,6 +332,11 @@ struct MenuBarClipboardPreviewTests {
             }
         }
         #expect(written == png)
+
+        CopyPreview.removeDragFiles(olderThan: 0)
+        let left = try? FileManager.default.contentsOfDirectory(
+            at: CopyPreview.dragFolder, includingPropertiesForKeys: nil)
+        #expect(left?.isEmpty ?? true, "Quitting leaves no dragged render behind")
     }
 }
 
@@ -294,5 +354,14 @@ private actor ReadGate {
         isOpen = true
         for continuation in waiting { continuation.resume() }
         waiting.removeAll()
+    }
+}
+
+private actor ReadCounter {
+    private var count = 0
+
+    func next() -> Int {
+        count += 1
+        return count
     }
 }
