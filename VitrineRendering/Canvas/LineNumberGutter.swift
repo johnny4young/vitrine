@@ -128,9 +128,8 @@ struct CodeLinesView: View {
         return newlineCount + 1 == rows.count ? skipped : nil
     }
 
-    /// None without display rows, the file headers a stats header replaces when the rest
-    /// follow in order, otherwise `nil`.
-
+    /// How many leading rows the single-`Text` layout skips: 0 without display rows, the file
+    /// headers a stats header replaces when every later row follows in order, else `nil`.
     static func leadingSkippedRows(_ displayRows: [DiffDisplayRow]?, rowCount: Int) -> Int? {
         guard let displayRows else { return 0 }
         guard case .line(let first) = displayRows.first,
@@ -321,8 +320,9 @@ struct CodeLinesView: View {
     }
 
     private func compactGutterText(skipping skipped: Int) -> String {
+        // A header's number gives way to the editor's include checkbox, as in the row layout.
         (skipped..<rows.count).map { index in
-            "\(index + firstLineNumber)"
+            hunkHeaders[index + 1] != nil ? " " : "\(index + firstLineNumber)"
         }.joined(separator: "\n")
     }
 

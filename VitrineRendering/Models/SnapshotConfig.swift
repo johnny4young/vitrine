@@ -264,10 +264,9 @@ public struct SnapshotConfig: Equatable {
     public var usesLineRows: Bool {
         showLineNumbers || !highlightedLineRanges.isEmpty || !redactedLineRanges.isEmpty
             || diffDecorations
-            || (diffOptionsApply
-                && (diffContextLines != nil || diffHunks != nil || picksDiffHunksInPlace))
-            || diffOmitsFileHeaders || diffUsesSplitView || diffUsesWordMarks
-            || !diffCommentSlots.isEmpty
+            || (diffOptionsApply && (diffContextLines != nil || diffHunks != nil))
+            || !diffHunkHeaders.isEmpty || diffOmitsFileHeaders || diffUsesSplitView
+            || diffUsesWordMarks || !diffCommentSlots.isEmpty
     }
 
     /// The file numbering the gutter draws, when it draws one for a diff.

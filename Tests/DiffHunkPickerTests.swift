@@ -218,6 +218,10 @@ struct DiffHunkPickerTests {
         config.code = "@@ -1,2 +1,2 @@\n one\n-two\n+TWO"
         config.picksDiffHunksInPlace = true
         #expect(config.diffHunkHeaders.isEmpty)
+        // Nothing to pick keeps the stage on the export's single-text layout.
+        var plain = SnapshotConfig(code: config.code, language: .diff)
+        plain.picksDiffHunksInPlace = true
+        #expect(!plain.usesLineRows)
         config.language = .swift
         config.code = Self.patch
         #expect(config.diffHunkHeaders.isEmpty)

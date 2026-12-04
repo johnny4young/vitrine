@@ -71,6 +71,7 @@ struct DiffHunkStageToggles: View {
         .environment(\.colorScheme, cardIsDark ? .dark : .light)
         // A drawing tool owns clicks on the card, so the checkbox looks and reads disabled.
         .disabled(!isInteractive || settings.diffHunkPickIsLocked(position, of: count))
+        .allowsHitTesting(isInteractive)
         .help("Show this hunk in the image")
         .accessibilityIdentifier("diff-hunk-stage-toggle-\(position)")
     }

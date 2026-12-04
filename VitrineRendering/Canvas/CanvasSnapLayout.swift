@@ -41,8 +41,11 @@ public struct CanvasSnapLayout: Equatable {
             usesLineRows = config.usesLineRows
             showLineNumbers = config.showLineNumbers
             firstLineNumber = config.firstLineNumber
-            // Folded diff context draws rows the source lines don't map to.
-            foldsDiffRows = config.language == .diff && config.diffContextLines != nil
+            // Folded, picked, omitted or side-by-side diff rows don't map to source lines.
+            foldsDiffRows =
+                config.diffOptionsApply
+                && (config.diffContextLines != nil || config.diffHunks != nil
+                    || config.diffUsesSplitView || config.diffOmitsFileHeaders)
         }
 
         /// The row and column metrics, measured from the font the canvas draws with.
