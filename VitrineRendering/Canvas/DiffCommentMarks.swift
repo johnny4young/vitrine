@@ -151,6 +151,11 @@ public enum DiffCommentLayout {
                     })
                 else { break }
                 placement.frame.origin.y = other.maxY + gap
+                // A card flipped above its row must not slide down onto the row's own text.
+                let ownText = pin.text ?? pin.row
+                if placement.frame.intersects(ownText) {
+                    placement.frame.origin.y = max(other.maxY, ownText.maxY) + gap
+                }
             }
             taken.append(placement.frame)
             placed[pin.annotation.id] = placement

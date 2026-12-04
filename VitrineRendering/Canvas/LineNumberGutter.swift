@@ -242,10 +242,13 @@ struct CodeLinesView: View {
     }
 
     /// The width of one row's text in the single-`Text` layout, from the cell advance (no text
-    /// layout); a proportional font reports the full row so its comment goes below it.
+    /// layout); a proportional font, or a tab or non-ASCII character whose cell width is not
+    /// one advance, reports the full row so its comment goes below it.
     private func compactTextWidth(row: Int, available: CGFloat) -> CGFloat {
         guard font.isFixedPitch, rows.indices.contains(row - 1) else { return available }
-        return ceil(CGFloat(rows[row - 1].characters.count) * CodeFont.advance(of: "0", in: font))
+        let characters = rows[row - 1].characters
+        guard characters.allSatisfy({ $0.isASCII && $0 != "\t" }) else { return available }
+        return ceil(CGFloat(characters.count) * CodeFont.advance(of: "0", in: font))
     }
 
     /// Keeps a trailing empty line from collapsing so `size.height` matches `rows.count`.

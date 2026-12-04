@@ -185,6 +185,20 @@ struct DiffCommentTests {
         #expect(above.frame.maxY <= row.minY)
     }
 
+    @Test func cardsFlippedAboveTheLastRowsStayOffTheirOwnText() {
+        let rows = (0..<2).map { CGRect(x: 20, y: 100 + CGFloat($0) * 18, width: 400, height: 18) }
+        let texts = rows.map { textExtent(of: $0, width: 340) }
+        let notes = [comment(row: 7, text: "first note"), comment(row: 8, text: "second note")]
+        let bounds = CGRect(x: 0, y: 0, width: 440, height: rows[1].maxY + 6)
+        let placed = DiffCommentLayout.place(
+            zip(notes, zip(rows, texts)).map { note, geometry in
+                .init(annotation: note, row: geometry.0, text: geometry.1, line: 1)
+            }, in: bounds)
+        for (note, text) in zip(notes, texts) {
+            #expect(placed[note.id].map { !$0.frame.intersects(text) } == true)
+        }
+    }
+
     @Test(arguments: [0, 60, 200, 330, 380, 400])
     func aCommentNeverCoversItsRowsText(_ textWidth: CGFloat) throws {
         let row = CGRect(x: 20, y: 100, width: 420, height: 22)
@@ -304,6 +318,22 @@ struct DiffCommentTests {
             let frame = try #require(placed[pin.annotation.id]?.frame)
             #expect(!frame.intersects(try #require(pin.text)))
         }
+    }
+
+    @Test func aLargeDiffMeasuresTabsAndWideCharactersAsTheFullRow() async throws {
+        let body = (1...240).map { " context line \($0)" }.joined(separator: "\n")
+        var config = SnapshotConfig(
+            code: "@@ -1,242 +1,242 @@\n+\tindented\n+plain\n" + body, language: .diff)
+        config.diffDecorations = true
+        config.showLineNumbers = true
+        let tabbed = comment(row: 2)
+        let plain = comment(row: 3)
+        config.annotations = [tabbed, plain]
+        let geometry = try await rowGeometry(config)
+        let tab = try #require(geometry[DiffLineSlot(row: 2, side: .new)])
+        let ascii = try #require(geometry[DiffLineSlot(row: 3, side: .new)])
+        #expect(ascii.text.maxX < ascii.row.maxX - 40)
+        #expect(tab.text.maxX >= tab.row.maxX - 40)
     }
 
     @Test func theCommentNamesItsFileLine() {
