@@ -13,7 +13,7 @@ capture step and no escape-code wrangling. It also renders code, images, URLs, a
 pasted HTML, entirely on your Mac.
 
 [![Website](https://img.shields.io/badge/website-vitrineframe.app-6E56CF.svg)](https://vitrineframe.app)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: FSL-1.1-MIT](https://img.shields.io/badge/License-FSL--1.1--MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
 [![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](#status)
@@ -53,7 +53,8 @@ friction adds up.
 
 Code, terminal, image, and pasted-HTML rendering all work offline with no account or
 telemetry. The direct-download build uses the network for Sparkle updates, license
-activation, and URL content you explicitly ask it to load. MIT-licensed — with an
+activation, and URL content you explicitly ask it to load. Source-available under
+FSL-1.1-MIT (converting to MIT after two years) — with an
 optional [**PRO**](#vitrine-pro) tier for people who publish professionally.
 
 The [Ray.so source](https://github.com/raycast/ray-so) documents a polished web
@@ -388,7 +389,7 @@ Shortcuts and App Intents.
 
 ## Vitrine PRO
 
-Vitrine is MIT-licensed and free to use. Core capture and editing remain free — no
+Vitrine is source-available under [FSL-1.1-MIT](LICENSE) and free to use. Core capture and editing remain free — no
 watermark, no resolution cap, no launch-time nags. **PRO** is an optional **one-time**
 license for people who publish professionally:
 
@@ -854,4 +855,4 @@ and the conventions in [AGENTS.md](AGENTS.md). Usage questions follow
 
 ## License
 
-[MIT](LICENSE) © johnny4young
+[FSL-1.1-MIT](LICENSE) © 2026 johnny4young

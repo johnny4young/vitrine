@@ -14074,19 +14074,19 @@
         }
       }
     },
-    "Version %@ · MIT" : {
+    "Version %@ · FSL-1.1-MIT" : {
       "comment" : "About pane: version line with the license tag.",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Version %@ · MIT"
+            "value" : "Version %@ · FSL-1.1-MIT"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Versión %@ · MIT"
+            "value" : "Versión %@ · FSL-1.1-MIT"
           }
         }
       }

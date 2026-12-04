@@ -1,7 +1,12 @@
 # Contributing to Vitrine
 
-Thanks for your interest! Vitrine is MIT-licensed and contributions are welcome —
-**themes and language tweaks especially.** Security issues go through
+Thanks for your interest! Vitrine is licensed under **FSL-1.1-MIT** (Functional
+Source License, Version 1.1, converting to MIT two years after each release; see
+[LICENSE](LICENSE)) and contributions are welcome — **themes and language tweaks
+especially.** By submitting a contribution, you grant the project maintainer a
+perpetual, worldwide, non-exclusive, royalty-free license under the MIT License
+to use, redistribute, and relicense your contribution as part of Vitrine
+(including under FSL-1.1-MIT and commercial offerings). Security issues go through
 [SECURITY.md](SECURITY.md) (privately), never a public issue.
 Participation is governed by [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md), and usage
 questions are routed through [SUPPORT.md](SUPPORT.md).

@@ -108,7 +108,7 @@
 		</dict>
 	</array>
 	<key>NSHumanReadableCopyright</key>
-	<string>© 2026 johnny4young. MIT-licensed.</string>
+	<string>© 2026 johnny4young. FSL-1.1-MIT.</string>
 	<!-- The direct-download build's Ed25519 license-signing private key (base64 of the raw
 	     32 bytes), injected ONLY into the official release at build time from the
 	     VITRINE_LICENSE_SIGNING_KEY env var via the same-named build setting (project.yml).
