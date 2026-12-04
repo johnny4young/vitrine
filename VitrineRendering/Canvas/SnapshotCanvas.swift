@@ -215,17 +215,14 @@ public struct SnapshotCanvas: View, Equatable {
         config.annotations.cappingMagnifiers().filter(\.isMagnifier)
     }
 
-    /// How much a magnifier enlarges the content under it.
-    static let magnification: CGFloat = 2
-
     /// The canvas with its lenses, drawn from one resolved content render. A lens enlarges
-    /// the redacted content and the marks over it, and blur boxes apply last, so a blur box
-    /// hides whatever ends up beneath it, enlarged or not.
+    /// the redacted content and the marks over its box, wherever the lens sits, and blur boxes
+    /// apply last, so a blur box hides whatever ends up beneath it, enlarged or not.
     private var magnifiedCanvas: some View {
         let lenses = lenses
         let blurs = config.annotations.filter { $0.kind == .blur }
         let radius = Self.blurRadius
-        let zoom = Self.magnification
+        let zoom = Annotation.magnification
         return Canvas { context, size in
             guard let content = context.resolveSymbol(id: 0),
                 let marks = context.resolveSymbol(id: 1)
@@ -253,12 +250,21 @@ public struct SnapshotCanvas: View, Equatable {
             func lensed(_ context: GraphicsContext) {
                 redacted(context)
                 for lens in lenses {
-                    let rect = lens.rect(in: size)
+                    guard let rect = lens.lensRect(in: size) else { continue }
+                    let source = lens.rect(in: size)
+                    let shadow = MagnifierMetrics.shadow(diameter: min(rect.width, rect.height))
+                    context.drawLayer { layer in
+                        layer.addFilter(
+                            .shadow(
+                                color: .black.opacity(MagnifierMetrics.shadowOpacity),
+                                radius: shadow.radius, x: 0, y: shadow.y))
+                        layer.fill(Path(ellipseIn: rect), with: .color(.black))
+                    }
                     var inside = context
                     inside.clip(to: Path(ellipseIn: rect))
                     inside.translateBy(x: rect.midX, y: rect.midY)
                     inside.scaleBy(x: zoom, y: zoom)
-                    inside.translateBy(x: -rect.midX, y: -rect.midY)
+                    inside.translateBy(x: -source.midX, y: -source.midY)
                     redacted(inside)
                     inside.draw(marks, in: frame)
                 }

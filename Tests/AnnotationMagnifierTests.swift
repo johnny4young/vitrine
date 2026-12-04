@@ -220,6 +220,146 @@ struct AnnotationMagnifierTests {
         #expect(dimmed < lit * 0.7)
     }
 
+    // MARK: - Lens apart
+
+    private let white = RGBAColor(red: 1, green: 1, blue: 1, opacity: 1)
+
+    /// A box over the canvas centre with its lens to the right: lens spans x 0.55–0.95.
+    private func apart(_ center: CGPoint = CGPoint(x: 0.75, y: 0.5)) -> Annotation {
+        var mark = lens(CGPoint(x: 0.3, y: 0.4), CGPoint(x: 0.5, y: 0.6))
+        mark.lens = center
+        mark.color = white
+        return mark
+    }
+
+    @Test func aMagnifierSavedByAnEarlierBuildStillEnlargesInPlace() throws {
+        let json = #"""
+            {"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","kind":"rectangle",
+             "start":[0.3,0.3],"end":[0.7,0.7],"variant":"magnifier"}
+            """#
+        let mark = try JSONDecoder().decode(Annotation.self, from: Data(json.utf8))
+        #expect(mark.isMagnifier && mark.lens == nil)
+        #expect(mark.lensRect(in: size) == mark.rect(in: size))
+        let object = try #require(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(mark)) as? [String: Any])
+        #expect(object["lens"] == nil, "an in-place lens keeps its exact encoding")
+        #expect(AnnotationMarkBounds.magnifierGuides(mark, in: size) == nil)
+        #expect(
+            AnnotationInteractionGeometry(annotation: mark, canvasSize: size).lensRect == nil,
+            "an in-place lens moves with its box, so it has no handle of its own")
+        #expect(
+            AnnotationInteractionGeometry(annotation: apart(), canvasSize: size).lensRect
+                == apart().lensRect(in: size))
+    }
+
+    @Test func aLensPlacedApartRoundTripsAndChangesTheFingerprint() throws {
+        let mark = apart()
+        let decoded = try JSONDecoder().decode(Annotation.self, from: JSONEncoder().encode(mark))
+        #expect(decoded == mark)
+        var inPlace = mark
+        inPlace.lens = nil
+        #expect(mark.fingerprint != inPlace.fingerprint)
+
+        // Only a magnifier carries a lens, and one from a crafted file stays on the canvas.
+        let json = #"""
+            {"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","kind":"rectangle",
+             "start":[0.3,0.3],"end":[0.4,0.4],"lens":[0.5,0.5]}
+            """#
+        #expect(try JSONDecoder().decode(Annotation.self, from: Data(json.utf8)).lens == nil)
+        let outside = json.replacingOccurrences(
+            of: #""lens":[0.5,0.5]"#, with: #""variant":"magnifier","lens":[4,-2]"#)
+        #expect(
+            try JSONDecoder().decode(Annotation.self, from: Data(outside.utf8)).lens
+                == CGPoint(x: 1, y: 0))
+    }
+
+    @Test func turningABoxIntoAMagnifierPlacesTheLensBesideIt() {
+        var box = Annotation(
+            kind: .rectangle, start: CGPoint(x: 0.2, y: 0.4), end: CGPoint(x: 0.3, y: 0.5))
+        box.isMagnifier = true
+        #expect(box.lens.map { abs($0.x - 0.43) < 1e-9 && abs($0.y - 0.45) < 1e-9 } == true)
+
+        var atTheRightEdge = Annotation(
+            kind: .rectangle, start: CGPoint(x: 0.8, y: 0.4), end: CGPoint(x: 0.9, y: 0.5))
+        atTheRightEdge.isMagnifier = true
+        #expect(atTheRightEdge.lens.map { $0.x < 0.8 } == true, "no room on the right")
+
+        var huge = Annotation(
+            kind: .rectangle, start: CGPoint(x: 0.2, y: 0.2), end: CGPoint(x: 0.8, y: 0.8))
+        huge.isMagnifier = true
+        #expect(huge.isMagnifier && huge.lens == nil, "no room anywhere: enlarge in place")
+
+        box.isMagnifier = false
+        #expect(box.variant == .standard && box.lens == nil)
+        var arrow = Annotation(kind: .arrow, start: .zero, end: CGPoint(x: 1, y: 1))
+        arrow.isMagnifier = true
+        #expect(!arrow.isMagnifier && arrow.lens == nil)
+    }
+
+    @Test func theLensIsTheBoxEnlargedAndStaysOnTheCanvas() throws {
+        let rect = try #require(apart().lensRect(in: size))
+        #expect(abs(rect.width - 0.4 * size.width) < 1e-9)
+        #expect(abs(rect.height - 0.4 * size.height) < 1e-9)
+        #expect(abs(rect.midX - 0.75 * size.width) < 1e-9)
+
+        let pushed = try #require(apart(CGPoint(x: 1, y: 0)).lensRect(in: size))
+        #expect(abs(pushed.maxX - size.width) < 1e-9 && abs(pushed.minY) < 1e-9)
+    }
+
+    @Test func aDuplicateCarriesItsLensAlong() throws {
+        let mark = apart()
+        let copy = mark.duplicated(in: size, counterNumber: 0)
+        let lens = try #require(copy.lens)
+        #expect(abs(lens.x - (0.75 + 16 / size.width)) < 1e-9)
+        #expect(abs(lens.y - (0.5 + 16 / size.height)) < 1e-9)
+    }
+
+    @Test func magnifiersPastTheCapLoseTheirLens() {
+        let capped = (0..<(Annotation.maxMagnifiers + 1)).map { _ in apart() }.cappingMagnifiers()
+        #expect(capped.last?.lens == nil && capped.last?.isMagnifier == false)
+        #expect(capped.first?.lens != nil)
+    }
+
+    /// The lens shows the box's content: a blur box over the box blurs the lens too, while
+    /// the code the lens covers is sharp without it.
+    @Test func aLensApartShowsTheBoxAndKeepsItsBlur() throws {
+        let blur = Annotation(
+            kind: .blur, start: CGPoint(x: 0.29, y: 0.39), end: CGPoint(x: 0.51, y: 0.61))
+        let inside = region(0.66, 0.42, 0.84, 0.58)
+        let sharp = try edgeEnergy(image(config([apart()])), in: inside)
+        let covered = try edgeEnergy(image(config([apart(), blur])), in: inside)
+        #expect(sharp > covered * 3, "the enlarged box must be blurred in the lens")
+
+        let secret = try maxDifference(
+            image(config([apart(), blur])), image(withOtherSecrets(config([apart(), blur]))),
+            in: inside)
+        #expect(secret <= 2, "the lens must not reveal the blurred secret")
+    }
+
+    @Test func aLeaderJoinsTheBoxToItsLens() throws {
+        // Between the box's right edge (0.5) and the lens ring (0.55), on the centre line.
+        let gap = CGRect(x: 0.525 * size.width - 1, y: 0.5 * size.height - 1, width: 2, height: 2)
+        var inPlace = apart()
+        inPlace.lens = nil
+        let without = try luminance(image(config([inPlace])), in: gap)
+        let with = try luminance(image(config([apart()])), in: gap)
+        #expect(with > without + 60)
+
+        let guides = try #require(AnnotationMarkBounds.magnifierGuides(apart(), in: size))
+        #expect(guides.boundingRect.contains(apart().rect(in: size)))
+        let drawn = AnnotationMarkBounds.drawn(apart(), in: size)
+        #expect(drawn.contains(try #require(apart().lensRect(in: size))))
+    }
+
+    @Test func aLensOverlappingItsBoxDrawsNoLeader() {
+        let box = CGRect(x: 100, y: 100, width: 40, height: 40)
+        #expect(MagnifierMetrics.leader(from: box, to: box.insetBy(dx: -20, dy: -20)) == nil)
+        let leader = MagnifierMetrics.leader(
+            from: box, to: CGRect(x: 200, y: 80, width: 80, height: 80))
+        #expect(leader?.start == CGPoint(x: 140, y: 120))
+        #expect(leader?.end == CGPoint(x: 200, y: 120))
+    }
+
     // MARK: - Cap
 
     private func lenses(_ count: Int) -> [Annotation] { (0..<count).map { _ in lens() } }

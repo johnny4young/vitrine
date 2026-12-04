@@ -1652,6 +1652,17 @@
         }
       }
     },
+    "Lens" : {
+      "comment" : "Accessibility label for a magnifier's lens, which can be dragged apart from the box it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lente"
+          }
+        }
+      }
+    },
     "Arrow shape" : {
       "comment" : "Accessibility label for the selected arrow's shape picker.",
       "localizations" : {

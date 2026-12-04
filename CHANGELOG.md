@@ -23,6 +23,13 @@ can never drift.
 - Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the
   stats header is on, as split cards already did, since the header names the file.
 
+- A magnifier shows its lens beside the box it enlarges, joined by a leader line, so the code
+  around the box stays readable. Drag the lens to move it; the box still picks what it shows.
+  The lens has a heavier ring and a drop shadow. Magnifiers saved by earlier builds still
+  enlarge in place, and a box too large for a lens beside it does the same.
+- The elbow arrow bends once: up or down from its tail, then sideways into the target, so the
+  head meets a line of code from the side.
+
 - A comment pinned to a diff line is drawn as a card with its file line ("Line 12") under the
   text, and sits after the line's code instead of over it. When the code fills the row, the card
   moves below the line at its column's trailing edge. The card is white on dark themes and dark

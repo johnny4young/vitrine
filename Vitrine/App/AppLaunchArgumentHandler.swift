@@ -282,6 +282,11 @@ import VitrineRendering
                 EditorWindowController.shared.show()
                 didOpenWindow = true
             }
+            if arguments.contains("--demo-marks") {
+                settings.config = Self.marksDemo(settings.config)
+                EditorWindowController.shared.show()
+                didOpenWindow = true
+            }
             if arguments.contains("--demo-brand-kit-free") {
                 let store = environment.brandKit
                 store.isEnabled = true
@@ -770,6 +775,43 @@ import VitrineRendering
             graphics.flushGraphics()
             NSGraphicsContext.restoreGraphicsState()
             return canvas.representation(using: .png, properties: [:])
+        }
+
+        /// The `--demo-marks` capture: a magnifier, an elbow arrow and a curved arrow over
+        /// sample code, for screenshots of the expressive marks.
+        static func marksDemo(_ base: SnapshotConfig) -> SnapshotConfig {
+            var demo = base
+            demo.code = """
+                import Foundation
+
+                struct WeatherService {
+                    let client: HTTPClient
+
+                    func current(in city: City) async throws -> Reading {
+                        let request = Request(path: "/now/\\(city.id)")
+                        let data = try await client.send(request)
+                        return try JSONDecoder().decode(Reading.self, from: data)
+                    }
+                }
+                """
+            demo.language = .swift
+            demo.windowTitle = "WeatherService.swift"
+            demo.showLineNumbers = true
+            demo.cornerRadius = 16
+            var lens = Annotation(
+                kind: .rectangle, start: CGPoint(x: 0.352, y: 0.55),
+                end: CGPoint(x: 0.482, y: 0.76),
+                color: RGBAColor(red: 1, green: 1, blue: 1, opacity: 1), thickness: 3)
+            lens.isMagnifier = true
+            lens.lens = CGPoint(x: 0.86, y: 0.79)
+            var elbow = Annotation(
+                kind: .arrow, start: CGPoint(x: 0.035, y: 0.9), end: CGPoint(x: 0.3, y: 0.52))
+            elbow.arrowStyle = .elbow
+            let curved = Annotation(
+                kind: .curvedArrow, start: CGPoint(x: 0.9, y: 0.2), end: CGPoint(x: 0.7, y: 0.4),
+                color: RGBAColor(hex: "#FFD166") ?? .fallbackBlack)
+            demo.annotations = [lens, elbow, curved]
+            return demo
         }
     }
 

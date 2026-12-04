@@ -189,6 +189,7 @@ public struct SharedSnapshot: Codable, Equatable {
             var sanitized = annotation
             sanitized.start = finiteNormalized(annotation.start)
             sanitized.end = finiteNormalized(annotation.end)
+            sanitized.lens = annotation.lens.map(finiteNormalized)
             sanitized.text = String(annotation.text.prefix(maxAnnotationTextLength))
             sanitized.thickness = min(
                 max(

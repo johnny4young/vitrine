@@ -306,6 +306,7 @@ private struct AnnotationHandle: View {
     let onGuides: ([SnapGuide]) -> Void
 
     @State private var dragOrigin: Annotation?
+    @State private var lensOrigin: CGPoint?
     @State private var isResizing = false
 
     private var kindTitle: String {
@@ -327,10 +328,11 @@ private struct AnnotationHandle: View {
                 .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
                 .accessibilityAction { onSelect() }
                 .accessibilityAction(named: Text("Delete")) { onDelete() }
+            if let lens = geometry.lensRect { lensHandle(lens) }
             if isSelected && !annotation.kind.isPointPlaced { resizeHandles }
             if isSelected { deleteButton }
             // Withdrawn while the mark is dragged or resized.
-            if isSelected, offersMarkToolbar, dragOrigin == nil, !isResizing {
+            if isSelected, offersMarkToolbar, dragOrigin == nil, lensOrigin == nil, !isResizing {
                 let chrome = geometry.chromeBounds
                 Color.clear
                     .frame(width: chrome.width, height: chrome.height)
@@ -344,6 +346,51 @@ private struct AnnotationHandle: View {
         }
         // A mark deleted mid-drag never sees its gesture end.
         .onDisappear { if dragOrigin != nil || isResizing { onGuides([]) } }
+    }
+
+    // MARK: Lens
+
+    /// A lens placed apart from its box moves on its own: dragging it keeps the enlarged
+    /// region and only moves where it is shown.
+    private func lensHandle(_ lens: CGRect) -> some View {
+        ZStack {
+            if isSelected {
+                Ellipse()
+                    .stroke(accent.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+            }
+            Ellipse()
+                .fill(Color.clear)
+                .contentShape(Ellipse())
+                .gesture(lensGesture.exclusively(before: TapGesture().onEnded { onSelect() }))
+        }
+        .frame(width: max(lens.width, 24), height: max(lens.height, 24))
+        .position(x: lens.midX, y: lens.midY)
+        .accessibilityElement()
+        .accessibilityLabel(Text("Lens"))
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityAction { onSelect() }
+        .accessibilityIdentifier("annotation-lens")
+    }
+
+    private var lensGesture: some Gesture {
+        DragGesture(minimumDistance: 3)
+            .onChanged { value in
+                if lensOrigin == nil, let lens = annotation.lens {
+                    onBeginEdit()
+                    lensOrigin = annotation.clampedLensCenter(lens)
+                    onSelect()
+                }
+                guard let origin = lensOrigin else { return }
+                annotation.lens = annotation.clampedLensCenter(
+                    CGPoint(
+                        x: origin.x + value.translation.width / max(canvasSize.width, 1),
+                        y: origin.y + value.translation.height / max(canvasSize.height, 1)))
+            }
+            .onEnded { _ in
+                guard lensOrigin != nil else { return }
+                lensOrigin = nil
+                onEndEdit()
+            }
     }
 
     /// A small delete badge at the selection's top-right — the primary way to remove
