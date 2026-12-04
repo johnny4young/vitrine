@@ -7,6 +7,14 @@ public struct DiffHunk: Equatable, Sendable {
     public var deletions: Int
 }
 
+extension [DiffHunk] {
+    /// The hunks a pick of 1-based positions leaves out, with their 0-based offsets.
+    public func leftOut(keeping kept: [Int]) -> [(offset: Int, hunk: DiffHunk)] {
+        let keep = Set(kept)
+        return enumerated().filter { !keep.contains($0.offset + 1) }.map { ($0.offset, $0.element) }
+    }
+}
+
 /// What a diff's gutter numbers: the patch's own rows (the default), or the old file's lines,
 /// the new file's, or both. Whether the gutter shows is the Line numbers switch's call.
 public enum DiffLineNumbers: String, CaseIterable, Codable, Sendable {
@@ -41,9 +49,8 @@ extension DiffDocument {
         _ rows: [DiffDisplayRow], keeping kept: [Int], hunks all: [DiffHunk]? = nil
     ) -> [DiffDisplayRow] {
         let all = all ?? hunks
-        let keep = Set(kept)
         var foldedHunk = [Int?](repeating: nil, count: rowKinds.count + 1)
-        for (offset, hunk) in all.enumerated() where !keep.contains(offset + 1) {
+        for (offset, hunk) in all.leftOut(keeping: kept) {
             for row in hunk.rows { foldedHunk[row] = offset }
         }
         var result: [DiffDisplayRow] = []

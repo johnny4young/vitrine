@@ -498,10 +498,11 @@ extension EditorView {
                 // the card below that coordinate space.
                 let destination = settings.effectiveFixedSize
                 let document = settings.documentGeneration
+                let canvasConfig = stageCanvasConfig
                 ZStack(alignment: .top) {
                     ThemeFadingCanvas(
                         canvas: SnapshotCanvas(
-                            config: previewConfig, fixedSize: destination,
+                            config: canvasConfig, fixedSize: destination,
                             codeStepAnimation: codeStepAnimation),
                         // Both only grow, so the sum changes whenever either does.
                         fadeGeneration: codeStepFade + session.stagePreview.generation
@@ -572,6 +573,16 @@ extension EditorView {
                         }
                     }
                     .accessibilityHidden(true)
+                }
+                .overlayPreferenceValue(DiffHunkHeaderFramesKey.self) { headers in
+                    if !headers.isEmpty {
+                        DiffHunkStageToggles(
+                            settings: settings, headers: headers, code: canvasConfig.code,
+                            cardIsDark: HighlightManager.shared.drawsDarkCard(
+                                canvasConfig.theme),
+                            geometry: cardGeometry, stageSize: proxy.size,
+                            isInteractive: activeTool == .select)
+                    }
                 }
                 // Route arrow keys to a selected mark without competing with code-editor
                 // navigation when the annotation canvas has no selection.
@@ -780,6 +791,14 @@ extension EditorView {
     /// over the code column still invites pasting, but the user immediately sees
     /// what a finished image looks like with the current presets. The substitution is preview-only and never
     /// mutates the live document (see ``EditorPreview``).
+    /// The preview as the stage draws it: a hunk the pick leaves out stays in view, faded,
+    /// under its include checkbox.
+    var stageCanvasConfig: SnapshotConfig {
+        var config = previewConfig
+        config.picksDiffHunksInPlace = true
+        return config
+    }
+
     var previewConfig: SnapshotConfig {
         // Before the synchronizer's first immediate handoff, fall back to the live
         // document so opening an existing draft never flashes the empty-state sample.

@@ -189,17 +189,13 @@ private struct DiffHunkPicker: View {
         let code = settings.documentCode
         let hunks = DiffLayoutCache.shared.hunks(in: code)
         if hunks.count > 1 {
-            let lines = code.split(
-                omittingEmptySubsequences: false, whereSeparator: { $0 == "\n" || $0 == "\r\n" })
-            let shownCount = settings.style.diffShownHunks(count: hunks.count)?.count ?? hunks.count
+            let headers = DiffLayoutCache.shared.hunkHeaderLines(in: code)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Hunks")
                     .font(.system(size: VitrineTokens.FontSize.body))
                     .foregroundStyle(VitrineTokens.Text.primary)
                 ForEach(Array(hunks.enumerated()), id: \.offset) { offset, hunk in
-                    let header =
-                        lines.indices.contains(hunk.rows.lowerBound - 1)
-                        ? String(lines[hunk.rows.lowerBound - 1]) : ""
+                    let header = headers.indices.contains(offset) ? headers[offset] : ""
                     let shown = settings.diffHunkShown(offset + 1, of: hunks.count)
                     HStack(spacing: 6) {
                         Toggle(isOn: shown) {
@@ -209,10 +205,7 @@ private struct DiffHunkPicker: View {
                                 .truncationMode(.tail)
                         }
                         .toggleStyle(.checkbox)
-                        .disabled(
-                            settings.style.diffLayoutIsLocked
-                                || (shown.wrappedValue && shownCount == 1)
-                        )
+                        .disabled(settings.diffHunkPickIsLocked(offset + 1, of: hunks.count))
                         .accessibilityIdentifier("diff-hunk-toggle-\(offset + 1)")
                         Spacer(minLength: 0)
                         Text(verbatim: "+\(hunk.additions)")

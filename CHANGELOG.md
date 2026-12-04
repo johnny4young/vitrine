@@ -12,7 +12,16 @@ can never drift.
 
 ## [Unreleased]
 
+### Added
+
+- Pick a diff's hunks on the preview: each hunk header carries a checkbox, the same one as the
+  Hunks list in Lines. A hunk you leave out stays in the preview, faded, while the export still
+  folds it to its counts. The checkboxes hide when the card is scaled too small to click a row.
+
 ### Changed
+
+- Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the
+  stats header is on, as split cards already did, since the header names the file.
 
 - A comment pinned to a diff line is drawn as a card with its file line ("Line 12") under the
   text, and sits after the line's code instead of over it. When the code fills the row, the card

@@ -156,6 +156,11 @@ public struct SnapshotConfig: Equatable {
     /// captioned slide), so an adaptive shadow still takes its color. Invocation-only.
     public var shadowBackdrop: BackgroundStyle?
 
+    /// Set by the editor's stage only: every hunk stays drawn, one the pick leaves out faded
+    /// instead of folded to its counts, and each hunk header reports its frame for the stage's
+    /// include checkbox. Invocation-only, so an export always folds.
+    public var picksDiffHunksInPlace = false
+
     /// What an overflowing fixed frame keeps in view, normalized over the padded content.
     public var focalPoint: CGPoint?
 
@@ -260,7 +265,8 @@ public struct SnapshotConfig: Equatable {
         showLineNumbers || !highlightedLineRanges.isEmpty || !redactedLineRanges.isEmpty
             || diffDecorations
             || (diffOptionsApply && (diffContextLines != nil || diffHunks != nil))
-            || diffUsesSplitView || diffUsesWordMarks || !diffCommentSlots.isEmpty
+            || !diffHunkHeaders.isEmpty || diffOmitsFileHeaders || diffUsesSplitView
+            || diffUsesWordMarks || !diffCommentSlots.isEmpty
     }
 
     /// The file numbering the gutter draws, when it draws one for a diff.
@@ -277,16 +283,59 @@ public struct SnapshotConfig: Equatable {
         return shown.isEmpty || shown.count == count ? nil : shown
     }
 
-    /// The diff rows to draw after the context and hunk folds, or `nil` for every row.
+    /// The diff rows to draw after the context and hunk folds and without the file headers the
+    /// stats header repeats, or `nil` for every row.
     public func diffDisplayRows(of diff: DiffDocument) -> [DiffDisplayRow]? {
-        let hunks = diffHunks == nil ? [] : DiffLayoutCache.shared.hunks(in: code)
+        let hunks =
+            diffHunks == nil || picksDiffHunksInPlace ? [] : DiffLayoutCache.shared.hunks(in: code)
         let shown = diffShownHunks(count: hunks.count)
-        guard diffContextLines != nil || shown != nil else { return nil }
-        let rows =
+        let omitted =
+            diffOptionsApply && showDiffStats
+            ? diff.omittedFileHeaderRows(redacting: redactions) : []
+        guard diffContextLines != nil || shown != nil || !omitted.isEmpty else { return nil }
+        var rows =
             diffContextLines.map {
                 diff.displayRows(contextLines: $0, keeping: highlightedLineRanges)
             } ?? diff.rowKinds.indices.map { .line($0 + 1) }
+        if !omitted.isEmpty {
+            rows.removeAll { if case .line(let row) = $0 { omitted.contains(row) } else { false } }
+        }
         return shown.map { diff.foldingHunks(rows, keeping: $0, hunks: hunks) } ?? rows
+    }
+
+    /// Whether a single-file diff's `diff --git` / `index` / `---` / `+++` rows give way to the
+    /// stats header, which already names the file.
+    var diffOmitsFileHeaders: Bool {
+        diffOptionsApply && showDiffStats && !code.isEmpty
+            && !DiffLayoutCache.shared.document(for: code)
+                .omittedFileHeaderRows(redacting: redactions).isEmpty
+    }
+
+    private var redactions: [ClosedRange<Int>] { LineHighlight.normalize(redactedLineRanges) }
+
+    /// The rows of each hunk the pick leaves out, drawn faded while the editor keeps them in
+    /// view. Empty for an export, which folds them instead.
+    public var diffFadedRows: IndexSet {
+        guard diffHunks != nil, let hunks = stagePickedHunks,
+            let shown = diffShownHunks(count: hunks.count)
+        else { return [] }
+        var rows = IndexSet()
+        for (_, hunk) in hunks.leftOut(keeping: shown) { rows.insert(integersIn: hunk.rows) }
+        return rows
+    }
+
+    /// The hunks the stage picks from, or `nil` outside the editor's stage.
+    private var stagePickedHunks: [DiffHunk]? {
+        guard picksDiffHunksInPlace, diffOptionsApply, !code.isEmpty else { return nil }
+        return DiffLayoutCache.shared.hunks(in: code)
+    }
+
+    /// Each hunk's 1-based position by its header's row, when the editor lays an include
+    /// checkbox over the headers. A diff with one hunk has nothing to pick.
+    public var diffHunkHeaders: [Int: Int] {
+        guard let hunks = stagePickedHunks, hunks.count > 1 else { return [:] }
+        return Dictionary(
+            uniqueKeysWithValues: hunks.enumerated().map { ($1.rows.lowerBound, $0 + 1) })
     }
 
     public var diffUsesSplitView: Bool { diffOptionsApply && diffView == .split }

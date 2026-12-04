@@ -161,6 +161,140 @@ struct DiffHunkPickerTests {
         #expect(slideConfig.diffLineNumbers == .rows)
     }
 
+    // MARK: - Picking on the stage
+
+    @Test func theStageKeepsALeftOutHunkFadedWhileTheExportFoldsIt() throws {
+        let document = DiffDocument(source: Self.patch)
+        var export = diffConfig()
+        export.diffHunks = [2]
+        var stage = export
+        stage.picksDiffHunksInPlace = true
+
+        #expect(stage.diffDisplayRows(of: document) == nil)
+        #expect(stage.diffFadedRows == IndexSet(integersIn: 3...7))
+        #expect(stage.diffHunkHeaders == [3: 1, 8: 2])
+        #expect(
+            export.diffDisplayRows(of: document)?.contains(.hunk(additions: 1, deletions: 1))
+                == true)
+        #expect(export.diffFadedRows.isEmpty)
+        #expect(export.diffHunkHeaders.isEmpty)
+
+        // The stage keeps every row, so its card is as tall as the unpicked diff's.
+        var everyHunk = stage
+        everyHunk.diffHunks = nil
+        #expect(everyHunk.diffFadedRows.isEmpty)
+        let faded = try render(stage)
+        #expect(faded.height == (try render(everyHunk)).height)
+        #expect(faded.height > (try render(export)).height)
+        #expect(
+            try FontLigatureTests.compareRenderedPixels(faded, render(everyHunk)).differingPixels
+                > 0)
+    }
+
+    @Test func noExportPathCarriesTheStagePicking() throws {
+        let settings = AppSettings(defaults: testDefaults())
+        var picked = diffConfig()
+        picked.diffHunks = [2]
+        settings.config = picked
+        #expect(!settings.renderConfiguration.picksDiffHunksInPlace)
+        picked.picksDiffHunksInPlace = true
+        let defaults = testDefaults()
+        SettingsCodec.persistStyle(picked, to: defaults)
+        #expect(!SettingsCodec.readConfig(from: defaults).picksDiffHunksInPlace)
+        var restored = SnapshotConfig()
+        SharedSnapshot(capturing: picked).apply(to: &restored)
+        #expect(!restored.picksDiffHunksInPlace)
+
+        // The export a stage pick produces is the folded card, with no fading.
+        var export = picked
+        export.picksDiffHunksInPlace = false
+        var folded = diffConfig()
+        folded.diffHunks = [2]
+        #expect(try differingPixels({ try render(export) }, { try render(folded) }) == 0)
+    }
+
+    @Test func aSingleHunkHasNoHeaderToPick() {
+        var config = diffConfig()
+        config.code = "@@ -1,2 +1,2 @@\n one\n-two\n+TWO"
+        config.picksDiffHunksInPlace = true
+        #expect(config.diffHunkHeaders.isEmpty)
+        // Nothing to pick keeps the stage on the export's single-text layout.
+        var plain = SnapshotConfig(code: config.code, language: .diff)
+        plain.picksDiffHunksInPlace = true
+        #expect(!plain.usesLineRows)
+        config.language = .swift
+        config.code = Self.patch
+        #expect(config.diffHunkHeaders.isEmpty)
+    }
+
+    @Test func stageAndInspectorCheckboxesShareTheirLocks() {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.config = diffConfig()
+        #expect(!settings.diffHunkPickIsLocked(1, of: 2))
+        #expect(!settings.diffHunkPickIsLocked(2, of: 2))
+        settings.diffHunkShown(2, of: 2).wrappedValue = false
+        #expect(settings.diffHunkPickIsLocked(1, of: 2))
+        #expect(!settings.diffHunkPickIsLocked(2, of: 2))
+        settings.style.annotations = [
+            Annotation(kind: .blur, start: CGPoint(x: 0.1, y: 0.4), end: CGPoint(x: 0.5, y: 0.5))
+        ]
+        #expect(settings.diffHunkPickIsLocked(2, of: 2))
+    }
+
+    @Test func theStageCheckboxSitsInTheGutterUnlessThereIsNone() {
+        let band = CGRect(x: 0, y: 0, width: 600, height: 24)
+        // Full size: as tall as the row allows, centered in the gutter.
+        let full = DiffHunkStageToggles.placement(band: band, textStart: 40, scale: 1)
+        #expect(full.size == 14)
+        #expect(full.x == 20)
+        // Scaled down: shrunk to fit a narrow gutter instead of leaving the card.
+        let narrow = DiffHunkStageToggles.placement(band: band, textStart: 50, scale: 0.25)
+        #expect(narrow.size * 0.25 >= 8)
+        #expect(narrow.size * 0.25 <= 50 * 0.25 - 4)
+        #expect(narrow.x == 25)
+        // No gutter: beside the row, so the header text stays readable.
+        let bare = DiffHunkStageToggles.placement(band: band, textStart: 0, scale: 1)
+        #expect(bare.x + bare.size / 2 < band.minX)
+    }
+
+    // MARK: - File headers under the stats header
+
+    private static let gitPatch = """
+        diff --git a/Sources/Client.swift b/Sources/Client.swift
+        index 111..222 100644
+        """ + "\n" + patch
+
+    @Test(arguments: [DiffViewMode.unified, .split])
+    func theStatsHeaderReplacesASingleFilesGitHeaders(_ view: DiffViewMode) throws {
+        var config = diffConfig()
+        config.code = Self.gitPatch
+        config.diffView = view
+        let document = DiffDocument(source: config.code)
+        #expect(config.diffDisplayRows(of: document) == nil)
+
+        var stats = config
+        stats.showDiffStats = true
+        #expect(stats.diffDisplayRows(of: document)?.first == .line(5))
+        #expect(stats.diffDisplayRows(of: document)?.count == document.rowKinds.count - 4)
+        #expect(!stats.showsDiffRow(1))
+
+        // A redacted header keeps every header row.
+        var redacted = stats
+        redacted.redactedLineRanges = [1...1]
+        #expect(redacted.diffDisplayRows(of: document) == nil)
+
+        #expect(try render(stats).height < render(redacted).height)
+    }
+
+    @Test func theLargeDocumentLayoutSkipsOnlyALeadingRun() {
+        #expect(CodeLinesView.leadingSkippedRows(nil, rowCount: 300) == 0)
+        let tail = (5...300).map(DiffDisplayRow.line)
+        #expect(CodeLinesView.leadingSkippedRows(tail, rowCount: 300) == 4)
+        #expect(CodeLinesView.leadingSkippedRows(tail.dropLast() + [.fold], rowCount: 300) == nil)
+        #expect(CodeLinesView.leadingSkippedRows(Array(tail.dropLast()), rowCount: 300) == nil)
+        #expect(CodeLinesView.leadingSkippedRows([.line(1), .line(3)], rowCount: 3) == nil)
+    }
+
     // MARK: - Stale picks
 
     @Test func picksPastTheLastHunkNeverFoldEverything() throws {

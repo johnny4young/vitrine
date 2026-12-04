@@ -256,6 +256,7 @@ import VitrineRendering
                 if arguments.contains("--demo-diff-hunks") {
                     demo.code +=
                         "\n@@ -20,3 +21,3 @@\n struct Greeter {\n-    let name = \"World\"\n+    let name = \"Vitrine\"\n }"
+                    if arguments.contains("--demo-diff-hunk-left-out") { demo.diffHunks = [1] }
                 }
                 if arguments.contains("--demo-diff-source") {
                     demo.diffSource = DiffSource(

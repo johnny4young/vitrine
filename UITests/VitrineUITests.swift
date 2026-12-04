@@ -717,6 +717,49 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testStageCheckboxPicksAHunkAndTheInspectorMirrorsIt() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(
+            arguments: VitrineLaunchArguments.editor + ["--demo-showcase", "--demo-diff-hunks"])
+        defer { app.terminate() }
+
+        let stageFirst = element("diff-hunk-stage-toggle-1", in: app)
+        let stageSecond = element("diff-hunk-stage-toggle-2", in: app)
+        assertExists(stageSecond, in: app, timeout: 8)
+        XCTAssertTrue(stageFirst.isEnabled)
+        stageSecond.click()
+        XCTAssertTrue(waitForCheckbox(stageSecond, toBe: 0))
+        // The first hunk is now the only one shown, so neither list can uncheck it.
+        XCTAssertTrue(stageFirst.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+
+        let inspector = element("editor-inspector", in: app)
+        for _ in 0..<5
+        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        element("inspector-disclosure-lines", in: app).click()
+        for _ in 0..<5 where !waitForHittableElement("diff-hunk-toggle-2", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        let inspectorSecond = element("diff-hunk-toggle-2", in: app)
+        assertExists(inspectorSecond, in: app)
+        XCTAssertEqual(inspectorSecond.value as? Int, 0)
+        XCTAssertFalse(element("diff-hunk-toggle-1", in: app).isEnabled)
+
+        inspectorSecond.click()
+        XCTAssertTrue(waitForCheckbox(stageSecond, toBe: 1))
+        XCTAssertTrue(stageFirst.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+    }
+
+    @MainActor
+    private func waitForCheckbox(_ checkbox: XCUIElement, toBe value: Int) -> Bool {
+        let checked = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %d", value), object: checkbox)
+        return XCTWaiter.wait(for: [checked], timeout: 3) == .completed
+    }
+
+    @MainActor
     func testDiffCommentOpensATextFieldForTheCaretLine() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()

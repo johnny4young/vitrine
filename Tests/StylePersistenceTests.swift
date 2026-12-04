@@ -75,6 +75,7 @@ struct StyleCodecCompletenessTests {
         config.firstLineNumber = 9
         config.slideCue = SlideCue(pageLabel: "2 / 4")
         config.shadowBackdrop = .gradient(.forest)
+        config.picksDiffHunksInPlace = true
         config.focalPoint = CGPoint(x: 0.25, y: 0.75)
         config.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.1)]
         config.codeSteps = ["print('hi')", "print('hello')"]
@@ -115,6 +116,7 @@ struct StyleCodecCompletenessTests {
         expected.firstLineNumber = 1  // derived per carousel slide at export
         expected.slideCue = nil  // derived per carousel slide at export
         expected.shadowBackdrop = nil  // set where a size or slide renders transparent
+        expected.picksDiffHunksInPlace = false  // set only on the editor stage's canvas
         expected.focalPoint = nil  // chosen on the multi-size board for its export
         expected.presetFocalPoints = [:]  // likewise, a size's own crop
         expected.codeSteps = []  // states of one document's code, like its text
