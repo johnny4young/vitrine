@@ -20,7 +20,7 @@ struct BackgroundControls: View {
     var imageStore: BackgroundImageStore = .container
     /// Keeps each surface's accessibility identifiers distinct (e.g. "social-card-").
     var identifierPrefix = ""
-    /// Derives gradients from the capture; `nil` hides the Magic swatch.
+    /// Derives backgrounds from the capture; `nil` hides the Magic swatch and panel.
     var magic: MagicBackgroundControl? = nil
 
     /// The preset to return to when the Gradient kind is chosen again.
@@ -151,7 +151,7 @@ struct BackgroundControls: View {
         if let magic {
             MagicVariantsPanel(
                 variants: magic.model.variants, selection: magicIndex,
-                sourceIsImage: magic.sourceIsImage, identifierPrefix: identifierPrefix,
+                sourceIsImage: magic.model.variantsFromImage, identifierPrefix: identifierPrefix,
                 pick: { magic.apply($0) }, shuffle: { applyMagic(advancing: true) })
         }
     }
@@ -192,8 +192,6 @@ struct BackgroundControls: View {
 /// how to derive, and how to apply one with undo.
 struct MagicBackgroundControl {
     let model: MagicBackgroundModel
-    /// Whether the colors come from a beautified image rather than code.
-    var sourceIsImage = false
     let input: () -> MagicBackgroundModel.Input
     let derive: () async -> [VitrineDomain.BackgroundStyle]
     let apply: (VitrineDomain.BackgroundStyle) -> Void

@@ -1235,7 +1235,7 @@
       }
     },
     "Magic" : {
-      "comment" : "Background swatch and inspector row for a gradient derived from the capture's own colors.",
+      "comment" : "Background swatch for backgrounds derived from the capture's own colors.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -5186,12 +5186,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige una imagen para usarla como fondo." } }
       }
     },
-    "Solid color, custom gradient, or image" : {
+    "Solid color, custom gradient, mesh, or image" : {
       "comment" : "Tooltip for the swatch that switches to a custom background kind.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Solid color, custom gradient, or image" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color sólido, gradiente personalizado o imagen" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Solid color, custom gradient, mesh, or image" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color sólido, gradiente personalizado, malla o imagen" } }
       }
     },
     "Style section" : {

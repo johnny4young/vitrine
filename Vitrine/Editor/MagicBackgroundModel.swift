@@ -26,6 +26,8 @@ final class MagicBackgroundModel {
 
     /// The latest derivation: gradients, then the mesh.
     private(set) var variants: [VitrineDomain.BackgroundStyle] = []
+    /// Whether `variants` came from a beautified image rather than code.
+    private(set) var variantsFromImage = false
     @ObservationIgnored private var task: Task<Void, Never>?
 
     /// Which derived background `background` is, if it still is one.
@@ -56,6 +58,7 @@ final class MagicBackgroundModel {
             guard !Task.isCancelled else { return }
             task = nil
             guard !derived.isEmpty, input() == started else { return }
+            variantsFromImage = started.foregroundImage != nil
             variants = derived
             apply(derived[next % derived.count])
         }

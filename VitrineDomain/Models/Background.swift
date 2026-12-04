@@ -190,7 +190,7 @@ public enum GradientPreset: String, CaseIterable, Identifiable, Codable, Sendabl
     /// Stops are spread evenly; the angle matches the preset's
     /// top-leading → bottom-trailing diagonal.
     public var asCustomGradient: CustomGradient {
-        CustomGradient(evenlySpaced: stopColors, angle: 135)
+        CustomGradient(evenlySpaced: stopColors, angle: 45)
     }
 }
 

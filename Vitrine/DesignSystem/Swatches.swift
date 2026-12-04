@@ -166,7 +166,7 @@ struct CustomBackgroundSwatch: View {
         }
         .buttonStyle(.plain)
         .onHover { isHovered = $0 }
-        .help("Solid color, custom gradient, or image")
+        .help("Solid color, custom gradient, mesh, or image")
         .accessibilityLabel("Custom background")
     }
 }

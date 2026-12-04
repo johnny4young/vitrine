@@ -68,6 +68,22 @@ struct MagicBackgroundModelTests {
         #expect(model.index(of: .gradient(.aurora)) == nil)
     }
 
+    @Test func thePanelNamesTheSourceTheVariantsCameFrom() async {
+        let settings = AppSettings(defaults: testDefaults())
+        let model = MagicBackgroundModel()
+        settings.style.foregroundImage = ImageReference(fileName: "shot.png")
+        request(model, settings: settings)
+        await model.settle()
+        #expect(model.variantsFromImage)
+
+        // Dropping the image later leaves the shown variants from the image.
+        settings.style.foregroundImage = nil
+        #expect(model.variantsFromImage)
+        request(model, settings: settings)
+        await model.settle()
+        #expect(!model.variantsFromImage)
+    }
+
     @Test func eachPickUndoesAsOneBackgroundChange() async {
         let settings = AppSettings(defaults: testDefaults())
         let model = MagicBackgroundModel()

@@ -268,6 +268,10 @@ struct BackgroundTests {
             BackgroundKind.mesh.makeDefault(from: .transparent, imageStore: store)
                 == .mesh(.default))
         #expect(BackgroundKind(fromPreset) == .mesh)
+        // The preset runs top-leading to bottom-trailing, and so does its mesh.
+        guard case .mesh(let seeded) = fromPreset else { return }
+        #expect(seeded.color(row: 0, column: 0) == GradientPreset.sunset.stopColors.first)
+        #expect(seeded.color(row: 2, column: 2) == GradientPreset.sunset.stopColors.last)
 
         guard case .mesh(let mesh) = fromPreset,
             case .customGradient(let back) = BackgroundKind.customGradient.makeDefault(

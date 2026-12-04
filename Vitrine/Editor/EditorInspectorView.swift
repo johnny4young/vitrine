@@ -321,7 +321,6 @@ struct EditorInspectorView: View {
         let undoManager = windowUndoManager ?? environmentUndoManager
         return MagicBackgroundControl(
             model: magicBackground,
-            sourceIsImage: settings.style.foregroundImage != nil,
             input: { MagicBackgroundModel.Input(settings) },
             derive: {
                 guard let reference = settings.style.foregroundImage else {

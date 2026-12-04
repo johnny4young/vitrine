@@ -26,6 +26,8 @@ can never drift.
 
 ### Changed
 
+- Switching a gradient preset to the Custom kind keeps its direction instead of mirroring it left
+  to right.
 - Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the
   stats header is on, as split cards already did, since the header names the file.
 
