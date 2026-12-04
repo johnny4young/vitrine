@@ -93,6 +93,35 @@ extension DiffDocument {
         return result
     }
 
+    /// The file line each anchor names: the old file's for a removal, the new file's for an
+    /// addition, and the anchored side's for context. Rows with no line are left out.
+    public func fileLines(
+        of anchors: some Sequence<DiffLineAnchor>, firstLineNumber: Int = 1,
+        redacting redactions: [ClosedRange<Int>] = []
+    ) -> [DiffLineAnchor: Int] {
+        let numbers = sideLineNumbers(firstLineNumber: firstLineNumber, redacting: redactions)
+        var lines: [DiffLineAnchor: Int] = [:]
+        for anchor in anchors where numbers.indices.contains(anchor.row - 1) {
+            let sides = Self.sideNumbers(
+                of: rowKinds[anchor.row - 1], at: numbers[anchor.row - 1])
+            let preferred = anchor.side == .old ? sides.old : sides.new
+            lines[anchor] = preferred ?? sides.old ?? sides.new
+        }
+        return lines
+    }
+
+    /// The numbers a row shows on each side: both for context, one for a change, none for a
+    /// header, note or text outside a hunk.
+    static func sideNumbers(of kind: RowKind, at pair: DiffLinePair?) -> (old: Int?, new: Int?) {
+        guard let pair else { return (nil, nil) }
+        switch kind {
+        case .context: return (pair.old, pair.new)
+        case .deletion: return (pair.old, nil)
+        case .addition: return (nil, pair.new)
+        case .outside, .hunkHeader, .note: return (nil, nil)
+        }
+    }
+
     /// Each row's line in the old and new file. A hunk whose header is redacted or names no
     /// lines stays unnumbered, so the image never shows the lines a redaction hid, and the
     /// masked header a shared link carries reads the same way.

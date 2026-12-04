@@ -38,6 +38,12 @@ extension HighlightManager {
             : Color.black.opacity(0.07)
     }
 
+    /// The card a comment pinned to a diff line is drawn on: light over a dark theme, dark
+    /// over a light one, so it reads as a layer above the code.
+    func commentCardPalette(for theme: VitrineDomain.Theme) -> CommentCardPalette {
+        themeChrome(for: theme).isDark ? .light : .dark
+    }
+
     /// The fill color for a metadata badge/chip drawn in the header, tinted so it
     /// reads as a subtle pill on the theme's own card background.
     ///

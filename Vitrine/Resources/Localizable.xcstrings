@@ -1125,7 +1125,7 @@
       }
     },
     "Line %lld" : {
-      "comment" : "Gutter menu header naming one line",
+      "comment" : "Gutter menu header naming one line; also the meta line under a comment pinned to a diff line",
       "localizations" : {
         "es" : {
           "stringUnit" : {

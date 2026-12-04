@@ -179,9 +179,12 @@ public struct SnapshotCanvas: View, Equatable {
     @ViewBuilder
     private func withAnnotationMarks(_ composite: some View) -> some View {
         if config.hasLineAnchoredAnnotations {
+            let lines = config.diffCommentLines
+            let palette = HighlightManager.shared.commentCardPalette(for: config.theme)
             composite.overlayPreferenceValue(DiffLineFrameKey.self) { anchors in
                 AnchoredAnnotationMarks(
-                    annotations: config.annotations.cappingMagnifiers(), anchors: anchors
+                    annotations: config.annotations.cappingMagnifiers(), anchors: anchors,
+                    lines: lines, palette: palette
                 )
                 .allowsHitTesting(false)
             }
