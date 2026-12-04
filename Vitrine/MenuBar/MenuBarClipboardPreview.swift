@@ -78,38 +78,30 @@ struct MenuBarClipboardPreviewBox: View {
     private static let inset = EdgeInsets(top: 16, leading: 74, bottom: 14, trailing: 74)
 
     @Environment(\.displayScale) private var displayScale
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
     @State private var image: CGImage?
     @State private var renderFailed = false
     @State private var width: CGFloat = 312
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
-        WallBackdrop(
-            isLit: StageLighting.isLit(
-                reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased),
-            coneStrength: 1
-        )
-        .overlay(alignment: .top) { content }
-        .frame(maxWidth: .infinity)
-        .frame(height: Self.height)
-        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
-        .clipShape(shape)
-        .overlay(shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
-        .motionSensitiveAnimation(.easeOut(duration: 0.18), value: image != nil)
-        .task(id: request) {
-            guard let request else {
-                image = nil
-                renderFailed = false
-                return
+        Color.clear
+            .overlay(alignment: .top) { content }
+            .frame(maxWidth: .infinity)
+            .frame(height: Self.height)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+            .litWallCard(radius: VitrineTokens.Radius.md, coneStrength: 1)
+            .motionSensitiveAnimation(.easeOut(duration: 0.18), value: image != nil)
+            .task(id: request) {
+                guard let request else {
+                    image = nil
+                    renderFailed = false
+                    return
+                }
+                // Lets the panel finish presenting before the main-actor render.
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                image = MenuBarClipboardPreview.render(request)
+                renderFailed = image == nil
             }
-            // Lets the panel finish presenting before the main-actor render.
-            await Task.yield()
-            guard !Task.isCancelled else { return }
-            image = MenuBarClipboardPreview.render(request)
-            renderFailed = image == nil
-        }
     }
 
     private var request: MenuBarClipboardPreview.Request? {

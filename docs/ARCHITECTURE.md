@@ -1034,6 +1034,7 @@ Vitrine/
 │   ├── SettingsWindow.swift / SettingsRootView.swift # custom preferences window
 │   ├── General/Style/Output/Input/Library/AboutSettingsView.swift
 │   │                         # pane-level settings surfaces
+│   ├── DefaultLookCard.swift  # General’s default look; preview render shared with Style
 │   ├── BrandKitSettingsSection.swift / SettingsSharedControls.swift
 │   ├── LocalizedDomainText.swift # catalog copy for domain values (domain modules have none)
 │   ├── CustomThemeStore.swift # built-in + user theme catalog and persistence

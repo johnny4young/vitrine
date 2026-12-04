@@ -29,6 +29,9 @@ can never drift.
 - Pick a diff's hunks on the preview: each hunk header carries a checkbox, the same one as the
   Hunks list in Lines. A hunk you leave out stays in the preview, faded, while the export still
   folds it to its counts. The checkboxes hide when the card is scaled too small to click a row.
+- Settings › General opens on the default look: new captures rendered small on the lit wall,
+  named by background and theme, with the font, padding, destination and format beside them
+  and Edit in Style to change it.
 
 ### Changed
 

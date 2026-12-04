@@ -92,6 +92,7 @@ import VitrineRendering
         /// `--demo-copy-preview` shows one of the current document without copying;
         /// `--demo-stage-preview` previews the Sunset preset on the stage as a hover would;
         /// `--demo-presets` saves two presets and gives the open document a folder recipe;
+        /// `--demo-destination` makes X / Twitter the default destination, in an isolated suite;
         /// `--show-help` / `--show-welcome` force those windows open past their gates;
         /// `--seen-old-version` seeds an older last-seen version and then presents What's
         /// New through its real version gate; `--skip-onboarding` just marks the
@@ -307,6 +308,11 @@ import VitrineRendering
                 editor.session(for: .primary).stagePreview.present(
                     StagePreviewLook(
                         preset: .sunset, themes: environment.customThemes, keeping: nil))
+            }
+            if arguments.contains("--demo-destination"),
+                ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false
+            {
+                settings.selectPreset(.twitter)
             }
             if arguments.contains("--demo-presets"),
                 ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false

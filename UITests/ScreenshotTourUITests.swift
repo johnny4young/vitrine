@@ -150,8 +150,10 @@ final class ScreenshotTourUITests: XCTestCase {
         // once. Keep its full warning visible in the visual evidence so copy and
         // destructive-action hierarchy changes are reviewable.
         element("settings-nav-general", in: app).click()
-        _ = element("settings-general-pane", in: app).waitForExistence(timeout: 4)
+        let generalPane = element("settings-general-pane", in: app)
+        _ = generalPane.waitForExistence(timeout: 4)
         let resetAll = element("reset-all-settings-button", in: app)
+        if resetAll.waitForExistence(timeout: 3), !resetAll.isHittable { generalPane.swipeUp() }
         if resetAll.waitForExistence(timeout: 3), resetAll.isHittable {
             resetAll.click()
             let resetConfirmation = app.sheets.firstMatch.buttons["Reset"].firstMatch
