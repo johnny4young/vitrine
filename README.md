@@ -447,8 +447,8 @@ Vitrine is private by design, and that promise does not soften as the product gr
   cached responses and service workers. This does not revoke server-side sessions or
   erase another browser’s data. See [web capture validation](docs/WEB-CAPTURE.md).
 - **PRO activation contacts only the license provider, once.** On the direct-download build,
-  activating a PRO license makes a single online check to the license provider (Lemon
-  Squeezy) to validate your key; afterward PRO is verified from an offline signed token and
+  activating a PRO license makes a single online check to the license provider (Polar)
+  to validate your key; afterward PRO is verified from an offline signed token and
   never touches the network again. Nothing about your code or usage is sent. (On the Mac App
   Store, PRO is an ordinary StoreKit purchase.)
 - **No analytics, no telemetry, ever.** Code rendering, URL capture, and PRO activation
@@ -807,7 +807,7 @@ in [`docs/`](docs/):
 - [**docs/CAPABILITIES.md**](docs/CAPABILITIES.md) — channel, Free/PRO, privacy, and release boundaries.
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — menu-bar UX, user flow, modules, data model.
 - [**docs/PRO.md**](docs/PRO.md) — the PRO subsystem: the open-core gate, per-build providers, Brand Kit, multi-size export, and automation.
-- [**docs/ACTIVATION.md**](docs/ACTIVATION.md) — direct-download PRO activation runbook: keypair generation, build-time key injection, and the Lemon Squeezy product.
+- [**docs/ACTIVATION.md**](docs/ACTIVATION.md) — direct-download PRO activation runbook: keypair generation, build-time key injection, and the Polar product.
 - [**docs/RENDERING.md**](docs/RENDERING.md) — how every supported input reaches the local render and export pipeline.
 - [**docs/SCREEN-CAPTURE.md**](docs/SCREEN-CAPTURE.md) — why arbitrary screen/window capture is outside the product boundary.
 - [**docs/LIVING-SNAPSHOTS.md**](docs/LIVING-SNAPSHOTS.md) — explicit session-only file refresh, conflict behavior, and privacy boundary.

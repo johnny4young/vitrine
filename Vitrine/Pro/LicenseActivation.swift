@@ -6,13 +6,13 @@ import os
 #if VITRINE_DIRECT_DOWNLOAD
     /// One-time online license activation for the direct-download build.
     ///
-    /// Flow (the official app signs locally): the user pastes a Lemon Squeezy license
-    /// key → `LicenseActivationService` validates it once against the Lemon Squeezy License API
-    /// → on success the app mints its **own** `LicenseToken`, signs it with a private key
-    /// **injected at build time** (`LicenseSigningKey.embedded`), and hands the signed token to
-    /// the `LicenseKeyProvider` (which persists it to the Keychain and writes the CLI's shared
-    /// token file). Every later check — relaunch and the `vitrine` CLI — verifies that token
-    /// **offline** against the embedded public key, so the runtime gate never touches the
+    /// Flow (the official app signs locally): the user pastes a Polar license key →
+    /// `LicenseActivationService` validates it once against the Polar Customer Portal License
+    /// Keys API → on success the app mints its **own** `LicenseToken`, signs it with a private
+    /// key **injected at build time** (`LicenseSigningKey.embedded`), and hands the signed token
+    /// to the `LicenseKeyProvider` (which persists it to the Keychain and writes the CLI's
+    /// shared token file). Every later check — relaunch and the `vitrine` CLI — verifies that
+    /// token **offline** against the embedded public key, so the runtime gate never touches the
     /// network again and is provider-independent.
     ///
     /// Honor/convenience model, not anti-fork DRM: a build compiled from source without the
@@ -21,40 +21,65 @@ import os
     /// posture. The signature only stops a hand-edited token and lets the CLI trust the app's
     /// activation offline.
 
-    /// The bits a successful Lemon Squeezy activation yields that the app needs to mint a token
-    /// and to later re-validate or deactivate the seat.
+    /// Build-time Polar Customer Portal identifiers injected into `Info.plist`.
+    /// Empty or unexpanded values stay `nil` so unconfigured builds fail closed.
+    nonisolated enum PolarConfiguration {
+        static let organizationIDInfoPlistKey = "VitrinePolarOrganizationID"
+        static let benefitIDInfoPlistKey = "VitrinePolarBenefitID"
+
+        static var organizationID: String? {
+            normalizedValue(
+                Bundle.main.object(forInfoDictionaryKey: organizationIDInfoPlistKey) as? String)
+        }
+
+        static var benefitID: String? {
+            normalizedValue(
+                Bundle.main.object(forInfoDictionaryKey: benefitIDInfoPlistKey) as? String)
+        }
+
+        static func normalizedValue(_ raw: String?) -> String? {
+            guard let trimmed = raw?.trimmingCharacters(in: .whitespacesAndNewlines),
+                !trimmed.isEmpty,
+                !trimmed.hasPrefix("$(")
+            else { return nil }
+            return trimmed
+        }
+    }
+
+    /// The bits a successful Polar activation yields that the app needs to mint a token
+    /// and to later deactivate the seat.
     struct LicenseActivation: Equatable {
-        /// The license identifier (Lemon Squeezy license-key id), carried into the token so a
+        /// The license identifier (Polar license-key id), carried into the token so a
         /// stored token is traceable to its purchase. Never a secret.
         let licenseID: String
-        /// The activation *instance* id Lemon Squeezy returns, needed to deactivate or
-        /// re-validate this specific seat later.
+        /// The activation id Polar returns, needed to deactivate this specific seat later.
         let instanceID: String
-        /// The license status as Lemon Squeezy reports it (e.g. `active`).
+        /// The license status as Polar reports it (e.g. `granted`).
         let status: String
     }
 
     /// A typed activation failure, so the paywall can tell "wrong key" from "no internet"
     /// instead of one generic message.
     enum LicenseActivationError: Error, Equatable, Sendable {
-        /// This build has no valid activation endpoint, so no credential may be sent.
+        /// This build has no valid activation endpoint or Polar product pins, so no credential
+        /// may be sent.
         case notConfigured
-        /// Lemon Squeezy rejected the key (unknown, disabled, or refunded).
+        /// Polar rejected the key (unknown, disabled, revoked, expired, or wrong product).
         case invalidKey
         /// The key is valid but already activated on its maximum number of machines.
         case activationLimitReached
         /// The request never reached a verdict (transport, timeout, or an undecodable body).
         case network(String)
-        /// Lemon Squeezy returned an explicit error message.
+        /// Polar returned an explicit error message.
         case server(String)
     }
 
-    /// Validates a license key against a provider (Lemon Squeezy in production, a fake in
+    /// Validates a license key against a provider (Polar in production, a fake in
     /// tests). Abstracted so `LicenseActivationService` is unit-testable without the network.
     ///
     /// `nonisolated`, like `LicenseKeyDeactivator`: every conformer is isolation-agnostic (a
     /// `nonisolated struct` in production, structs and actors in tests). Without the keyword,
-    /// Swift 6.4 gives the protocol this module's default `MainActor` isolation, and an actor
+    /// Swift 6 gives the protocol this module's default `MainActor` isolation, and an actor
     /// cannot conform to a main-actor-isolated protocol.
     nonisolated protocol LicenseKeyValidator: Sendable {
         /// Activates `licenseKey` for a named instance (the user's machine), returning the
@@ -62,70 +87,64 @@ import os
         func activate(licenseKey: String, instanceName: String) async throws -> LicenseActivation
     }
 
-    /// The traceable result of releasing one activation instance at the provider.
-    struct LicenseDeactivation: Equatable, Sendable {
-        let licenseID: String
-    }
-
     /// Typed remote failures keep local cleanup policy out of the HTTP client.
     enum LicenseDeactivationError: Error, Equatable, Sendable {
-        /// This build has no valid deactivation endpoint, so the seat stays active.
+        /// This build has no valid deactivation endpoint or Polar pins, so the seat stays active.
         case notConfigured
-        /// The specific instance is already absent, so local cleanup is safe and idempotent.
+        /// The specific activation is already absent, so local cleanup is safe and idempotent.
         case alreadyInactive
         /// The request never reached a provider verdict.
         case network(String)
-        /// The provider reached a verdict but would not release this instance.
+        /// The provider reached a verdict but would not release this activation.
         case refused(String)
     }
 
-    /// Releases a previously recorded provider instance. The raw key crosses only this
+    /// Releases a previously recorded provider activation. The raw key crosses only this
     /// boundary and is never exposed to defaults, diagnostics, or the CLI token file.
     /// `nonisolated` for the same reason as `LicenseKeyValidator`.
     nonisolated protocol LicenseKeyDeactivator: Sendable {
-        func deactivate(
-            licenseKey: String, instanceID: String
-        ) async throws
-            -> LicenseDeactivation
+        func deactivate(licenseKey: String, instanceID: String) async throws
     }
 
-    /// The production validator: a thin client for the Lemon Squeezy License API
-    /// (`POST /v1/licenses/activate`). The license key is itself the credential, so no Lemon
-    /// Squeezy API secret is embedded in the app. Response parsing is a pure, testable
-    /// function (`parse(status:data:)`) exercised with canned payloads.
-    nonisolated struct LemonSqueezyValidator: LicenseKeyValidator, LicenseKeyDeactivator {
-        /// Public identifiers for the live Vitrine PRO product. A successful License API
-        /// response is not authorization by itself: Lemon Squeezy keys from another product
-        /// use the same endpoint and response shape. Pinning the store + product makes the
-        /// activation boundary fail closed without embedding an API secret. Keep the product
-        /// id stable when adding price variants; update it only when replacing the product.
-        nonisolated static let expectedStoreID = 408_765
-        nonisolated static let expectedProductID = 1_156_861
+    /// The production validator: a thin client for the Polar Customer Portal License Keys API
+    /// (`POST /v1/customer-portal/license-keys/activate` and `…/deactivate`). The license key
+    /// is itself the credential, so no Polar API secret is embedded in the app. Response parsing
+    /// is a pure, testable function (`parse(status:data:expectedOrganizationID:expectedBenefitID:now:)`)
+    /// exercised with canned payloads.
+    nonisolated struct PolarValidator: LicenseKeyValidator, LicenseKeyDeactivator {
+        /// Pinned Polar organization and benefit UUIDs for Vitrine PRO. Because the same Polar
+        /// organization can host multiple products, both pins must match the activation response
+        /// before minting a token. Unconfigured builds (`nil`) fail closed before networking.
+        var organizationID: String? = PolarConfiguration.organizationID
+        var expectedBenefitID: String? = PolarConfiguration.benefitID
 
         /// The activation endpoint. Overridable so a test or a self-host can repoint it.
-        var endpoint = VitrineLinks.lemonSqueezyActivationEndpoint
+        var endpoint = VitrineLinks.polarActivationEndpoint
         /// Kept separate from activation so tests and alternate deployments cannot
         /// accidentally send credentials to the wrong route.
-        var deactivationEndpoint = VitrineLinks.lemonSqueezyDeactivationEndpoint
+        var deactivationEndpoint = VitrineLinks.polarDeactivationEndpoint
         /// Bound the one online activation attempt so a stalled network does not leave the
         /// paywall spinner waiting indefinitely.
         nonisolated static let requestTimeout: TimeInterval = 20
         /// The session used for the one activation request.
         var session: URLSession = Self.defaultSession()
+        /// Injectable clock for expiration checks.
+        var now: @Sendable () -> Date = { Date() }
 
         func activate(
             licenseKey: String, instanceName: String
         ) async throws -> LicenseActivation {
-            guard let endpoint else { throw LicenseActivationError.notConfigured }
-            var request = URLRequest(url: endpoint)
-            request.httpMethod = "POST"
-            request.setValue(
-                "application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
-            request.setValue("application/json", forHTTPHeaderField: "Accept")
-            request.httpBody = Self.formBody([
-                "license_key": licenseKey, "instance_name": instanceName,
-            ])
-            request.timeoutInterval = Self.requestTimeout
+            guard let endpoint,
+                let orgID = PolarConfiguration.normalizedValue(organizationID),
+                let benefitID = PolarConfiguration.normalizedValue(expectedBenefitID)
+            else {
+                throw LicenseActivationError.notConfigured
+            }
+            let request = try Self.activationRequest(
+                licenseKey: licenseKey,
+                organizationID: orgID,
+                label: instanceName,
+                endpoint: endpoint)
             let data: Data
             let response: URLResponse
             do {
@@ -134,18 +153,25 @@ import os
                 throw LicenseActivationError.network(error.localizedDescription)
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            return try Self.parse(status: status, data: data)
+            return try Self.parse(
+                status: status,
+                data: data,
+                expectedOrganizationID: orgID,
+                expectedBenefitID: benefitID,
+                now: now())
         }
 
-        func deactivate(
-            licenseKey: String, instanceID: String
-        ) async throws -> LicenseDeactivation {
-            guard let deactivationEndpoint else {
+        func deactivate(licenseKey: String, instanceID: String) async throws {
+            guard let deactivationEndpoint,
+                let orgID = PolarConfiguration.normalizedValue(organizationID),
+                PolarConfiguration.normalizedValue(expectedBenefitID) != nil
+            else {
                 throw LicenseDeactivationError.notConfigured
             }
-            let request = Self.deactivationRequest(
+            let request = try Self.deactivationRequest(
                 licenseKey: licenseKey,
-                instanceID: instanceID,
+                organizationID: orgID,
+                activationID: instanceID,
                 endpoint: deactivationEndpoint)
             let data: Data
             let response: URLResponse
@@ -155,7 +181,7 @@ import os
                 throw LicenseDeactivationError.network(error.localizedDescription)
             }
             let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-            return try Self.parseDeactivation(status: status, data: data)
+            try Self.parseDeactivation(status: status, data: data)
         }
 
         /// A privacy-scoped session for license activation. The license key is a credential,
@@ -169,176 +195,255 @@ import os
             return URLSession(configuration: configuration)
         }
 
-        /// Form-url-encodes a flat string dictionary for the request body.
-        static func formBody(_ fields: [String: String]) -> Data {
-            var allowed = CharacterSet.alphanumerics
-            allowed.insert(charactersIn: "-._~")
-            let pairs = fields.map { key, value in
-                let k = key.addingPercentEncoding(withAllowedCharacters: allowed) ?? key
-                let v = value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
-                return "\(k)=\(v)"
-            }
-            return pairs.sorted().joined(separator: "&").data(using: .utf8) ?? Data()
-        }
-
-        /// Builds the credential-bearing request as a pure value so its route, method,
-        /// headers, timeout, and exact form fields remain regression-tested without network
-        /// interception or shared mutable URL-protocol state.
-        nonisolated static func deactivationRequest(
-            licenseKey: String, instanceID: String, endpoint: URL
-        ) -> URLRequest {
+        /// Builds the activation request as a pure value so its route, headers, timeout, and
+        /// JSON body remain regression-tested without network interception.
+        nonisolated static func activationRequest(
+            licenseKey: String, organizationID: String, label: String, endpoint: URL
+        ) throws -> URLRequest {
+            let payload = PolarActivateRequest(
+                key: licenseKey,
+                organizationID: organizationID,
+                label: label)
             var request = URLRequest(url: endpoint)
             request.httpMethod = "POST"
-            request.setValue(
-                "application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
-            request.httpBody = formBody([
-                "license_key": licenseKey,
-                "instance_id": instanceID,
-            ])
+            request.httpBody = try sortedJSONEncoder().encode(payload)
             request.timeoutInterval = requestTimeout
             return request
         }
 
-        /// Maps a Lemon Squeezy activation response to a `LicenseActivation` or a typed error.
+        /// Builds the deactivation request as a pure value so its route, headers, timeout, and
+        /// JSON body remain regression-tested without network interception.
+        nonisolated static func deactivationRequest(
+            licenseKey: String, organizationID: String, activationID: String, endpoint: URL
+        ) throws -> URLRequest {
+            let payload = PolarDeactivateRequest(
+                key: licenseKey,
+                organizationID: organizationID,
+                activationID: activationID)
+            var request = URLRequest(url: endpoint)
+            request.httpMethod = "POST"
+            request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.httpBody = try sortedJSONEncoder().encode(payload)
+            request.timeoutInterval = requestTimeout
+            return request
+        }
+
+        /// Maps a Polar activation response to a `LicenseActivation` or a typed error.
         /// Pure and `nonisolated` so tests can drive it with canned bytes off the main actor.
-        nonisolated static func parse(status: Int, data: Data) throws -> LicenseActivation {
-            guard let decoded = try? JSONDecoder().decode(LSActivateResponse.self, from: data)
+        nonisolated static func parse(
+            status: Int,
+            data: Data,
+            expectedOrganizationID: String,
+            expectedBenefitID: String,
+            now: Date = Date()
+        ) throws -> LicenseActivation {
+            if status == 0 || status >= 500 {
+                throw LicenseActivationError.network("License service error (HTTP \(status)).")
+            }
+            guard (200...299).contains(status) else {
+                let message = extractErrorMessage(from: data)
+                if let message, isLimitMessage(message) {
+                    throw LicenseActivationError.activationLimitReached
+                }
+                if status == 404 {
+                    throw LicenseActivationError.invalidKey
+                }
+                if let message {
+                    throw LicenseActivationError.server(message)
+                }
+                throw LicenseActivationError.invalidKey
+            }
+
+            guard let decoded = try? JSONDecoder().decode(PolarActivateResponse.self, from: data)
             else {
                 throw LicenseActivationError.network("Unreadable response (HTTP \(status)).")
             }
-            guard decoded.activated, let instance = decoded.instance else {
-                let message = decoded.error ?? "Activation was refused."
-                if message.localizedCaseInsensitiveContains("limit") {
-                    throw LicenseActivationError.activationLimitReached
-                }
-                // A 4xx with a key-not-found / inactive verdict is an invalid key; any other
-                // explicit message surfaces as a server error so the user sees the reason.
-                if status == 404 || decoded.licenseKey?.status == "inactive" {
-                    throw LicenseActivationError.invalidKey
-                }
-                throw decoded.error == nil
-                    ? LicenseActivationError.invalidKey
-                    : LicenseActivationError.server(message)
-            }
 
-            // The public License API accepts keys for every Lemon Squeezy product. Never mint
-            // a Vitrine token from a merely-valid foreign or test-mode key. The successful
-            // response must carry the documented license id, active status, and the pinned
-            // Vitrine store/product identity. Missing identity fails closed too.
-            guard let licenseKey = decoded.licenseKey,
-                let licenseID = licenseKey.id,
-                licenseKey.status == "active",
-                licenseKey.testMode != true,
-                decoded.meta?.storeID == expectedStoreID,
-                decoded.meta?.productID == expectedProductID
+            // Pin both organization_id and benefit_id so keys from sibling products in the
+            // same Polar organization cannot unlock Vitrine PRO.
+            let activationID = decoded.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            let licenseKey = decoded.licenseKey
+            let licenseID = licenseKey.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !activationID.isEmpty,
+                !licenseID.isEmpty,
+                licenseID == decoded.licenseKeyID.trimmingCharacters(in: .whitespacesAndNewlines),
+                licenseKey.status == "granted",
+                licenseKey.organizationID == expectedOrganizationID,
+                licenseKey.benefitID == expectedBenefitID
             else {
                 throw LicenseActivationError.invalidKey
             }
-            return LicenseActivation(
-                licenseID: String(licenseID),
-                instanceID: instance.id,
-                status: licenseKey.status ?? "active")
-        }
 
-        /// Maps a deactivation response without trusting a generic success-shaped payload.
-        /// The provider must confirm this Vitrine product and return a traceable license id.
-        nonisolated static func parseDeactivation(
-            status: Int, data: Data
-        ) throws -> LicenseDeactivation {
-            guard let decoded = try? JSONDecoder().decode(LSDeactivateResponse.self, from: data)
-            else {
-                throw LicenseDeactivationError.network(
-                    "Unreadable response (HTTP \(status)).")
-            }
-            guard decoded.deactivated, (200...299).contains(status) else {
-                let message = decoded.error ?? "Deactivation was refused."
-                let normalized = message.lowercased()
-                let namesInstance = normalized.contains("instance")
-                let saysAbsent =
-                    normalized.contains("not found")
-                    || normalized.contains("inactive")
-                    || normalized.contains("already deactivated")
-                if namesInstance && saysAbsent {
-                    throw LicenseDeactivationError.alreadyInactive
+            if let expiresAtRaw = licenseKey.expiresAt?.trimmingCharacters(
+                in: .whitespacesAndNewlines), !expiresAtRaw.isEmpty
+            {
+                guard let expiresAt = parseISO8601(expiresAtRaw), expiresAt > now else {
+                    throw LicenseActivationError.invalidKey
                 }
-                throw LicenseDeactivationError.refused(message)
             }
-            guard let licenseKey = decoded.licenseKey,
-                let licenseID = licenseKey.id,
-                licenseKey.testMode != true,
-                decoded.meta?.storeID == expectedStoreID,
-                decoded.meta?.productID == expectedProductID
-            else {
-                throw LicenseDeactivationError.refused("Untrusted license identity.")
-            }
-            return LicenseDeactivation(licenseID: String(licenseID))
+
+            return LicenseActivation(
+                licenseID: licenseID,
+                instanceID: activationID,
+                status: licenseKey.status)
         }
 
-        /// The subset of the Lemon Squeezy activation response the app reads.
-        private struct LSActivateResponse: Decodable {
-            let activated: Bool
-            let error: String?
-            let licenseKey: LSLicenseKey?
-            let instance: LSInstance?
-            let meta: LSMeta?
+        /// Maps a Polar deactivation response. Polar returns `204 No Content` with an empty
+        /// body on success and `404` when the activation or key is already absent.
+        nonisolated static func parseDeactivation(status: Int, data: Data) throws {
+            if (200...299).contains(status) {
+                return
+            }
+            if status == 0 || status >= 500 {
+                throw LicenseDeactivationError.network("License service error (HTTP \(status)).")
+            }
+            let message = extractErrorMessage(from: data)
+            if status == 404 {
+                if let message, isMissingKeyOnlyMessage(message) {
+                    throw LicenseDeactivationError.refused(message)
+                }
+                throw LicenseDeactivationError.alreadyInactive
+            }
+            if let message, isAlreadyInactiveMessage(message) {
+                throw LicenseDeactivationError.alreadyInactive
+            }
+            throw LicenseDeactivationError.refused(message ?? "Deactivation was refused.")
+        }
 
-            struct LSLicenseKey: Decodable {
-                let id: Int?
-                let status: String?
-                let testMode: Bool?
+        private nonisolated static func sortedJSONEncoder() -> JSONEncoder {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.sortedKeys]
+            return encoder
+        }
+
+        private nonisolated static func parseISO8601(_ raw: String) -> Date? {
+            let fractional = ISO8601DateFormatter()
+            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+            if let date = fractional.date(from: raw) { return date }
+            let basic = ISO8601DateFormatter()
+            basic.formatOptions = [.withInternetDateTime]
+            return basic.date(from: raw)
+        }
+
+        private nonisolated static func isLimitMessage(_ message: String) -> Bool {
+            let normalized = message.lowercased()
+            return normalized.contains("limit") || normalized.contains("maximum")
+        }
+
+        private nonisolated static func isAlreadyInactiveMessage(_ message: String) -> Bool {
+            let normalized = message.lowercased()
+            let namesSeat =
+                normalized.contains("activation") || normalized.contains("instance")
+            let saysAbsent =
+                normalized.contains("not found")
+                || normalized.contains("inactive")
+                || normalized.contains("already deactivated")
+            return namesSeat && saysAbsent
+        }
+
+        private nonisolated static func isMissingKeyOnlyMessage(_ message: String) -> Bool {
+            let normalized = message.lowercased()
+            return normalized.contains("license key")
+                && normalized.contains("not found")
+                && !normalized.contains("activation")
+                && !normalized.contains("instance")
+        }
+
+        private nonisolated static func extractErrorMessage(from data: Data) -> String? {
+            guard !data.isEmpty,
+                let decoded = try? JSONDecoder().decode(PolarErrorResponse.self, from: data)
+            else { return nil }
+            let message = decoded.message?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return message?.isEmpty == false ? message : nil
+        }
+
+        private struct PolarActivateRequest: Encodable {
+            let key: String
+            let organizationID: String
+            let label: String
+
+            enum CodingKeys: String, CodingKey {
+                case key, label
+                case organizationID = "organization_id"
+            }
+        }
+
+        private struct PolarDeactivateRequest: Encodable {
+            let key: String
+            let organizationID: String
+            let activationID: String
+
+            enum CodingKeys: String, CodingKey {
+                case key
+                case organizationID = "organization_id"
+                case activationID = "activation_id"
+            }
+        }
+
+        private struct PolarActivateResponse: Decodable {
+            let id: String
+            let licenseKeyID: String
+            let licenseKey: PolarLicenseKey
+
+            struct PolarLicenseKey: Decodable {
+                let id: String
+                let organizationID: String
+                let benefitID: String
+                let status: String
+                let expiresAt: String?
 
                 enum CodingKeys: String, CodingKey {
                     case id, status
-                    case testMode = "test_mode"
-                }
-            }
-            struct LSInstance: Decodable { let id: String }
-            struct LSMeta: Decodable {
-                let storeID: Int?
-                let productID: Int?
-
-                enum CodingKeys: String, CodingKey {
-                    case storeID = "store_id"
-                    case productID = "product_id"
+                    case organizationID = "organization_id"
+                    case benefitID = "benefit_id"
+                    case expiresAt = "expires_at"
                 }
             }
 
             enum CodingKeys: String, CodingKey {
-                case activated, error, instance, meta
+                case id
+                case licenseKeyID = "license_key_id"
                 case licenseKey = "license_key"
             }
         }
 
-        private struct LSDeactivateResponse: Decodable {
-            let deactivated: Bool
+        private struct PolarErrorResponse: Decodable {
             let error: String?
-            let licenseKey: LSLicenseKey?
-            let meta: LSMeta?
+            let detail: DetailValue?
 
-            struct LSLicenseKey: Decodable {
-                let id: Int?
-                let testMode: Bool?
-
-                enum CodingKeys: String, CodingKey {
-                    case id
-                    case testMode = "test_mode"
-                }
+            var message: String? {
+                if let text = detail?.text, !text.isEmpty { return text }
+                return error
             }
 
-            struct LSMeta: Decodable {
-                let storeID: Int?
-                let productID: Int?
+            enum DetailValue: Decodable {
+                case string(String)
+                case items([Item])
 
-                enum CodingKeys: String, CodingKey {
-                    case storeID = "store_id"
-                    case productID = "product_id"
+                struct Item: Decodable { let msg: String? }
+
+                var text: String? {
+                    switch self {
+                    case .string(let value): return value
+                    case .items(let items):
+                        let joined = items.compactMap(\.msg).joined(separator: "; ")
+                        return joined.isEmpty ? nil : joined
+                    }
                 }
-            }
 
-            enum CodingKeys: String, CodingKey {
-                case deactivated, error, meta
-                case licenseKey = "license_key"
+                init(from decoder: any Decoder) throws {
+                    let container = try decoder.singleValueContainer()
+                    if let value = try? container.decode(String.self) {
+                        self = .string(value)
+                    } else if let items = try? container.decode([Item].self) {
+                        self = .items(items)
+                    } else {
+                        self = .string("")
+                    }
+                }
             }
         }
     }
@@ -347,14 +452,14 @@ import os
     enum ActivationOutcome: Equatable {
         /// Activated; carries the locally-signed token and the secret seat record to persist.
         case activated(signedToken: String, record: LicenseActivationRecord)
-        /// Lemon Squeezy rejected the key.
+        /// Polar rejected the key.
         case invalidKey
         /// The key is valid but its activation limit is reached.
         case activationLimitReached
         /// Couldn't reach a verdict (offline / transport).
         case network
-        /// This build has no embedded signing key, so it can't mint a token — it is a free
-        /// build by construction (the real key is injected only into the official release).
+        /// This build has no embedded signing key or Polar configuration, so it can't mint a
+        /// token — it is a free build by construction.
         case notConfigured
 
         /// Whether PRO should now be unlocked.
@@ -369,7 +474,7 @@ import os
         let validator: LicenseKeyValidator
         /// The build-injected signing key, or `nil` on a from-source build (→ `notConfigured`).
         let signingKey: Curve25519.Signing.PrivateKey?
-        /// The instance name shown in the Lemon Squeezy dashboard for this seat.
+        /// The activation label shown in the Polar dashboard for this seat.
         var instanceName: String = LicenseActivationService.defaultInstanceName
         /// Injectable clock so the minted token's `issuedAt` is deterministic under test.
         var now: () -> Date = { Date() }
@@ -411,7 +516,7 @@ import os
         }
 
         /// New seats use a generic name rather than disclosing the user's computer name.
-        /// Existing provider instances are never renamed or reactivated by this default.
+        /// Existing provider activations are never renamed or reactivated by this default.
         static let defaultInstanceName = "Vitrine"
     }
 
@@ -439,12 +544,9 @@ import os
 
         func deactivate(record: LicenseActivationRecord) async -> LicenseDeactivationOutcome {
             do {
-                let result = try await deactivator.deactivate(
+                try await deactivator.deactivate(
                     licenseKey: record.licenseKey,
                     instanceID: record.instanceID)
-                guard result.licenseID == record.licenseID else {
-                    return .refused
-                }
                 return .deactivated
             } catch LicenseDeactivationError.alreadyInactive {
                 return .alreadyInactive

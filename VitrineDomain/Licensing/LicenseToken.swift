@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 /// A local PRO license token for the direct-download build: a small signed payload
-/// the app stores after a successful Lemon Squeezy activation, then verifies **offline** on
+/// the app stores after a successful Polar activation, then verifies **offline** on
 /// every launch — and which the `vitrine` CLI re-verifies — against an embedded Ed25519
 /// public key.
 ///
@@ -14,7 +14,7 @@ import Foundation
 /// (`LicenseSigningKey.embedded`). A build compiled from source has no such key, so it cannot
 /// mint a token and stays free — the public half lives in source for offline verification.
 public struct LicenseToken: Codable, Equatable, Sendable {
-    /// The opaque license identifier (e.g. the Lemon Squeezy order/license id) — never a
+    /// The opaque license identifier (e.g. the Polar license-key id) — never a
     /// secret, carried so a token is traceable to its purchase.
     public let licenseID: String
     /// When the token was issued, by the signer's clock. Informational; the gate does not

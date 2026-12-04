@@ -117,6 +117,13 @@
 	     a real value here; see docs/ACTIVATION.md. -->
 	<key>VitrineLicenseSigningKey</key>
 	<string>$(VITRINE_LICENSE_SIGNING_KEY)</string>
+	<!-- Public Polar Customer Portal pins and checkout link injected at release build time. -->
+	<key>VitrinePolarOrganizationID</key>
+	<string>$(VITRINE_POLAR_ORGANIZATION_ID)</string>
+	<key>VitrinePolarBenefitID</key>
+	<string>$(VITRINE_POLAR_BENEFIT_ID)</string>
+	<key>VitrinePolarCheckoutURL</key>
+	<string>$(VITRINE_POLAR_CHECKOUT_URL)</string>
 	<!-- The app reads the clipboard locally to render code/URLs; nothing leaves the
 	     Mac. local-rendering promise is unchanged: copied code is turned into an
 	     image entirely on-device. In web capture, a copied URL is captured by

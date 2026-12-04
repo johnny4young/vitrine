@@ -6,14 +6,17 @@ import VitrineDomain
 @testable import Vitrine
 
 #if VITRINE_DIRECT_DOWNLOAD
-    /// Direct-download license activation (embedded-key activation model): the Lemon Squeezy response
+    /// Direct-download license activation (embedded-key activation model): the Polar response
     /// parser, the activation service's local minting, and the end-to-end handoff from the app's
     /// activation to the `vitrine` CLI's offline check — all driven by a throwaway **development**
     /// keypair, never the network or the production key.
     @Suite("License activation")
     @MainActor
     struct LicenseActivationTests {
-        /// A canned validator so the service is tested without the Lemon Squeezy network.
+        private static let testOrgID = "org-vitrine-test-uuid"
+        private static let testBenefitID = "benefit-vitrine-pro-uuid"
+
+        /// A canned validator so the service is tested without the Polar network.
         nonisolated struct StubValidator: LicenseKeyValidator {
             var result: Result<LicenseActivation, LicenseActivationError>
             func activate(
@@ -31,7 +34,7 @@ import VitrineDomain
             ) async throws -> LicenseActivation {
                 receivedName = instanceName
                 return LicenseActivation(
-                    licenseID: "LOCAL", instanceID: "local-instance", status: "active")
+                    licenseID: "LOCAL", instanceID: "local-instance", status: "granted")
             }
         }
 
@@ -53,11 +56,9 @@ import VitrineDomain
         }
 
         nonisolated struct StubDeactivator: LicenseKeyDeactivator {
-            var result: Result<LicenseDeactivation, LicenseDeactivationError>
+            var result: Result<Void, LicenseDeactivationError>
 
-            func deactivate(
-                licenseKey: String, instanceID: String
-            ) async throws -> LicenseDeactivation {
+            func deactivate(licenseKey: String, instanceID: String) async throws {
                 try result.get()
             }
         }
@@ -87,234 +88,290 @@ import VitrineDomain
                 .appendingPathComponent("pro-license.token", isDirectory: false)
         }
 
-        // MARK: - Lemon Squeezy response parsing
+        // MARK: - Polar configuration
+
+        @Test func polarConfigurationRejectsEmptyAndUnexpandedValues() {
+            #expect(PolarConfiguration.normalizedValue(nil) == nil)
+            #expect(PolarConfiguration.normalizedValue("") == nil)
+            #expect(PolarConfiguration.normalizedValue("  \n ") == nil)
+            #expect(PolarConfiguration.normalizedValue("$(VITRINE_POLAR_ORGANIZATION_ID)") == nil)
+            #expect(PolarConfiguration.normalizedValue("  org-123  ") == "org-123")
+        }
+
+        // MARK: - Polar response parsing
 
         @Test func parsesASuccessfulActivation() throws {
             let json = Data(
                 """
-                {"activated":true,"error":null,
-                 "license_key":{"id":42,"status":"active","test_mode":false},
-                 "instance":{"id":"inst-1","name":"Mac"},
-                 "meta":{"store_id":408765,"product_id":1156861}}
+                {"id":"act-1","license_key_id":"lk-42","label":"Vitrine",
+                 "license_key":{"id":"lk-42","organization_id":"\(Self.testOrgID)",
+                                "benefit_id":"\(Self.testBenefitID)",
+                                "status":"granted","expires_at":null}}
                 """.utf8)
-            let activation = try LemonSqueezyValidator.parse(status: 200, data: json)
-            #expect(
-                activation
-                    == LicenseActivation(licenseID: "42", instanceID: "inst-1", status: "active"))
-        }
-
-        @Test func parsesARealLemonSqueezyResponseShape() throws {
-            // The full field set a real Lemon Squeezy /v1/licenses/activate response carries
-            // (values anonymized), to pin that the parser tracks LS's actual names/types and
-            // that the many extra fields it sends — meta, activation_limit, test_mode, … — are
-            // ignored rather than breaking decoding.
-            let json = Data(
-                """
-                {"activated":true,"error":null,
-                 "instance":{"id":"d6097f9f-7154-4b57-a7b9-5616c3efb037","name":"Mac",
-                             "created_at":"2026-01-01T00:00:00.000000Z"},
-                 "license_key":{"id":1433534,"status":"active","key":"XXXX-XXXX-XXXX-XXXX",
-                                "activation_limit":3,"activation_usage":1,"expires_at":null,
-                                "created_at":"2026-01-01T00:00:00.000000Z","test_mode":false},
-                 "meta":{"store_id":408765,"product_id":1156861,
-                         "product_name":"Vitrine PRO"}}
-                """.utf8)
-            let activation = try LemonSqueezyValidator.parse(status: 200, data: json)
+            let activation = try PolarValidator.parse(
+                status: 200,
+                data: json,
+                expectedOrganizationID: Self.testOrgID,
+                expectedBenefitID: Self.testBenefitID)
             #expect(
                 activation
                     == LicenseActivation(
-                        licenseID: "1433534",
-                        instanceID: "d6097f9f-7154-4b57-a7b9-5616c3efb037", status: "active"))
+                        licenseID: "lk-42", instanceID: "act-1", status: "granted"))
+        }
+
+        @Test func parsesARealPolarResponseShape() throws {
+            let json = Data(
+                """
+                {"id":"d6097f9f-7154-4b57-a7b9-5616c3efb037",
+                 "license_key_id":"5f6a7b8c-1111-2222-3333-444455556666",
+                 "label":"Vitrine",
+                 "meta":{},
+                 "created_at":"2026-01-01T00:00:00.000000Z",
+                 "modified_at":null,
+                 "license_key":{"id":"5f6a7b8c-1111-2222-3333-444455556666",
+                                "organization_id":"\(Self.testOrgID)",
+                                "customer_id":"cust-1",
+                                "benefit_id":"\(Self.testBenefitID)",
+                                "key":"VITRINE-XXXX-XXXX-XXXX",
+                                "display_key":"****-XXXX",
+                                "status":"granted",
+                                "limit_activations":3,
+                                "usage":1,
+                                "limit_usage":null,
+                                "validations":1,
+                                "last_validated_at":"2026-01-01T00:00:00.000000Z",
+                                "expires_at":"2027-01-01T00:00:00Z"}}
+                """.utf8)
+            let activation = try PolarValidator.parse(
+                status: 200,
+                data: json,
+                expectedOrganizationID: Self.testOrgID,
+                expectedBenefitID: Self.testBenefitID,
+                now: Date(timeIntervalSince1970: 1_767_225_600))
+            #expect(
+                activation
+                    == LicenseActivation(
+                        licenseID: "5f6a7b8c-1111-2222-3333-444455556666",
+                        instanceID: "d6097f9f-7154-4b57-a7b9-5616c3efb037",
+                        status: "granted"))
         }
 
         @Test func parseMapsTheActivationLimitToATypedError() {
             let json = Data(
-                #"{"activated":false,"error":"This license key has reached the activation limit."}"#
-                    .utf8)
+                #"{"error":"NotPermitted","detail":"License key activation limit reached."}"#.utf8)
             #expect(throws: LicenseActivationError.activationLimitReached) {
-                try LemonSqueezyValidator.parse(status: 400, data: json)
+                try PolarValidator.parse(
+                    status: 403,
+                    data: json,
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID)
             }
         }
 
         @Test func parseMapsAnUnknownKeyToInvalidKey() {
-            let json = Data(#"{"activated":false,"error":"license_key not found"}"#.utf8)
+            let json = Data(#"{"error":"ResourceNotFound","detail":"License key not found."}"#.utf8)
             #expect(throws: LicenseActivationError.invalidKey) {
-                try LemonSqueezyValidator.parse(status: 404, data: json)
+                try PolarValidator.parse(
+                    status: 404,
+                    data: json,
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID)
             }
         }
 
-        @Test func parseRejectsAKeyForAnotherProductOrStore() {
-            func response(storeID: Int, productID: Int, testMode: Bool = false) -> Data {
-                Data(
+        @Test func parseRejectsForeignRevokedOrExpiredKeys() {
+            func response(
+                orgID: String = Self.testOrgID,
+                benefitID: String = Self.testBenefitID,
+                status: String = "granted",
+                expiresAt: String? = nil,
+                outerLicenseKeyID: String = "lk-42"
+            ) -> Data {
+                let expiresField = expiresAt.map { "\"\($0)\"" } ?? "null"
+                return Data(
                     """
-                    {"activated":true,"error":null,
-                     "license_key":{"id":42,"status":"active","test_mode":\(testMode)},
-                     "instance":{"id":"inst-1","name":"Mac"},
-                     "meta":{"store_id":\(storeID),"product_id":\(productID)}}
+                    {"id":"act-1","license_key_id":"\(outerLicenseKeyID)","label":"Vitrine",
+                     "license_key":{"id":"lk-42","organization_id":"\(orgID)",
+                                    "benefit_id":"\(benefitID)",
+                                    "status":"\(status)","expires_at":\(expiresField)}}
                     """.utf8)
             }
 
+            let referenceNow = Date(timeIntervalSince1970: 1_770_000_000)
             for data in [
-                response(
-                    storeID: LemonSqueezyValidator.expectedStoreID + 1,
-                    productID: LemonSqueezyValidator.expectedProductID),
-                response(
-                    storeID: LemonSqueezyValidator.expectedStoreID,
-                    productID: LemonSqueezyValidator.expectedProductID + 1),
-                response(
-                    storeID: LemonSqueezyValidator.expectedStoreID,
-                    productID: LemonSqueezyValidator.expectedProductID,
-                    testMode: true),
+                response(orgID: "other-org-uuid"),
+                response(benefitID: "other-benefit-uuid"),
+                response(status: "revoked"),
+                response(status: "disabled"),
+                response(expiresAt: "2025-01-01T00:00:00Z"),
+                response(expiresAt: "not-a-timestamp"),
+                response(outerLicenseKeyID: "lk-other"),
             ] {
                 #expect(throws: LicenseActivationError.invalidKey) {
-                    try LemonSqueezyValidator.parse(status: 200, data: data)
+                    try PolarValidator.parse(
+                        status: 200,
+                        data: data,
+                        expectedOrganizationID: Self.testOrgID,
+                        expectedBenefitID: Self.testBenefitID,
+                        now: referenceNow)
                 }
             }
         }
 
-        @Test func parseRejectsASuccessWithoutATraceableLicenseID() {
-            let json = Data(
-                """
-                {"activated":true,"error":null,
-                 "license_key":{"status":"active","test_mode":false},
-                 "instance":{"id":"inst-1","name":"Mac"},
-                 "meta":{"store_id":408765,"product_id":1156861}}
-                """.utf8)
-            #expect(throws: LicenseActivationError.invalidKey) {
-                try LemonSqueezyValidator.parse(status: 200, data: json)
-            }
-        }
-
-        @Test func parseRejectsAnUnreadableBodyAsNetwork() {
+        @Test func parseRejectsServerErrorsAndUnreadableBodiesAsNetwork() {
             #expect(throws: LicenseActivationError.self) {
-                try LemonSqueezyValidator.parse(status: 200, data: Data("not json".utf8))
+                try PolarValidator.parse(
+                    status: 200,
+                    data: Data("not json".utf8),
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID)
+            }
+            #expect(throws: LicenseActivationError.network("License service error (HTTP 503).")) {
+                try PolarValidator.parse(
+                    status: 503,
+                    data: Data(),
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID)
             }
         }
 
         @Test func productionValidatorUsesAPrivateBoundedSession() {
-            let validator = LemonSqueezyValidator()
+            let validator = PolarValidator()
             #expect(validator.session !== URLSession.shared)
             #expect(
                 validator.session.configuration.requestCachePolicy
                     == .reloadIgnoringLocalCacheData)
             #expect(
                 validator.session.configuration.timeoutIntervalForRequest
-                    == LemonSqueezyValidator.requestTimeout)
+                    == PolarValidator.requestTimeout)
             #expect(
                 validator.session.configuration.timeoutIntervalForResource
-                    == LemonSqueezyValidator.requestTimeout)
+                    == PolarValidator.requestTimeout)
         }
 
-        @Test func missingActivationEndpointFailsClosedBeforeNetworking() async {
-            var validator = LemonSqueezyValidator()
-            validator.endpoint = nil
-            let service = LicenseActivationService(
-                validator: validator,
-                signingKey: Curve25519.Signing.PrivateKey())
+        @Test func missingActivationConfigFailsClosedBeforeNetworking() async {
+            let signingKey = Curve25519.Signing.PrivateKey()
 
-            #expect(await service.activate(licenseKey: "KEY") == .notConfigured)
+            var missingEndpoint = PolarValidator(
+                organizationID: Self.testOrgID,
+                expectedBenefitID: Self.testBenefitID)
+            missingEndpoint.endpoint = nil
+            #expect(
+                await LicenseActivationService(
+                    validator: missingEndpoint, signingKey: signingKey
+                ).activate(licenseKey: "KEY") == .notConfigured)
+
+            let missingOrg = PolarValidator(
+                organizationID: nil,
+                expectedBenefitID: Self.testBenefitID)
+            #expect(
+                await LicenseActivationService(
+                    validator: missingOrg, signingKey: signingKey
+                ).activate(licenseKey: "KEY") == .notConfigured)
+
+            let missingBenefit = PolarValidator(
+                organizationID: Self.testOrgID,
+                expectedBenefitID: nil)
+            #expect(
+                await LicenseActivationService(
+                    validator: missingBenefit, signingKey: signingKey
+                ).activate(licenseKey: "KEY") == .notConfigured)
         }
 
-        // MARK: - Lemon Squeezy deactivation
-
-        @Test func parsesSuccessfulDeactivationForActiveOrInactiveLicenses() throws {
-            for status in ["active", "inactive"] {
-                let json = Data(
-                    """
-                    {"deactivated":true,"error":null,
-                     "license_key":{"id":42,"status":"\(status)","test_mode":false,
-                                    "activation_usage":0},
-                     "meta":{"store_id":408765,"product_id":1156861}}
-                    """.utf8)
-                #expect(
-                    try LemonSqueezyValidator.parseDeactivation(status: 200, data: json)
-                        == LicenseDeactivation(licenseID: "42"))
-            }
+        @Test func activationRequestUsesTheDedicatedBoundedJSONContract() throws {
+            let endpoint = try #require(
+                URL(string: "https://api.polar.sh/v1/customer-portal/license-keys/activate"))
+            let request = try PolarValidator.activationRequest(
+                licenseKey: "KEY-123",
+                organizationID: Self.testOrgID,
+                label: "Vitrine",
+                endpoint: endpoint)
+            #expect(request.url == endpoint)
+            #expect(request.httpMethod == "POST")
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
+            #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+            #expect(request.timeoutInterval == PolarValidator.requestTimeout)
+            #expect(
+                request.httpBody.flatMap { String(data: $0, encoding: .utf8) }
+                    == #"{"key":"KEY-123","label":"Vitrine","organization_id":"org-vitrine-test-uuid"}"#
+            )
         }
 
-        @Test func parseDeactivationRecognizesOnlyAConclusiveMissingInstance() {
-            let missingInstance = Data(
-                #"{"deactivated":false,"error":"License key instance not found."}"#.utf8)
+        // MARK: - Polar deactivation
+
+        @Test func parses204EmptyDeactivationAsSuccess() throws {
+            try PolarValidator.parseDeactivation(status: 204, data: Data())
+        }
+
+        @Test func parseDeactivationRecognizesMissingActivationAsAlreadyInactive() {
+            let missingActivation = Data(
+                #"{"error":"ResourceNotFound","detail":"Activation not found."}"#.utf8)
             #expect(throws: LicenseDeactivationError.alreadyInactive) {
-                try LemonSqueezyValidator.parseDeactivation(status: 404, data: missingInstance)
+                try PolarValidator.parseDeactivation(status: 404, data: missingActivation)
+            }
+
+            let emptyNotFound = Data()
+            #expect(throws: LicenseDeactivationError.alreadyInactive) {
+                try PolarValidator.parseDeactivation(status: 404, data: emptyNotFound)
             }
 
             let missingKey = Data(
-                #"{"deactivated":false,"error":"License key not found."}"#.utf8)
+                #"{"error":"ResourceNotFound","detail":"License key not found."}"#.utf8)
             #expect(throws: LicenseDeactivationError.refused("License key not found.")) {
-                try LemonSqueezyValidator.parseDeactivation(status: 404, data: missingKey)
+                try PolarValidator.parseDeactivation(status: 404, data: missingKey)
             }
         }
 
-        @Test func parseDeactivationRejectsForeignTestOrUntraceableResponses() {
-            func response(
-                storeID: Int = LemonSqueezyValidator.expectedStoreID,
-                productID: Int = LemonSqueezyValidator.expectedProductID,
-                licenseID: String = "42",
-                testMode: Bool = false
-            ) -> Data {
-                Data(
-                    """
-                    {"deactivated":true,"error":null,
-                     "license_key":{"id":\(licenseID),"test_mode":\(testMode)},
-                     "meta":{"store_id":\(storeID),"product_id":\(productID)}}
-                    """.utf8)
+        @Test func parseDeactivationMapsServerErrorsToNetworkAnd4xxToRefused() {
+            #expect(
+                throws: LicenseDeactivationError.network("License service error (HTTP 502).")
+            ) {
+                try PolarValidator.parseDeactivation(status: 502, data: Data())
             }
-
-            for data in [
-                response(storeID: LemonSqueezyValidator.expectedStoreID + 1),
-                response(productID: LemonSqueezyValidator.expectedProductID + 1),
-                response(testMode: true),
-                response(licenseID: "null"),
-            ] {
-                #expect(throws: LicenseDeactivationError.self) {
-                    try LemonSqueezyValidator.parseDeactivation(status: 200, data: data)
-                }
+            let refused = Data(#"{"error":"NotPermitted","detail":"Cannot deactivate."}"#.utf8)
+            #expect(throws: LicenseDeactivationError.refused("Cannot deactivate.")) {
+                try PolarValidator.parseDeactivation(status: 403, data: refused)
             }
         }
 
-        @Test func parseDeactivationRejectsUnreadableOrNonSuccessBodies() {
-            #expect(throws: LicenseDeactivationError.network("Unreadable response (HTTP 200).")) {
-                try LemonSqueezyValidator.parseDeactivation(
-                    status: 200, data: Data("not json".utf8))
-            }
-            let misleading = Data(
-                """
-                {"deactivated":true,"error":null,
-                 "license_key":{"id":42,"test_mode":false},
-                 "meta":{"store_id":408765,"product_id":1156861}}
-                """.utf8)
-            #expect(throws: LicenseDeactivationError.self) {
-                try LemonSqueezyValidator.parseDeactivation(status: 500, data: misleading)
-            }
-        }
-
-        @Test func deactivationRequestUsesTheDedicatedBoundedFormContract() throws {
+        @Test func deactivationRequestUsesTheDedicatedBoundedJSONContract() throws {
             let endpoint = try #require(
-                URL(string: "https://example.test/v1/licenses/deactivate"))
-            let request = LemonSqueezyValidator.deactivationRequest(
-                licenseKey: "KEY VALUE", instanceID: "instance/1", endpoint: endpoint)
+                URL(string: "https://api.polar.sh/v1/customer-portal/license-keys/deactivate"))
+            let request = try PolarValidator.deactivationRequest(
+                licenseKey: "KEY VALUE",
+                organizationID: Self.testOrgID,
+                activationID: "act-1",
+                endpoint: endpoint)
             #expect(request.url == endpoint)
             #expect(request.httpMethod == "POST")
-            #expect(
-                request.value(forHTTPHeaderField: "Content-Type")
-                    == "application/x-www-form-urlencoded")
+            #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
-            #expect(request.timeoutInterval == LemonSqueezyValidator.requestTimeout)
+            #expect(request.timeoutInterval == PolarValidator.requestTimeout)
             #expect(
                 request.httpBody.flatMap { String(data: $0, encoding: .utf8) }
-                    == "instance_id=instance%2F1&license_key=KEY%20VALUE")
+                    == #"{"activation_id":"act-1","key":"KEY VALUE","organization_id":"org-vitrine-test-uuid"}"#
+            )
         }
 
-        @Test func missingDeactivationEndpointPreservesTheSeatWithoutNetworking() async throws {
-            var validator = LemonSqueezyValidator()
-            validator.deactivationEndpoint = nil
-            let service = LicenseDeactivationService(deactivator: validator)
+        @Test func missingDeactivationConfigPreservesTheSeatWithoutNetworking() async throws {
             let record = try #require(
                 LicenseActivationRecord(
-                    licenseKey: "KEY", licenseID: "42", instanceID: "instance"))
+                    licenseKey: "KEY", licenseID: "lk-42", instanceID: "act-1"))
 
-            #expect(await service.deactivate(record: record) == .refused)
+            var missingEndpoint = PolarValidator(
+                organizationID: Self.testOrgID,
+                expectedBenefitID: Self.testBenefitID)
+            missingEndpoint.deactivationEndpoint = nil
+            #expect(
+                await LicenseDeactivationService(deactivator: missingEndpoint).deactivate(
+                    record: record) == .refused)
+
+            let missingOrg = PolarValidator(
+                organizationID: nil,
+                expectedBenefitID: Self.testBenefitID)
+            #expect(
+                await LicenseDeactivationService(deactivator: missingOrg).deactivate(
+                    record: record) == .refused)
         }
 
         // MARK: - Activation service (local minting)
@@ -324,7 +381,7 @@ import VitrineDomain
             let service = LicenseActivationService(
                 validator: StubValidator(
                     result: .success(
-                        LicenseActivation(licenseID: "ORD-9", instanceID: "i", status: "active"))),
+                        LicenseActivation(licenseID: "ORD-9", instanceID: "i", status: "granted"))),
                 signingKey: key,
                 now: { Date(timeIntervalSince1970: 1_700_000_000) })
             guard
@@ -376,19 +433,13 @@ import VitrineDomain
             }
         }
 
-        @Test func deactivationServiceRequiresTheSameTraceableLicense() async throws {
+        @Test func deactivationServiceMapsRemoteOutcomes() async throws {
             let record = try #require(
                 LicenseActivationRecord(
                     licenseKey: "KEY", licenseID: "42", instanceID: "inst"))
             let success = LicenseDeactivationService(
-                deactivator: StubDeactivator(
-                    result: .success(LicenseDeactivation(licenseID: "42"))))
+                deactivator: StubDeactivator(result: .success(())))
             #expect(await success.deactivate(record: record) == .deactivated)
-
-            let mismatch = LicenseDeactivationService(
-                deactivator: StubDeactivator(
-                    result: .success(LicenseDeactivation(licenseID: "99"))))
-            #expect(await mismatch.deactivate(record: record) == .refused)
 
             let absent = LicenseDeactivationService(
                 deactivator: StubDeactivator(result: .failure(.alreadyInactive)))
@@ -415,7 +466,7 @@ import VitrineDomain
             let service = LicenseActivationService(
                 validator: StubValidator(
                     result: .success(
-                        LicenseActivation(licenseID: "x", instanceID: "i", status: "active"))),
+                        LicenseActivation(licenseID: "x", instanceID: "i", status: "granted"))),
                 signingKey: nil)
             #expect(await service.activate(licenseKey: "KEY") == .notConfigured)
         }
@@ -442,8 +493,6 @@ import VitrineDomain
         // MARK: - Build-injected signing key
 
         @Test func signingKeyParsesAValidValueAndRejectsTheRest() {
-            // The "free unless injected" guarantee: only a real base64 raw key yields a signer;
-            // a missing, empty, unexpanded-placeholder, or garbage value is nil (a free build).
             let real = Curve25519.Signing.PrivateKey()
             let validBase64 = real.rawRepresentation.base64EncodedString()
             #expect(
@@ -456,7 +505,6 @@ import VitrineDomain
             #expect(LicenseSigningKey.key(fromBase64: "") == nil)
             #expect(LicenseSigningKey.key(fromBase64: "$(VITRINE_LICENSE_SIGNING_KEY)") == nil)
             #expect(LicenseSigningKey.key(fromBase64: "not-base64!!") == nil)
-            // Well-formed base64 of the wrong length is not a valid Ed25519 key → nil.
             #expect(
                 LicenseSigningKey.key(fromBase64: Data([1, 2, 3]).base64EncodedString()) == nil)
         }
@@ -487,9 +535,6 @@ import VitrineDomain
         // MARK: - End-to-end: activation → CLI verdict
 
         @Test func activationFlowsThroughToTheCLIVerifier() async throws {
-            // One dev keypair end to end: activate → the provider persists the token and mirrors
-            // it to the CLI file → the CLI's own out-of-process check verifies that file against
-            // the matching public key and agrees. Deactivation re-locks both.
             let key = Curve25519.Signing.PrivateKey()
             let verifier = LicenseVerifier(publicKey: key.publicKey)
             let tokenURL = tempTokenURL()
@@ -501,7 +546,7 @@ import VitrineDomain
             let service = LicenseActivationService(
                 validator: StubValidator(
                     result: .success(
-                        LicenseActivation(licenseID: "E2E", instanceID: "i", status: "active"))),
+                        LicenseActivation(licenseID: "E2E", instanceID: "i", status: "granted"))),
                 signingKey: key,
                 now: { Date(timeIntervalSince1970: 1_700_000_000) })
 
@@ -514,18 +559,12 @@ import VitrineDomain
             }
             #expect(provider.setActivation(signedToken: token, record: record))
             #expect(provider.cachedIsPro)
-            // The CLI's check, applied to the written file and the dev key, unlocks: it is the
-            // signature that grants PRO, not the Debug override.
             #expect(Self.cliUnlocks(tokenURL: tokenURL, verifier: verifier))
 
             #expect(provider.clearActivation(ifMatching: record) == .cleared)
             #expect(!Self.cliUnlocks(tokenURL: tokenURL, verifier: verifier))
         }
 
-        /// The verdict `CLIEntitlement.isProUnlocked` reaches for a token file with the Debug
-        /// bypass unset: the trimmed file contents must carry a valid signature. The CLI's own
-        /// function lives in VitrineCLICore, which this app-hosted bundle does not link, and
-        /// `CLIEntitlementTests` covers it there.
         private static func cliUnlocks(tokenURL: URL, verifier: LicenseVerifier) -> Bool {
             guard let raw = try? String(contentsOf: tokenURL, encoding: .utf8) else { return false }
             return verifier.verify(raw.trimmingCharacters(in: .whitespacesAndNewlines)) != nil

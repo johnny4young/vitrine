@@ -73,6 +73,8 @@ jobs:
           ' "$RUNNER_TEMP/npm-audit.json"
 
       - name: Validate
+        env:
+          PUBLIC_POLAR_CHECKOUT_PRO: ${{ vars.PUBLIC_POLAR_CHECKOUT_PRO }}
         run: npm test
 
       # Main may contain unreleased website copy while project.yml still names the
