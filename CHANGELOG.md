@@ -35,6 +35,12 @@ can never drift.
 
 ### Changed
 
+- Recents hangs each capture at its own shape in columns: a one-liner wide, a long file tall,
+  up to 1:2 and 4:1, past which the preview keeps its top-left corner. Each piece is captioned
+  with its first line, its time, and its kind: language and theme, or a diff's line counts.
+  The footer shows how many captures Recents keeps and their size on disk, and the history
+  switch moved to Settings › General as Keep recent captures, with the same line under it.
+  Previews saved by earlier versions render again at their shape the first time Recents opens while history is on.
 - Switching a gradient preset to the Custom kind keeps its direction instead of mirroring it left
   to right.
 - Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the

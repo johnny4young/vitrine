@@ -10,6 +10,11 @@ public struct FocalCrop: Equatable, Sendable {
     /// The frame's top-left corner on that canvas.
     public var origin: CGPoint
 
+    public init(canvasSize: CGSize, origin: CGPoint) {
+        self.canvasSize = canvasSize
+        self.origin = origin
+    }
+
     /// Annotations and slide badges sit at fixed canvas positions, so moving the window would
     /// slide the content out from under a blur box or an arrow.
     public static func isBlocked(for config: SnapshotConfig) -> Bool {
