@@ -20,7 +20,9 @@ extension DiffDocument {
             guard !combined, DiffWordMarks.pairsBlock(removed.count, added.count) else { return }
             let removedIsShorter = removed.count <= added.count
             let (shorter, longer) = removedIsShorter ? (removed, added) : (added, removed)
-            let slack = longer.count - shorter.count
+            let extra = longer.count - shorter.count
+            // A huge lopsided block falls back to pairing line by line.
+            let slack = shorter.count * (extra + 1) <= DiffWordMarks.candidateLimit ? extra : 0
             var candidates: [DiffWordMarks.Spans?] = []
             candidates.reserveCapacity(shorter.count * (slack + 1))
             for (offset, row) in shorter.enumerated() {
@@ -69,6 +71,8 @@ extension DiffDocument {
 enum DiffWordMarks {
     /// LCS cells one document may spend, so a huge diff costs a bounded amount of work.
     static let cellBudget = 1_000_000
+    /// Pairings one unbalanced block may weigh before it pairs line by line instead.
+    static let candidateLimit = 4_096
     static let tokenLimit = 300
     /// Checked before a line is copied or tokenized, so a minified line costs nothing.
     static let lineByteLimit = 4_096

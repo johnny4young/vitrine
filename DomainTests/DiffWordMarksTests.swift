@@ -121,6 +121,21 @@ struct DiffWordMarksTests {
         #expect(marked("+total = price * amount + tax + fee", result[5]) == ["+ fee"])
     }
 
+    @Test func aHugeUnbalancedBlockPairsLineByLine() {
+        // Each removed line's partner sits one line down, so only the search finds it.
+        func shifted(_ count: Int) -> [Int: [Range<Int>]] {
+            let removed = (0..<count).map { "-k\($0) one two" }
+            let added =
+                ["+zzz"] + (0..<count).map { "+k\($0) one three" }
+                + Array(repeating: "+zzz", count: count - 1)
+            return marks(
+                (["@@ -1,\(count) +1,\(2 * count) @@"] + removed + added).joined(separator: "\n"))
+        }
+        #expect(shifted(10).count == 20)
+        #expect(100 * 101 > DiffWordMarks.candidateLimit)
+        #expect(shifted(100).isEmpty)
+    }
+
     @Test func theSimilarityCeilingBoundsEveryPair() {
         let pairs = [
             ("-    return \"Hello, \" + name", "+    return \"Hello, \\(trimmed)!\""),
