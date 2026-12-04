@@ -14,6 +14,12 @@ nonisolated enum ClipboardContent: Equatable, Sendable {
     case text(ClipboardTextFacts?)
 }
 
+/// A measurement plus, for a surface that previews the capture, the text the capture renders.
+nonisolated struct ClipboardReading: Equatable, Sendable {
+    var content: ClipboardContent
+    var captureText: String?
+}
+
 /// Measurements of clipboard text. Never holds the text itself.
 nonisolated struct ClipboardTextFacts: Equatable, Sendable {
     var language: Language
@@ -39,12 +45,22 @@ extension ClipboardContent {
     }
 }
 
-/// The one-line preview under the capture button.
+/// The one-line summary of the next capture: what is on the clipboard, then how it renders.
 nonisolated struct MenuBarCaptureSummary: Equatable {
-    var line: String
-    /// The fallback when `line` does not fit the panel, so the destination stays whole.
-    var lineWithoutTheme: String
     var accessibilityLabel: String
+    /// What the capture picks up, such as the language and line count.
+    var lead: String
+    /// How it renders: theme and destination.
+    var look: String
+    /// The fallback when `look` does not fit the panel, so the destination stays whole.
+    var lookWithoutTheme: String
+
+    var line: String { Self.joined(lead, look) }
+    var lineWithoutTheme: String { Self.joined(lead, lookWithoutTheme) }
+
+    private static func joined(_ parts: String...) -> String {
+        parts.filter { !$0.isEmpty }.joined(separator: " · ")
+    }
 
     /// Follows `QuickCapture.perform`: an image ignores the theme, a URL it would open in
     /// Web Snapshot uses no style, and the editor hand-offs may not keep the destination.
@@ -86,9 +102,10 @@ nonisolated struct MenuBarCaptureSummary: Equatable {
             destination.map { spokenDestination(for: $0, bundle: bundle) }.map { [$0] } ?? []
         let style = theme.map { [$0] } ?? []
         return MenuBarCaptureSummary(
-            line: (lead + style + shown).joined(separator: " · "),
-            lineWithoutTheme: (lead + shown).joined(separator: " · "),
-            accessibilityLabel: (lead + style + spoken).joined(separator: ", "))
+            accessibilityLabel: (lead + style + spoken).joined(separator: ", "),
+            lead: lead.joined(separator: " · "),
+            look: (style + shown).joined(separator: " · "),
+            lookWithoutTheme: shown.joined(separator: " · "))
     }
 
     private static func details(of facts: ClipboardTextFacts, bundle: Bundle) -> [String] {
@@ -128,6 +145,9 @@ nonisolated struct MenuBarCaptureSummary: Equatable {
 nonisolated enum ClipboardInspector {
     /// Above this the text is not decoded, so the summary shows no language or line count.
     static let maximumMeasuredBytes = 256 * 1024
+
+    /// Above this the panel renders no preview, so opening it never stalls on a render.
+    static let maximumPreviewBytes = 16 * 1024
 
     /// Marks for content not meant to linger, plus remote clipboards, whose data arrives
     /// over the network and could hold the read queue.
@@ -194,22 +214,39 @@ nonisolated enum ClipboardInspector {
     static func readContent(
         from name: NSPasteboard.Name, expecting changeCount: Int, tidying: Bool = false
     ) async -> ClipboardContent? {
+        await read(from: name, expecting: changeCount, tidying: tidying, keepingText: false)?
+            .content
+    }
+
+    /// Also returns the capture text when it is small enough to preview, in the same pass.
+    static func read(
+        from name: NSPasteboard.Name, expecting changeCount: Int, tidying: Bool = false,
+        keepingText: Bool
+    ) async -> ClipboardReading? {
         await withCheckedContinuation { continuation in
             readQueue.async {
                 continuation.resume(
-                    returning: readNow(from: name, expecting: changeCount, tidying: tidying))
+                    returning: readNow(
+                        from: name, expecting: changeCount, tidying: tidying,
+                        keepingText: keepingText))
             }
         }
     }
 
     private static func readNow(
-        from name: NSPasteboard.Name, expecting changeCount: Int, tidying: Bool
-    ) -> ClipboardContent? {
+        from name: NSPasteboard.Name, expecting changeCount: Int, tidying: Bool,
+        keepingText: Bool
+    ) -> ClipboardReading? {
         let pasteboard = NSPasteboard(name: name)
         guard isReadable(pasteboard, expecting: changeCount) else { return nil }
         let data = pasteboard.data(forType: .string)
+        let text =
+            keepingText && (data?.count ?? .max) <= maximumPreviewBytes
+            ? QuickCapture.readClipboardText(from: pasteboard) : nil
         guard isReadable(pasteboard, expecting: changeCount) else { return nil }
-        return data.map { content(ofUTF8: $0, tidying: tidying) } ?? .nothing
+        return ClipboardReading(
+            content: data.map { content(ofUTF8: $0, tidying: tidying) } ?? .nothing,
+            captureText: text)
     }
 
     private static func isReadable(_ pasteboard: NSPasteboard, expecting changeCount: Int) -> Bool {
@@ -232,10 +269,15 @@ nonisolated enum ClipboardInspector {
 nonisolated struct ClipboardReader: Sendable {
     var read: @Sendable (NSPasteboard.Name, Int) async -> ClipboardContent?
     var detectsWebURL: @Sendable (NSPasteboard.Name, Int) async -> Bool
+    /// Used instead of `read` by a surface that previews the capture; `nil` reads no text.
+    var readKeepingText: (@Sendable (NSPasteboard.Name, Int) async -> ClipboardReading?)? = nil
 
     static let live = ClipboardReader(
         read: { await ClipboardInspector.readContent(from: $0, expecting: $1) },
-        detectsWebURL: { await ClipboardInspector.detectsWebURL(on: $0, expecting: $1) })
+        detectsWebURL: { await ClipboardInspector.detectsWebURL(on: $0, expecting: $1) },
+        readKeepingText: {
+            await ClipboardInspector.read(from: $0, expecting: $1, keepingText: true)
+        })
 
     /// Measures what pasting into the editor produces under the re-indent preference.
     static func editorPaste(reindents: Bool) -> ClipboardReader {

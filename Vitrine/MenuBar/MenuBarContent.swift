@@ -4,9 +4,10 @@ import VitrineDomain
 import VitrineRendering
 
 /// The menu-bar panel, built with the shared design system as the window-style
-/// surface behind the status item: header with the live hotkey, the gradient
-/// "New Capture from Clipboard" CTA, recent captures as thumbnail rows, the
-/// theme chip strip, and the explicit command rows with their shortcuts.
+/// surface behind the status item: header with the live hotkey, the next capture
+/// rendered small with its summary, the gradient "New Capture from Clipboard" CTA,
+/// recent captures as draggable thumbnail rows, the theme chip strip, and the
+/// explicit command rows with their shortcuts.
 ///
 /// Titles, SF Symbols, and shortcuts come from `VitrineCommand` so the panel
 /// and the application main menu never drift.
@@ -35,9 +36,16 @@ struct MenuBarContent: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             header
-            captureCTA
-            captureSummary
-            presetCaptureMenu
+            // The next capture reads as one group: preview, summary, then its actions.
+            VStack(alignment: .leading, spacing: 0) {
+                capturePreview
+                captureSummary
+                    .padding(.top, 6)
+                    .padding(.bottom, 8)
+                captureCTA
+                presetCaptureMenu
+                    .padding(.top, 10)
+            }
             lastCaptureStatus
             recentsSection
             themeSection
@@ -75,13 +83,11 @@ struct MenuBarContent: View {
         } label: {
             HStack(spacing: VitrineTokens.Spacing.xs) {
                 Image(systemName: "rectangle.3.group")
-                    .frame(width: 18)
                     .accessibilityHidden(true)
                 Text("Render Clipboard As…")
-                    .font(.system(size: VitrineTokens.FontSize.subhead, weight: .medium))
-                Spacer(minLength: 0)
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(.system(size: VitrineTokens.FontSize.subhead))
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .semibold))
                     .foregroundStyle(VitrineTokens.Text.tertiary)
                     .accessibilityHidden(true)
             }
@@ -90,8 +96,12 @@ struct MenuBarContent: View {
             .padding(.horizontal, 6)
             .contentShape(Rectangle())
         }
-        .menuStyle(.borderlessButton)
+        // SwiftUI draws the label, so it keeps the quiet secondary ink in both appearances.
+        .menuStyle(.button)
+        .buttonStyle(.plain)
         .menuIndicator(.hidden)
+        .fixedSize()
+        .frame(maxWidth: .infinity)
         .accessibilityHint("Choose a destination size without changing the default preset")
         .accessibilityIdentifier("menu-capture-preset-picker")
     }
@@ -137,6 +147,29 @@ struct MenuBarContent: View {
         }
     }
 
+    private var capturesURLs: Bool {
+        settings.treatURLsAsScreenshot && NetworkCapability.isURLCaptureEnabled
+    }
+
+    /// The next capture rendered small. Shown only when the panel may read the clipboard
+    /// without asking (Always Allow), decided as the panel opens.
+    @ViewBuilder private var capturePreview: some View {
+        if panelState.showsClipboardPreview {
+            MenuBarClipboardPreviewBox(
+                subject: MenuBarClipboardPreview.subject(
+                    content: panelState.clipboard, captureText: panelState.captureText,
+                    isInspecting: panelState.isInspectingClipboard, capturesURLs: capturesURLs),
+                style: settings.exportConfig,
+                fixedSize: settings.effectiveFixedSize,
+                capturesURLs: capturesURLs
+            )
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("menu-capture-preview")
+            // The summary below speaks the clipboard; only a rendered preview is a stop.
+            .accessibilityHidden(panelState.captureText == nil)
+        }
+    }
+
     /// What the capture button will produce, updated live as the theme or clipboard changes.
     /// The row is always laid out because AppKit sizes the popover only when it opens.
     private var captureSummary: some View {
@@ -144,21 +177,38 @@ struct MenuBarContent: View {
             content: panelState.clipboard,
             themeName: settings.config.theme.displayName,
             destination: settings.selectedPreset,
-            capturesURLs: settings.treatURLsAsScreenshot && NetworkCapability.isURLCaptureEnabled)
+            capturesURLs: capturesURLs)
         return ViewThatFits(in: .horizontal) {
-            Text(verbatim: summary?.line ?? " ")
-            Text(verbatim: summary?.lineWithoutTheme ?? " ")
+            summaryRow(lead: summary?.lead ?? " ", look: summary?.look ?? "")
+            summaryRow(lead: summary?.lead ?? " ", look: summary?.lookWithoutTheme ?? "")
         }
-        .font(.system(size: VitrineTokens.FontSize.caption))
-        .foregroundStyle(VitrineTokens.Text.tertiary)
-        .lineLimit(1)
-        .frame(maxWidth: .infinity)
-        .padding(.top, -4)
+        .padding(.horizontal, 2)
         .help(summary?.line ?? "")
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: summary?.accessibilityLabel ?? ""))
         .accessibilityHidden(summary == nil)
         .accessibilityIdentifier("menu-capture-summary")
+    }
+
+    /// The lead in the body voice and the look in the measure voice, as two ends of one row.
+    private func summaryRow(lead: String, look: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: VitrineTokens.Spacing.xs) {
+            if !lead.isEmpty {
+                Text(verbatim: lead)
+                    .font(.system(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+            }
+            if !look.isEmpty {
+                MeasureText(
+                    text: Text(verbatim: look), size: VitrineTokens.FontSize.caption,
+                    color: VitrineTokens.Text.tertiary
+                )
+                .fixedSize()
+            }
+        }
+        .lineLimit(1)
     }
 
     /// The last capture outcome plus any inline recovery actions.
@@ -227,7 +277,9 @@ struct MenuBarContent: View {
                             dismiss()
                         },
                         copyImage: { copyAgain(capture) },
-                        copySource: { copySource(capture) })
+                        copySource: { copySource(capture) },
+                        dragItem: { dragItem(for: capture) },
+                        dragPreview: { recents.thumbnail(for: capture) })
                 }
             }
         }
@@ -407,6 +459,15 @@ struct MenuBarContent: View {
             png, behavior: settings.outputBehavior, reopen: feedback.routing.showRecents)
     }
 
+    /// The image Copy Image puts on the clipboard, rendered as the drag begins.
+    private func dragItem(for capture: Capture) -> NSItemProvider {
+        let config = recents.document(for: capture, over: settings.exportConfig)
+        guard let png = RenderedImageCopy.png(config, settings: settings) else {
+            return NSItemProvider()
+        }
+        return CopyPreview.dragItem(png: png)
+    }
+
     private func copySource(_ capture: Capture) {
         feedback.present(
             ExportFeedback.sourceCopyOutcome(
@@ -449,15 +510,21 @@ private struct KbdChip: View {
 
 /// One recent capture as a thumbnail row (`.rrow`): a stylized mini card on
 /// the brand gradient, the capture's first line and metadata, and compact image/source
-/// copy actions. Clicking the row reopens the capture.
+/// copy actions. Clicking the row reopens the capture; dragging it drops the image.
 private struct RecentCaptureRow: View {
     let capture: Capture
     let theme: Theme
     let reopen: () -> Void
     let copyImage: () -> Void
     let copySource: () -> Void
+    let dragItem: () -> NSItemProvider
+    /// Read only as a drag begins.
+    let dragPreview: () -> NSImage?
 
     @State private var isHovered = false
+
+    private static let thumbnailRadius: CGFloat = 7
+    private static let dragPreviewWidth: CGFloat = 160
 
     var body: some View {
         ZStack(alignment: .trailing) {
@@ -466,6 +533,7 @@ private struct RecentCaptureRow: View {
                     .padding(.trailing, 64)
             }
             .buttonStyle(.plain)
+            .onDrag(dragItem) { dragImage }
             .accessibilityLabel(Text(verbatim: "\(capture.menuTitle), \(metadataLine)"))
 
             HStack(spacing: 4) {
@@ -531,6 +599,20 @@ private struct RecentCaptureRow: View {
         .contentShape(RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous))
     }
 
+    /// The cached render under the pointer, or the row's stylized card before one exists.
+    @ViewBuilder private var dragImage: some View {
+        if let dragPreview = dragPreview() {
+            Image(nsImage: dragPreview)
+                .resizable()
+                .aspectRatio(contentMode: .fit)
+                .frame(width: Self.dragPreviewWidth)
+                .clipShape(
+                    RoundedRectangle(cornerRadius: Self.thumbnailRadius, style: .continuous))
+        } else {
+            thumbnail
+        }
+    }
+
     /// Language · relative time · theme — the capture's visible context line.
     private var metadataLine: String {
         let time = capture.relativeDateText(using: Self.relativeFormatter)
@@ -549,7 +631,7 @@ private struct RecentCaptureRow: View {
     /// color over the signature gradient.
     private var thumbnail: some View {
         let chip = ThemeChipColors.colors(for: theme)
-        return RoundedRectangle(cornerRadius: 7, style: .continuous)
+        return RoundedRectangle(cornerRadius: Self.thumbnailRadius, style: .continuous)
             .fill(VitrineTokens.Gradients.signature)
             .frame(width: 52, height: 38)
             .overlay(

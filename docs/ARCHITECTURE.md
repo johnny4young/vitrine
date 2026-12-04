@@ -198,7 +198,10 @@ for the user-visible contract and limitations.
 - **Panel summary:** opening the menu-bar panel lists pasteboard types and runs the silent
   URL pattern check, which also matches code containing a URL, so it only hides the line
   when URL capture is on. Under `accessBehavior == .alwaysAllow` it also reads the text
-  on a serial queue and keeps only its language and line count. Text is not read when
+  on a serial queue and keeps its language and line count. Text up to 16 KB is also kept,
+  with terminal RTF upgraded to ANSI as a capture reads it, only while the panel is open:
+  the panel renders it small as a preview of the next capture through the capture's own
+  interpretation and geometry, and drops the text when it closes. Text is not read when
   marked concealed, transient or remote at the time of the read.
 
 ## Color management
