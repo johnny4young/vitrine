@@ -159,6 +159,8 @@ public actor CodeStepVideoEncoder {
             } else {
                 try writeGIF()
             }
+            // Finalizing can take seconds; a cancel meanwhile still leaves nothing behind.
+            try Task.checkCancellation()
             phase = .finished
             movie = nil
             gifFrames = []

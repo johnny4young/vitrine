@@ -186,7 +186,7 @@ public struct CodeStepFrameRenderer {
         }
     }
 
-    /// `incoming` over `outgoing` at `progress` opacity.
+    /// `incoming` at `progress` opacity over an opaque `outgoing`, so the frame never dims.
     static func blend(_ outgoing: CGImage, _ incoming: CGImage, progress: Double) -> CGImage? {
         let rect = CGRect(x: 0, y: 0, width: outgoing.width, height: outgoing.height)
         guard
@@ -196,7 +196,6 @@ public struct CodeStepFrameRenderer {
                 space: outgoing.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
         else { return nil }
-        context.setAlpha(1 - progress)
         context.draw(outgoing, in: rect)
         context.setAlpha(progress)
         context.draw(incoming, in: rect)
@@ -205,7 +204,8 @@ public struct CodeStepFrameRenderer {
 }
 
 /// Writes a video of the steps: frames render on the main actor one at a time and the
-/// encoder takes them off it, so memory holds at most the two steps a transition joins.
+/// encoder takes them off it. The renderer keeps at most the two steps a transition joins;
+/// a GIF keeps its downscaled frames until it finishes.
 public enum CodeStepVideoExporter {
     /// Writes to `url`, which must not exist yet. Throws `CancellationError` when the task is
     /// cancelled, leaving nothing at `url`.

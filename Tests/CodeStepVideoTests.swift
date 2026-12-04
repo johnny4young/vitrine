@@ -152,6 +152,42 @@ struct CodeStepVideoTests {
             StepsVideoPlan.pixelSize(of: .stills, frameSize: frame, exportScale: 3) == (2400, 1350))
     }
 
+    @Test func onlyAChangedTimelineIsStored() {
+        let defaults = CodeStepTimeline(stepCount: 3, durations: []).holds
+        #expect(StepsVideoPlan.changedHolds(defaults, stored: []) == nil)
+        #expect(StepsVideoPlan.changedHolds([1.5, 2, 1.5], stored: []) == [1.5, 2, 1.5])
+        #expect(StepsVideoPlan.changedHolds([1.5, 2, 1.5], stored: [1.5, 2]) == nil)
+    }
+
+    @Test func aSlowDragAddsUpFromWhereItStarted() {
+        // 2 pt per event at 120 pt/s: each move alone is under a tenth.
+        let moves = stride(from: 2, through: 24, by: 2).map {
+            StepsVideoPlan.draggedHold(from: 1.5, by: CGFloat($0), pointsPerSecond: 120)
+        }
+        #expect(moves.first == 1.5)
+        #expect(abs((moves.last ?? 0) - 1.7) < 1e-9)
+        #expect(StepsVideoPlan.draggedHold(from: 9.9, by: 600, pointsPerSecond: 120) == 10)
+    }
+
+    @Test func aCrossFadeNeverDimsTheFrame() throws {
+        func solid(_ gray: CGFloat) throws -> CGImage {
+            let context = try #require(
+                CGContext(
+                    data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(gray: gray, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: 4, height: 4))
+            return try #require(context.makeImage())
+        }
+        let frame = try solid(0.8)
+        let blended = try #require(CodeStepFrameRenderer.blend(frame, frame, progress: 0.5))
+        let source = try #require(frame.dataProvider?.data as Data?)
+        let bytes = try #require(blended.dataProvider?.data as Data?)
+        #expect(abs(Int(bytes[0]) - Int(source[0])) <= 1)
+        #expect(bytes[3] == 255)
+    }
+
     @Test func removingAStepDropsItsLength() {
         var style = SnapshotConfig()
         style.codeSteps = ["a", "b", "c"]

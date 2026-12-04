@@ -23,6 +23,22 @@ enum StepsVideoPlan {
         return holds
     }
 
+    /// The holds to store, or `nil` when they match what the document already plays, so
+    /// an untouched timeline adds no undo step.
+    static func changedHolds(_ holds: [Double], stored: [Double]) -> [Double]? {
+        holds == CodeStepTimeline(stepCount: holds.count, durations: stored).holds ? nil : holds
+    }
+
+    /// A dragged step's hold: `hold` at the drag's start moved by `points` at the start's
+    /// scale, so moves smaller than a tenth add up instead of each snapping away.
+    static func draggedHold(
+        from hold: Double, by points: CGFloat, pointsPerSecond: CGFloat
+    )
+        -> Double
+    {
+        CodeStepTimeline.clamped(hold + Double(points / max(pointsPerSecond, 1)))
+    }
+
     /// The pixel size of what `output` writes for a frame of `frameSize` points.
     static func pixelSize(
         of output: Output, frameSize: CGSize, exportScale: Int

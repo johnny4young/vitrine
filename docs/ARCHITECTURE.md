@@ -284,8 +284,9 @@ A capture's code steps export as an MP4, a GIF or one PNG per step, from the edi
   can't pair, the two held steps cross-fade.
 - `CodeStepVideoEncoder` is an actor: AVAssetWriter H.264 at 30 fps (up to 3840 × 2160), or an
   ImageIO GIF at 15 fps (up to 960 px), whose holds are single frames with long delays.
-  `CodeStepVideoExporter` hands it one frame at a time, so memory holds at most the two steps a
-  transition joins; cancelling deletes the partial file.
+  `CodeStepVideoExporter` hands it one frame at a time, so the renderer keeps at most the two
+  steps a transition joins (a GIF keeps its downscaled frames until it finalizes); cancelling
+  deletes the partial file.
 - A step with a detected secret, fewer than two steps, or a capture that steps refuse
   (redactions, blur boxes, terminal output, images) is refused before any frame renders.
 

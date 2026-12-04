@@ -79,7 +79,7 @@ struct StepsVideoExportView: View {
             StepsTimeline(
                 timeline: timeline, selectedStep: $selectedStep,
                 adjust: { step, delta in adjust(step: step, by: delta) },
-                commit: { setDurations(timeline.holds) }
+                commit: commitDurations
             )
             .padding(.top, 36)
             exportBar
@@ -138,6 +138,8 @@ struct StepsVideoExportView: View {
 
     private func thumbnail(_ index: Int) -> some View {
         let aspect = preview.map { $0.frameSize.width / max($0.frameSize.height, 1) } ?? 16 / 9
+        // Tall steps shrink to a square so long code can't push the sheet off screen.
+        let height = min(Self.thumbnailWidth / aspect, Self.thumbnailWidth)
         return Button {
             selectedStep = index
         } label: {
@@ -152,7 +154,7 @@ struct StepsVideoExportView: View {
                     }
                 }
                 .aspectRatio(aspect, contentMode: .fit)
-                .frame(width: Self.thumbnailWidth, height: Self.thumbnailWidth / aspect)
+                .frame(width: height * aspect, height: height)
                 .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 .shadow(color: .black.opacity(0.35), radius: 12, y: 8)
                 .selectionOutline(selectedStep == index, cornerRadius: 5)
@@ -294,6 +296,16 @@ struct StepsVideoExportView: View {
             durations, step: step, by: delta, stepCount: steps.count)
     }
 
+    /// Stores the holds only when they differ from what the document plays, so an untouched
+    /// timeline adds no undo step.
+    private func commitDurations() {
+        guard
+            let holds = StepsVideoPlan.changedHolds(
+                timeline.holds, stored: baseConfig.codeStepDurations)
+        else { return }
+        setDurations(holds)
+    }
+
     private func cancel() {
         if let exportTask {
             exportTask.cancel()
@@ -334,7 +346,7 @@ struct StepsVideoExportView: View {
     private func export() {
         guard secretStep == nil, progress == nil, let preview else { return }
         failureNote = nil
-        setDurations(timeline.holds)
+        commitDurations()
         let base = SuggestedFilename.basename(for: baseConfig)
         if let format = output.videoFormat {
             guard
@@ -347,6 +359,7 @@ struct StepsVideoExportView: View {
             ) { renderer in
                 let data = try await CodeStepVideoExporter.data(
                     renderer, format: format, onProgress: { progress = $0 })
+                try Task.checkCancellation()
                 try FileExchangePanel.write(data, to: destination)
                 Log.export.notice("Saved steps video (\(format.rawValue, privacy: .public))")
                 feedback(Notifier.confirmation(String(localized: "Video exported")))
@@ -460,7 +473,7 @@ struct StepsTimeline: View {
     let adjust: (_ step: Int, _ delta: Double) -> Void
     let commit: () -> Void
 
-    @State private var dragStart: (applied: Double, pointsPerSecond: CGFloat)?
+    @State private var dragStart: (hold: Double, applied: Double, pointsPerSecond: CGFloat)?
     @FocusState private var isFocused: Bool
 
     private static let gap: CGFloat = 4
@@ -577,15 +590,17 @@ struct StepsTimeline: View {
     private func resize(_ index: Int, pointsPerSecond: CGFloat) -> some Gesture {
         DragGesture(minimumDistance: 1)
             .onChanged { value in
-                let start = dragStart ?? (0, pointsPerSecond)
+                let hold = timeline.holds[index]
+                let start = dragStart ?? (hold, hold, pointsPerSecond)
                 selectedStep = index
                 isFocused = true
-                // Measured against the scale at the start, so the step tracks the pointer
-                // while the whole timeline rescales under it.
-                let target = Double(value.translation.width / max(start.pointsPerSecond, 1))
-                let delta = target - start.applied
-                adjust(index, delta)
-                dragStart = (target, start.pointsPerSecond)
+                // From the hold and scale at the start, so the step tracks the pointer while
+                // the timeline rescales, and moves smaller than a tenth add up.
+                let target = StepsVideoPlan.draggedHold(
+                    from: start.hold, by: value.translation.width,
+                    pointsPerSecond: start.pointsPerSecond)
+                adjust(index, target - start.applied)
+                dragStart = (start.hold, target, start.pointsPerSecond)
             }
             .onEnded { _ in
                 dragStart = nil

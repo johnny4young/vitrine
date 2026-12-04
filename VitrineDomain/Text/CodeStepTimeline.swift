@@ -7,7 +7,7 @@ public struct CodeStepTimeline: Equatable, Sendable {
     public static let stepLimit = 20
     public static let defaultHold = 1.5
     public static let holdRange: ClosedRange<Double> = 0.5...10
-    /// The step the stage plays and the one a video plays, so both move alike.
+    /// The change between steps, the same length on the stage and in a video.
     public static let transition = 0.6
     /// Holds snap to tenths, the precision the timeline shows.
     public static let holdStep = 0.1
