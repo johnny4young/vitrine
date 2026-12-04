@@ -97,9 +97,10 @@ nonisolated struct MenuBarCaptureSummary: Equatable {
     private static func text(
         lead: [String] = [], theme: String? = nil, destination: ExportPreset? = nil, bundle: Bundle
     ) -> MenuBarCaptureSummary {
-        let shown = destination.map(destinationLabel(for:)).map { [$0] } ?? []
+        let shown = destination.map(ExportOutputLabel.destination).map { [$0] } ?? []
         let spoken =
-            destination.map { spokenDestination(for: $0, bundle: bundle) }.map { [$0] } ?? []
+            destination.map { ExportOutputLabel.spokenDestination($0, bundle: bundle) }
+            .map { [$0] } ?? []
         let style = theme.map { [$0] } ?? []
         return MenuBarCaptureSummary(
             accessibilityLabel: (lead + style + spoken).joined(separator: ", "),
@@ -115,28 +116,6 @@ nonisolated struct MenuBarCaptureSummary: Equatable {
             ? String(localized: "\(count) code blocks", bundle: bundle)
             : String(localized: "\(count) lines", bundle: bundle)
         return [facts.language.displayName, measure]
-    }
-
-    /// Some preset names already carry their size, so it is removed before the size is added.
-    static func destinationLabel(for preset: ExportPreset) -> String {
-        guard let (width, height) = pixels(of: preset) else { return preset.displayName }
-        return "\(presetName(preset, width: width, height: height)) \(width) × \(height)"
-    }
-
-    private static func spokenDestination(for preset: ExportPreset, bundle: Bundle) -> String {
-        guard let (width, height) = pixels(of: preset) else { return preset.displayName }
-        let size = String(localized: "\(width) by \(height)", bundle: bundle)
-        return "\(presetName(preset, width: width, height: height)) \(size)"
-    }
-
-    private static func pixels(of preset: ExportPreset) -> (Int, Int)? {
-        preset.sizing.fixedSize.map { (Int($0.width), Int($0.height)) }
-    }
-
-    private static func presetName(_ preset: ExportPreset, width: Int, height: Int) -> String {
-        preset.displayName
-            .replacingOccurrences(of: "\(width)×\(height)", with: "")
-            .trimmingCharacters(in: .whitespaces)
     }
 }
 

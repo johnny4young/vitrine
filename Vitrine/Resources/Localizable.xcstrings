@@ -566,6 +566,28 @@
         }
       }
     },
+    "Edit in Style" : {
+      "comment" : "Settings › General: opens the Style pane, where the default look of new captures is edited.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar en Estilo"
+          }
+        }
+      }
+    },
+    "New captures start as" : {
+      "comment" : "Settings › General: label above the name of the default look, as in New captures start as Aurora, One Dark.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las capturas nuevas empiezan como"
+          }
+        }
+      }
+    },
     "currently %@" : {
       "comment" : "Stage caption, while previewing: the value in use.",
       "localizations" : {

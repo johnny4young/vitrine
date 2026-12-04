@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineRendering
 
 /// Where the card, its floor and its caption sit on the stage, shared by the lighting and
 /// the caption so the two never disagree.
@@ -282,5 +283,34 @@ struct WallBackdrop: View {
         } else {
             VitrineTokens.Surface.stage
         }
+    }
+}
+
+/// A card on the stage's wall, flat wherever the editor's stage is flat, in a hairline.
+private struct LitWallCard: ViewModifier {
+    let radius: CGFloat
+    let coneStrength: Double
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                WallBackdrop(
+                    isLit: StageLighting.isLit(
+                        reduceTransparency: reduceTransparency,
+                        increasedContrast: contrast == .increased),
+                    coneStrength: coneStrength)
+            }
+            .clipShape(shape)
+            .overlay(
+                shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
+    }
+}
+
+extension View {
+    func litWallCard(radius: CGFloat, coneStrength: Double) -> some View {
+        modifier(LitWallCard(radius: radius, coneStrength: coneStrength))
     }
 }

@@ -136,14 +136,14 @@ struct MenuBarCaptureSummaryTests {
         let size = ExportPreset.openGraph.sizing.fixedSize ?? .zero
         let pixels = "\(Int(size.width))×\(Int(size.height))"
         #expect(ExportPreset.openGraph.displayName.contains(pixels))
-        let label = MenuBarCaptureSummary.destinationLabel(for: .openGraph)
+        let label = ExportOutputLabel.destination(.openGraph)
         #expect(!label.contains(pixels))
         #expect(label.hasSuffix("\(Int(size.width)) × \(Int(size.height))"))
 
         let hugging = ExportPreset(
             id: "hug", displayName: "Hug", summary: "",
             sizing: .aspect(width: 16, height: 9), scale: 2, background: nil, padding: 0)
-        #expect(MenuBarCaptureSummary.destinationLabel(for: hugging) == "Hug")
+        #expect(ExportOutputLabel.destination(hugging) == "Hug")
     }
 
     @Test func accessibilityLabelUsesCommasAndSpokenDimensions() throws {

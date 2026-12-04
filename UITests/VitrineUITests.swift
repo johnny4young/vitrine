@@ -1585,6 +1585,23 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testGeneralPaneOpensOnTheDefaultLook() {
+        continueAfterFailure = false
+        let app = launch(arguments: ["--demo-destination"] + VitrineLaunchArguments.settings)
+        defer { app.terminate() }
+        let settings = SettingsRobot(testCase: self, app: app)
+        assertExists(settings.generalPane, in: app, timeout: 8)
+        let summary = element("settings-default-look-summary", in: app)
+        assertExists(summary, in: app, timeout: 3)
+        let spoken = [summary.label, summary.value as? String ?? ""].joined(separator: " ")
+        XCTAssertTrue(
+            spoken.contains("New captures start as Aurora, One Dark"), "Got: \(spoken)")
+        XCTAssertTrue(spoken.contains("X / Twitter") && spoken.contains("by 900"), "Got: \(spoken)")
+        element("settings-default-look-edit-button", in: app).click()
+        assertExists(element("settings-style-pane", in: app), in: app, timeout: 3)
+    }
+
+    @MainActor
     func testStylePaneShowsDestinationPresetPicker() {
         continueAfterFailure = false
         let app = launch(arguments: VitrineLaunchArguments.settings)

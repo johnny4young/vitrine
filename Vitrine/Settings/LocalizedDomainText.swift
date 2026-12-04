@@ -22,6 +22,21 @@ extension ExportFormat {
     }
 }
 
+extension VitrineDomain.BackgroundStyle {
+    /// A gradient preset by its own name, any other background by its kind.
+    func localizedName(bundle: Bundle = .main) -> String {
+        if let preset = InspectorReadout.background(self) { return preset }
+        return switch BackgroundKind(self) {
+        case .gradient: String(localized: "Gradient", bundle: bundle)
+        case .customGradient: String(localized: "Custom", bundle: bundle)
+        case .mesh: String(localized: "Mesh", bundle: bundle)
+        case .solid: String(localized: "Solid", bundle: bundle)
+        case .image: String(localized: "Image", bundle: bundle)
+        case .transparent: String(localized: "Transparent", bundle: bundle)
+        }
+    }
+}
+
 extension ColorProfile {
     var localizedSummary: String {
         switch self {

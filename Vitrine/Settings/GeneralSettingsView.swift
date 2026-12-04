@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import VitrineDomain
 
-/// General pane: hotkey, what it triggers, launch at login,
+/// General pane: how new captures start, the hotkey, what it triggers, launch at login,
 /// plus a "Reset all settings" action that restores defaults.
 struct GeneralSettingsView: View {
     @Bindable var settings: AppSettings
@@ -34,6 +34,8 @@ struct GeneralSettingsView: View {
 
     var body: some View {
         SettingsPaneScroll {
+            DefaultLookCard(settings: settings)
+
             TokenGroup(title: Text("Capture")) {
                 GlobalHotkeySettingsRows(settings: settings)
                 TokenRow(label: Text("Hotkey runs")) {

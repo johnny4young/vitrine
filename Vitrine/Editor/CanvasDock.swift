@@ -31,9 +31,7 @@ enum InspectorPane: String, CaseIterable, Identifiable {
         case .frame: Self.frameName(style.imageFrame)
         case .typography:
             InspectorReadout.typography(fontName: style.fontName, fontSize: style.fontSize)
-        case .background:
-            InspectorReadout.background(style.background)
-                ?? Self.backgroundKindName(BackgroundKind(style.background))
+        case .background: style.background.localizedName()
         case .canvas: "\(Int(style.padding.rounded()))"
         }
     }
@@ -45,17 +43,6 @@ enum InspectorPane: String, CaseIterable, Identifiable {
         case .browser: String(localized: "Browser")
         case .macBook: String(localized: "MacBook")
         case .iPhone: String(localized: "iPhone")
-        }
-    }
-
-    private static func backgroundKindName(_ kind: BackgroundKind) -> String {
-        switch kind {
-        case .gradient: String(localized: "Gradient")
-        case .customGradient: String(localized: "Custom")
-        case .mesh: String(localized: "Mesh")
-        case .solid: String(localized: "Solid")
-        case .image: String(localized: "Image")
-        case .transparent: String(localized: "Transparent")
         }
     }
 }
