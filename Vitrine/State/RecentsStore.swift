@@ -50,6 +50,19 @@ final class RecentsStore {
     /// The local thumbnail cache backing the visual gallery.
     let thumbnails: RecentsThumbnailCache
 
+    /// Bytes of the persisted capture archive, refreshed whenever it is written.
+    private var historyBytes = 0
+    /// Cached thumbnail files, refreshed from the cache's own scans after each change.
+    private var thumbnailUsage = RecentsThumbnailCache.Usage(count: 0, bytes: 0)
+
+    /// What Recents keeps on this Mac, built from values each mutation already
+    /// refreshes, so views can read it on every pass without touching the disk.
+    var storage: RecentsStorage {
+        RecentsStorage(
+            captureCount: captures.count, historyBytes: historyBytes,
+            thumbnailCount: thumbnailUsage.count, thumbnailBytes: thumbnailUsage.bytes)
+    }
+
     /// In-memory cache of decoded thumbnails, keyed by capture id. The
     /// gallery reads `thumbnail(for:)` straight from its `body`, which SwiftUI re-evaluates
     /// on every capture change *and* on window resize (the adaptive grid reflows); without
@@ -96,6 +109,9 @@ final class RecentsStore {
             let archive = HistoryArchiveRecovery.decode(data)
             captures = Self.ordered(archive.captures)
             needsRecovery = archive.needsRecovery
+            // A damaged archive keeps its original bytes on disk until recovery.
+            historyBytes = Self.archiveBytes(
+                data, isEmpty: archive.captures.isEmpty && !needsRecovery)
             hasLegacyHistory =
                 defaults.integer(forKey: Self.privacyVersionKey) < 1
                 && (archive.needsRecovery || !archive.captures.isEmpty)
@@ -108,13 +124,24 @@ final class RecentsStore {
         } else {
             captures = []
             // A value of the wrong storage type is damage too, not an empty history.
-            needsRecovery = defaults.object(forKey: key) != nil
+            let damaged = defaults.object(forKey: key)
+            needsRecovery = damaged != nil
             hasLegacyHistory = needsRecovery
+            // Approximates the stored size of a wrong-typed value kept until purge.
+            historyBytes =
+                damaged.flatMap {
+                    try? PropertyListSerialization.data(
+                        fromPropertyList: $0, format: .binary, options: 0)
+                }?.count ?? 0
         }
         // A relaunch restores the capture list from defaults but the cache lives on
         // disk independently; drop any thumbnail whose capture is no longer recent
         // so the cache cannot grow unbounded across launches.
-        if !needsRecovery { thumbnails.prune(keeping: Set(captures.map(\.id))) }
+        if needsRecovery {
+            thumbnailUsage = thumbnails.usage
+        } else {
+            thumbnailUsage = thumbnails.prune(keeping: Set(captures.map(\.id)))
+        }
     }
 
     /// Records only the approved text. No record, thumbnail or pending-original file
@@ -167,7 +194,7 @@ final class RecentsStore {
         guard needsRecovery, !captures.isEmpty else { return }
         needsRecovery = false
         persist()
-        thumbnails.prune(keeping: Set(captures.map(\.id)))
+        pruneThumbnails()
     }
 
     func acknowledgeLegacyHistory() {
@@ -220,7 +247,7 @@ final class RecentsStore {
         captures.removeAll()
         decodedThumbnails.removeAll()
         persist()
-        thumbnails.clear()
+        pruneThumbnails()
     }
 
     /// Removes every unpinned capture while preserving favorites and their cached
@@ -238,7 +265,7 @@ final class RecentsStore {
         let keep = Set(captures.map(\.id))
         decodedThumbnails = decodedThumbnails.filter { keep.contains($0.key) }
         persist()
-        thumbnails.prune(keeping: keep)
+        pruneThumbnails()
         return removedCount
     }
 
@@ -253,7 +280,7 @@ final class RecentsStore {
         captures.removeAll { $0.id == id }
         decodedThumbnails[id] = nil
         persist()
-        thumbnails.remove(id)
+        pruneThumbnails()
         return true
     }
 
@@ -282,21 +309,31 @@ final class RecentsStore {
 
     /// Renders `capture` to a thumbnail and stores it, tolerating a render miss: a
     /// failed thumbnail just leaves the entry without a preview rather than dropping
-    /// the capture. Never logs the code itself.
+    /// the capture. A miss still prunes the preview of a capture that fell off the list.
+    /// Never logs the code itself.
     private func cacheThumbnail(for capture: Capture, keeping keep: Set<UUID>) {
-        guard let data = renderThumbnail(capture) else {
-            Log.render.error("Recents thumbnail render produced no image")
-            return
-        }
-        thumbnails.store(data, for: capture.id, keeping: keep)
+        let data = renderThumbnail(capture)
+        if data == nil { Log.render.error("Recents thumbnail render produced no image") }
+        thumbnailUsage = thumbnails.store(data, for: capture.id, keeping: keep)
+    }
+
+    /// Drops previews of captures no longer listed and records what the cache holds.
+    private func pruneThumbnails() {
+        thumbnailUsage = thumbnails.prune(keeping: Set(captures.map(\.id)))
     }
 
     private func persist() {
         guard !needsRecovery else { return }
         if let data = try? JSONEncoder().encode(captures) {
             defaults.set(data, forKey: key)
+            historyBytes = Self.archiveBytes(data, isEmpty: captures.isEmpty)
             if !hasLegacyHistory { defaults.set(1, forKey: Self.privacyVersionKey) }
         }
+    }
+
+    /// An empty list is stored as `[]`; it counts as nothing kept.
+    private static func archiveBytes(_ data: Data, isEmpty: Bool) -> Int {
+        isEmpty ? 0 : data.count
     }
 
     /// Pinned captures lead the list; each group remains newest-first. Ties on the
@@ -413,10 +450,13 @@ struct RecentsThumbnailCache {
 
     /// Writes thumbnail `data` for `id`, then reconciles the cache (orphan drop + caps)
     /// against the live capture ids in a **single** directory scan, for the hot `add`
-    /// path that would otherwise scan twice — store-then-prune.
-    func store(_ data: Data, for id: UUID, keeping keep: Set<UUID>) {
-        guard write(data, for: id) else { return }
-        reconcile(keeping: keep)
+    /// path that would otherwise scan twice — store-then-prune. A missing render or a
+    /// failed write still reconciles, so a capture that fell off the list never leaves
+    /// its preview behind. Returns what the cache holds afterwards.
+    @discardableResult
+    func store(_ data: Data?, for id: UUID, keeping keep: Set<UUID>) -> Usage {
+        if let data { write(data, for: id) }
+        return reconcile(keeping: keep)
     }
 
     /// Writes thumbnail bytes for `id`, creating the directory. Returns whether the write
@@ -448,31 +488,30 @@ struct RecentsThumbnailCache {
         NSImage(contentsOf: fileURL(for: id))
     }
 
+    /// How many thumbnails the cache holds and the bytes they occupy on disk.
+    struct Usage: Equatable {
+        var count: Int
+        var bytes: Int
+    }
+
+    /// What the cache holds now, from one directory scan.
+    var usage: Usage { Usage(cachedFiles()) }
+
     /// Number of thumbnails currently cached. Exposed for tests and diagnostics.
-    var count: Int { cachedFiles().count }
+    var count: Int { usage.count }
 
     /// Total bytes the cache currently occupies on disk. Exposed for tests.
-    var totalBytes: Int { cachedFiles().reduce(0) { $0 + $1.size } }
+    var totalBytes: Int { usage.bytes }
 
     /// Removes every cached thumbnail whose id is **not** in `keep`, so the cache
-    /// follows the capture list as entries fall off the end.
-    func prune(keeping keep: Set<UUID>) {
-        for file in cachedFiles() where !keep.contains(file.id) {
-            try? FileManager.default.removeItem(at: file.url)
-        }
+    /// follows the capture list as entries fall off the end. Returns what remains.
+    @discardableResult
+    func prune(keeping keep: Set<UUID>) -> Usage {
+        Usage(dropOrphans(cachedFiles(), keeping: keep))
     }
 
-    /// Removes a single capture's thumbnail (e.g. an individual recents deletion).
-    func remove(_ id: UUID) {
-        try? FileManager.default.removeItem(at: fileURL(for: id))
-    }
-
-    /// Deletes every cached thumbnail (used by "Clear Recents").
-    func clear() {
-        for file in cachedFiles() {
-            try? FileManager.default.removeItem(at: file.url)
-        }
-    }
+    /// Deletes every cached thumbnail.
+    func clear() { prune(keeping: []) }
 
     // MARK: - Internals
 
@@ -481,7 +520,7 @@ struct RecentsThumbnailCache {
     }
 
     /// A cached thumbnail file with the metadata eviction needs.
-    private struct CachedFile {
+    fileprivate struct CachedFile {
         let url: URL
         let id: UUID
         let size: Int
@@ -521,41 +560,68 @@ struct RecentsThumbnailCache {
     }
 
     /// Drops thumbnails whose id is not in `keep`, then enforces the caps — all from a
-    /// single directory scan, so the hot `add` path reconciles in one pass.
-    /// Caps are applied before the orphan drop, matching the prior store-then-prune order.
-    private func reconcile(keeping keep: Set<UUID>) {
+    /// single directory scan, so the hot `add` path reconciles in one pass. Orphans go
+    /// first so the count cap never evicts a live (pinned) preview in their place.
+    private func reconcile(keeping keep: Set<UUID>) -> Usage {
         // The count cap floors at the live capture set: with every slot pinned the
         // store legitimately runs past `limit`, and a fixed cap would evict a live
         // (pinned) capture's thumbnail by age.
-        let survivors = evictToCaps(cachedFiles(), countCap: max(maxEntries, keep.count))
-        for file in survivors where !keep.contains(file.id) {
-            try? FileManager.default.removeItem(at: file.url)
-        }
+        Usage(
+            evictToCaps(
+                dropOrphans(cachedFiles(), keeping: keep),
+                countCap: max(maxEntries, keep.count)))
+    }
+
+    /// Deletes each file whose id is not in `keep` and returns what remains on disk.
+    private func dropOrphans(_ files: [CachedFile], keeping keep: Set<UUID>) -> [CachedFile] {
+        files.filter { keep.contains($0.id) || !delete($0) }
+    }
+
+    /// Deletes `file`; `false` when it is still on disk, so it keeps counting.
+    private func delete(_ file: CachedFile) -> Bool {
+        (try? FileManager.default.removeItem(at: file.url)) != nil
+            || !FileManager.default.fileExists(atPath: file.url.path)
     }
 
     /// Evicts oldest-first from `files` (newest first) until within both the count and
-    /// byte caps, and returns the survivors. Shared by `enforceCaps` and `reconcile` so
-    /// the eviction policy lives in one place.
+    /// byte caps, and returns what remains on disk. Shared by `enforceCaps` and
+    /// `reconcile` so the eviction policy lives in one place.
     @discardableResult
     private func evictToCaps(_ files: [CachedFile], countCap: Int? = nil) -> [CachedFile] {
-        var files = files  // newest first
-        let cap = countCap ?? maxEntries
-
         // Count cap: drop everything past the newest `cap`.
-        if files.count > cap {
-            for file in files[cap...] {
-                try? FileManager.default.removeItem(at: file.url)
-            }
-            files = Array(files.prefix(cap))
-        }
+        let cap = countCap ?? maxEntries
+        var files = Array(files.prefix(cap)) + files.dropFirst(cap).filter { !delete($0) }
 
-        // Byte cap: while over budget, evict the oldest (last) entry.
+        // Byte cap: while over budget, evict from the oldest (last) entry.
         var total = files.reduce(0) { $0 + $1.size }
-        while total > maxTotalBytes, let oldest = files.last {
-            try? FileManager.default.removeItem(at: oldest.url)
-            total -= oldest.size
-            files.removeLast()
+        var index = files.count - 1
+        while total > maxTotalBytes, index >= 0 {
+            if delete(files[index]) {
+                total -= files[index].size
+                files.remove(at: index)
+            }
+            index -= 1
         }
         return files
     }
+}
+
+extension RecentsThumbnailCache.Usage {
+    fileprivate init(_ files: [RecentsThumbnailCache.CachedFile]) {
+        self.init(count: files.count, bytes: files.reduce(0) { $0 + $1.size })
+    }
+}
+
+// MARK: - Storage accounting
+
+/// What Recents keeps on this Mac: the capture list and its cached previews.
+struct RecentsStorage: Equatable {
+    var captureCount: Int
+    /// Bytes of the persisted capture archive.
+    var historyBytes: Int
+    var thumbnailCount: Int
+    /// Bytes of the cached preview PNGs.
+    var thumbnailBytes: Int
+
+    var totalBytes: Int { historyBytes + thumbnailBytes }
 }
