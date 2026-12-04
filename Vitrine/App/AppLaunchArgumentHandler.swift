@@ -86,6 +86,8 @@ import VitrineRendering
         /// `--open-editor` / `--open-settings` / `--open-recents` open a window;
         /// `--open-card-url <link>` fills the social card from a `vitrine://card` link;
         /// `--open-menu-panel` opens the real panel at a deterministic automation anchor;
+        /// `--demo-clipboard` points the panel at a private pasteboard holding sample code,
+        /// read as under Always Allow, so its preview shows without the user's clipboard;
         /// `--copy-preview-stays` keeps the copy preview until it is dismissed, and
         /// `--demo-copy-preview` shows one of the current document without copying;
         /// `--demo-stage-preview` previews the Sunset preset on the stage as a hover would;
@@ -394,6 +396,21 @@ import VitrineRendering
             if arguments.contains("--open-web-snapshot") {
                 WebSnapshotWindowController.shared.show()
                 didOpenWindow = true
+            }
+            if arguments.contains("--demo-clipboard") {
+                let pasteboard = MenuBarPanelState.demoPasteboard
+                pasteboard.clearContents()
+                pasteboard.setString(
+                    """
+                    export function useDebounce<T>(value: T, delay = 400): T {
+                      const [debounced, set] = useState(value);
+                      useEffect(() => {
+                        const id = setTimeout(() => set(value), delay);
+                        return () => clearTimeout(id);
+                      }, [value, delay]);
+                      return debounced;
+                    }
+                    """, forType: .string)
             }
             if arguments.contains("--open-menu-panel") {
                 showMenuBarPanel()

@@ -2727,6 +2727,22 @@ final class VitrineUITests: XCTestCase {
         XCTAssertEqual(summary.label, "Image")
     }
 
+    /// The demo pasteboard is read as under Always Allow, so the panel renders the next capture
+    /// without the user's clipboard.
+    @MainActor
+    func testMenuBarPreviewsTheNextCapture() throws {
+        continueAfterFailure = false
+        let app = launch(arguments: VitrineLaunchArguments.menuBar + ["--demo-clipboard"])
+        defer { app.terminate() }
+        openMenuBarPanel(in: app)
+
+        assertExists(element("menu-capture-preview", in: app), in: app, timeout: 3)
+        let image = element("menu-capture-preview-image", in: app)
+        assertExists(image, in: app, timeout: 5)
+        XCTAssertEqual(image.label, "Preview of the next capture")
+        XCTAssertTrue(element("menu-capture-summary", in: app).label.contains("8 lines"))
+    }
+
     /// UI tests run with the app at the default clipboard access, so the contents stay
     /// unread. A Mac that granted the build Always Allow would fail this.
     @MainActor

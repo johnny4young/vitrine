@@ -2,10 +2,13 @@ import AppKit
 import Observation
 
 /// What a surface may currently know about the clipboard, following the access rules in
-/// ``ClipboardInspector``. Holds measurements, never clipboard text.
+/// ``ClipboardInspector``. Holds measurements; a surface that previews the capture also gets
+/// the capture text, under Always Allow and only until it stops watching.
 @Observable
 final class ClipboardMonitor {
     private(set) var clipboard = ClipboardContent.nothing
+    /// The text a capture would render, when the surface keeps it and the text is small enough.
+    private(set) var captureText: String?
 
     private struct InspectedClipboard: Equatable {
         let changeCount: Int
@@ -24,19 +27,33 @@ final class ClipboardMonitor {
     @ObservationIgnored private let reader: ClipboardReader
     @ObservationIgnored private let watchInterval: Duration
     @ObservationIgnored private let detectsWebURLs: Bool
+    @ObservationIgnored private let keepsCaptureText: Bool
+    @ObservationIgnored private let accessOverride: NSPasteboard.AccessBehavior?
     @ObservationIgnored private var inspected: InspectedClipboard?
-    @ObservationIgnored private var inspection: Task<Void, Never>?
+    /// Whether the text was read for the clipboard inspected, even if too large to keep.
+    @ObservationIgnored private var didReadCaptureText = false
+    /// Counts watching periods, so a read that outlives one never keeps its text.
+    @ObservationIgnored private var watchPeriod = 0
+    private var inspection: Task<Void, Never>?
     @ObservationIgnored private var watcher: Task<Void, Never>?
 
     init(
         pasteboard: NSPasteboard = .general, reader: ClipboardReader = .live,
-        watchInterval: Duration = .seconds(1), detectsWebURLs: Bool = true
+        watchInterval: Duration = .seconds(1), detectsWebURLs: Bool = true,
+        keepsCaptureText: Bool = false, access: NSPasteboard.AccessBehavior? = nil
     ) {
         self.pasteboard = pasteboard
         self.reader = reader
         self.watchInterval = watchInterval
         self.detectsWebURLs = detectsWebURLs
+        self.keepsCaptureText = keepsCaptureText
+        self.accessOverride = access
     }
+
+    /// Whether the clipboard last inspected holds text whose contents may be read.
+    var readsContents: Bool { inspected?.inspection == .read }
+    /// True while an inspection is in flight, so a surface can wait instead of showing a gap.
+    var isInspecting: Bool { inspection != nil }
 
     /// Updates what the pasteboard's types reveal right away, then inspects any text in the
     /// background. A measurement keeps the previous facts on screen until it arrives.
@@ -46,22 +63,35 @@ final class ClipboardMonitor {
         let source = currentClipboard(access: access)
         guard source != inspected else {
             // A slow read must not leave the previous clipboard's facts on screen.
-            if inspection != nil, case .text = clipboard { clipboard = .text(nil) }
+            if inspection != nil, case .text = clipboard {
+                show(.text(nil))
+            } else if keepsCaptureText, reader.readKeepingText != nil, !didReadCaptureText,
+                source.inspection == .read
+            {
+                // The text was dropped when the surface stopped watching; read it again.
+                startInspection()
+            }
             return
         }
         inspected = source
+        didReadCaptureText = false
 
         let known = ClipboardInspector.content(types: source.types)
-        if source.inspection != .read || !clipboardHasFacts { clipboard = known }
+        if source.inspection != .read || !clipboardHasFacts { show(known) }
         if source.inspection != .none { startInspection() }
     }
 
     private func currentClipboard(access: NSPasteboard.AccessBehavior?) -> InspectedClipboard {
         InspectedClipboard(
             changeCount: pasteboard.changeCount,
-            access: access ?? pasteboard.accessBehavior,
+            access: access ?? accessOverride ?? pasteboard.accessBehavior,
             types: pasteboard.types?.map(\.rawValue) ?? [],
             detectsWebURLs: detectsWebURLs)
+    }
+
+    private func show(_ content: ClipboardContent, captureText text: String? = nil) {
+        clipboard = content
+        captureText = text
     }
 
     private var clipboardHasFacts: Bool {
@@ -74,9 +104,16 @@ final class ClipboardMonitor {
     private func startInspection() {
         guard inspection == nil, let target = inspected else { return }
         let name = pasteboard.name
+        let readKeepingText = keepsCaptureText ? reader.readKeepingText : nil
+        let period = watchPeriod
         inspection = Task { [weak self, reader] in
             let result: ClipboardContent?
-            if target.inspection == .read {
+            var text: String?
+            if target.inspection == .read, let readKeepingText {
+                let reading = await readKeepingText(name, target.changeCount)
+                result = reading?.content
+                text = reading?.captureText
+            } else if target.inspection == .read {
                 result = await reader.read(name, target.changeCount)
             } else {
                 let isURL = await reader.detectsWebURL(name, target.changeCount)
@@ -90,7 +127,9 @@ final class ClipboardMonitor {
                 }
                 return
             }
-            clipboard = result ?? .text(nil)
+            let isCurrent = period == watchPeriod
+            show(result ?? .text(nil), captureText: isCurrent ? text : nil)
+            didReadCaptureText = isCurrent && target.inspection == .read
         }
     }
 
@@ -115,12 +154,16 @@ final class ClipboardMonitor {
     func stopWatching() {
         watcher?.cancel()
         watcher = nil
+        // The capture text lives only while the surface watches; the next refresh reads again.
+        captureText = nil
+        didReadCaptureText = false
+        watchPeriod &+= 1
     }
 
     /// Picks up after `stopWatching()`. An unchanged clipboard keeps its measurement and is
     /// not read again; a changed one drops it, so the old facts never reappear.
     func resumeWatching(access: NSPasteboard.AccessBehavior? = nil) {
-        if currentClipboard(access: access) != inspected { clipboard = .nothing }
+        if currentClipboard(access: access) != inspected { show(.nothing) }
         refresh(access: access)
         startWatching()
     }

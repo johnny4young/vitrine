@@ -253,3 +253,34 @@ nonisolated struct ConeShape: Shape {
         }
     }
 }
+
+/// The stage's wall under one light from the top, or the flat stage where the editor's stage
+/// is flat too. The size wall hangs its sizes on it; the menu-bar panel its preview.
+struct WallBackdrop: View {
+    let isLit: Bool
+    /// The cone's share of the stage light; the size wall keeps it faint behind many sizes.
+    var coneStrength = 0.35
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let light = VitrineTokens.StageLight.resolved(for: colorScheme)
+        if isLit {
+            light.wall
+                .overlay {
+                    GeometryReader { proxy in
+                        ConeShape(lampWidth: proxy.size.width * 0.2, baseWidth: proxy.size.width)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        light.light.opacity(light.coneOpacity * coneStrength),
+                                        .clear,
+                                    ],
+                                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.8)))
+                    }
+                }
+                .accessibilityHidden(true)
+        } else {
+            VitrineTokens.Surface.stage
+        }
+    }
+}

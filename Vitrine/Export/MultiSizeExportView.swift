@@ -783,34 +783,6 @@ struct MultiSizeExportView: View {
     }
 }
 
-/// The wall the sizes hang on: the stage's wall under one light from the top, or the flat
-/// stage where the editor's stage is flat too.
-private struct WallBackdrop: View {
-    let isLit: Bool
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let light = VitrineTokens.StageLight.resolved(for: colorScheme)
-        if isLit {
-            light.wall
-                .overlay {
-                    GeometryReader { proxy in
-                        ConeShape(lampWidth: proxy.size.width * 0.2, baseWidth: proxy.size.width)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        light.light.opacity(light.coneOpacity * 0.35), .clear,
-                                    ],
-                                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.8)))
-                    }
-                }
-                .accessibilityHidden(true)
-        } else {
-            VitrineTokens.Surface.stage
-        }
-    }
-}
-
 /// A drag on a tile: the shared point when `presetID` is `nil`, or that size's own.
 private struct FocalDrag: Equatable {
     var presetID: String?

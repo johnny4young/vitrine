@@ -83,6 +83,58 @@ enum CopyPreview {
     }
 }
 
+extension CopyPreview {
+    /// A SwiftUI drag of `png`: the image for apps that take image data, and a file named like
+    /// the preview's drops for Finder, written only when a drop asks for it.
+    static func dragItem(png: Data, at date: Date = .now) -> NSItemProvider {
+        removeStaleDragFiles()
+        let name = fileName(at: date)
+        let provider = NSItemProvider()
+        provider.suggestedName = (name as NSString).deletingPathExtension
+        provider.registerDataRepresentation(for: .png, visibility: .all) { completion in
+            completion(png, nil)
+            return nil
+        }
+        provider.registerFileRepresentation(for: .png, visibility: .all, openInPlace: false) {
+            completion in
+            do {
+                completion(try writeDragFile(png, named: name), false, nil)
+            } catch {
+                completion(nil, false, error)
+            }
+            return nil
+        }
+        return provider
+    }
+
+    /// Drops older than a minute have been copied by their targets; newer ones may not be yet.
+    private static func removeStaleDragFiles(now: Date = .now) {
+        let manager = FileManager.default
+        let folders =
+            (try? manager.contentsOfDirectory(
+                at: dragFolder, includingPropertiesForKeys: [.creationDateKey])) ?? []
+        for folder in folders {
+            let created = try? folder.resourceValues(forKeys: [.creationDateKey]).creationDate
+            if let created, now.timeIntervalSince(created) > 60 {
+                try? manager.removeItem(at: folder)
+            }
+        }
+    }
+
+    nonisolated private static var dragFolder: URL {
+        URL.temporaryDirectory.appending(path: "Drags", directoryHint: .isDirectory)
+    }
+
+    /// A folder of its own per drop, so a name never collides and nothing is overwritten.
+    nonisolated private static func writeDragFile(_ png: Data, named name: String) throws -> URL {
+        let folder = dragFolder.appending(path: UUID().uuidString, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let url = folder.appending(path: name, directoryHint: .notDirectory)
+        try png.write(to: url, options: .withoutOverwriting)
+        return url
+    }
+}
+
 /// The pasteboard item a drag carries: the copied PNG for apps that take image data,
 /// and a file promise that Finder and others fulfill only on drop.
 nonisolated final class CopiedImagePromise: NSFilePromiseProvider, NSFilePromiseProviderDelegate {

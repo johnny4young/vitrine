@@ -16,6 +16,16 @@ enum RenderedImageCopy {
             pasteboard: pasteboard, onCopied: onCopied)
     }
 
+    /// The PNG a copy would put on the clipboard, for drags that carry the image instead.
+    static func png(_ config: SnapshotConfig, settings: AppSettings) -> Data? {
+        guard
+            let image = try? ExportManager.renderCGImageChecked(
+                config, scale: CGFloat(settings.effectiveExportScale),
+                fixedSize: settings.effectiveFixedSize, profile: settings.export.colorProfile)
+        else { return nil }
+        return ExportManager.pngData(from: image)
+    }
+
     /// The same copy at explicit geometry, for one-off destination presets.
     static func copy(
         _ config: SnapshotConfig, output: ExportSettings, behavior: OutputBehavior,

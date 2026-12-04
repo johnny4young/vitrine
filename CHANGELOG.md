@@ -20,6 +20,12 @@ can never drift.
   point, and `vitrine render --background-mesh <nine hex colors>` renders one from the command
   line. Presets, recipes, share links and the reproduction command carry a mesh by value; builds
   without it open such a preset or link on the signature gradient.
+- The menu-bar panel shows the next capture rendered small above New Capture from Clipboard
+  when macOS lets Vitrine read the clipboard without asking, with the summary line under it.
+  It follows the theme you pick in the panel and renders terminal colors as the capture does.
+  Images, URLs that open Web Snapshot, several code blocks and text over 16 KB show a symbol
+  instead. Recent rows in the panel can be dragged out: the drop carries the same image as
+  Copy Image, or a PNG file in Finder.
 - Pick a diff's hunks on the preview: each hunk header carries a checkbox, the same one as the
   Hunks list in Lines. A hunk you leave out stays in the preview, faded, while the export still
   folds it to its counts. The checkboxes hide when the card is scaled too small to click a row.

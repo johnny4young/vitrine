@@ -12755,6 +12755,17 @@
         }
       }
     },
+    "Preview of the next capture" : {
+      "comment" : "VoiceOver label of the menu-bar panel's rendered miniature of what New Capture from Clipboard will produce",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa de la próxima captura"
+          }
+        }
+      }
+    },
     "Preview unavailable" : {
       "comment" : "Placeholder shown when a preview can't be rendered.",
       "localizations" : {

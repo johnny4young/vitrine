@@ -5,7 +5,7 @@ import VitrineDomain
 /// Converts styled RTF clipboard payloads copied from terminal emulators (Ghostty, iTerm2,
 /// Apple Terminal, kitty, WezTerm, Alacritty) into 24-bit ANSI SGR sequences so retroactive
 /// copy-paste preserves terminal colors without hijacking IDE syntax-highlighted code pastes.
-public enum RichClipboardANSI {
+nonisolated public enum RichClipboardANSI {
     /// Bounds RTF decoding to avoid large rich-document stalls.
     public static let maximumRTFBytes = 1_048_576
 
@@ -23,19 +23,13 @@ public enum RichClipboardANSI {
     /// Reads RTF from `pasteboard` when `plainText` carries no ANSI escapes yet, returning
     /// ANSI-encoded text only when the payload looks like terminal output (either explicitly
     /// sourced from a terminal app, or monospaced multi-color output that is not detected as a
-    /// source-code language from an IDE).
-    @MainActor
+    /// source-code language from an IDE). Safe off the main thread; the RTF is fetched only
+    /// once the plain-text checks pass.
     public static func extractANSI(
         from pasteboard: NSPasteboard = .general,
         matching plainText: String
     ) -> String? {
-        guard !plainText.isEmpty, !ANSIParser.containsANSI(plainText),
-            let data = pasteboard.data(forType: .rtf),
-            !data.isEmpty, data.count <= maximumRTFBytes,
-            let attributed = NSAttributedString(rtf: data, documentAttributes: nil),
-            normalizedText(attributed.string) == normalizedText(plainText)
-        else { return nil }
-
+        guard !plainText.isEmpty, !ANSIParser.containsANSI(plainText) else { return nil }
         let sourceBundle = pasteboard.string(forType: sourceBundleType) ?? ""
         let fromKnownTerminal = knownTerminalBundlePrefixes.contains {
             sourceBundle.hasPrefix($0)
@@ -46,6 +40,11 @@ public enum RichClipboardANSI {
             let detected = LanguageDetector.detect(plainText)
             guard detected == .plaintext || detected == .terminal else { return nil }
         }
+        guard let data = pasteboard.data(forType: .rtf),
+            !data.isEmpty, data.count <= maximumRTFBytes,
+            let attributed = NSAttributedString(rtf: data, documentAttributes: nil),
+            normalizedText(attributed.string) == normalizedText(plainText)
+        else { return nil }
         return ansiString(from: attributed)
     }
 

@@ -24,6 +24,11 @@ successful copy places the image on your clipboard; paste it into a document,
 chat, or pull request. If copying fails, Vitrine reports the
 failure instead of claiming success.
 
+When macOS lets Vitrine read the clipboard without asking (**Always Allow** in
+Privacy & Security ▸ Paste from Other Apps), the panel shows the next capture rendered
+small above the button. Drag any row in **Recents** out of the panel to drop that image
+into another app or a Finder folder.
+
 ## The editor
 
 Open the editor (**File ▸ Open Editor**, or `⌘E`) to paste or type code, pick a
