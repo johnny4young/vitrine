@@ -471,6 +471,7 @@ enum StageCaptionText {
         case .gradient: InspectorReadout.background(background) ?? ""
         case .solid: String(localized: "a solid color", bundle: bundle)
         case .customGradient: String(localized: "a custom gradient", bundle: bundle)
+        case .mesh: String(localized: "a mesh gradient", bundle: bundle)
         case .image: String(localized: "an image", bundle: bundle)
         case .transparent: String(localized: "transparent", bundle: bundle)
         }

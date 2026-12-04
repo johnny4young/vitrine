@@ -382,12 +382,22 @@ private enum RecipeJSONShape {
         guard let object = value as? [String: Any] else { return nil }
         if let field = unknownKey(
             in: object,
-            allowing: ["kind", "color", "preset", "customGradient", "image"],
+            allowing: ["kind", "color", "preset", "customGradient", "mesh", "image"],
             path: path)
         {
             return field
         }
         if let field = validateColor(object["color"], path: "\(path).color") { return field }
+        if let mesh = object["mesh"] as? [String: Any] {
+            if let field = unknownKey(in: mesh, allowing: ["colors"], path: "\(path).mesh") {
+                return field
+            }
+            for (index, color) in (mesh["colors"] as? [Any] ?? []).enumerated() {
+                if let field = validateColor(color, path: "\(path).mesh.colors[\(index)]") {
+                    return field
+                }
+            }
+        }
         if let gradient = object["customGradient"] as? [String: Any] {
             if let field = unknownKey(
                 in: gradient, allowing: ["stops", "angle"], path: "\(path).customGradient")

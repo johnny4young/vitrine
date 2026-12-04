@@ -1384,6 +1384,7 @@ windows. This avoids AppKit toolbar overflow dropping actions from the accessibi
 ```swift
 enum BackgroundStyle {
     case solid(RGBAColor), gradient(GradientPreset), customGradient(CustomGradient)
+    case mesh(MeshBackground)   // nine colors on an even 3 × 3 grid
     case image(ImageBackground), transparent
 }
 

@@ -2,7 +2,7 @@ import SwiftUI
 import VitrineDomain
 
 /// Renders the snapshot background: solid color, gradient preset, custom
-/// gradient, user image, or transparent.
+/// gradient, mesh gradient, user image, or transparent.
 ///
 /// The transparent case is load-bearing for color management: it must
 /// export with a real alpha channel and never composite the canvas over an
@@ -32,6 +32,8 @@ struct BackgroundView: View {
             preset.gradient.opacity(1)
         case .customGradient(let gradient):
             gradient.linearGradient.opacity(1)
+        case .mesh(let mesh):
+            mesh.meshGradient.opacity(1)
         case .image(let image):
             imageBackground(image)
         case .transparent:

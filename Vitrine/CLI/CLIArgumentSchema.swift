@@ -52,6 +52,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case backgroundColor
     case backgroundGradient
     case backgroundAngle
+    case backgroundMesh
     case backgroundImage
     case backgroundFit
     case backgroundBlur
@@ -362,6 +363,12 @@ nonisolated enum CLIArgumentSchema {
             synopsis: "--background-angle <degrees>",
             description:
                 "Custom gradient angle from 0 through 360; requires --background-gradient (defaults to 135)."
+        ),
+        definition(
+            .backgroundMesh, ["--background-mesh"], .value("9 hex colors"),
+            synopsis: "--background-mesh <hex,...>",
+            description:
+                "Mesh gradient from nine RGB/RGBA colors, a 3 × 3 grid read row by row from the top left."
         ),
         definition(
             .backgroundImage, ["--background-image"], .value("path"),

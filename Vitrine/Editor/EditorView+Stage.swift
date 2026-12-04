@@ -740,7 +740,8 @@ extension EditorView {
     }
 
     /// The two colors the stage catches from the current background: the gradient's end
-    /// stops, a solid's own color twice, or none for an image or transparent background.
+    /// stops, a mesh's opposite corners, a solid's own color twice, or none for an image or
+    /// transparent background.
     var stageTint: StageTint? {
         switch stageBackground {
         case .gradient(let preset):
@@ -751,6 +752,9 @@ extension EditorView {
             let stops = gradient.sortedStops
             guard let first = stops.first?.color, let last = stops.last?.color else { return nil }
             return StageTint(leading: first, trailing: last)
+        case .mesh(let mesh):
+            guard let first = mesh.colors.first, let last = mesh.colors.last else { return nil }
+            return StageTint(leading: first.color, trailing: last.color)
         case .solid(let color):
             return StageTint(leading: color.color, trailing: color.color)
         case .image, .transparent:

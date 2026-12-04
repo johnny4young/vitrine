@@ -1502,6 +1502,15 @@ final class VitrineUITests: XCTestCase {
         let changed = NSPredicate(format: "value != %@", before ?? "")
         wait(for: [expectation(for: changed, evaluatedWith: angle)], timeout: 3)
         assertExists(shuffle, in: app)
+
+        // The panel ends with the mesh; picking it swaps the gradient editor for the mesh one.
+        assertExists(element("inspector-background-magic-variant-0", in: app), in: app)
+        assertHittable(
+            "inspector-background-magic-mesh", in: app, "The mesh tile must be reachable")
+        element("inspector-background-magic-mesh", in: app).click()
+        assertExists(element("inspector-background-mesh-editor", in: app), in: app, timeout: 3)
+        XCTAssertTrue(angle.waitForNonExistence(timeout: 3))
+        assertExists(shuffle, in: app)
     }
 
     @MainActor

@@ -260,6 +260,10 @@ struct CLIReproductionCommandTests: CLITestSupport {
                     GradientStop(color: RGBAColor(hex: "#333333")!, location: 1),
                 ], angle: 45))
         try expectRoundTrip(command(style))
+        let meshColors = (1...9).compactMap { RGBAColor(hex: "#\($0)\($0)44AA") }
+        style.background = .mesh(try #require(MeshBackground(colors: meshColors)))
+        #expect(try line(command(style).outcome()).contains("#1144AAFF,#2244AAFF,"))
+        try expectRoundTrip(command(style))
         for placement in [Watermark.Placement.bottomLeading, .topLeading, .topTrailing] {
             try expectRoundTrip(
                 command(watermark: Watermark(text: "mark", placement: placement)))
