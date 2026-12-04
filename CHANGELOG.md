@@ -14,6 +14,12 @@ can never drift.
 
 ### Added
 
+- Mesh backgrounds: nine colors on a 3 × 3 grid blended smoothly. Magic now shows its results as
+  tiles under the swatches, four gradients and a mesh derived from the capture's colors, and
+  Shuffle steps through all five. Mesh is also a background kind with a color well per grid
+  point, and `vitrine render --background-mesh <nine hex colors>` renders one from the command
+  line. Presets, recipes, share links and the reproduction command carry a mesh by value; builds
+  without it open such a preset or link on the signature gradient.
 - Pick a diff's hunks on the preview: each hunk header carries a checkbox, the same one as the
   Hunks list in Lines. A hunk you leave out stays in the preview, faded, while the export still
   folds it to its counts. The checkboxes hide when the card is scaled too small to click a row.

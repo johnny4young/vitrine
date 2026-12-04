@@ -321,6 +321,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--background-color', value: '<hex>', description: both('Solid RGB or RGBA color.', 'Color sólido RGB o RGBA.') },
       { flags: '--background-gradient', value: '<hex,hex,...>', description: both('Custom gradient with at least two colors.', 'Degradado personalizado con al menos dos colores.') },
       { flags: '--background-angle', value: '<0...360>', description: both('Direction for a custom gradient; default 135.', 'Dirección de un degradado personalizado; valor predeterminado 135.') },
+      { flags: '--background-mesh', value: '<hex,...>', description: both('Mesh gradient from nine colors, a 3 × 3 grid read row by row.', 'Degradado de malla con nueve colores, una cuadrícula de 3 × 3 leída fila por fila.') },
       { flags: '--background-image', value: '<path>', description: both('Use one local image as the canvas background.', 'Usa una imagen local como fondo del lienzo.') },
       { flags: '--background-fit', value: '<fill|fit>', description: both('Crop edge-to-edge or keep the whole background image.', 'Recorta para llenar o conserva la imagen completa.') },
       { flags: '--background-blur', value: '<0...40>', description: both('Blur a background image locally.', 'Desenfoca localmente una imagen de fondo.') },

@@ -24,13 +24,13 @@ final class MagicBackgroundModel {
         }
     }
 
-    private(set) var gradients: [CustomGradient] = []
+    /// The latest derivation: gradients, then the mesh.
+    private(set) var variants: [VitrineDomain.BackgroundStyle] = []
     @ObservationIgnored private var task: Task<Void, Never>?
 
-    /// Which derived gradient `background` is, if it still is one.
+    /// Which derived background `background` is, if it still is one.
     func index(of background: VitrineDomain.BackgroundStyle) -> Int? {
-        guard case .customGradient(let gradient) = background else { return nil }
-        return gradients.firstIndex(of: gradient)
+        variants.firstIndex(of: background)
     }
 
     /// Waits for the derivation in flight, if any.
@@ -45,8 +45,8 @@ final class MagicBackgroundModel {
     /// `advancing` the one after `current`.
     func request(
         advancing: Bool, current: VitrineDomain.BackgroundStyle, input: @escaping () -> Input,
-        derive: @escaping () async -> [CustomGradient],
-        apply: @escaping (CustomGradient) -> Void
+        derive: @escaping () async -> [VitrineDomain.BackgroundStyle],
+        apply: @escaping (VitrineDomain.BackgroundStyle) -> Void
     ) {
         let next = advancing ? (index(of: current) ?? -1) + 1 : 0
         let started = input()
@@ -56,20 +56,21 @@ final class MagicBackgroundModel {
             guard !Task.isCancelled else { return }
             task = nil
             guard !derived.isEmpty, input() == started else { return }
-            gradients = derived
+            variants = derived
             apply(derived[next % derived.count])
         }
     }
 
     /// One undo step per pick, holding the previous background in memory only.
     static func apply(
-        _ gradient: CustomGradient, to settings: AppSettings, undoManager: UndoManager?
+        _ background: VitrineDomain.BackgroundStyle, to settings: AppSettings,
+        undoManager: UndoManager?
     ) {
         let previous = settings.style.background
         undoManager?.registerUndo(withTarget: settings) { settings in
             settings.style.background = previous
         }
         undoManager?.setActionName(String(localized: "Change Background"))
-        settings.style.background = .customGradient(gradient)
+        settings.style.background = background
     }
 }

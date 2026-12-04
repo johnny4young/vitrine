@@ -52,3 +52,18 @@ extension CustomGradient {
             gradient: Gradient(stops: sortedStops), startPoint: start, endPoint: end)
     }
 }
+
+extension MeshBackground {
+    private static let points: [SIMD2<Float>] = (0..<rows).flatMap { row in
+        (0..<columns).map {
+            SIMD2(Float($0) / Float(columns - 1), Float(row) / Float(rows - 1))
+        }
+    }
+
+    /// The mesh as a SwiftUI gradient on its even grid.
+    public var meshGradient: MeshGradient {
+        MeshGradient(
+            width: Self.columns, height: Self.rows, points: Self.points,
+            colors: colors.map(\.color))
+    }
+}

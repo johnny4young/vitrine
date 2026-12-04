@@ -1246,12 +1246,111 @@
       }
     },
     "Shuffle" : {
-      "comment" : "Button that switches the derived background to its next gradient variant.",
+      "comment" : "Button that switches the derived background to its next variant, gradients then the mesh.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra variante"
+          }
+        }
+      }
+    },
+    "Mesh" : {
+      "comment" : "Background kind and Magic tile: a mesh gradient, nine colors on a 3 × 3 grid.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malla"
+          }
+        }
+      }
+    },
+    "a mesh gradient" : {
+      "comment" : "Stage caption: the background after 'One Dark on', as in One Dark on a mesh gradient.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un degradado de malla"
+          }
+        }
+      }
+    },
+    "Magic, from this code’s colors" : {
+      "comment" : "Title of the Magic panel when the backgrounds come from the code's syntax colors.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mágico, con los colores del código"
+          }
+        }
+      }
+    },
+    "Magic, from this image’s colors" : {
+      "comment" : "Title of the Magic panel when the backgrounds come from a beautified image.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mágico, con los colores de la imagen"
+          }
+        }
+      }
+    },
+    "Magic gradient %lld" : {
+      "comment" : "VoiceOver label and tooltip of one derived gradient tile in the Magic panel; the number is its position.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Degradado mágico %lld"
+          }
+        }
+      }
+    },
+    "Magic mesh" : {
+      "comment" : "VoiceOver label and tooltip of the derived mesh tile in the Magic panel.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malla mágica"
+          }
+        }
+      }
+    },
+    "Magic backgrounds" : {
+      "comment" : "VoiceOver name of the Magic panel that holds the derived background tiles.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondos mágicos"
+          }
+        }
+      }
+    },
+    "Mesh color, row %lld, column %lld" : {
+      "comment" : "VoiceOver label and tooltip of one color well in the mesh editor, named by its place in the 3 × 3 grid.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de malla, fila %lld, columna %lld"
+          }
+        }
+      }
+    },
+    "Mesh colors" : {
+      "comment" : "VoiceOver name of the group of color wells in the mesh editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores de la malla"
           }
         }
       }

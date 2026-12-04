@@ -409,7 +409,7 @@ private struct RecipeBackgroundChip: View {
     let background: VitrineDomain.BackgroundStyle
 
     var body: some View {
-        fill
+        BackgroundFill(background: background)
             .frame(width: 22, height: 16)
             .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
             .overlay(
@@ -417,20 +417,6 @@ private struct RecipeBackgroundChip: View {
                     .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
             )
             .accessibilityHidden(true)
-    }
-
-    @ViewBuilder private var fill: some View {
-        switch background {
-        case .solid(let color): color.color
-        case .gradient(let preset): preset.gradient
-        case .customGradient(let gradient): gradient.linearGradient
-        case .image:
-            VitrineTokens.Chrome.tile.overlay(
-                Image(systemName: "photo")
-                    .font(.system(size: 8))
-                    .foregroundStyle(VitrineTokens.Text.secondary))
-        case .transparent: TransparencyGrid(cell: 4)
-        }
     }
 }
 
@@ -506,6 +492,7 @@ enum RecipeFieldText {
             case .gradient(let preset): preset.rawValue
             case .solid(let color): color.hexString
             case .customGradient: String(localized: "Custom", bundle: bundle)
+            case .mesh: String(localized: "Mesh", bundle: bundle)
             case .image: String(localized: "Image", bundle: bundle)
             case .transparent: String(localized: "Transparent", bundle: bundle)
             }

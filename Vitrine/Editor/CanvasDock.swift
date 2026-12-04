@@ -52,6 +52,7 @@ enum InspectorPane: String, CaseIterable, Identifiable {
         switch kind {
         case .gradient: String(localized: "Gradient")
         case .customGradient: String(localized: "Custom")
+        case .mesh: String(localized: "Mesh")
         case .solid: String(localized: "Solid")
         case .image: String(localized: "Image")
         case .transparent: String(localized: "Transparent")

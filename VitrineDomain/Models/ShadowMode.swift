@@ -25,6 +25,7 @@ extension BackgroundStyle {
         case .solid(let color): Self.mean([color])
         case .gradient(let preset): Self.mean(preset.stopColors)
         case .customGradient(let gradient): Self.mean(gradient.stops.map(\.color))
+        case .mesh(let mesh): Self.mean(mesh.colors)
         case .image, .transparent: nil
         }
     }

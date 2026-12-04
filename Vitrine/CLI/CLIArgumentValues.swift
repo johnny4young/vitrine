@@ -171,15 +171,31 @@ extension CLIArgumentParser {
 
     /// Parses at least two comma-separated RGB/RGBA colors for a custom gradient.
     func resolveCustomGradientColors(_ raw: String) throws -> [RGBAColor] {
+        let colors = try resolveHexColors(raw, flag: "--background-gradient")
+        guard colors.count >= 2 else {
+            throw CLIError.invalidValue(flag: "--background-gradient", value: raw)
+        }
+        return colors
+    }
+
+    /// Parses exactly one color per mesh point.
+    func resolveMesh(_ raw: String) throws -> MeshBackground {
+        guard
+            let mesh = MeshBackground(colors: try resolveHexColors(raw, flag: "--background-mesh"))
+        else {
+            throw CLIError.invalidValue(flag: "--background-mesh", value: raw)
+        }
+        return mesh
+    }
+
+    /// A comma-separated list of RGB/RGBA hex colors, every entry valid.
+    private func resolveHexColors(_ raw: String, flag: String) throws -> [RGBAColor] {
         let components = raw.split(separator: ",", omittingEmptySubsequences: false).map {
             String($0).trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        guard components.count >= 2 else {
-            throw CLIError.invalidValue(flag: "--background-gradient", value: raw)
-        }
         let colors = components.compactMap(RGBAColor.init(hex:))
         guard colors.count == components.count else {
-            throw CLIError.invalidValue(flag: "--background-gradient", value: raw)
+            throw CLIError.invalidValue(flag: flag, value: raw)
         }
         return colors
     }
@@ -194,11 +210,7 @@ extension CLIArgumentParser {
 
     /// Spreads CLI colors evenly across the gradient axis, matching preset conversion.
     func makeCustomGradient(colors: [RGBAColor], angle: Double?) -> CustomGradient {
-        let lastIndex = Double(colors.count - 1)
-        let stops = colors.enumerated().map { index, color in
-            GradientStop(color: color, location: Double(index) / lastIndex)
-        }
-        return CustomGradient(stops: stops, angle: angle ?? CustomGradient.default.angle)
+        CustomGradient(evenlySpaced: colors, angle: angle ?? CustomGradient.default.angle)
     }
 
     /// Resolves the app's stable local image-background sizing behavior.

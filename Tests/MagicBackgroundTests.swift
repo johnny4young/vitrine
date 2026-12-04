@@ -50,10 +50,32 @@ struct MagicBackgroundTests {
         MagicBackground.StopRule(card: card, seenThrough: nil)
     }
 
+    private func gradients(for config: SnapshotConfig) async -> [CustomGradient] {
+        Self.gradients(in: await MagicBackground.backgrounds(for: config))
+    }
+
+    private static func gradients(in backgrounds: [BackgroundStyle]) -> [CustomGradient] {
+        backgrounds.compactMap {
+            if case .customGradient(let gradient) = $0 { return gradient }
+            return nil
+        }
+    }
+
+    /// Every color a derived background draws: gradient stops or mesh points.
+    private static func colors(in backgrounds: [BackgroundStyle]) -> [RGBAColor] {
+        backgrounds.flatMap { background -> [RGBAColor] in
+            switch background {
+            case .customGradient(let gradient): gradient.stops.map(\.color)
+            case .mesh(let mesh): mesh.colors
+            default: []
+            }
+        }
+    }
+
     @Test func theSameCaptureAlwaysDerivesTheSameGradients() async throws {
-        let first = await MagicBackground.gradients(for: config())
+        let first = await gradients(for: config())
         #expect(first.count >= 2)
-        #expect(await MagicBackground.gradients(for: config()) == first)
+        #expect(await gradients(for: config()) == first)
         let data = try JSONEncoder().encode(
             BackgroundStyle.customGradient(try #require(first.first)))
         #expect(
@@ -64,7 +86,7 @@ struct MagicBackgroundTests {
     @Test func gradientsFollowTheInkTheTextIsDrawnIn() async throws {
         let theme = try theme(background: "#101010", foreground: "#E0402A")
         let gradient = try #require(
-            await MagicBackground.gradients(for: config(theme: theme)).first)
+            await gradients(for: config(theme: theme)).first)
         let ink = try #require(RGBAColor(hex: "#E0402A"))
         #expect(MagicBackground.hueDistance(hue(gradient.stops[0].color), hue(ink)) < 0.02)
     }
@@ -79,16 +101,15 @@ struct MagicBackgroundTests {
             default: try theme(background: "#00A000", foreground: "#FFFFFF")
             }
         let cardColor = try cardColor(theme)
-        let gradients = await MagicBackground.gradients(for: config(theme: theme))
-        #expect(!gradients.isEmpty)
-        for stop in gradients.flatMap(\.stops) {
-            #expect(MagicBackground.contrast(stop.color, cardColor) >= Brand.Contrast.aaLarge)
+        let colors = Self.colors(in: await MagicBackground.backgrounds(for: config(theme: theme)))
+        #expect(!colors.isEmpty)
+        for color in colors {
+            #expect(MagicBackground.contrast(color, cardColor) >= Brand.Contrast.aaLarge)
         }
     }
 
     @Test func anEmptyCaptureStillOffersANeutralPair() async throws {
-        let gradients = await MagicBackground.gradients(for: config(""))
-        let first = try #require(gradients.first)
+        let first = try #require(await gradients(for: config("")).first)
         #expect(first.stops.allSatisfy { MagicBackground.HSL($0.color).saturation <= 0.13 })
     }
 
@@ -99,16 +120,16 @@ struct MagicBackgroundTests {
         let theme = try theme(background: colors.0, foreground: colors.1)
         let card = try cardColor(theme)
         var probe = config(theme: theme)
-        let gradients = await MagicBackground.gradients(for: probe)
-        #expect(!gradients.isEmpty)
+        let colors = Self.colors(in: await MagicBackground.backgrounds(for: probe))
+        #expect(!colors.isEmpty)
         probe.showShadow = false
-        for stop in gradients.flatMap(\.stops) {
-            probe.background = .solid(stop.color)
+        for color in colors {
+            probe.background = .solid(color)
             let report = try #require(ThemeLegibility.measure(ThemeLegibility.Input(probe)))
-            #expect(!report.isWeak, "\(stop.color.hexString)")
+            #expect(!report.isWeak, "\(color.hexString)")
             #expect(
-                MagicBackground.rounded(MagicBackground.contrast(stop.color, card))
-                    >= Brand.Contrast.aaLarge, "\(stop.color.hexString)")
+                MagicBackground.rounded(MagicBackground.contrast(color, card))
+                    >= Brand.Contrast.aaLarge, "\(color.hexString)")
         }
     }
 
@@ -151,6 +172,23 @@ struct MagicBackgroundTests {
         #expect(MagicBackground.variants(of: [], rule: rule()).isEmpty)
     }
 
+    @Test func theMeshComesLastAndPutsThePaletteOnItsCorners() async throws {
+        let backgrounds = await MagicBackground.backgrounds(for: config())
+        guard case .mesh(let mesh) = try #require(backgrounds.last) else {
+            Issue.record("The last derived background must be the mesh")
+            return
+        }
+        #expect(
+            backgrounds.dropLast().allSatisfy {
+                if case .customGradient = $0 { true } else { false }
+            })
+        #expect(Set(mesh.colors).count > 3)
+        let gradient = try #require(Self.gradients(in: backgrounds).first)
+        #expect(mesh.color(row: 0, column: 0) == gradient.stops[0].color)
+        #expect(mesh.color(row: 0, column: 2) == gradient.stops[1].color)
+        #expect(MagicBackground.backgrounds(of: [], rule: rule()).isEmpty)
+    }
+
     @Test func hslRoundTripsThroughEverySector() throws {
         for hex in ["#D03030", "#D0D030", "#30D030", "#30D0D0", "#3030D0", "#D030D0", "#808080"] {
             let color = try #require(RGBAColor(hex: hex))
@@ -164,8 +202,9 @@ struct MagicBackgroundTests {
     @Test func anImageGivesItsDominantColors() async throws {
         let url = try Self.writeImage(halves: (Self.red, Self.blue))
         defer { try? FileManager.default.removeItem(at: url) }
-        let gradients = await MagicBackground.gradients(forImageAt: url)
-        #expect(await MagicBackground.gradients(forImageAt: url) == gradients)
+        let backgrounds = await MagicBackground.backgrounds(forImageAt: url)
+        #expect(await MagicBackground.backgrounds(forImageAt: url) == backgrounds)
+        let gradients = Self.gradients(in: backgrounds)
         let hues = try #require(gradients.first).stops.map { hue($0.color) }
         let red = hue(RGBAColor(red: 0.9, green: 0.2, blue: 0.15, opacity: 1))
         let blue = hue(RGBAColor(red: 0.15, green: 0.3, blue: 0.9, opacity: 1))

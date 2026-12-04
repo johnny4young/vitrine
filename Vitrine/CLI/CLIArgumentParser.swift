@@ -49,6 +49,7 @@ struct CLIArgumentParser {
     var solidBackgroundRequested = false
     var customGradientColors: [RGBAColor]?
     var customGradientAngle: Double?
+    var mesh: MeshBackground?
     var watermarkText: String?
     var watermarkLogoPath: String?
     var watermarkColor: RGBAColor?
@@ -254,6 +255,8 @@ struct CLIArgumentParser {
             customGradientColors = try resolveCustomGradientColors(value)
         case .backgroundAngle:
             customGradientAngle = try resolveBackgroundAngle(value)
+        case .backgroundMesh:
+            mesh = try resolveMesh(value)
         case .backgroundImage:
             backgroundImagePath = value
         case .backgroundFit:

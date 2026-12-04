@@ -4,8 +4,8 @@ import Foundation
 ///
 /// ray.so / Carbon parity: the background is the single biggest lever on
 /// perceived quality, so Vitrine supports a built-in **gradient preset**, a
-/// **custom gradient** (stops + angle), a **solid color**, a user-chosen
-/// **image** (fit/blur/dimming), and real **transparency**.
+/// **custom gradient** (stops + angle), a **mesh gradient** (a 3 × 3 color grid), a
+/// **solid color**, a user-chosen **image** (fit/blur/dimming), and real **transparency**.
 ///
 /// Every case is value-typed and `Codable` so a background round-trips through
 /// presets and persisted preferences. The preset gradient and
@@ -21,6 +21,7 @@ public enum BackgroundStyle: Sendable {
     case solid(RGBAColor)
     case gradient(GradientPreset)
     case customGradient(CustomGradient)
+    case mesh(MeshBackground)
     case image(ImageBackground)
     case transparent
 
@@ -34,6 +35,7 @@ public enum BackgroundStyle: Sendable {
         case .solid: "solid"
         case .gradient(let preset): "gradient(\(preset.rawValue))"
         case .customGradient: "custom-gradient"
+        case .mesh: "mesh"
         case .image: "image"
         case .transparent: "transparent"
         }
@@ -54,6 +56,7 @@ extension BackgroundStyle: Equatable, Hashable {
         case (.solid(let a), .solid(let b)): a == b
         case (.gradient(let a), .gradient(let b)): a == b
         case (.customGradient(let a), .customGradient(let b)): a == b
+        case (.mesh(let a), .mesh(let b)): a == b
         case (.image(let a), .image(let b)): a == b
         case (.transparent, .transparent): true
         default: false
@@ -76,6 +79,9 @@ extension BackgroundStyle: Equatable, Hashable {
             hasher.combine(image)
         case .transparent:
             hasher.combine(4)
+        case .mesh(let mesh):
+            hasher.combine(5)
+            hasher.combine(mesh)
         }
     }
 }
@@ -86,11 +92,11 @@ extension BackgroundStyle: Codable {
     /// On-disk discriminator for the background kind. Stored as a stable string so
     /// the persisted shape is human-readable and resilient to case reordering.
     private enum Kind: String, Codable {
-        case solid, gradient, customGradient, image, transparent
+        case solid, gradient, customGradient, mesh, image, transparent
     }
 
     private enum CodingKeys: String, CodingKey {
-        case kind, color, preset, customGradient, image
+        case kind, color, preset, customGradient, mesh, image
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -105,6 +111,9 @@ extension BackgroundStyle: Codable {
         case .customGradient(let gradient):
             try container.encode(Kind.customGradient, forKey: .kind)
             try container.encode(gradient, forKey: .customGradient)
+        case .mesh(let mesh):
+            try container.encode(Kind.mesh, forKey: .kind)
+            try container.encode(mesh, forKey: .mesh)
         case .image(let image):
             try container.encode(Kind.image, forKey: .kind)
             try container.encode(image, forKey: .image)
@@ -133,6 +142,8 @@ extension BackgroundStyle: Codable {
         case .customGradient:
             self = .customGradient(
                 try container.decode(CustomGradient.self, forKey: .customGradient))
+        case .mesh:
+            self = .mesh(try container.decode(MeshBackground.self, forKey: .mesh))
         case .image:
             self = .image(try container.decode(ImageBackground.self, forKey: .image))
         case .transparent:
@@ -179,18 +190,7 @@ public enum GradientPreset: String, CaseIterable, Identifiable, Codable, Sendabl
     /// Stops are spread evenly; the angle matches the preset's
     /// top-leading → bottom-trailing diagonal.
     public var asCustomGradient: CustomGradient {
-        let colors = stopColors
-        let stops: [GradientStop]
-        switch colors.count {
-        case 0: stops = CustomGradient.default.stops
-        case 1: stops = [GradientStop(color: colors[0], location: 0)]
-        default:
-            let last = Double(colors.count - 1)
-            stops = colors.enumerated().map { index, color in
-                GradientStop(color: color, location: Double(index) / last)
-            }
-        }
-        return CustomGradient(stops: stops, angle: 135)
+        CustomGradient(evenlySpaced: stopColors, angle: 135)
     }
 }
 
@@ -261,6 +261,38 @@ public struct CustomGradient: Equatable, Hashable, Codable, Sendable {
         self.angle = Self.normalizeAngle(angle)
     }
 
+    /// `colors` spread evenly from start to end; fewer than two give the default stops.
+    public init(evenlySpaced colors: [RGBAColor], angle: Double) {
+        let last = Double(colors.count - 1)
+        self.init(
+            stops: colors.count < 2
+                ? []
+                : colors.enumerated().map {
+                    GradientStop(color: $0.element, location: Double($0.offset) / last)
+                },
+            angle: angle)
+    }
+
+    /// The mesh's diagonal from the top-leading corner, so its corners carry over.
+    public init(mesh: MeshBackground) {
+        self.init(
+            evenlySpaced: (0..<MeshBackground.rows).map { mesh.color(row: $0, column: $0) },
+            angle: 45)
+    }
+
+    /// The color at `location` along the axis, clamped to the end stops.
+    public func color(at location: Double) -> RGBAColor {
+        let stops = stopsSortedByLocation
+        guard let first = stops.first, let last = stops.last else { return .fallbackBlack }
+        if location <= first.location { return first.color }
+        for (lower, upper) in zip(stops, stops.dropFirst()) where location <= upper.location {
+            let span = upper.location - lower.location
+            return lower.color.mixed(
+                with: upper.color, by: span > 0 ? (location - lower.location) / span : 0)
+        }
+        return last.color
+    }
+
     /// A neutral two-stop starting point (violet → azure brand vocabulary — the brand
     /// accent/secondary hex, kept in lockstep with `Brand.Palette`), used as the editor's
     /// seed and as the safe fallback for a degenerate decode.
@@ -291,6 +323,69 @@ public struct CustomGradient: Equatable, Hashable, Codable, Sendable {
         let decodedStops = try container.decode([GradientStop].self, forKey: .stops)
         self.stops = decodedStops.count >= 2 ? decodedStops : Self.default.stops
         self.angle = Self.normalizeAngle(try container.decode(Double.self, forKey: .angle))
+    }
+}
+
+// MARK: - Mesh gradient
+
+/// A mesh gradient: nine colors on an even 3 × 3 grid, blended smoothly between them.
+///
+/// Builds that predate this kind read it as an unknown background and fall back to the
+/// signature gradient where they tolerate that (presets, preferences, share links).
+public struct MeshBackground: Equatable, Hashable, Codable, Sendable {
+    public static let columns = 3
+    public static let rows = 3
+    public static let colorCount = columns * rows
+
+    /// Row-major from the top-leading corner; always exactly `colorCount` entries.
+    public private(set) var colors: [RGBAColor]
+
+    /// `nil` unless `colors` has exactly `colorCount` entries.
+    public init?(colors: [RGBAColor]) {
+        guard colors.count == Self.colorCount else { return nil }
+        self.colors = colors
+    }
+
+    /// The linear gradient sampled at each grid point, so switching kinds keeps the look.
+    public init(gradient: CustomGradient) {
+        let radians = gradient.angle * .pi / 180
+        let (dx, dy) = (cos(radians), sin(radians))
+        colors = (0..<Self.rows).flatMap { row in
+            (0..<Self.columns).map { column in
+                let x = Double(column) / Double(Self.columns - 1) - 0.5
+                let y = Double(row) / Double(Self.rows - 1) - 0.5
+                return gradient.color(at: x * dx + y * dy + 0.5)
+            }
+        }
+    }
+
+    /// One color on every grid point.
+    public init(repeating color: RGBAColor) {
+        colors = Array(repeating: color, count: Self.colorCount)
+    }
+
+    /// The color of one grid point.
+    public func color(row: Int, column: Int) -> RGBAColor { colors[row * Self.columns + column] }
+
+    /// Replaces one grid point's color.
+    public mutating func setColor(_ color: RGBAColor, row: Int, column: Int) {
+        colors[row * Self.columns + column] = color
+    }
+
+    /// The default custom gradient as a mesh.
+    public static let `default` = MeshBackground(gradient: .default)
+
+    private enum CodingKeys: String, CodingKey { case colors }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        guard let mesh = Self(colors: try container.decode([RGBAColor].self, forKey: .colors))
+        else {
+            throw DecodingError.dataCorruptedError(
+                forKey: .colors, in: container,
+                debugDescription: "A mesh needs exactly \(Self.colorCount) colors.")
+        }
+        self = mesh
     }
 }
 

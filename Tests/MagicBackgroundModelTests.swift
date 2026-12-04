@@ -8,8 +8,8 @@ import VitrineDomain
 @MainActor
 @Suite("Magic background model")
 struct MagicBackgroundModelTests {
-    private let derived = [
-        GradientPreset.ocean.asCustomGradient, GradientPreset.sunset.asCustomGradient,
+    private let derived: [VitrineDomain.BackgroundStyle] = [
+        .customGradient(GradientPreset.ocean.asCustomGradient), .mesh(.default),
     ]
 
     private func request(
@@ -37,7 +37,7 @@ struct MagicBackgroundModelTests {
         open.yield()
         await model.settle()
         #expect(settings.style.background == .gradient(.forest))
-        #expect(model.gradients.isEmpty)
+        #expect(model.variants.isEmpty)
     }
 
     @Test func aResultForContentThatChangedIsDropped() async {
@@ -81,11 +81,11 @@ struct MagicBackgroundModelTests {
         request(model, settings: settings, advancing: true, undoManager: undoManager)
         await model.settle()
         undoManager.endUndoGrouping()
-        #expect(settings.style.background == .customGradient(derived[1]))
+        #expect(settings.style.background == derived[1])
         #expect(undoManager.undoActionName == String(localized: "Change Background"))
 
         undoManager.undo()
-        #expect(settings.style.background == .customGradient(derived[0]))
+        #expect(settings.style.background == derived[0])
         undoManager.undo()
         #expect(settings.style.background == .gradient(.aurora))
     }

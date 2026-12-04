@@ -35,6 +35,9 @@ struct FillSwatch<Fill: View>: View {
     let title: Text
     let isSelected: Bool
     var size: CGFloat = 26
+    /// Width over height for a swatch that fills its share of a row; `nil` keeps it `size` square.
+    var aspectRatio: CGFloat? = nil
+    var cornerRadius: CGFloat = 9
     let action: () -> Void
     @ViewBuilder var fill: Fill
 
@@ -42,10 +45,8 @@ struct FillSwatch<Fill: View>: View {
 
     var body: some View {
         Button(action: action) {
-            fill
-                .insetSelection(isSelected, cornerRadius: 9)
-                .frame(width: size, height: size)
-                .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            sized(fill.insetSelection(isSelected, cornerRadius: cornerRadius))
+                .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
                 .modifier(
                     DecorativeScaleEffect(
                         isActive: isHovered, scale: DecorativeScaleEffect.hoverScale,
@@ -56,6 +57,34 @@ struct FillSwatch<Fill: View>: View {
         .help(title)
         .accessibilityLabel(title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
+    }
+
+    @ViewBuilder private func sized(_ content: some View) -> some View {
+        if let aspectRatio {
+            content.aspectRatio(aspectRatio, contentMode: .fit).frame(maxWidth: .infinity)
+        } else {
+            content.frame(width: size, height: size)
+        }
+    }
+}
+
+/// Any background as a flat fill, for chips and tiles that name or offer one.
+struct BackgroundFill: View {
+    let background: VitrineDomain.BackgroundStyle
+
+    var body: some View {
+        switch background {
+        case .solid(let color): color.color
+        case .gradient(let preset): preset.gradient
+        case .customGradient(let gradient): gradient.linearGradient
+        case .mesh(let mesh): mesh.meshGradient
+        case .image:
+            VitrineTokens.Chrome.tile.overlay(
+                Image(systemName: "photo")
+                    .font(.system(size: 8))
+                    .foregroundStyle(VitrineTokens.Text.secondary))
+        case .transparent: TransparencyGrid(cell: 4)
+        }
     }
 }
 

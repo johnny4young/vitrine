@@ -149,6 +149,14 @@ extension CLIArgumentParser {
                     "--background-dimming requires --background-image.")
             }
         }
+        if mesh != nil,
+            transparent || background != nil || customGradientColors != nil
+                || backgroundImagePath != nil
+        {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --background-mesh with another background option.")
+        }
+        if let mesh { background = .mesh(mesh) }
         if let customGradientColors {
             background = .customGradient(
                 makeCustomGradient(colors: customGradientColors, angle: customGradientAngle))

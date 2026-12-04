@@ -321,13 +321,14 @@ struct EditorInspectorView: View {
         let undoManager = windowUndoManager ?? environmentUndoManager
         return MagicBackgroundControl(
             model: magicBackground,
+            sourceIsImage: settings.style.foregroundImage != nil,
             input: { MagicBackgroundModel.Input(settings) },
             derive: {
                 guard let reference = settings.style.foregroundImage else {
-                    return await MagicBackground.gradients(for: settings.config)
+                    return await MagicBackground.backgrounds(for: settings.config)
                 }
                 guard let url = store.url(for: reference) else { return [] }
-                return await MagicBackground.gradients(forImageAt: url)
+                return await MagicBackground.backgrounds(forImageAt: url)
             },
             apply: { MagicBackgroundModel.apply($0, to: settings, undoManager: undoManager) })
     }
