@@ -355,8 +355,10 @@ private struct AnnotationHandle: View {
     private func lensHandle(_ lens: CGRect) -> some View {
         ZStack {
             if isSelected {
+                // Inset, so selecting the lens does not grow its frame.
                 Ellipse()
-                    .stroke(accent.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
+                    .strokeBorder(
+                        accent.opacity(0.85), style: StrokeStyle(lineWidth: 1.5, dash: [5, 3]))
             }
             Ellipse()
                 .fill(Color.clear)
