@@ -121,19 +121,31 @@ struct DiffWordMarksTests {
         #expect(marked("+total = price * amount + tax + fee", result[5]) == ["+ fee"])
     }
 
-    @Test func aHugeUnbalancedBlockPairsLineByLine() {
-        // Each removed line's partner sits one line down, so only the search finds it.
-        func shifted(_ count: Int) -> [Int: [Range<Int>]] {
+    @Test func aHugeUnbalancedBlockNarrowsItsSearch() {
+        // Each removed line's partner sits `lead` lines down, so only the search finds it.
+        func shifted(_ count: Int, lead: Int) -> [Int: [Range<Int>]] {
             let removed = (0..<count).map { "-k\($0) one two" }
             let added =
-                ["+zzz"] + (0..<count).map { "+k\($0) one three" }
-                + Array(repeating: "+zzz", count: count - 1)
-            return marks(
-                (["@@ -1,\(count) +1,\(2 * count) @@"] + removed + added).joined(separator: "\n"))
+                Array(repeating: "+zzz", count: lead) + (0..<count).map { "+k\($0) one three" }
+                + Array(repeating: "+zzz", count: count - lead)
+            let header = "@@ -1,\(count) +1,\(2 * count) @@"
+            return marks(([header] + removed + added).joined(separator: "\n"))
         }
-        #expect(shifted(10).count == 20)
-        #expect(100 * 101 > DiffWordMarks.candidateLimit)
-        #expect(shifted(100).isEmpty)
+        #expect(shifted(10, lead: 10).count == 20)
+        // 100 lines leave a band of 4,096 / 100 - 1 = 39 skips.
+        #expect(shifted(100, lead: 39).count == 200)
+        #expect(shifted(100, lead: 40).isEmpty)
+    }
+
+    @Test func weighingCandidatesLeavesTheBudgetForLaterBlocks() {
+        // Long, alike lines make each candidate cost thousands of cells.
+        let words = (0..<60).map { "w\($0)" }.joined(separator: " ")
+        let removed = (0..<40).map { "-\(words) old\($0)" }
+        let added = (0..<80).map { "+\(words) new\($0)" }
+        let lopsided = ["@@ -1,40 +1,80 @@"] + removed + added
+        let tail = ["@@ -60 +100 @@", "-\(words) before", "+\(words) after"]
+        let result = marks((lopsided + tail).joined(separator: "\n"))
+        #expect(marked(tail[2], result[lopsided.count + tail.count]) == ["after"])
     }
 
     @Test func theSimilarityCeilingBoundsEveryPair() {
@@ -148,6 +160,11 @@ struct DiffWordMarksTests {
             #expect(similarity ?? 0 <= DiffWordMarks.similarityCeiling(old, new))
         }
         #expect(DiffWordMarks.similarityCeiling("-a", "+abcdefgh") < 0.5)
+    }
+
+    @Test func aReindentedLineKeepsItsCopyInAnUnbalancedBlock() {
+        let source = "@@ -1 +1,2 @@\n-    let value = 1\n+  let value = 1\n+  let value = 2"
+        #expect(marks(source).isEmpty)
     }
 
     @Test func aRedactedCandidateIsSkippedInAnUnbalancedBlock() {

@@ -11,6 +11,9 @@ extension DiffDocument {
         guard lines.count == rowKinds.count else { return [:] }
         var marks: [Int: [Range<Int>]] = [:]
         var budget = DiffWordMarks.cellBudget
+        // Weighing an unbalanced block's candidates draws on its own allowance; only the pairs
+        // it keeps are charged to `budget`, so one lopsided block can't starve later ones.
+        var searchBudget = DiffWordMarks.cellBudget
         var removed: [Int] = []
         var added: [Int] = []
         var combined = false
@@ -20,9 +23,12 @@ extension DiffDocument {
             guard !combined, DiffWordMarks.pairsBlock(removed.count, added.count) else { return }
             let removedIsShorter = removed.count <= added.count
             let (shorter, longer) = removedIsShorter ? (removed, added) : (added, removed)
-            let extra = longer.count - shorter.count
-            // A huge lopsided block falls back to pairing line by line.
-            let slack = shorter.count * (extra + 1) <= DiffWordMarks.candidateLimit ? extra : 0
+            // A huge lopsided block narrows its search, down to pairing line by line.
+            let slack = max(
+                0,
+                min(
+                    longer.count - shorter.count,
+                    DiffWordMarks.candidateLimit / shorter.count - 1))
             var candidates: [DiffWordMarks.Spans?] = []
             candidates.reserveCapacity(shorter.count * (slack + 1))
             for (offset, row) in shorter.enumerated() {
@@ -33,13 +39,20 @@ extension DiffDocument {
                         && DiffWordMarks.similarityCeiling(lines[old], lines[new])
                             >= DiffWordMarks.minimumSimilarity
                     candidates.append(
-                        pairs
-                            ? DiffWordMarks.changedSpans(lines[old], lines[new], budget: &budget)
-                            : nil)
+                        !pairs
+                            ? nil
+                            : slack == 0
+                                ? DiffWordMarks.changedSpans(
+                                    lines[old], lines[new], budget: &budget)
+                                : DiffWordMarks.changedSpans(
+                                    lines[old], lines[new], budget: &searchBudget))
                 }
             }
             for (offset, skipped) in DiffWordMarks.alignment(candidates, slack: slack) {
-                guard let spans = candidates[offset * (slack + 1) + skipped] else { continue }
+                guard let spans = candidates[offset * (slack + 1) + skipped],
+                    slack == 0 || spans.cells <= budget
+                else { continue }
+                if slack > 0 { budget -= spans.cells }
                 let (row, partner) = (shorter[offset], longer[offset + skipped])
                 let (old, new) = removedIsShorter ? (row, partner) : (partner, row)
                 if !spans.old.isEmpty { marks[old + 1] = spans.old }
@@ -90,6 +103,8 @@ enum DiffWordMarks {
         let new: [Range<Int>]
         /// The share of the pair's text, past indentation, that both lines keep.
         let similarity: Double
+        /// The LCS cells the pair cost.
+        let cells: Int
     }
 
     /// The in-order pairs, as each shorter-side line and how many longer-side lines it skips,
@@ -125,7 +140,7 @@ enum DiffWordMarks {
         return pairs
     }
 
-    /// The most similarity a pair could reach    /// The most similarity a pair could reach from its lengths alone, so a candidate that can't
+    /// The most similarity a pair could reach from its lengths alone, so a candidate that can't
     /// pass is dropped before it spends the cell budget.
     static func similarityCeiling(_ old: String, _ new: String) -> Double {
         guard old.utf8.count <= lineByteLimit, new.utf8.count <= lineByteLimit else { return 0 }
@@ -138,7 +153,7 @@ enum DiffWordMarks {
     }
 
     /// The changed spans of each line, skipping its diff marker, or `nil` when the pair is
-    /// unlike, over a limit, or identical past the marker.
+    /// unlike or over a limit. A pair identical past its indentation has no spans.
     static func changedSpans(_ old: String, _ new: String, budget: inout Int) -> Spans? {
         guard old.utf8.count <= lineByteLimit, new.utf8.count <= lineByteLimit else { return nil }
         let a = Array(old)
@@ -186,12 +201,16 @@ enum DiffWordMarks {
             }
         }
         let total = a.count + b.count - 2 - indentA - indentB
-        guard total > 0, common * 2 < total else { return nil }
+        guard total > 0 else { return nil }
         let similarity = Double(common * 2) / Double(total)
         guard similarity >= minimumSimilarity else { return nil }
+        // Still a candidate, so an unbalanced block pairs a reindented line with its copy.
+        guard common * 2 < total else {
+            return Spans(old: [], new: [], similarity: similarity, cells: cells)
+        }
         return Spans(
             old: spans(tokensA, kept: keptA, in: a), new: spans(tokensB, kept: keptB, in: b),
-            similarity: similarity)
+            similarity: similarity, cells: cells)
     }
 
     /// Unmatched tokens joined into spans, bridging the whitespace between two of them. A span
