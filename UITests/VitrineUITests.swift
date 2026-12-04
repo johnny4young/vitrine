@@ -1379,7 +1379,11 @@ final class VitrineUITests: XCTestCase {
             withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.15)
         XCTAssertTrue(lens.wait(for: \.isSelected, toEqual: true, timeout: 3))
         XCTAssertLessThan(lens.frame.midY, before.midY - 10, "The lens follows the drag")
-        XCTAssertEqual(lens.frame.size, before.size, "Moving the lens keeps its size")
+        // Accessibility frames are scaled doubles, so a moved frame can differ in the last bits.
+        XCTAssertEqual(
+            lens.frame.width, before.width, accuracy: 0.5, "Moving the lens keeps its size")
+        XCTAssertEqual(
+            lens.frame.height, before.height, accuracy: 0.5, "Moving the lens keeps its size")
         assertExists(element("annotation-mark-toolbar", in: app), in: app, timeout: 3)
     }
 
