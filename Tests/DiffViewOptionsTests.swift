@@ -57,14 +57,16 @@ struct DiffViewOptionsTests {
         #expect(SnapshotConfig(code: Self.patch, language: .diff).diffDocument == nil)
     }
 
-    @Test func statsHeaderAddsARowAndRendersDeterministically() throws {
+    @Test func statsHeaderReplacesTheFileHeadersAndRendersDeterministically() throws {
         var config = diffConfig()
         let plain = try render(config)
         config.showDiffStats = true
-        let first = try render(config)
-
-        #expect(first.height > plain.height)
-        #expect(first.width == plain.width)
+        // The header names the file, so it takes the place of the three file header rows.
+        #expect(try render(config).height < plain.height)
+        // A redacted header row keeps every header, so the stats header only adds a row.
+        var redacted = config
+        redacted.redactedLineRanges = [1...1]
+        #expect(try render(redacted).height > plain.height)
         #expect(try differingPixels({ try render(config) }, { try render(config) }) == 0)
     }
 

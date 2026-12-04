@@ -217,6 +217,17 @@
         }
       }
     },
+    "Show this hunk in the image" : {
+      "comment" : "Editor stage: tooltip of the checkbox over a diff hunk's header; unchecked, the export folds the hunk to its counts.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar este bloque en la imagen"
+          }
+        }
+      }
+    },
     "Hunks" : {
       "comment" : "Editor lines: list of a diff's hunks, each with a checkbox that shows or folds it.",
       "localizations" : {

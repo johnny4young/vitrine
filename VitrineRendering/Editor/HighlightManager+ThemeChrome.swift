@@ -22,7 +22,12 @@ extension HighlightManager {
     /// near-white on a dark theme, near-black on a light theme. Callers dim it
     /// further so the numbers read as chrome beside the code.
     public func gutterForegroundColor(for theme: VitrineDomain.Theme) -> Color {
-        themeChrome(for: theme).isDark ? .white : .black
+        drawsDarkCard(theme) ? .white : .black
+    }
+
+    /// Whether `theme`'s card background is dark, for chrome drawn over the card.
+    public func drawsDarkCard(_ theme: VitrineDomain.Theme) -> Bool {
+        themeChrome(for: theme).isDark
     }
 
     /// The band color drawn behind a highlighted (selected) code row.

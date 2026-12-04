@@ -27,16 +27,10 @@ extension DiffDocument {
     /// Lays `rows` out side by side. Context shows on both sides, each run of removals pairs
     /// with the additions after it, and headers, notes and folds span both sides. Line
     /// numbers come from the hunk headers; text without one counts from `firstLineNumber`.
-    /// When `omitFileHeaders` is true for a single-file diff, unredacted `diff --git` /
-    /// `index` / `---` / `+++` header rows are omitted because the stats header already names
-    /// the file.
     public func splitRows(
         _ rows: [DiffDisplayRow], firstLineNumber: Int = 1,
-        redacting redactions: [ClosedRange<Int>] = [],
-        omitFileHeaders: Bool = false
+        redacting redactions: [ClosedRange<Int>] = []
     ) -> [DiffSplitRow] {
-        let omittedHeaderRows: ClosedRange<Int>? =
-            omitFileHeaders && files.count == 1 && hasHunks ? files[0].headerRows : nil
         let numbers = sideLineNumbers(firstLineNumber: firstLineNumber, redacting: redactions)
         var result: [DiffSplitRow] = []
         var removed: [DiffSplitCell] = []
@@ -60,12 +54,6 @@ extension DiffDocument {
             }
             let side = numbers[line - 1]
             let kind = rowKinds[line - 1]
-            if kind == .outside, let omittedHeaderRows, omittedHeaderRows.contains(line),
-                boilerplateHeaderRows.contains(line),
-                !LineHighlight.contains(redactions, line: line)
-            {
-                continue
-            }
             defer { previous = kind }
             switch kind {
             case .deletion:

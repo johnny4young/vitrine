@@ -260,9 +260,10 @@ changed since a folder recipe applied.
 
 ### Diffs for review
 
-Show a diff unified or **side by side** — split cards drop redundant `diff --git` / `---` / `+++`
-headers when the stats bar is active and strip leading `+`/`−` markers inside cells — mark the
-**words that changed** inside paired lines, fold hunks out of the image, number lines by patch
+Show a diff unified or **side by side** — both drop redundant `diff --git` / `---` / `+++`
+headers when the stats bar is active, and split cards strip leading `+`/`−` markers inside cells —
+mark the **words that changed** inside paired lines, fold hunks out of the image from a checkbox
+on each hunk header in the preview, number lines by patch
 row or by the old or new file, and add a stats header. **Pin a comment** to a diff line with
 ⇧⌘M: it follows the line through edits and travels with share links. A diff handed over by
 `vitrine render --git-diff … --edit` remembers its range so **Copy Command** can render it again.

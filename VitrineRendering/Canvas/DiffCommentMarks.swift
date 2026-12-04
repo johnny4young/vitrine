@@ -7,11 +7,15 @@ struct DiffLineSlot: Hashable {
     let side: DiffLineAnchor.Side
 }
 
-/// A drawn row a comment is pinned to: its full band, and the extent of its drawn text so
-/// the comment can stay off it.
-struct DiffLineGeometry {
-    var row: Anchor<CGRect>?
-    var text: Anchor<CGRect>?
+/// A drawn diff row's full band, and the extent of its drawn text, so a mark placed against
+/// the row can stay off its code.
+public struct DiffLineGeometry {
+    public var row: Anchor<CGRect>?
+    public var text: Anchor<CGRect>?
+
+    func merging(_ next: Self) -> Self {
+        Self(row: next.row ?? row, text: next.text ?? text)
+    }
 }
 
 /// The geometry of each drawn row a comment is pinned to.
@@ -21,9 +25,7 @@ struct DiffLineFrameKey: PreferenceKey {
         value: inout [DiffLineSlot: DiffLineGeometry],
         nextValue: () -> [DiffLineSlot: DiffLineGeometry]
     ) {
-        value.merge(nextValue()) { current, next in
-            DiffLineGeometry(row: next.row ?? current.row, text: next.text ?? current.text)
-        }
+        value.merge(nextValue()) { $0.merging($1) }
     }
 }
 

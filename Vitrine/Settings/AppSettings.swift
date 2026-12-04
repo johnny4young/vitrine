@@ -903,6 +903,13 @@ extension AppSettings {
         )
     }
 
+    /// Whether hunk `position`'s checkbox is locked: the diff layout is, or the hunk is the
+    /// only one still shown.
+    func diffHunkPickIsLocked(_ position: Int, of count: Int) -> Bool {
+        guard !style.diffLayoutIsLocked else { return true }
+        return style.diffShownHunks(count: count) == [position]
+    }
+
     /// The context-lines slider's stops: each count, then one past the range for "All".
     static var diffContextSliderRange: ClosedRange<Double> {
         let range = SettingsDefaults.diffContextLinesRange
