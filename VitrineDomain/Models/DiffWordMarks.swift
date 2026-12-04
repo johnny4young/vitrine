@@ -2,8 +2,9 @@ import Foundation
 
 extension DiffDocument {
     /// The changed spans inside paired removed and added lines, as character offsets into each
-    /// line keyed by its 1-based row. A replacement block pairs its lines in order; a pair that
-    /// is too unlike, too long or touches a redacted row gets no marks on either side.
+    /// line keyed by its 1-based row. A balanced replacement block pairs its lines in order; in
+    /// an unbalanced one the lines pair in order so their total similarity is highest. A pair
+    /// that is too unlike, too long or touches a redacted row gets no marks on either side.
     public func wordMarks(
         lines: [String], redacting redactions: [ClosedRange<Int>] = []
     ) -> [Int: [Range<Int>]] {
@@ -13,14 +14,32 @@ extension DiffDocument {
         var removed: [Int] = []
         var added: [Int] = []
         var combined = false
+        func isRedacted(_ row: Int) -> Bool { LineHighlight.contains(redactions, line: row + 1) }
         func flush() {
             defer { (removed, added) = ([], []) }
             guard !combined, DiffWordMarks.pairsBlock(removed.count, added.count) else { return }
-            for (old, new) in zip(removed, added) {
-                guard !LineHighlight.contains(redactions, line: old + 1),
-                    !LineHighlight.contains(redactions, line: new + 1),
-                    let spans = DiffWordMarks.changedSpans(lines[old], lines[new], budget: &budget)
-                else { continue }
+            let removedIsShorter = removed.count <= added.count
+            let (shorter, longer) = removedIsShorter ? (removed, added) : (added, removed)
+            let slack = longer.count - shorter.count
+            var candidates: [DiffWordMarks.Spans?] = []
+            candidates.reserveCapacity(shorter.count * (slack + 1))
+            for (offset, row) in shorter.enumerated() {
+                for partner in longer[offset...(offset + slack)] {
+                    let (old, new) = removedIsShorter ? (row, partner) : (partner, row)
+                    let pairs =
+                        !isRedacted(row) && !isRedacted(partner)
+                        && DiffWordMarks.similarityCeiling(lines[old], lines[new])
+                            >= DiffWordMarks.minimumSimilarity
+                    candidates.append(
+                        pairs
+                            ? DiffWordMarks.changedSpans(lines[old], lines[new], budget: &budget)
+                            : nil)
+                }
+            }
+            for (offset, skipped) in DiffWordMarks.alignment(candidates, slack: slack) {
+                guard let spans = candidates[offset * (slack + 1) + skipped] else { continue }
+                let (row, partner) = (shorter[offset], longer[offset + skipped])
+                let (old, new) = removedIsShorter ? (row, partner) : (partner, row)
                 if !spans.old.isEmpty { marks[old + 1] = spans.old }
                 if !spans.new.isEmpty { marks[new + 1] = spans.new }
             }
@@ -62,11 +81,61 @@ enum DiffWordMarks {
         return shorter > 0 && max(removed, added) <= shorter * 2
     }
 
+    struct Spans {
+        let old: [Range<Int>]
+        let new: [Range<Int>]
+        /// The share of the pair's text, past indentation, that both lines keep.
+        let similarity: Double
+    }
+
+    /// The in-order pairs, as each shorter-side line and how many longer-side lines it skips,
+    /// with the highest total similarity. `candidates` holds, row by row, a line against each of
+    /// its `slack + 1` partners; skips only grow, so pairs never cross, and on a tie the earlier
+    /// partner wins.
+    static func alignment(_ candidates: [Spans?], slack: Int) -> [(offset: Int, skipped: Int)] {
+        let width = slack + 1
+        let count = candidates.count / width
+        func gain(_ offset: Int, _ skipped: Int) -> Double {
+            candidates[offset * width + skipped]?.similarity ?? 0
+        }
+        // best[offset * width + skipped]: the most the lines from `offset` on can still gain.
+        var best = [Double](repeating: 0, count: (count + 1) * width)
+        for offset in stride(from: count - 1, through: 0, by: -1) {
+            for skipped in stride(from: slack, through: 0, by: -1) {
+                let take = gain(offset, skipped) + best[(offset + 1) * width + skipped]
+                let skip = skipped < slack ? best[offset * width + skipped + 1] : 0
+                best[offset * width + skipped] = max(take, skip)
+            }
+        }
+        var pairs: [(offset: Int, skipped: Int)] = []
+        var (offset, skipped) = (0, 0)
+        while offset < count {
+            let take = gain(offset, skipped) + best[(offset + 1) * width + skipped]
+            if skipped < slack, best[offset * width + skipped + 1] > take {
+                skipped += 1
+                continue
+            }
+            if candidates[offset * width + skipped] != nil { pairs.append((offset, skipped)) }
+            offset += 1
+        }
+        return pairs
+    }
+
+    /// The most similarity a pair could reach    /// The most similarity a pair could reach from its lengths alone, so a candidate that can't
+    /// pass is dropped before it spends the cell budget.
+    static func similarityCeiling(_ old: String, _ new: String) -> Double {
+        guard old.utf8.count <= lineByteLimit, new.utf8.count <= lineByteLimit else { return 0 }
+        let a = old.dropFirst()
+        let b = new.dropFirst()
+        let indentA = a.prefix(while: \.isWhitespace).count
+        let total = a.count + b.count - indentA - b.prefix(while: \.isWhitespace).count
+        // Kept text is counted past the old line's indentation only.
+        return total > 0 ? Double(2 * min(a.count - indentA, b.count)) / Double(total) : 0
+    }
+
     /// The changed spans of each line, skipping its diff marker, or `nil` when the pair is
     /// unlike, over a limit, or identical past the marker.
-    static func changedSpans(
-        _ old: String, _ new: String, budget: inout Int
-    ) -> (old: [Range<Int>], new: [Range<Int>])? {
+    static func changedSpans(_ old: String, _ new: String, budget: inout Int) -> Spans? {
         guard old.utf8.count <= lineByteLimit, new.utf8.count <= lineByteLimit else { return nil }
         let a = Array(old)
         let b = Array(new)
@@ -113,13 +182,16 @@ enum DiffWordMarks {
             }
         }
         let total = a.count + b.count - 2 - indentA - indentB
-        guard total > 0, common * 2 < total,
-            Double(common * 2) / Double(total) >= minimumSimilarity
-        else { return nil }
-        return (spans(tokensA, kept: keptA, in: a), spans(tokensB, kept: keptB, in: b))
+        guard total > 0, common * 2 < total else { return nil }
+        let similarity = Double(common * 2) / Double(total)
+        guard similarity >= minimumSimilarity else { return nil }
+        return Spans(
+            old: spans(tokensA, kept: keptA, in: a), new: spans(tokensB, kept: keptB, in: b),
+            similarity: similarity)
     }
 
-    /// Unmatched tokens joined into spans, bridging the whitespace between two of them.
+    /// Unmatched tokens joined into spans, bridging the whitespace between two of them. A span
+    /// with text drops the whitespace at its edges; a whitespace-only edit keeps its mark.
     private static func spans(
         _ tokens: [Range<Int>], kept: [Bool], in characters: [Character]
     ) -> [Range<Int>] {
@@ -133,7 +205,12 @@ enum DiffWordMarks {
                 spans.append(token)
             }
         }
-        return spans
+        return spans.map { span in
+            guard let first = span.first(where: { !characters[$0].isWhitespace }),
+                let last = span.last(where: { !characters[$0].isWhitespace })
+            else { return span }
+            return first..<(last + 1)
+        }
     }
 
     /// Runs of word characters, runs of whitespace, and single symbols or CJK characters, as

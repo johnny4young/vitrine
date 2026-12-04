@@ -18,6 +18,9 @@ can never drift.
   text, and sits after the line's code instead of over it. When the code fills the row, the card
   moves below the line at its column's trailing edge. The card is white on dark themes and dark
   on light ones.
+- Word marks pair each changed line with its most similar partner when a block removes and adds
+  a different number of lines, so a line replaced by two now marks the words that changed in the
+  line it became. Marks no longer include the spaces at their edges.
 
 ## [2.1.0] - 2026-12-01
 

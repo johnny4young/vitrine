@@ -53,6 +53,103 @@ struct DiffWordMarksTests {
         #expect(marked("+second line 2", result[5]) == ["2"])
     }
 
+    @Test func anUnbalancedBlockPairsEachLineWithItsMostSimilarPartner() {
+        let removed = "-    return \"Hello, \" + name"
+        let inserted = "+    let trimmed = name.trimmingCharacters(in: .whitespaces)"
+        let returned = "+    return \"Hello, \\(trimmed)!\""
+        let source = """
+            @@ -1,3 +1,4 @@
+             func greet(_ name: String) -> String {
+            \(removed)
+            \(inserted)
+            \(returned)
+             }
+            """
+        let result = marks(source)
+        #expect(result.keys.sorted() == [3, 5])
+        #expect(marked(removed, result[3]) == ["+ name"])
+        #expect(marked(returned, result[5]) == ["\\(trimmed)!"])
+    }
+
+    @Test func theLongerSideCanBeTheRemovedOne() {
+        let source = """
+            @@ -1,2 +1 @@
+            -let unused = compute()
+            -let total = price * count
+            +let total = price * amount
+            """
+        let result = marks(source)
+        #expect(result.keys.sorted() == [3, 4])
+        #expect(marked("-let total = price * count", result[3]) == ["count"])
+        #expect(marked("+let total = price * amount", result[4]) == ["amount"])
+    }
+
+    @Test func pairsKeepTheirOrderAndLeaveRoomForLaterLines() {
+        // The first removed line resembles the last added line best, but taking it would leave
+        // the second removed line nothing to pair with.
+        let source = """
+            @@ -1,2 +1,3 @@
+            -value alpha one
+            -value beta two
+            +value alpha 1
+            +value beta 2
+            +value alpha one!
+            """
+        let result = marks(source)
+        #expect(marked("+value alpha 1", result[4]) == ["1"])
+        #expect(marked("+value beta 2", result[5]) == ["2"])
+        #expect(result[6] == nil)
+
+        let crossing = marks("@@ -1,2 +1,3 @@\n-beta b\n-alpha a\n+alpha x\n+beta y\n+gamma z")
+        #expect(crossing.keys.sorted() == [2, 5])
+    }
+
+    @Test func aLaterLineKeepsThePartnerItResemblesMost() {
+        // Taking the closest partner for the first line would leave the second, a near copy of
+        // that partner, with nothing.
+        let source = """
+            @@ -1,2 +1,3 @@
+            -total = price * count
+            -total = price * amount + tax
+            +let unused = 1
+            +total = price * amount + tax + fee
+            +log(total)
+            """
+        let result = marks(source)
+        // The removed line survives whole inside its partner, so only the addition is marked.
+        #expect(result.keys.sorted() == [5])
+        #expect(marked("+total = price * amount + tax + fee", result[5]) == ["+ fee"])
+    }
+
+    @Test func theSimilarityCeilingBoundsEveryPair() {
+        let pairs = [
+            ("-    return \"Hello, \" + name", "+    return \"Hello, \\(trimmed)!\""),
+            ("-value a", "+value b"), ("-let x = a + b", "+let x = a"),
+            ("-        let value = 1", "+  let value = 1"), ("-  x", "+        x y"),
+        ]
+        for (old, new) in pairs {
+            var budget = DiffWordMarks.cellBudget
+            let similarity = DiffWordMarks.changedSpans(old, new, budget: &budget)?.similarity
+            #expect(similarity ?? 0 <= DiffWordMarks.similarityCeiling(old, new))
+        }
+        #expect(DiffWordMarks.similarityCeiling("-a", "+abcdefgh") < 0.5)
+    }
+
+    @Test func aRedactedCandidateIsSkippedInAnUnbalancedBlock() {
+        let source = "@@ -1 +1,2 @@\n-name = \"old\"\n+name = \"new\"\n+name = \"newer\""
+        #expect(marks(source).keys.sorted() == [2, 3])
+        #expect(marks(source, redacting: [3...3]).keys.sorted() == [2, 4])
+        #expect(marks(source, redacting: [2...2]).isEmpty)
+    }
+
+    @Test func spansDropTheWhitespaceAtTheirEdgesUnlessThatIsTheEdit() {
+        let result = marks("@@ -1 +1 @@\n-let x = a + b\n+let x = a")
+        #expect(marked("-let x = a + b", result[2]) == ["+ b"])
+        let spacing = marks("@@ -1 +1 @@\n-let a  = 1\n+let a = 1")
+        #expect(marked("-let a  = 1", spacing[2]) == ["  "])
+        #expect(marked("+let a = 1", spacing[3]) == [" "])
+    }
+
     @Test func unlikeLinesAndLopsidedBlocksStayUnmarked() {
         #expect(marks("@@ -1 +1 @@\n-return total\n+print(\"hello world\")").isEmpty)
         #expect(marks("@@ -1 +1,3 @@\n-value a\n+value b\n+value c\n+value d").isEmpty)
