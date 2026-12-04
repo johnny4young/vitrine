@@ -273,7 +273,8 @@ row or by the old or new file, and add a stats header. **Pin a comment** to a di
 The stage frames your capture inside a **lit case** with live edge dimensions, a caption with
 secret and alt-text checks, **true-shape destination miniatures**, and an alternative-text
 field beside the code. **Code steps** store versions of the code and animate the preview
-between them: shared tokens glide, removed ones fade out, new ones fade in. **Canvas mode**
+between them: shared tokens glide, removed ones fade out, new ones fade in. Export the steps
+as an **MP4 or GIF**, or one PNG per step, with a length for each step. **Canvas mode**
 (⇧⌘F) hides the code and inspector columns, and clicking any part of the preview opens the
 controls that style it.
 
@@ -550,7 +551,7 @@ CLI capability: terminal input can be copied or opened in the editor, with optio
 and context, but it cannot opt into general styling, sidecars, file output, or batch work.
 `vitrine render INPUT --edit` is also free **only as an editor handoff**: it cannot be
 combined with `--out`, `--copy`, or sidecars, and rendering, saving, or copying an image
-is a separate PRO operation. General `render`, `multi-size`, and `batch`
+is a separate PRO operation. General `render`, `multi-size`, `batch`, and `steps`
 automation require an **activated direct-download PRO license** (`vgrab`, `vpane`, and `vitrine run` stay free).
 Inspection commands — `--version`, `list`, and `recipe
 validate/show` — also remain available without PRO. A Debug source build can use
@@ -585,6 +586,7 @@ vitrine render Sources/App.swift --out launch-card.png \
 | Create one image from a file, pipe, Git diff, or local image | `vitrine render` |
 | Export one source at several social/documentation sizes | `vitrine multi-size` |
 | Generate images for a folder or documentation tree | `vitrine batch` |
+| Animate versions of a file into an MP4 or GIF | `vitrine steps` |
 | Validate or inspect a portable style recipe | `vitrine recipe` |
 | Discover valid theme, language, preset, font, frame, or format IDs | `vitrine list` |
 | Verify the installed version and build | `vitrine --version` |
@@ -676,6 +678,16 @@ vitrine multi-size launch.swift --out launch-assets \
 
 A capture taller than a size is cropped around `--focal-point x,y` (0–1 across and down);
 `--focal-point instagram-story=0.5,0.2` gives one size its own crop.
+
+**Animate a change as a video.** Each file is one step, in order; the `--out` extension
+picks MP4 or GIF. A step holds 1.5 seconds unless `--step-duration` says otherwise (once
+for every step, or once per step), and `--transition fade` cross-fades instead of gliding
+tokens. A step with a detected secret is refused, since a video cannot redact it.
+
+```bash
+vitrine steps before.swift after.swift --out refactor.mp4 \
+  --step-duration 2 --theme dracula
+```
 
 **Make a documentation batch strict enough for CI.** Dry-run first, require at least one
 matching input, fail when anything is skipped, and retain machine-readable evidence.

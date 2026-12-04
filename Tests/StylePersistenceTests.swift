@@ -80,6 +80,7 @@ struct StyleCodecCompletenessTests {
         config.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.1)]
         config.codeSteps = ["print('hi')", "print('hello')"]
         config.activeCodeStep = 1
+        config.codeStepDurations = [1.2, 2]
         config.carouselBreaks = [2]
         return config
     }
@@ -121,6 +122,7 @@ struct StyleCodecCompletenessTests {
         expected.presetFocalPoints = [:]  // likewise, a size's own crop
         expected.codeSteps = []  // states of one document's code, like its text
         expected.activeCodeStep = nil
+        expected.codeStepDurations = []
         expected.carouselBreaks = []  // lines of one document, like its redactions
         return expected
     }

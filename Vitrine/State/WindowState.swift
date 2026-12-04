@@ -148,6 +148,7 @@ struct EditorWindowState: Codable, Equatable {
     var annotations: [Annotation]
     var codeSteps: [String]
     var activeCodeStep: Int?
+    var codeStepDurations: [Double]?
     /// Absent when nothing is pinned, and in older archives.
     var carouselBreaks: [Int]?
     /// The window's destination and per-capture output, absent in older archives.
@@ -200,6 +201,7 @@ struct EditorWindowState: Codable, Equatable {
         annotations = config.annotations
         codeSteps = config.codeSteps
         activeCodeStep = config.activeCodeStep
+        codeStepDurations = config.codeStepDurations.isEmpty ? nil : config.codeStepDurations
         carouselBreaks = config.carouselBreaks.isEmpty ? nil : config.carouselBreaks
     }
 
@@ -280,6 +282,7 @@ struct EditorWindowState: Codable, Equatable {
         config.activeCodeStep =
             activeCodeStep.flatMap { codeSteps.indices.contains($0) ? $0 : nil }
             ?? codeSteps.firstIndex(of: code) ?? codeSteps.indices.last
+        config.codeStepDurations = Array((codeStepDurations ?? []).prefix(codeSteps.count))
         config.carouselBreaks = PinnedBreaks.normalized(carouselBreaks ?? [], in: code)
         return config
     }
@@ -292,7 +295,7 @@ struct EditorWindowState: Codable, Equatable {
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
         case windowTitle, wrapColumns, focusHighlightedLines, otherLines, diffDecorations
         case annotations
-        case codeSteps, activeCodeStep, carouselBreaks
+        case codeSteps, activeCodeStep, codeStepDurations, carouselBreaks
         case showDiffStats, diffContextLines, diffView, diffWordMarks, diffHunks, diffLineNumbers
         case diffSource
         case terminalPalette, terminalCursor, terminalCrop
@@ -374,6 +377,8 @@ struct EditorWindowState: Codable, Equatable {
             .compactMap(\.value).cappingMagnifiers() ?? fallback.annotations
         codeSteps = (try? container.decode([String].self, forKey: .codeSteps)) ?? fallback.codeSteps
         activeCodeStep = try? container.decodeIfPresent(Int.self, forKey: .activeCodeStep)
+        codeStepDurations = try? container.decodeIfPresent(
+            [Double].self, forKey: .codeStepDurations)
         carouselBreaks = try? container.decodeIfPresent([Int].self, forKey: .carouselBreaks)
         destinationID = try? container.decodeIfPresent(String.self, forKey: .destinationID)
         exportScale = try? container.decodeIfPresent(Int.self, forKey: .exportScale)

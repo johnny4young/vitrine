@@ -2,8 +2,8 @@ import CoreText
 import SwiftUI
 import VitrineDomain
 
-/// A preview-only change from one code step to the next, laid out once. Exports never
-/// carry one.
+/// A change from one code step to the next, laid out once. The stage plays it; a video of
+/// the steps draws it frozen at each frame's progress. Image exports never carry one.
 public struct CodeStepAnimation: Equatable {
     /// A token at its start and end cells (x is its measured advance, y the line).
     struct Glyph {
@@ -71,11 +71,20 @@ public struct CodeStepAnimation: Equatable {
         }
     }
 
-    public static let duration = 0.6
+    public static let duration = CodeStepTimeline.transition
 
     public let id: Int
     public let to: String
     let glyphs: [Glyph]
+    /// Eased progress to draw at, without animating; `nil` plays the change.
+    public private(set) var frozenProgress: Double?
+
+    /// The same change held still at `progress` (already eased), for one rendered frame.
+    public func frozen(at progress: Double) -> CodeStepAnimation {
+        var frame = self
+        frame.frozenProgress = min(max(progress, 0), 1)
+        return frame
+    }
 
     /// `nil` when the change can't be drawn token by token: tabs, whose width the column
     /// grid can't place, steps past the diff's token limit, or highlighting that changes
@@ -125,7 +134,9 @@ public struct CodeStepAnimation: Equatable {
     }
 
     /// By identity, so comparing canvases never walks the glyphs.
-    public static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id }
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.id == rhs.id && lhs.frozenProgress == rhs.frozenProgress
+    }
 
     /// One line's height as SwiftUI lays out the code text, so rows land where it puts them.
     static func lineHeight(of font: Font, in context: GraphicsContext) -> CGFloat {
@@ -152,12 +163,17 @@ struct CodeStepMorphView: View {
                 CodeStepMorphGlyphs(
                     glyphs: animation.glyphs, font: Font(font),
                     advance: CodeFont.advance(of: "0", in: font), lineSpacing: lineSpacing,
-                    progress: progress)
+                    progress: animation.frozenProgress ?? progress)
             }
             .accessibilityRepresentation { Text(verbatim: animation.to) }
             .onAppear {
-                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: CodeStepAnimation.duration))
-                {
+                guard animation.frozenProgress == nil else { return }
+                let curve = CodeStepTimeline.curve
+                withAnimation(
+                    .timingCurve(
+                        curve.x1, curve.y1, curve.x2, curve.y2,
+                        duration: CodeStepAnimation.duration)
+                ) {
                     progress = 1
                 }
             }

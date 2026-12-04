@@ -8,7 +8,7 @@ import VitrineDomain
 @Suite("CLI ergonomics, scoped help, and editor handoff")
 struct CLIErgonomicsTests {
     @Test func compactErrorHintIsShortAndNamesTheSubcommand() {
-        for command in ["render", "multi-size", "batch", "terminal-capture", "run"] {
+        for command in ["render", "multi-size", "batch", "steps", "terminal-capture", "run"] {
             let hint = CLIUsage.compactErrorHint(for: command)
             let lines = hint.split(separator: "\n", omittingEmptySubsequences: false)
             #expect(lines.count == 2, "\(command)")

@@ -132,6 +132,7 @@ struct EditorWindowStateTests {
         config.imageFrameAppearance = .dark
         config.codeSteps = ["let answer = 41", "let answer = 42\nprint(answer)"]
         config.activeCodeStep = 0
+        config.codeStepDurations = [1.2, 2]
         config.carouselBreaks = [2]
         // Not carried by the bridge. They hold non-default values so `expectedAfterRestore`
         // actually asserts the omission instead of comparing two type defaults.
@@ -195,6 +196,7 @@ struct EditorWindowStateTests {
         #expect(restored.annotations == original.annotations)
         #expect(restored.codeSteps == original.codeSteps)
         #expect(restored.activeCodeStep == original.activeCodeStep)
+        #expect(restored.codeStepDurations == original.codeStepDurations)
         #expect(restored.carouselBreaks == original.carouselBreaks)
     }
 

@@ -461,6 +461,15 @@ extension EditorView {
                 })
         case .carouselPaywall:
             PaywallSheet(feature: .carouselExport, entitlements: entitlements)
+        case .stepsVideo:
+            StepsVideoExportView(
+                baseConfig: settings.exportConfig, fixedSize: settings.effectiveFixedSize,
+                exportScale: settings.effectiveExportScale,
+                profile: settings.export.colorProfile, feedback: session.feedback,
+                presentation: session.presentation.batchExport,
+                setDurations: { [settings, undoManager] in
+                    Self.setCodeStepDurations($0, in: settings, undoManager: undoManager)
+                })
         case .automationPaywall:
             PaywallSheet(feature: .automation, entitlements: entitlements)
         case .framePaywall:

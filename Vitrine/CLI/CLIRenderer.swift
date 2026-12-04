@@ -400,7 +400,7 @@ enum CLIRenderer {
     }
     /// Loads code input and applies `--lines`. An explicit `--language` overrides the
     /// inferred one; otherwise the loader's inference wins, exactly as the editor does.
-    private static func loadCode(
+    static func loadCode(
         _ options: CLIOptions,
         fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
         pasteboard: NSPasteboard

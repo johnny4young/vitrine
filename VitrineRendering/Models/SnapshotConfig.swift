@@ -221,6 +221,9 @@ public struct SnapshotConfig: Equatable {
     public var codeSteps: [String] = []
     /// The step the editor text was loaded from, which a step change saves edits back into.
     public var activeCodeStep: Int?
+    /// How long each step holds in a video of the steps, by index. A missing entry holds
+    /// for `CodeStepTimeline.defaultHold`.
+    public var codeStepDurations: [Double] = []
 
     /// Document lines that open a carousel slide because the user moved a break there.
     /// Content-bound like redactions, and never drawn by a single-image export.
@@ -436,6 +439,7 @@ public struct SnapshotConfig: Equatable {
         foregroundImage = nil
         codeSteps = []
         activeCodeStep = nil
+        codeStepDurations = []
         carouselBreaks = []
         diffHunks = nil
         diffSource = nil

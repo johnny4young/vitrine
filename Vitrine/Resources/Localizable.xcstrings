@@ -4273,6 +4273,17 @@
         }
       }
     },
+    "Images" : {
+      "comment" : "Accessibility label for the number of images a steps export writes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes"
+          }
+        }
+      }
+    },
     "Images exported. Some legend entries didn't fit." : {
       "comment" : "Confirmation after a multi-size export where a fixed frame left out legend entries.",
       "localizations" : {
@@ -12357,6 +12368,270 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "No se encontraron secretos"
+          }
+        }
+      }
+    },
+    "Step %lld" : {
+      "comment" : "Name of one code step in the steps export sheet and its timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso %lld"
+          }
+        }
+      }
+    },
+    "PNG per step" : {
+      "comment" : "Steps export output choice: one PNG image for each code step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG por paso"
+          }
+        }
+      }
+    },
+    "%lld images" : {
+      "comment" : "Steps export sheet: how many images the PNG-per-step output writes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld imágenes"
+          }
+        }
+      }
+    },
+    "%lld fps" : {
+      "comment" : "Frame rate of an exported video, in frames per second.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fps"
+          }
+        }
+      }
+    },
+    "Export progress" : {
+      "comment" : "VoiceOver label for the steps export progress bar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progreso de la exportación"
+          }
+        }
+      }
+    },
+    "Export images" : {
+      "comment" : "Steps export button when writing one PNG per step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar imágenes"
+          }
+        }
+      }
+    },
+    "Export video" : {
+      "comment" : "Steps export button when writing an MP4 or GIF.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar video"
+          }
+        }
+      }
+    },
+    "Step %lld holds a detected secret." : {
+      "comment" : "Steps export: a step contains a detected secret, so it can't be exported.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paso %lld contiene un secreto detectado."
+          }
+        }
+      }
+    },
+    "No secrets found · cross-fades for Reduce Motion" : {
+      "comment" : "Steps export status when Reduce Motion is on: the video cross-fades instead of moving tokens.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron secretos · fundidos por Reducir movimiento"
+          }
+        }
+      }
+    },
+    "Video exported" : {
+      "comment" : "Confirmation after the code steps were saved as a video.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video exportado"
+          }
+        }
+      }
+    },
+    "Step images exported" : {
+      "comment" : "Confirmation after each code step was saved as a PNG.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes de los pasos exportadas"
+          }
+        }
+      }
+    },
+    "The video couldn't be written." : {
+      "comment" : "Steps export failure when the video file couldn't be saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el video."
+          }
+        }
+      }
+    },
+    "The step images couldn't be written." : {
+      "comment" : "Steps export failure when the PNG files couldn't be saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron guardar las imágenes de los pasos."
+          }
+        }
+      }
+    },
+    "Choose a folder for the step images." : {
+      "comment" : "Folder panel message for the PNG-per-step export.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una carpeta para las imágenes de los pasos."
+          }
+        }
+      }
+    },
+    "Add at least two steps to export them." : {
+      "comment" : "Steps export failure with fewer than two steps.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega al menos dos pasos para exportarlos."
+          }
+        }
+      }
+    },
+    "The steps are too large to render." : {
+      "comment" : "Steps export failure when a frame exceeds the render budget.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los pasos son demasiado grandes para renderizarlos."
+          }
+        }
+      }
+    },
+    "Timeline" : {
+      "comment" : "VoiceOver label for the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea de tiempo"
+          }
+        }
+      }
+    },
+    "Transition, %@ s" : {
+      "comment" : "Tooltip on the striped transition between two steps, with its length in seconds.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transición, %@ s"
+          }
+        }
+      }
+    },
+    "Drag the edge to change how long this step shows." : {
+      "comment" : "Tooltip on a step in the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra el borde para cambiar cuánto dura este paso."
+          }
+        }
+      }
+    },
+    "%@ seconds" : {
+      "comment" : "VoiceOver value of a step's length in the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ segundos"
+          }
+        }
+      }
+    },
+    "Add another step to export the steps as a video." : {
+      "comment" : "Tooltip on the disabled steps export button with only one step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega otro paso para exportar los pasos como video."
+          }
+        }
+      }
+    },
+    "Export the steps as a video or one image per step." : {
+      "comment" : "Tooltip on the steps export button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporta los pasos como video o una imagen por paso."
+          }
+        }
+      }
+    },
+    "Export Steps" : {
+      "comment" : "VoiceOver label for the button that opens the steps export sheet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar pasos"
+          }
+        }
+      }
+    },
+    "Change Step Length" : {
+      "comment" : "Undo action name after changing how long a code step shows.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar duración del paso"
           }
         }
       }
