@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import Testing
 
 @testable import Vitrine
@@ -363,21 +364,9 @@ struct RecentsStoreTests {
         cache.store(fakeThumbnail(bytes: 64), for: keepID)
         cache.store(fakeThumbnail(bytes: 64), for: dropID)
 
-        cache.prune(keeping: [keepID])
+        #expect(cache.prune(keeping: [keepID]) == RecentsThumbnailCache.Usage(count: 1, bytes: 64))
         #expect(cache.url(for: keepID) != nil)
         #expect(cache.url(for: dropID) == nil)
-    }
-
-    @Test func removeDeletesSingleThumbnail() {
-        let (cache, cleanup) = tempCache()
-        defer { cleanup() }
-
-        let id = UUID()
-        cache.store(fakeThumbnail(bytes: 64), for: id)
-        #expect(cache.url(for: id) != nil)
-
-        cache.remove(id)
-        #expect(cache.url(for: id) == nil)
     }
 
     @Test func strayNonThumbnailFilesAreIgnoredAndNeverEvicted() {
@@ -512,5 +501,122 @@ struct RecentsStoreTests {
         #expect(reloaded.captures.count == RecentsStore.limit + 1)
         #expect(reloaded.captures.contains { $0.id == second.id })
         #expect(reloaded.captures.filter(\.isPinned).count == RecentsStore.limit)
+    }
+
+    // MARK: - Storage accounting
+
+    private func archiveBytes(_ defaults: UserDefaults) -> Int {
+        defaults.data(forKey: "recentCaptures")?.count ?? 0
+    }
+
+    @Test func storageCountsTheArchiveAndCachedThumbnails() {
+        let defaults = freshDefaults()
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: defaults, thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 64) })
+        #expect(
+            store.storage
+                == RecentsStorage(
+                    captureCount: 0, historyBytes: 0, thumbnailCount: 0, thumbnailBytes: 0))
+
+        let pinned = capture("let pinned = 1")
+        for entry in [pinned, capture("let a = 2"), capture("let b = 3")] { store.add(entry) }
+        store.updatePinned(id: pinned.id, isPinned: true)
+
+        let storage = store.storage
+        #expect(storage.captureCount == 3)
+        #expect(storage.thumbnailCount == 3)
+        #expect(storage.thumbnailBytes == 3 * 64)
+        #expect(storage.thumbnailBytes == cache.totalBytes)
+        #expect(storage.historyBytes > 0)
+        #expect(storage.historyBytes == archiveBytes(defaults))
+        #expect(storage.totalBytes == storage.historyBytes + storage.thumbnailBytes)
+    }
+
+    @Test func storageFollowsRemovalAndClearing() throws {
+        let defaults = freshDefaults()
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: defaults, thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 100) })
+        let entries = (0..<4).map { capture("entry \($0)") }
+        for entry in entries { store.add(entry) }
+        store.updatePinned(id: entries[0].id, isPinned: true)
+
+        store.remove(id: entries[1].id)
+        #expect(store.storage.captureCount == 3)
+        #expect(store.storage.thumbnailCount == 3)
+        #expect(store.storage.thumbnailBytes == 300)
+        #expect(store.storage.historyBytes == archiveBytes(defaults))
+
+        store.clearUnpinned()
+        #expect(store.storage.captureCount == 1)
+        #expect(store.storage.thumbnailCount == 1)
+        #expect(store.storage.thumbnailBytes == 100)
+        #expect(store.storage.historyBytes == archiveBytes(defaults))
+
+        store.clear()
+        #expect(
+            store.storage
+                == RecentsStorage(
+                    captureCount: 0, historyBytes: 0, thumbnailCount: 0, thumbnailBytes: 0))
+    }
+
+    @Test func storageIsRestoredAndOrphansAreNotCounted() {
+        let defaults = freshDefaults()
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: defaults, thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 64) })
+        store.add(capture("kept"))
+        cache.store(fakeThumbnail(bytes: 500), for: UUID())
+
+        let reloaded = RecentsStore(
+            defaults: defaults, thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 64) })
+        #expect(reloaded.storage == store.storage)
+        #expect(reloaded.storage.thumbnailCount == 1)
+        #expect(reloaded.storage.thumbnailBytes == 64)
+    }
+
+    @Test func storageChangesAreObservable() {
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: freshDefaults(), thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 64) })
+        let changed = InvalidationProbe()
+        withObservationTracking {
+            _ = store.storage
+        } onChange: {
+            changed.mark()
+        }
+        store.add(capture("observed"))
+        #expect(changed.isMarked)
+        #expect(store.storage.thumbnailCount == 1)
+    }
+
+    @Test func renderMissStillDropsTheEvictedPreview() {
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: freshDefaults(), thumbnails: cache,
+            renderThumbnail: { [self] capture in
+                capture.code == "no preview" ? nil : fakeThumbnail(bytes: 64)
+            })
+        let oldest = capture("oldest", date: Date(timeIntervalSinceNow: -60))
+        store.add(oldest)
+        for index in 1..<RecentsStore.limit { store.add(capture("entry \(index)")) }
+        #expect(cache.url(for: oldest.id) != nil)
+
+        store.add(capture("no preview"))
+        #expect(!store.captures.contains { $0.id == oldest.id })
+        #expect(cache.url(for: oldest.id) == nil)
+        #expect(store.storage.thumbnailCount == RecentsStore.limit - 1)
+        #expect(store.storage.thumbnailBytes == cache.totalBytes)
     }
 }

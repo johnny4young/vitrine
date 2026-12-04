@@ -8,14 +8,6 @@ import VitrineDomain
 
 private typealias BackgroundStyle = VitrineDomain.BackgroundStyle
 
-private nonisolated final class InvalidationProbe: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = false
-
-    func mark() { lock.withLock { value = true } }
-    var isMarked: Bool { lock.withLock { value } }
-}
-
 @MainActor
 @Suite("Theme legibility")
 struct ThemeLegibilityTests {

@@ -182,7 +182,10 @@ by a newer capture. Consent is never persisted.
 `HistoryArchiveRecovery` reads valid records from partially damaged arrays without altering
 original stored bytes or pruning cached previews. Mutations remain blocked until explicit
 recovery or purge. The observable store owns the global history toggle, shared by Settings
-and all gallery windows; disabling retention does not delete data. See [HISTORY.md](HISTORY.md)
+and all gallery windows; disabling retention does not delete data. `RecentsStore.storage`
+reports the capture count and the bytes of the archive and cached previews; it is refreshed
+from the writes and cache scans each mutation already does, so reading it never touches the
+disk. A damaged archive counts its original bytes until recovery. See [HISTORY.md](HISTORY.md)
 for the user-visible contract and limitations.
 
 ## Clipboard integration

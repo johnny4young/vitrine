@@ -222,6 +222,9 @@ struct HistoryArchiveRecoveryTests {
         #expect(store.captures == [capture])
         #expect(defaults.data(forKey: "recentCaptures") == data)
         #expect((cache.url(for: orphan) != nil))
+        // The damaged bytes and the untouched preview still occupy the disk.
+        #expect(store.storage.historyBytes == data.count)
+        #expect(store.storage.thumbnailCount == 1)
         #expect(store.record(SnapshotConfig(code: "new", language: .swift)) == .omitted)
         #expect(!store.remove(id: capture.id))
         #expect(!store.updatePinned(id: capture.id, isPinned: false))
@@ -235,6 +238,8 @@ struct HistoryArchiveRecoveryTests {
                     capture
                 ])
         #expect(!(cache.url(for: orphan) != nil))
+        #expect(store.storage.historyBytes == defaults.data(forKey: "recentCaptures")?.count)
+        #expect(store.storage.thumbnailCount == 0)
     }
 
     @Test func fullyUnreadableDataIsOnlyDiscardedByExplicitPurge() {
