@@ -1652,6 +1652,61 @@
         }
       }
     },
+    "Move Lens Down" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente abajo"
+          }
+        }
+      }
+    },
+    "Move Lens Left" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente a la izquierda"
+          }
+        }
+      }
+    },
+    "Move Lens Right" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente a la derecha"
+          }
+        }
+      }
+    },
+    "Move Lens Up" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente arriba"
+          }
+        }
+      }
+    },
+    "Lens" : {
+      "comment" : "Accessibility label for a magnifier's lens, which can be dragged apart from the box it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lente"
+          }
+        }
+      }
+    },
     "Arrow shape" : {
       "comment" : "Accessibility label for the selected arrow's shape picker.",
       "localizations" : {

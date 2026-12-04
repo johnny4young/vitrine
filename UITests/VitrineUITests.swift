@@ -1334,6 +1334,26 @@ final class VitrineUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testMagnifierLensMovesApartFromItsBox() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-marks"])
+        defer { app.terminate() }
+
+        let lens = element("annotation-lens", in: app)
+        assertExists(lens, in: app, timeout: 8)
+        let before = lens.frame
+        let middle = lens.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(
+            forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -40)),
+            withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.15)
+        XCTAssertTrue(lens.wait(for: \.isSelected, toEqual: true, timeout: 3))
+        XCTAssertLessThan(lens.frame.midY, before.midY - 10, "The lens follows the drag")
+        XCTAssertEqual(lens.frame.size, before.size, "Moving the lens keeps its size")
+        assertExists(element("annotation-mark-toolbar", in: app), in: app, timeout: 3)
+    }
+
     /// With keyboard navigation on, Tab reaches a selected mark's style pickers and the
     /// arrow keys pick a segment, without moving the mark.
     @MainActor

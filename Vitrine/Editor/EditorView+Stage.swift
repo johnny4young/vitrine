@@ -706,7 +706,7 @@ extension EditorView {
                             magnifier: selectedMarkStyle({
                                 $0.kind == .rectangle && canMagnify($0) ? $0.isMagnifier : nil
                             }) {
-                                $0.variant = $1 ? .magnifier : .standard
+                                $0.isMagnifier = $1
                             },
                             stroke: selectedMarkStyle({ $0.supportsStrokeStyle ? $0.stroke : nil })
                             {

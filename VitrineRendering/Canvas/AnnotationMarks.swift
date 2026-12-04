@@ -15,7 +15,9 @@ public struct AnnotationMarkView: View {
     }
 
     public var body: some View {
-        if let path = AnnotationMarkBounds.styledPath(annotation, in: size) {
+        if annotation.isMagnifier {
+            MagnifierMark(annotation: annotation, size: size)
+        } else if let path = AnnotationMarkBounds.styledPath(annotation, in: size) {
             StyledStroke(annotation: annotation, path: path)
         } else {
             plainMark
@@ -465,6 +467,12 @@ public nonisolated enum AnnotationMarkBounds {
         let ends = CGRect(
             x: min(from.x, to.x), y: min(from.y, to.y),
             width: abs(to.x - from.x), height: abs(to.y - from.y))
+        // The leader runs between the box and the lens, so the two rects cover every guide.
+        if let lens = annotation.lensRect(in: size) {
+            let outset =
+                MagnifierMetrics.ringWidth(weight) / 2 + HandDrawnStroke.amplitude(weight: weight)
+            return lens.union(annotation.rect(in: size)).insetBy(dx: -outset, dy: -outset)
+        }
         if let styled = styledPath(annotation, in: size) {
             let outset = weight / 2 + HandDrawnStroke.amplitude(weight: weight)
             return styled.boundingRect.insetBy(dx: -outset, dy: -outset)

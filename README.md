@@ -285,7 +285,8 @@ rectangles, text callouts, a highlighter, blur boxes (visual only), numbered cou
 **measure** ruler that labels the pixel span between two points. Draw them on the live
 preview, move and resize with handles, undo with ⌘Z; they are baked into the export.
 A selected mark gets a small toolbar beside it for its color, size, shape, a **hand-drawn**
-stroke, and a **magnifier** that turns a box into a lens over the code. Marks snap to code
+stroke, and a **magnifier** that shows the box enlarged in a lens beside it, joined by a
+leader line you can move by dragging the lens. Marks snap to code
 rows, tokens, and the card while you draw; hold ⌘ to place freely.
 **Redact secrets** goes one better: one click scans the capture for API keys, tokens,
 and passwords and blurs those lines for you — image *and* copyable text.
