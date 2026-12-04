@@ -16,11 +16,14 @@ enum DefaultLookPreview {
     /// Stands in when there is no code yet, so the preview always has something to show.
     static let sampleCode = "func greet(_ name: String) {\n    print(\"Hello, \\(name)!\")\n}"
 
-    /// The style with sample code and no annotations: those are drawn on one capture in the
-    /// editor, not set in Settings. Header text, highlights and line numbers stay.
-    static func config(_ style: SnapshotConfig, watermark: Watermark?) -> SnapshotConfig {
+    /// The style with no annotations: those are drawn on one capture in the editor, not set
+    /// in Settings. Header text, highlights and line numbers stay. `usesSampleCode` shows the
+    /// sample even when the app holds a document; without it, the sample fills only an empty one.
+    static func config(
+        _ style: SnapshotConfig, watermark: Watermark?, usesSampleCode: Bool = false
+    ) -> SnapshotConfig {
         var config = style
-        if config.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if usesSampleCode || config.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             config.code = sampleCode
         }
         config.annotations = []
@@ -28,23 +31,36 @@ enum DefaultLookPreview {
         return config
     }
 
-    static func inputs(_ settings: AppSettings, watermark: Watermark?) -> Inputs {
+    static func inputs(
+        _ settings: AppSettings, watermark: Watermark?, usesSampleCode: Bool = false
+    ) -> Inputs {
         Inputs(
-            config: config(settings.config, watermark: watermark),
+            config: config(settings.config, watermark: watermark, usesSampleCode: usesSampleCode),
             fixedSize: settings.effectiveFixedSize, profile: settings.export.colorProfile)
     }
 
     /// The last render, so a pane that reappears on unchanged inputs shows it at once.
     private static var last: (inputs: Inputs, image: NSImage)?
 
-    /// Waits out a burst of edits while a preview is already showing, then renders on the
-    /// main actor. A cancelled wait keeps `current`.
+    /// A font that registers after a render would otherwise stay out of the cached image.
+    private static let fontsChanged = NotificationCenter.default.addObserver(
+        forName: Notification.Name(kCTFontManagerRegisteredFontsChangedNotification as String),
+        object: nil, queue: .main
+    ) { _ in MainActor.assumeIsolated { last = nil } }
+
+    static func cachedImage(for inputs: Inputs) -> NSImage? {
+        _ = fontsChanged
+        guard let last, last.inputs == inputs else { return nil }
+        return last.image
+    }
+
+    /// Waits out a burst of edits, then renders on the main actor. The wait also lets a
+    /// pane present before its first render, and still applies when no image is showing.
+    /// A cancelled wait keeps `current`.
     static func image(for inputs: Inputs, replacing current: NSImage?) async -> NSImage? {
-        if let last, last.inputs == inputs { return last.image }
-        if current != nil {
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled else { return current }
-        }
+        if let cached = cachedImage(for: inputs) { return cached }
+        try? await Task.sleep(for: .milliseconds(120))
+        guard !Task.isCancelled else { return current }
         let image = render(inputs)
         last = image.map { (inputs, $0) }
         return image
@@ -111,6 +127,7 @@ struct DefaultLookCard: View {
     let settings: AppSettings
 
     @State private var image: NSImage?
+    @State private var renderFailed = false
 
     static let previewSize = CGSize(width: 200, height: 136)
     private static let titleSize: CGFloat = 28
@@ -126,11 +143,14 @@ struct DefaultLookCard: View {
         .litWallCard(radius: VitrineTokens.Radius.lg, coneStrength: 0.6)
         .task(id: inputs) {
             image = await DefaultLookPreview.image(for: inputs, replacing: image)
+            if !Task.isCancelled { renderFailed = image == nil }
         }
     }
 
     private var inputs: DefaultLookPreview.Inputs {
-        DefaultLookPreview.inputs(settings, watermark: settings.exportWatermark)
+        // The look, not the last document: new captures bring their own code.
+        DefaultLookPreview.inputs(
+            settings, watermark: settings.exportWatermark, usesSampleCode: true)
     }
 
     private var summary: DefaultLookSummary {
@@ -148,6 +168,10 @@ struct DefaultLookCard: View {
                     .aspectRatio(contentMode: .fit)
                     .brandShadow(Brand.Shadow.card)
                     .transition(.opacity)
+            } else if renderFailed {
+                Image(systemName: "doc.text")
+                    .font(.system(size: 22, weight: .light))
+                    .foregroundStyle(VitrineTokens.Text.tertiary)
             }
         }
         .frame(width: Self.previewSize.width, height: Self.previewSize.height)

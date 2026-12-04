@@ -85,6 +85,28 @@ struct DefaultLookCardTests {
         #expect(DefaultLookPreview.config(style, watermark: nil).code == "let answer = 42")
     }
 
+    /// General shows how new captures start, so the app's open document stays out of it.
+    @Test func theGeneralPreviewAlwaysShowsTheSample() {
+        var style = Self.style
+        style.code = "let answer = 42"
+        let config = DefaultLookPreview.config(style, watermark: nil, usesSampleCode: true)
+        #expect(config.code == DefaultLookPreview.sampleCode)
+    }
+
+    @Test func aFontRegistrationDropsTheCachedPreview() async throws {
+        var style = Self.style
+        style.code = "let cached = \(UUID().uuidString.count)"
+        let inputs = DefaultLookPreview.Inputs(
+            config: DefaultLookPreview.config(style, watermark: nil), fixedSize: nil,
+            profile: .sRGB)
+        _ = await DefaultLookPreview.image(for: inputs, replacing: nil)
+        #expect(DefaultLookPreview.cachedImage(for: inputs) != nil)
+        NotificationCenter.default.post(
+            name: Notification.Name(kCTFontManagerRegisteredFontsChangedNotification as String),
+            object: nil)
+        #expect(DefaultLookPreview.cachedImage(for: inputs) == nil)
+    }
+
     @Test func aFixedDestinationRendersAThumbnailNotItsFullSize() {
         #expect(DefaultLookPreview.scale(fixedSize: nil) == 1)
         let scale = DefaultLookPreview.scale(fixedSize: CGSize(width: 1600, height: 900))
