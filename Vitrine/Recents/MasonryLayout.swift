@@ -31,7 +31,9 @@ struct MasonryLayout: Layout {
     }
 
     private func arrangement(width: CGFloat?, subviews: Subviews) -> Arrangement {
-        Self.arrange(
+        // An unbounded proposal would make one infinitely wide column.
+        let width = width.flatMap { $0.isFinite ? $0 : nil }
+        return Self.arrange(
             heights: { columnWidth in
                 subviews.map {
                     $0.sizeThatFits(ProposedViewSize(width: columnWidth, height: nil)).height

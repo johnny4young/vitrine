@@ -149,8 +149,8 @@ struct RecentsGalleryView: View {
             storageFooter
         }
         // Previews cached before Recents kept each capture's shape render again here,
-        // one at a time so the window stays responsive.
-        .task {
+        // one at a time so the window stays responsive. Reruns once previews may be written.
+        .task(id: recents.canWritePreviews) {
             for capture in recents.capturesMissingPreviews {
                 await Task.yield()
                 guard !Task.isCancelled else { return }

@@ -40,7 +40,7 @@ can never drift.
   with its first line, its time, and its kind: language and theme, or a diff's line counts.
   The footer shows how many captures Recents keeps and their size on disk, and the history
   switch moved to Settings › General as Keep recent captures, with the same line under it.
-  Previews saved by earlier versions render again at their shape the first time Recents opens.
+  Previews saved by earlier versions render again at their shape the first time Recents opens while history is on.
 - Switching a gradient preset to the Custom kind keeps its direction instead of mirroring it left
   to right.
 - Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the

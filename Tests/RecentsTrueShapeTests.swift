@@ -79,6 +79,36 @@ struct RecentsTrueShapeTests {
         #expect(renderer.renders == 2)
     }
 
+    @Test func previewsAreNotWrittenWhileHistoryIsOffOrAwaitsADecision() throws {
+        let directory = FileManager.default.temporaryDirectory
+            .appendingPathComponent("VitrineTrueShape-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let defaults = testDefaults()
+        let cache = RecentsThumbnailCache(directory: directory)
+        let renderer = StubRenderer(output: nil)
+        let store = RecentsStore(
+            defaults: defaults, thumbnails: cache, renderThumbnail: renderer.render)
+        let capture = Capture(code: "let a = 1", languageID: "swift", themeID: "one-dark")
+        store.add(capture)
+        renderer.output = try png(width: 640, height: 300)
+
+        store.isEnabled = false
+        #expect(store.capturesMissingPreviews.isEmpty)
+        store.renderMissingPreview(of: capture)
+        #expect(renderer.renders == 1)
+
+        // History saved before the privacy notice waits for Keep or Delete.
+        defaults.removeObject(forKey: "captureHistoryPrivacyVersion")
+        let legacy = RecentsStore(
+            defaults: defaults, thumbnails: cache, renderThumbnail: renderer.render)
+        legacy.isEnabled = true
+        #expect(legacy.hasLegacyHistory)
+        #expect(legacy.capturesMissingPreviews.isEmpty)
+        legacy.renderMissingPreview(of: capture)
+        #expect(renderer.renders == 1)
+        #expect(legacy.storage.thumbnailBytes == 0)
+    }
+
     @Test func previewsFromEarlierBuildsArePrunedAtLaunch() throws {
         let directory = FileManager.default.temporaryDirectory
             .appendingPathComponent("VitrineTrueShape-\(UUID().uuidString)", isDirectory: true)
@@ -186,6 +216,11 @@ struct RecentsTrueShapeTests {
     @Test func codeCaptionNamesLanguageAndTheme() {
         let capture = Capture(code: "\n  let a = 1\nlet b = 2", languageID: "swift", themeID: "x")
         #expect(capture.firstLine == "let a = 1")
+        let indented = Capture(code: "    \n\tlet a = 1", languageID: "swift", themeID: "x")
+        #expect(indented.firstLine == "let a = 1")
+        let minified = Capture(
+            code: String(repeating: "x", count: 100_000), languageID: "javascript", themeID: "x")
+        #expect(minified.firstLine.count <= 4_096)
         #expect(capture.kind(themeName: "One Dark").name == "Swift")
         #expect(capture.kind(themeName: "One Dark").detail == "One Dark")
     }

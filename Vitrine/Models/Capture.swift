@@ -84,10 +84,12 @@ struct Capture: Codable, Identifiable, Equatable {
     /// The first non-empty line, trimmed: what names the capture in Recents. Terminal
     /// output reads as shown, without its escape sequences.
     var firstLine: String {
-        // A prefix is enough for the first line and keeps a long transcript cheap.
-        let text = language == .terminal ? ANSIRenderer.plainText(String(code.prefix(1_024))) : code
-        let line = text.drop(while: \.isNewline).prefix(while: { !$0.isNewline })
-        return line.trimmingCharacters(in: .whitespaces)
+        // A prefix is enough for a caption and keeps a long transcript or a minified file cheap.
+        let head = String(code.prefix(4_096))
+        let text = language == .terminal ? ANSIRenderer.plainText(head) : head
+        return text.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
     }
 
     /// A short, single-line label for the Recents submenu.

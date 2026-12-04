@@ -308,14 +308,18 @@ final class RecentsStore {
     }
 
     /// Captures with no cached preview: restored from older builds, or whose render failed.
+    /// Empty while history is off or legacy history awaits a decision: neither writes previews.
     var capturesMissingPreviews: [Capture] {
-        guard !needsRecovery else { return [] }
+        guard canWritePreviews else { return [] }
         return captures.filter { thumbnail(for: $0) == nil }
     }
 
+    /// Whether previews may be written: history is on, intact and past the privacy notice.
+    var canWritePreviews: Bool { isEnabled && !needsRecovery && !hasLegacyHistory }
+
     /// Renders and caches a preview for a capture that has none.
     func renderMissingPreview(of capture: Capture) {
-        guard !needsRecovery, captures.contains(where: { $0.id == capture.id }),
+        guard canWritePreviews, captures.contains(where: { $0.id == capture.id }),
             thumbnail(for: capture) == nil
         else { return }
         cacheThumbnail(for: capture, keeping: Set(captures.map(\.id)))
@@ -458,13 +462,14 @@ struct RecentsThumbnailCache {
     let maxEntries: Int
 
     /// The maximum total bytes the cache may occupy on disk. Previews are at most
-    /// 640×1280 px, a few hundred KB each, so `limit` of them fit with room to spare.
+    /// 640×1280 px, so `limit` of them (plus pins past it) fit with room to spare;
+    /// a tighter cap would evict live previews the gallery then renders again.
     let maxTotalBytes: Int
 
     init(
         directory: URL,
         maxEntries: Int = RecentsStore.limit,
-        maxTotalBytes: Int = 8 * 1024 * 1024
+        maxTotalBytes: Int = 32 * 1024 * 1024
     ) {
         self.directory = directory
         self.maxEntries = maxEntries
