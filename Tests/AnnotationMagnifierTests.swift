@@ -347,8 +347,24 @@ struct AnnotationMagnifierTests {
 
         let guides = try #require(AnnotationMarkBounds.magnifierGuides(apart(), in: size))
         #expect(guides.boundingRect.contains(apart().rect(in: size)))
+        var sketched = apart()
+        sketched.stroke = .handDrawn
+        let wobbly = try #require(AnnotationMarkBounds.magnifierGuides(sketched, in: size))
+        #expect(wobbly.description != guides.description, "hand-drawn guides match the ring")
         let drawn = AnnotationMarkBounds.drawn(apart(), in: size)
         #expect(drawn.contains(try #require(apart().lensRect(in: size))))
+    }
+
+    /// Over a transparent canvas the lens stays clear: its shadow falls only outside it.
+    @Test func aLensOverTransparentPaddingStaysTransparent() throws {
+        var mark = lens(CGPoint(x: 0, y: 0), CGPoint(x: 0.05, y: 0.05))
+        mark.lens = CGPoint(x: 0.95, y: 0.95)
+        var transparent = config([mark])
+        transparent.background = .transparent
+        let rendered = try image(transparent)
+        let data = try pixels(rendered)
+        let centre = (Int(0.95 * size.height) * rendered.width + Int(0.95 * size.width)) * 4
+        #expect(data[centre + 3] < 8, "the lens must not paint an opaque disc")
     }
 
     @Test func aLensOverlappingItsBoxDrawsNoLeader() {

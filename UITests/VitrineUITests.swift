@@ -1334,8 +1334,6 @@ final class VitrineUITests: XCTestCase {
         }
     }
 
-    /// With keyboard navigation on, Tab reaches a selected mark's style pickers and the
-    /// arrow keys pick a segment, without moving the mark.
     @MainActor
     func testMagnifierLensMovesApartFromItsBox() throws {
         continueAfterFailure = false
@@ -1356,6 +1354,8 @@ final class VitrineUITests: XCTestCase {
         assertExists(element("annotation-mark-toolbar", in: app), in: app, timeout: 3)
     }
 
+    /// With keyboard navigation on, Tab reaches a selected mark's style pickers and the
+    /// arrow keys pick a segment, without moving the mark.
     @MainActor
     func testMarkStylePickersAreReachableFromTheKeyboard() throws {
         continueAfterFailure = false

@@ -253,11 +253,15 @@ public struct SnapshotCanvas: View, Equatable {
                     guard let rect = lens.lensRect(in: size) else { continue }
                     let source = lens.rect(in: size)
                     let shadow = MagnifierMetrics.shadow(diameter: min(rect.width, rect.height))
-                    context.drawLayer { layer in
+                    // Shadow only, outside the lens, so a lens over transparent content
+                    // does not show a black disc.
+                    var shade = context
+                    shade.clip(to: Path(ellipseIn: rect), options: .inverse)
+                    shade.drawLayer { layer in
                         layer.addFilter(
                             .shadow(
                                 color: .black.opacity(MagnifierMetrics.shadowOpacity),
-                                radius: shadow.radius, x: 0, y: shadow.y))
+                                radius: shadow.radius, x: 0, y: shadow.y, options: .shadowOnly))
                         layer.fill(Path(ellipseIn: rect), with: .color(.black))
                     }
                     var inside = context

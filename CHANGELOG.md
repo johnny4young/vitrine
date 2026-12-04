@@ -25,8 +25,9 @@ can never drift.
 
 - A magnifier shows its lens beside the box it enlarges, joined by a leader line, so the code
   around the box stays readable. Drag the lens to move it; the box still picks what it shows.
-  The lens has a heavier ring and a drop shadow. Magnifiers saved by earlier builds still
-  enlarge in place, and a box too large for a lens beside it does the same.
+  VoiceOver offers actions to move the lens. The lens has a heavier ring and a drop shadow.
+  Magnifiers saved by earlier builds still enlarge in place, as does a box with no room for a
+  lens beside it when it becomes a magnifier.
 - The elbow arrow bends once: up or down from its tail, then sideways into the target, so the
   head meets a line of code from the side.
 

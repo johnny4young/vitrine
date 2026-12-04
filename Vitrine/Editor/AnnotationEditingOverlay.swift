@@ -369,7 +369,24 @@ private struct AnnotationHandle: View {
         .accessibilityLabel(Text("Lens"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
         .accessibilityAction { onSelect() }
+        .accessibilityAction(named: Text("Move Lens Left")) { moveLens(dx: -1, dy: 0) }
+        .accessibilityAction(named: Text("Move Lens Right")) { moveLens(dx: 1, dy: 0) }
+        .accessibilityAction(named: Text("Move Lens Up")) { moveLens(dx: 0, dy: -1) }
+        .accessibilityAction(named: Text("Move Lens Down")) { moveLens(dx: 0, dy: 1) }
         .accessibilityIdentifier("annotation-lens")
+    }
+
+    /// One coarse nudge step, for assistive technologies that cannot drag.
+    private func moveLens(dx: CGFloat, dy: CGFloat) {
+        guard let lens = annotation.lens else { return }
+        onBeginEdit()
+        let from = annotation.clampedLensCenter(lens)
+        let step = Annotation.coarseNudgeStep
+        annotation.lens = annotation.clampedLensCenter(
+            CGPoint(
+                x: from.x + dx * step / max(canvasSize.width, 1),
+                y: from.y + dy * step / max(canvasSize.height, 1)))
+        onEndEdit()
     }
 
     private var lensGesture: some Gesture {

@@ -229,7 +229,8 @@ extension AnnotationMarkBounds {
             path.move(to: leader.start)
             path.addLine(to: leader.end)
         }
-        return path
+        guard annotation.stroke == .handDrawn else { return path }
+        return HandDrawnStroke.path(path, seed: annotation.strokeSeed, weight: annotation.thickness)
     }
 
     /// The outline a click selects a bent arrow by: its stroke, widened to the hit band.
