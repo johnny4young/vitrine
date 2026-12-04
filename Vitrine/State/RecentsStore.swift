@@ -124,8 +124,15 @@ final class RecentsStore {
         } else {
             captures = []
             // A value of the wrong storage type is damage too, not an empty history.
-            needsRecovery = defaults.object(forKey: key) != nil
+            let damaged = defaults.object(forKey: key)
+            needsRecovery = damaged != nil
             hasLegacyHistory = needsRecovery
+            // Approximates the stored size of a wrong-typed value kept until purge.
+            historyBytes =
+                damaged.flatMap {
+                    try? PropertyListSerialization.data(
+                        fromPropertyList: $0, format: .binary, options: 0)
+                }?.count ?? 0
         }
         // A relaunch restores the capture list from defaults but the cache lives on
         // disk independently; drop any thumbnail whose capture is no longer recent
@@ -500,7 +507,7 @@ struct RecentsThumbnailCache {
     /// follows the capture list as entries fall off the end. Returns what remains.
     @discardableResult
     func prune(keeping keep: Set<UUID>) -> Usage {
-        dropOrphans(cachedFiles(), keeping: keep)
+        Usage(dropOrphans(cachedFiles(), keeping: keep))
     }
 
     /// Deletes every cached thumbnail.
@@ -553,48 +560,47 @@ struct RecentsThumbnailCache {
     }
 
     /// Drops thumbnails whose id is not in `keep`, then enforces the caps — all from a
-    /// single directory scan, so the hot `add` path reconciles in one pass.
-    /// Caps are applied before the orphan drop, matching the prior store-then-prune order.
+    /// single directory scan, so the hot `add` path reconciles in one pass. Orphans go
+    /// first so the count cap never evicts a live (pinned) preview in their place.
     private func reconcile(keeping keep: Set<UUID>) -> Usage {
         // The count cap floors at the live capture set: with every slot pinned the
         // store legitimately runs past `limit`, and a fixed cap would evict a live
         // (pinned) capture's thumbnail by age.
-        dropOrphans(
-            evictToCaps(cachedFiles(), countCap: max(maxEntries, keep.count)), keeping: keep)
+        Usage(
+            evictToCaps(
+                dropOrphans(cachedFiles(), keeping: keep),
+                countCap: max(maxEntries, keep.count)))
     }
 
-    /// Deletes each file whose id is not in `keep`; a file that fails to delete still
-    /// counts toward what the cache holds.
-    private func dropOrphans(_ files: [CachedFile], keeping keep: Set<UUID>) -> Usage {
-        Usage(
-            files.filter { file in
-                keep.contains(file.id)
-                    || (try? FileManager.default.removeItem(at: file.url)) == nil
-            })
+    /// Deletes each file whose id is not in `keep` and returns what remains on disk.
+    private func dropOrphans(_ files: [CachedFile], keeping keep: Set<UUID>) -> [CachedFile] {
+        files.filter { keep.contains($0.id) || !delete($0) }
+    }
+
+    /// Deletes `file`; `false` when it is still on disk, so it keeps counting.
+    private func delete(_ file: CachedFile) -> Bool {
+        (try? FileManager.default.removeItem(at: file.url)) != nil
+            || !FileManager.default.fileExists(atPath: file.url.path)
     }
 
     /// Evicts oldest-first from `files` (newest first) until within both the count and
-    /// byte caps, and returns the survivors. Shared by `enforceCaps` and `reconcile` so
-    /// the eviction policy lives in one place.
+    /// byte caps, and returns what remains on disk. Shared by `enforceCaps` and
+    /// `reconcile` so the eviction policy lives in one place.
     @discardableResult
     private func evictToCaps(_ files: [CachedFile], countCap: Int? = nil) -> [CachedFile] {
-        var files = files  // newest first
-        let cap = countCap ?? maxEntries
-
         // Count cap: drop everything past the newest `cap`.
-        if files.count > cap {
-            for file in files[cap...] {
-                try? FileManager.default.removeItem(at: file.url)
-            }
-            files = Array(files.prefix(cap))
-        }
+        let cap = countCap ?? maxEntries
+        var files = Array(files.prefix(cap)) + files.dropFirst(cap).filter { !delete($0) }
 
-        // Byte cap: while over budget, evict the oldest (last) entry.
+        // Byte cap: while over budget, evict from the oldest (last) entry.
         var total = files.reduce(0) { $0 + $1.size }
-        while total > maxTotalBytes, let oldest = files.last {
-            try? FileManager.default.removeItem(at: oldest.url)
-            total -= oldest.size
-            files.removeLast()
+        var index = files.count - 1
+        while total > maxTotalBytes, index >= 0 {
+            if delete(files[index]) {
+                total -= files[index].size
+                files.remove(at: index)
+            }
+            index -= 1
         }
         return files
     }

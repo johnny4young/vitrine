@@ -493,6 +493,7 @@ struct RecentsStoreTests {
         #expect(store.captures.filter(\.isPinned).count == RecentsStore.limit)
         #expect(!store.captures.contains { $0.id == newcomer.id })
         #expect(store.captures.contains { $0.id == second.id })
+        #expect(cache.count == RecentsStore.limit + 1)
 
         // A relaunch preserves the pinned overflow instead of truncating the newest.
         let reloaded = RecentsStore(
@@ -618,5 +619,44 @@ struct RecentsStoreTests {
         #expect(cache.url(for: oldest.id) == nil)
         #expect(store.storage.thumbnailCount == RecentsStore.limit - 1)
         #expect(store.storage.thumbnailBytes == cache.totalBytes)
+    }
+
+    @Test func countCapNeverDropsAPinnedPreviewForAnOrphan() {
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let store = RecentsStore(
+            defaults: freshDefaults(), thumbnails: cache,
+            renderThumbnail: { [self] _ in fakeThumbnail(bytes: 64) })
+        // The pinned preview is the oldest file on disk; pinning never rewrites it.
+        let pinned = capture("pinned", date: Date(timeIntervalSinceNow: -120))
+        store.add(pinned)
+        store.updatePinned(id: pinned.id, isPinned: true)
+        for index in 1...RecentsStore.limit {
+            store.add(capture("entry \(index)", date: Date(timeIntervalSinceNow: Double(index))))
+        }
+
+        #expect(store.captures.count == RecentsStore.limit)
+        #expect(cache.url(for: pinned.id) != nil)
+        #expect(store.storage.thumbnailCount == store.captures.count)
+    }
+
+    @Test func evictionThatFailsStillCountsTheFile() throws {
+        let (cache, cleanup) = tempCache()
+        defer { cleanup() }
+        let older = UUID()
+        let newer = UUID()
+        cache.store(fakeThumbnail(bytes: 64), for: older)
+        cache.store(fakeThumbnail(bytes: 64), for: newer)
+        let tight = RecentsThumbnailCache(directory: cache.directory, maxTotalBytes: 100)
+        let path = cache.directory.path
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: path)
+        defer {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: path)
+        }
+
+        let usage = tight.store(nil, for: UUID(), keeping: [older, newer])
+        #expect(usage == RecentsThumbnailCache.Usage(count: 2, bytes: 128))
+        #expect(usage == tight.usage)
     }
 }

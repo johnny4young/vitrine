@@ -275,9 +275,11 @@ struct HistoryArchiveRecoveryTests {
         #expect(store.needsRecovery)
         #expect(cache.url(for: id) != nil)
         #expect(defaults.string(forKey: "recentCaptures") == "invalid archive type")
+        #expect(store.storage.historyBytes > 0)
         #expect(store.record(SnapshotConfig(code: "new", language: .swift)) == .omitted)
         store.clear()
         #expect(cache.url(for: id) == nil)
+        #expect(store.storage.historyBytes == 0)
     }
 
     @Test func duplicateIdentitiesAreRecoverableAndNestedObjectsAreNotPromoted() throws {
