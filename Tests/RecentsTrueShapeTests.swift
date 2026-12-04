@@ -245,6 +245,20 @@ struct RecentsTrueShapeTests {
         #expect(colored.menuTitle == "$ swift test")
     }
 
+    @Test func captionTimesUseNamedFullAndShortFormatters() {
+        let full = Capture.fullDateFormatter
+        let short = Capture.shortDateFormatter
+        #expect(full.unitsStyle == .full)
+        #expect(short.unitsStyle == .abbreviated)
+        #expect([full, short].allSatisfy { $0.dateTimeStyle == .named })
+        let now = Date(timeIntervalSinceReferenceDate: 1_000_000)
+        var capture = Capture(code: "x", languageID: "swift", themeID: "x")
+        capture.date = now.addingTimeInterval(2)
+        #expect(
+            capture.relativeDateText(using: short, now: now)
+                == short.localizedString(for: now, relativeTo: now))
+    }
+
     // MARK: - Storage line
 
     @Test func storageLineCountsCapturesAndBytes() throws {
