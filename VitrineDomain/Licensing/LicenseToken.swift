@@ -1,18 +1,9 @@
 import CryptoKit
 import Foundation
 
-/// A local PRO license token for the direct-download build: a small signed payload
-/// the app stores after a successful Polar activation, then verifies **offline** on
-/// every launch — and which the `vitrine` CLI re-verifies — against an embedded Ed25519
-/// public key.
-///
-/// This is an honor/convenience model, not anti-fork DRM. The signature lets the
-/// CLI agree with the app offline and rejects a hand-edited token, but the shipped signer
-/// is extractable. It cannot exclusively attest a purchase or prevent copied-token replay.
-/// In the embedded-key activation model (`docs/ACTIVATION.md`), the app signs the token
-/// **locally** at activation with a private key injected only into the official release build
-/// (`LicenseSigningKey.embedded`). A build compiled from source has no such key, so it cannot
-/// mint a token and stays free — the public half lives in source for offline verification.
+/// Locally-signed PRO license payload verified offline against an embedded Ed25519
+/// public key so the app and CLI agree on activation state without re-checking the network.
+/// Builds without the injected signing key stay free (`docs/ACTIVATION.md`).
 public struct LicenseToken: Codable, Equatable, Sendable {
     /// The opaque license identifier (e.g. the Polar license-key id) — never a
     /// secret, carried so a token is traceable to its purchase.

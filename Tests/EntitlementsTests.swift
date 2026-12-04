@@ -232,7 +232,7 @@ struct EntitlementsTests {
             #expect(fixture.contains("VITRINE_USER_DEFAULTS_SUITE"))
             #expect(fixture.contains("KeychainLicenseStore") == false)
             #expect(fixture.contains("KeychainLicenseActivationRecordStore") == false)
-            #expect(fixture.contains("PolarValidator()") == false)
+            #expect(fixture.contains("PolarValidator") == false)
             #expect(fixture.contains("URLSession") == false)
             #expect(environmentRoot.contains("entitlements ?? Entitlements.makeDefault()"))
             #expect(uiTests.contains("VITRINE_MANAGED_LICENSE_UI_TEST"))

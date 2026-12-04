@@ -189,12 +189,18 @@ jobs:
             MACOS_CODE_SIGN_IDENTITY \
             MACOS_NOTARY_TEAM_ID \
             SPARKLE_EDDSA_PRIVATE_KEY \
-            VITRINE_LICENSE_SIGNING_KEY
+            VITRINE_LICENSE_SIGNING_KEY \
+            VITRINE_POLAR_ORGANIZATION_ID \
+            VITRINE_POLAR_BENEFIT_ID \
+            VITRINE_POLAR_CHECKOUT_URL
           do
             if [ -z "${!name:-}" ]; then
               missing+=("${name}")
             fi
           done
+          if [ -n "${VITRINE_POLAR_CHECKOUT_URL:-}" ] && [[ "${VITRINE_POLAR_CHECKOUT_URL}" != https://* ]]; then
+            missing+=("VITRINE_POLAR_CHECKOUT_URL (must be https://)")
+          fi
 
           api_key_complete=false
           if [ -n "${MACOS_NOTARY_KEY_ID:-}" ] \

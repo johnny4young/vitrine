@@ -291,8 +291,8 @@ import os
                 status: licenseKey.status)
         }
 
-        /// Maps a Polar deactivation response. Polar returns `204 No Content` with an empty
-        /// body on success and `404` when the activation or key is already absent.
+        /// Maps a Polar deactivation response. Polar returns `204 No Content` on success;
+        /// only structured responses naming an absent activation trigger local cleanup.
         nonisolated static func parseDeactivation(status: Int, data: Data) throws {
             if (200...299).contains(status) {
                 return
@@ -301,14 +301,12 @@ import os
                 throw LicenseDeactivationError.network("License service error (HTTP \(status)).")
             }
             let message = extractErrorMessage(from: data)
-            if status == 404 {
-                if let message, isMissingKeyOnlyMessage(message) {
-                    throw LicenseDeactivationError.refused(message)
-                }
-                throw LicenseDeactivationError.alreadyInactive
-            }
             if let message, isAlreadyInactiveMessage(message) {
                 throw LicenseDeactivationError.alreadyInactive
+            }
+            if status == 404, message == nil {
+                throw LicenseDeactivationError.network(
+                    "Unexpected license service response (HTTP 404).")
             }
             throw LicenseDeactivationError.refused(message ?? "Deactivation was refused.")
         }
@@ -342,14 +340,6 @@ import os
                 || normalized.contains("inactive")
                 || normalized.contains("already deactivated")
             return namesSeat && saysAbsent
-        }
-
-        private nonisolated static func isMissingKeyOnlyMessage(_ message: String) -> Bool {
-            let normalized = message.lowercased()
-            return normalized.contains("license key")
-                && normalized.contains("not found")
-                && !normalized.contains("activation")
-                && !normalized.contains("instance")
         }
 
         private nonisolated static func extractErrorMessage(from data: Data) -> String? {

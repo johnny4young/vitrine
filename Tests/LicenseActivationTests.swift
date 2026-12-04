@@ -154,15 +154,42 @@ import VitrineDomain
                         licenseID: "5f6a7b8c-1111-2222-3333-444455556666",
                         instanceID: "d6097f9f-7154-4b57-a7b9-5616c3efb037",
                         status: "granted"))
+
+            let fractionalJSON = Data(
+                String(decoding: json, as: UTF8.self)
+                    .replacingOccurrences(
+                        of: "2027-01-01T00:00:00Z", with: "2027-01-01T00:00:00.000000Z"
+                    ).utf8)
+            let fractionalActivation = try PolarValidator.parse(
+                status: 200,
+                data: fractionalJSON,
+                expectedOrganizationID: Self.testOrgID,
+                expectedBenefitID: Self.testBenefitID,
+                now: Date(timeIntervalSince1970: 1_767_225_600))
+            #expect(fractionalActivation == activation)
         }
 
         @Test func parseMapsTheActivationLimitToATypedError() {
-            let json = Data(
-                #"{"error":"NotPermitted","detail":"License key activation limit reached."}"#.utf8)
-            #expect(throws: LicenseActivationError.activationLimitReached) {
+            for detail in [
+                "License key activation limit reached.",
+                "License key activation limit already reached",
+            ] {
+                let json = Data(#"{"error":"NotPermitted","detail":"\#(detail)"}"#.utf8)
+                #expect(throws: LicenseActivationError.activationLimitReached) {
+                    try PolarValidator.parse(
+                        status: 403,
+                        data: json,
+                        expectedOrganizationID: Self.testOrgID,
+                        expectedBenefitID: Self.testBenefitID)
+                }
+            }
+            let fastAPI422 = Data(
+                #"{"detail":[{"loc":["body","key"],"msg":"Field required","type":"missing"}]}"#.utf8
+            )
+            #expect(throws: LicenseActivationError.server("Field required")) {
                 try PolarValidator.parse(
-                    status: 403,
-                    data: json,
+                    status: 422,
+                    data: fastAPI422,
                     expectedOrganizationID: Self.testOrgID,
                     expectedBenefitID: Self.testBenefitID)
             }
@@ -204,6 +231,7 @@ import VitrineDomain
                 response(status: "revoked"),
                 response(status: "disabled"),
                 response(expiresAt: "2025-01-01T00:00:00Z"),
+                response(expiresAt: "2025-01-01T00:00:00.000000Z"),
                 response(expiresAt: "not-a-timestamp"),
                 response(outerLicenseKeyID: "lk-other"),
             ] {
@@ -311,7 +339,10 @@ import VitrineDomain
             }
 
             let emptyNotFound = Data()
-            #expect(throws: LicenseDeactivationError.alreadyInactive) {
+            #expect(
+                throws: LicenseDeactivationError.network(
+                    "Unexpected license service response (HTTP 404).")
+            ) {
                 try PolarValidator.parseDeactivation(status: 404, data: emptyNotFound)
             }
 
@@ -319,6 +350,13 @@ import VitrineDomain
                 #"{"error":"ResourceNotFound","detail":"License key not found."}"#.utf8)
             #expect(throws: LicenseDeactivationError.refused("License key not found.")) {
                 try PolarValidator.parseDeactivation(status: 404, data: missingKey)
+            }
+
+            let fastAPI422 = Data(
+                #"{"detail":[{"loc":["body","activation_id"],"msg":"Input should be a valid UUID"}]}"#
+                    .utf8)
+            #expect(throws: LicenseDeactivationError.refused("Input should be a valid UUID")) {
+                try PolarValidator.parseDeactivation(status: 422, data: fastAPI422)
             }
         }
 
