@@ -3170,9 +3170,16 @@ final class VitrineUITests: XCTestCase {
         let app = launch(arguments: VitrineLaunchArguments.settings, locale: .accentedPseudo)
         defer { app.terminate() }
 
-        assertExists(element("settings-general-pane", in: app), in: app, timeout: 8)
-        XCTAssertTrue(
-            element("reset-all-settings-button", in: app).isHittable,
+        let generalPane = element("settings-general-pane", in: app)
+        assertExists(generalPane, in: app, timeout: 8)
+        assertHittable(
+            "settings-default-look-edit-button", in: app,
+            "The default look opens the General pane under en-XA")
+        // Reset sits below the default-look card, so scrolling to it is expected;
+        // clipping is not.
+        if !element("reset-all-settings-button", in: app).isHittable { generalPane.swipeUp() }
+        assertHittable(
+            "reset-all-settings-button", in: app,
             "General pane control is clipped or unreachable under en-XA")
 
         // The sidebar row titles pseudo-localize too, so rows are selected by their
