@@ -230,7 +230,7 @@ final class RecentsStore {
         }
         persist()
         // The thumbnail is rendered synchronously so the gallery shows it the moment a
-        // capture lands (the UX and test contract). It is small (320×200 @ 1×), and the
+        // capture lands (the UX and test contract). It is small (640 px wide), and the
         // path avoids a redundant full-bitmap color copy.
         // `store(…keeping:)` reconciles the cache (caps + orphan drop) in a single
         // directory scan rather than the store-then-prune double scan.
@@ -307,6 +307,20 @@ final class RecentsStore {
         return image
     }
 
+    /// Captures with no cached preview: restored from older builds, or whose render failed.
+    var capturesMissingPreviews: [Capture] {
+        guard !needsRecovery else { return [] }
+        return captures.filter { thumbnail(for: $0) == nil }
+    }
+
+    /// Renders and caches a preview for a capture that has none.
+    func renderMissingPreview(of capture: Capture) {
+        guard !needsRecovery, captures.contains(where: { $0.id == capture.id }),
+            thumbnail(for: capture) == nil
+        else { return }
+        cacheThumbnail(for: capture, keeping: Set(captures.map(\.id)))
+    }
+
     /// Renders `capture` to a thumbnail and stores it, tolerating a render miss: a
     /// failed thumbnail just leaves the entry without a preview rather than dropping
     /// the capture. A miss still prunes the preview of a capture that fell off the list.
@@ -362,29 +376,58 @@ final class RecentsStore {
 /// Renders a `Capture` to a small preview PNG using the app's own export pipeline,
 /// so a gallery thumbnail is a faithful (if tiny) version of the real snapshot.
 ///
-/// The render runs entirely on-device through `ExportManager`/`SnapshotCanvas`; it
-/// pins a fixed logical size so every thumbnail has predictable, bounded
-/// dimensions (and therefore a bounded byte size). No network, screen recording,
-/// or accessibility permission is involved, and nothing leaves the machine.
+/// The preview keeps the capture's own shape: the canvas renders at its natural size,
+/// scaled to a fixed pixel width, so the gallery can hang a one-liner wide and a long
+/// file tall. Shapes past `aspectRange` keep their top-leading corner. No network,
+/// screen recording, or accessibility permission is involved, and nothing leaves the
+/// machine.
 enum RecentsThumbnail {
-    /// The logical size every thumbnail is rendered at. Small enough to keep the
-    /// cache tiny, large enough to recognize the theme, language, and code shape.
-    static let size = CGSize(width: 320, height: 200)
+    /// The pixel width of every preview: sharp at the gallery's widest column on Retina.
+    static let pixelWidth: CGFloat = 640
 
-    /// PNG bytes for `capture`'s preview, or `nil` if the render fails.
+    /// The tallest (1:2) and widest (4:1) width-to-height ratios a preview keeps.
+    static let aspectRange: ClosedRange<CGFloat> = 0.5...4
+
+    /// The shape of a capture with no preview yet.
+    static let placeholderAspect: CGFloat = 16.0 / 10.0
+
+    /// The top-leading window of a canvas measured at `natural` that the preview keeps,
+    /// in points, and the scale that draws it `pixelWidth` wide.
+    struct Plan: Equatable {
+        var frame: CGSize
+        var scale: CGFloat
+    }
+
+    /// Plans the preview of a canvas measured at `natural`, or `nil` for an empty one.
+    static func plan(natural: CGSize) -> Plan? {
+        guard natural.width.isFinite, natural.height.isFinite,
+            natural.width >= 1, natural.height >= 1
+        else { return nil }
+        var frame = natural
+        let aspect = natural.width / natural.height
+        if aspect < aspectRange.lowerBound {
+            frame.height = natural.width / aspectRange.lowerBound
+        } else if aspect > aspectRange.upperBound {
+            frame.width = natural.height * aspectRange.upperBound
+        }
+        return Plan(frame: frame, scale: pixelWidth / frame.width)
+    }
+
+    /// PNG bytes for `capture`'s preview, or `nil` if the render fails. Only the kept
+    /// window is drawn, so a long file never allocates its full height.
     static func pngData(
         for capture: Capture, themes: ThemeLookup = Theme.theme(withID:)
     ) -> Data? {
         let config = capture.applying(to: SnapshotConfig(), themes: themes)
-        // Thumbnails are recognition aids, not exports: render at 1× into the fixed
-        // frame so the cached file stays small and uniform.
-        guard
-            let cgImage = ExportManager.renderCGImage(
-                config, scale: 1, fixedSize: size, budget: .preview)
+        let natural = ExportManager.naturalCanvasSize(config)
+        guard let plan = plan(natural: natural),
+            let image = try? ExportManager.renderCGImageChecked(
+                config, scale: plan.scale, fixedSize: plan.frame,
+                crop: FocalCrop(canvasSize: natural, origin: .zero), budget: .preview)
         else {
             return nil
         }
-        return ExportManager.pngData(from: cgImage)
+        return ExportManager.pngData(from: image)
     }
 }
 
@@ -414,8 +457,8 @@ struct RecentsThumbnailCache {
     /// `limit` so the cache and the capture list stay the same size.
     let maxEntries: Int
 
-    /// The maximum total bytes the cache may occupy on disk. A small budget, since
-    /// each thumbnail is a tiny fixed-size PNG.
+    /// The maximum total bytes the cache may occupy on disk. Previews are at most
+    /// 640×1280 px, a few hundred KB each, so `limit` of them fit with room to spare.
     let maxTotalBytes: Int
 
     init(
@@ -431,7 +474,14 @@ struct RecentsThumbnailCache {
     /// The cache rooted at the app's Application Support container — the path used
     /// in the running app. Falls back to a temporary directory if Application
     /// Support is somehow unavailable, so the cache is always usable.
+    ///
+    /// A launch over an isolated defaults suite (UI tests, screenshot runs) keeps its
+    /// own directory: its capture list would otherwise prune the real previews.
     static var container: RecentsThumbnailCache {
+        let suite =
+            AppDefaults.isPurgeLaunchProcess
+            ? "purge" : ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]
+        if let isolated = isolated(suite: suite) { return isolated }
         let base =
             (try? FileManager.default.url(
                 for: .applicationSupportDirectory, in: .userDomainMask,
@@ -439,6 +489,15 @@ struct RecentsThumbnailCache {
             ?? FileManager.default.temporaryDirectory
         return RecentsThumbnailCache(
             directory: base.appendingPathComponent("Recents/Thumbnails", isDirectory: true))
+    }
+
+    /// A temporary cache for the defaults suite `suite`, or `nil` for the standard defaults.
+    /// The suite is hashed into a plain path component, as the isolated image store does.
+    static func isolated(suite: String?) -> RecentsThumbnailCache? {
+        guard let suite, !suite.isEmpty else { return nil }
+        return RecentsThumbnailCache(
+            directory: FileManager.default.temporaryDirectory.appendingPathComponent(
+                "vitrine-recents-\(Data(suite.utf8).sha256Hex)", isDirectory: true))
     }
 
     /// Writes thumbnail `data` for `id`, then enforces the count and byte caps. A
@@ -515,14 +574,20 @@ struct RecentsThumbnailCache {
 
     // MARK: - Internals
 
+    /// Bumped when previews change shape, so earlier files read as orphans and are pruned.
+    private static let formatSuffix = "-v2"
+
     private func fileURL(for id: UUID) -> URL {
-        directory.appendingPathComponent("\(id.uuidString).png", isDirectory: false)
+        directory.appendingPathComponent(
+            "\(id.uuidString)\(Self.formatSuffix).png", isDirectory: false)
     }
 
     /// A cached thumbnail file with the metadata eviction needs.
     fileprivate struct CachedFile {
         let url: URL
         let id: UUID
+        /// A preview from an earlier format, kept only until the next prune.
+        let isOutdated: Bool
         let size: Int
         let modified: Date
     }
@@ -542,12 +607,15 @@ struct RecentsThumbnailCache {
             .compactMap { url -> CachedFile? in
                 // Only count files whose name is a real capture UUID, so a stray
                 // file can never be mistaken for a thumbnail.
-                guard let id = UUID(uuidString: url.deletingPathExtension().lastPathComponent)
-                else { return nil }
+                let stem = url.deletingPathExtension().lastPathComponent
+                let isOutdated = !stem.hasSuffix(Self.formatSuffix)
+                let name = isOutdated ? stem : String(stem.dropLast(Self.formatSuffix.count))
+                guard let id = UUID(uuidString: name) else { return nil }
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 return CachedFile(
                     url: url,
                     id: id,
+                    isOutdated: isOutdated,
                     size: values?.fileSize ?? 0,
                     modified: values?.contentModificationDate ?? .distantPast)
             }
@@ -574,7 +642,7 @@ struct RecentsThumbnailCache {
 
     /// Deletes each file whose id is not in `keep` and returns what remains on disk.
     private func dropOrphans(_ files: [CachedFile], keeping keep: Set<UUID>) -> [CachedFile] {
-        files.filter { keep.contains($0.id) || !delete($0) }
+        files.filter { (!$0.isOutdated && keep.contains($0.id)) || !delete($0) }
     }
 
     /// Deletes `file`; `false` when it is still on disk, so it keeps counting.
@@ -624,4 +692,11 @@ struct RecentsStorage: Equatable {
     var thumbnailBytes: Int
 
     var totalBytes: Int { historyBytes + thumbnailBytes }
+
+    /// "3 captures · 128 KB", or `nil` when Recents keeps nothing.
+    var summary: String? {
+        guard captureCount > 0 || totalBytes > 0 else { return nil }
+        let captures = String(localized: "\(captureCount) captures")
+        return "\(captures) · \(Int64(totalBytes).formatted(.byteCount(style: .file)))"
+    }
 }

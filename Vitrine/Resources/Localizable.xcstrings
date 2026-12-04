@@ -4395,12 +4395,42 @@
       }
     },
     "%lld captures" : {
-      "comment" : "Comparison board toolbar: number of captures on the board",
+      "comment" : "Number of captures: on a comparison board, or kept in Recents",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld capture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld captures"
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld capturas"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld captura"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld capturas"
+                }
+              }
+            }
           }
         }
       }
@@ -4712,12 +4742,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "El historial está desactivado" } }
       }
     },
-    "Turn on Save capture history in Settings ▸ Export." : {
-      "comment" : "Menu-bar link to the Export pane when capture history is off.",
+    "Turn on Keep recent captures in Settings ▸ General." : {
+      "comment" : "Menu-bar link to the General pane when capture history is off.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on Save capture history in Settings ▸ Export." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activa Guardar historial de capturas en Ajustes ▸ Exportación." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on Keep recent captures in Settings ▸ General." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activa Conservar capturas recientes en Ajustes ▸ General." } }
       }
     },
     "View All →" : {
@@ -4728,12 +4758,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Ver todo →" } }
       }
     },
-    "New captures aren't saved. Turn on Save capture history in Settings ▸ Export to keep them here." : {
+    "New captures aren't saved. Turn on Keep recent captures in Settings ▸ General to keep them here." : {
       "comment" : "Recents window empty state when capture history is turned off.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "New captures aren't saved. Turn on Save capture history in Settings ▸ Export to keep them here." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las capturas nuevas no se guardan. Activa Guardar historial de capturas en Ajustes ▸ Exportación para conservarlas aquí." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New captures aren't saved. Turn on Keep recent captures in Settings ▸ General to keep them here." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las capturas nuevas no se guardan. Activa Conservar capturas recientes en Ajustes ▸ General para conservarlas aquí." } }
       }
     },
     "There is no code to render. Provide some text first." : {
@@ -6159,12 +6189,35 @@
         }
       }
     },
-    "Save capture history" : {
+    "Keep recent captures" : {
+      "comment" : "Settings › General › History: switch that keeps new captures in Recents.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar historial de capturas"
+            "value" : "Conservar capturas recientes"
+          }
+        }
+      }
+    },
+    "%@, on this Mac only" : {
+      "comment" : "Settings › General › History caption: what Recents keeps (count · size), and that it stays local.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, solo en este Mac"
+          }
+        }
+      }
+    },
+    "On this Mac only" : {
+      "comment" : "Settings › General › History caption when Recents keeps nothing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en este Mac"
           }
         }
       }

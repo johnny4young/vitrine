@@ -10,6 +10,7 @@ struct GeneralSettingsView: View {
     var themes: CustomThemeStore
     var brandKit: BrandKitStore
     var workspaceRecipes: WorkspaceRecipeStore
+    @Bindable var recents: RecentsStore
     @State private var launchAtLogin = LaunchAtLoginModel()
     @State private var showResetConfirmation = false
 
@@ -140,6 +141,19 @@ struct GeneralSettingsView: View {
                     .accessibilityIdentifier("reset-all-settings-button")
                 }
             }
+
+            TokenGroup(title: Text("History")) {
+                TokenRow(label: Text("Keep recent captures"), caption: historyCaption) {
+                    Toggle("Keep recent captures", isOn: $recents.isEnabled)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .help(
+                            "Turning this off stops new history writes. Existing captures stay until you delete them."
+                        )
+                        .accessibilityIdentifier("history-enabled-toggle")
+                }
+                HistoryNotices(recents: recents)
+            }
         }
         .onAppear {
             if let cli = CLIToolInstaller.embeddedCLI {
@@ -206,6 +220,14 @@ struct GeneralSettingsView: View {
                 "This cannot be undone. Your recent languages, saved presets, custom themes, workspace recipe associations, Brand Kit, and working social card are also cleared."
             )
         }
+    }
+
+    // MARK: - History
+
+    /// What Recents keeps, and where.
+    private var historyCaption: Text {
+        guard let summary = recents.storage.summary else { return Text("On this Mac only") }
+        return Text("\(summary), on this Mac only")
     }
 
     // MARK: - Command-line tool

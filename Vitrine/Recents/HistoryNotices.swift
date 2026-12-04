@@ -31,6 +31,9 @@ struct HistoryNotices: View {
             Button("Delete History and Cached Previews…", role: .destructive) {
                 confirmsPurge = true
             }
+            .buttonStyle(.bordered)
+            // An inherited tint would otherwise paint it like any other action.
+            .tint(VitrineTokens.Accent.destructiveText)
             .disabled(recents.captures.isEmpty && !recents.needsRecovery)
             .accessibilityIdentifier("history-purge")
         }

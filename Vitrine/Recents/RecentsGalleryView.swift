@@ -63,11 +63,10 @@ struct RecentsGalleryView: View {
     @State private var isSelectingForComparison = false
     @State private var comparisonSelection = ComparisonBoardSelection()
 
-    /// A responsive grid: cards keep a comfortable minimum width and the row
-    /// reflows as the window is resized.
-    private let columns = [
-        GridItem(.adaptive(minimum: 240, maximum: 360), spacing: Brand.Spacing.md)
-    ]
+    /// Columns as many as fit at this width; each capture hangs at its own shape.
+    private static let minimumColumnWidth: CGFloat = 232
+    private static let columnSpacing: CGFloat = 28
+    private static let rowSpacing: CGFloat = 20
 
     var body: some View {
         Group {
@@ -115,11 +114,15 @@ struct RecentsGalleryView: View {
                             .accessibilityIdentifier("recents-no-search-results")
                     }
                 } else {
-                    LazyVGrid(columns: columns, spacing: Brand.Spacing.md) {
+                    MasonryLayout(
+                        minimumColumnWidth: Self.minimumColumnWidth, spacing: Self.columnSpacing,
+                        rowSpacing: Self.rowSpacing
+                    ) {
                         ForEach(filteredCaptures) { capture in
                             RecentsCard(
                                 capture: capture,
-                                themeName: recents.theme(for: capture).displayName,
+                                kind: capture.kind(
+                                    themeName: recents.theme(for: capture).displayName),
                                 thumbnail: recents.thumbnail(for: capture),
                                 action: { cardAction(capture) },
                                 comparisonIndex: comparisonSelection.index(of: capture.id),
@@ -138,8 +141,20 @@ struct RecentsGalleryView: View {
                                 allowsHistoryChanges: !recents.needsRecovery)
                         }
                     }
-                    .padding(Brand.Spacing.lg)
+                    .padding(.horizontal, Brand.Spacing.xl)
+                    .padding(.vertical, Brand.Spacing.lg)
                 }
+            }
+            Divider()
+            storageFooter
+        }
+        // Previews cached before Recents kept each capture's shape render again here,
+        // one at a time so the window stays responsive.
+        .task {
+            for capture in recents.capturesMissingPreviews {
+                await Task.yield()
+                guard !Task.isCancelled else { return }
+                recents.renderMissingPreview(of: capture)
             }
         }
         // Clearing recents cannot be undone — it empties the list and deletes the
@@ -324,6 +339,23 @@ struct RecentsGalleryView: View {
         .disabled(isSelectingForComparison)
     }
 
+    /// What Recents keeps on this Mac, in the measure voice.
+    private var storageFooter: some View {
+        HStack {
+            if let summary = recents.storage.summary {
+                Text(verbatim: summary)
+                    .font(VitrineTokens.Typography.measure(size: VitrineTokens.FontSize.subhead))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+                    .lineLimit(1)
+                    .accessibilityIdentifier("recents-storage-line")
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Brand.Spacing.md)
+        .frame(minHeight: 44)
+        .background(.bar)
+    }
+
     /// A prefiltered value keeps `ForEach` stable and makes the search contract easy
     /// to read: every visible card retains its persisted capture id.
     private var filteredCaptures: [Capture] {
@@ -341,7 +373,7 @@ struct RecentsGalleryView: View {
             EmptyStateView(
                 title: "History is off",
                 message:
-                    "New captures aren't saved. Turn on Save capture history in Settings ▸ Export to keep them here.",
+                    "New captures aren't saved. Turn on Keep recent captures in Settings ▸ General to keep them here.",
                 actionTitle: "Open Editor",
                 action: open
             )
@@ -462,12 +494,11 @@ extension RecentsSortOrder {
 
 // MARK: - Card
 
-/// A single recents preview card: the cached thumbnail (or a branded placeholder
-/// when none is cached yet) above a row of metadata — language, theme, and a
-/// relative capture date.
+/// A single recents piece: the cached render hung at the capture's own shape (or a
+/// branded placeholder before one exists) above its first line, kind and capture time.
 private struct RecentsCard: View {
     let capture: Capture
-    let themeName: String
+    let kind: (name: String, detail: String)
     let thumbnail: NSImage?
     let action: () -> Void
     let comparisonIndex: Int?
@@ -480,21 +511,18 @@ private struct RecentsCard: View {
     let delete: () -> Void
     let allowsHistoryChanges: Bool
 
+    /// Space between the piece's edge and the controls hung on it.
+    private static let controlInset = SelectionMetrics.outset + Brand.Spacing.xs
+
     var body: some View {
         ZStack(alignment: .topTrailing) {
             Button(action: action) {
-                VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
+                VStack(alignment: .leading, spacing: 4) {
                     preview
-                    metadata
+                    caption
                 }
-                .padding(Brand.Spacing.sm)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Brand.Surface.raised, in: shape)
-                .overlay(
-                    shape.strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
-                )
-                .brandShadow(Brand.Shadow.card)
-                .selectionOutline(comparisonIndex != nil, cornerRadius: Brand.Radius.lg)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(
@@ -506,72 +534,90 @@ private struct RecentsCard: View {
 
             if !isSelectingForComparison {
                 HStack(spacing: Brand.Spacing.xs) {
+                    if capture.isPinned { pinBadge }
                     copyImageButton
                     presetMenu
                 }
-                .padding(Brand.Spacing.sm + Brand.Spacing.xs)
+                .padding(Self.controlInset)
             }
         }
         .overlay(alignment: .topLeading) {
             if let comparisonIndex {
+                // Hung on the outline's corner, like a lot number.
                 Text(verbatim: "\(comparisonIndex + 1)")
                     .font(.caption.weight(.bold))
                     .foregroundStyle(VitrineTokens.Chrome.selectedLabel)
                     .frame(width: 26, height: 26)
                     .background(VitrineTokens.Chrome.selectionInk, in: Circle())
-                    .padding(Brand.Spacing.sm + Brand.Spacing.xs)
+                    .offset(x: -9, y: -9)
                     .accessibilityLabel(Text("Selected \(comparisonIndex + 1)"))
                     .accessibilityIdentifier("recents-comparison-selection")
-            } else if capture.isPinned && !isSelectingForComparison {
-                pinBadge
-                    .padding(Brand.Spacing.sm + Brand.Spacing.xs)
             }
         }
     }
 
     private var shape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: Brand.Radius.lg, style: .continuous)
+        RoundedRectangle(cornerRadius: Brand.Radius.sm, style: .continuous)
     }
 
-    @ViewBuilder private var preview: some View {
-        ZStack {
-            if let thumbnail {
-                Image(nsImage: thumbnail)
-                    .resizable()
-                    .aspectRatio(contentMode: .fill)
-            } else {
-                // A capture can outlive its cached thumbnail. Fall back to the brand
-                // mark so the card still reads as a Recents entry rather than a broken image.
-                Brand.Gradient.signatureWash()
-                BrandMark(size: 32, gradient: true)
+    /// The preview's width over its height; renders already keep the capture's shape.
+    private var aspect: CGFloat {
+        guard let size = thumbnail?.size, size.width > 0, size.height > 0 else {
+            return RecentsThumbnail.placeholderAspect
+        }
+        return size.width / size.height
+    }
+
+    private var preview: some View {
+        Color.clear
+            .aspectRatio(aspect, contentMode: .fit)
+            .overlay(alignment: .topLeading) {
+                if let thumbnail {
+                    Image(nsImage: thumbnail)
+                        .resizable()
+                        .aspectRatio(contentMode: .fill)
+                } else {
+                    // A capture can outlive its cached thumbnail. Fall back to the brand
+                    // mark so the card still reads as a Recents entry rather than a broken image.
+                    ZStack {
+                        Brand.Gradient.signatureWash()
+                        BrandMark(size: 32, gradient: true)
+                    }
+                }
             }
-        }
-        .frame(maxWidth: .infinity)
-        .aspectRatio(RecentsThumbnail.size.width / RecentsThumbnail.size.height, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous))
-        .accessibilityHidden(true)
+            .clipShape(shape)
+            // A plain caster, so the shadow never darkens the render's own layers.
+            .background(shape.fill(VitrineTokens.Surface.panel).brandShadow(Brand.Shadow.card))
+            .overlay(
+                shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+            )
+            .selectionOutline(comparisonIndex != nil, cornerRadius: Brand.Radius.sm)
+            .accessibilityHidden(true)
     }
 
-    private var metadata: some View {
-        HStack(spacing: Brand.Spacing.xs) {
-            Text(capture.language.displayName)
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(Brand.Palette.textPrimary.color)
+    /// First line and time, then the kind: how the piece is labelled on the wall.
+    private var caption: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
+                Text(verbatim: capture.firstLine)
+                    .font(.system(size: VitrineTokens.FontSize.body, weight: .medium))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+                Spacer(minLength: 0)
+                Text(capture.relativeDateText(using: Capture.shortDateFormatter))
+                    .font(VitrineTokens.Typography.measure(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Text.tertiary)
+                    .lineLimit(1)
+                    .fixedSize()
+            }
+            Text(verbatim: "\(kind.name) · \(kind.detail)")
+                .font(.system(size: VitrineTokens.FontSize.subhead))
+                .foregroundStyle(VitrineTokens.Text.secondary)
                 .lineLimit(1)
-            // A locale-neutral separator dot, shown verbatim.
-            Text(verbatim: "·")
-                .foregroundStyle(Brand.Palette.textSecondary.color)
-            Text(themeName)
-                .font(.subheadline)
-                .foregroundStyle(Brand.Palette.textSecondary.color)
-                .lineLimit(1)
-            Spacer(minLength: Brand.Spacing.xs)
-            Text(capture.relativeDateText(using: Self.dateFormatter))
-                .font(.caption)
-                .foregroundStyle(Brand.Palette.textSecondary.color)
-                .lineLimit(1)
-                .layoutPriority(1)
+                .truncationMode(.tail)
         }
+        .padding(.horizontal, SelectionMetrics.outset)
     }
 
     private var copyImageButton: some View {
@@ -587,7 +633,7 @@ private struct RecentsCard: View {
         .buttonStyle(.plain)
         .help("Copy rendered image to the clipboard")
         .accessibilityLabel(
-            "\(String(localized: "Copy Image")), \(capture.language.displayName), \(themeName)"
+            "\(String(localized: "Copy Image")), \(kind.name), \(kind.detail)"
         )
         .accessibilityIdentifier("recents-copy-image")
     }
@@ -655,8 +701,8 @@ private struct RecentsCard: View {
     /// One concise VoiceOver announcement combining the metadata the card shows
     /// visually, so the card reads usefully without the user inspecting each label.
     private var accessibilityLabel: String {
-        let when = capture.relativeDateText(using: Self.dateFormatter)
-        let details = "\(capture.language.displayName), \(themeName), \(when)"
+        let when = capture.relativeDateText(using: Capture.fullDateFormatter)
+        let details = "\(capture.firstLine), \(kind.name), \(kind.detail), \(when)"
         if let comparisonIndex {
             return "\(String(localized: "Selected \(comparisonIndex + 1)")), \(details)"
         }
@@ -670,13 +716,6 @@ private struct RecentsCard: View {
         return "A board can contain up to four captures"
     }
 
-    private static let dateFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .full
-        // Named, so a capture made this second reads "now", not "in 0 s".
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
 }
 
 #if DEBUG

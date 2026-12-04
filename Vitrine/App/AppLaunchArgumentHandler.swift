@@ -83,6 +83,7 @@ import VitrineRendering
         /// `--demo-snap-guide` (Debug) draws a box snapped to the code rows with its guides up;
         /// `--brand-accent` (Debug) keeps the brand accent whatever the macOS accent is;
         /// `--demo-recent` seeds one local capture; `--demo-recents` seeds a varied set;
+        /// `--demo-recents-wall` adds a diff, a terminal run and a longer file to that set;
         /// `--open-editor` / `--open-settings` / `--open-recents` open a window;
         /// `--open-card-url <link>` fills the social card from a `vitrine://card` link;
         /// `--open-menu-panel` opens the real panel at a deterministic automation anchor;
@@ -236,6 +237,11 @@ import VitrineRendering
                 }
                 for capture in captures { environment.recents.add(capture) }
                 environment.recents.updatePinned(id: captures[0].id, isPinned: true)
+            }
+            if arguments.contains("--demo-recents-wall") {
+                for capture in DemoRecents.wall(before: Date().addingTimeInterval(-600)) {
+                    environment.recents.add(capture)
+                }
             }
             // A richer demo that exercises the window title, diff bands, and line numbers
             // at once — for screenshots / visual QA of the editor's newer styling.
@@ -835,6 +841,61 @@ import VitrineRendering
                 color: RGBAColor(hex: "#FFD166") ?? .fallbackBlack)
             demo.annotations = [lens, elbow, curved]
             return demo
+        }
+    }
+
+    /// Captures of every shape Recents hangs: a diff, a terminal run and a longer file.
+    private enum DemoRecents {
+        static func wall(before date: Date) -> [Capture] {
+            [
+                Capture(
+                    code: """
+                        @@ -1,4 +1,5 @@
+                         func greet(_ name: String) -> String {
+                        -    "Hello, " + name
+                        +    let trimmed = name.trimmingCharacters(in: .whitespaces)
+                        +    return "Hello, \\(trimmed)!"
+                         }
+                        """,
+                    languageID: Language.diff.rawValue, themeID: Theme.oneDark.id, date: date),
+                Capture(
+                    code: """
+                        \u{1B}[1;32m$\u{1B}[0m swift test
+                        Test Suite 'ForecastClientTests' started
+                        \u{1B}[32m✓\u{1B}[0m hourly decodes 24 hours (0.012s)
+                        \u{1B}[32m✓\u{1B}[0m today returns the first hour (0.004s)
+                        Executed 42 tests, with 0 failures in 1.831s
+                        """,
+                    languageID: Language.terminal.rawValue, themeID: Theme.tokyoNight.id,
+                    date: date.addingTimeInterval(-3_600)),
+                Capture(
+                    code: """
+                        import Foundation
+
+                        struct ForecastClient {
+                            let session: URLSession
+                            let endpoint: URL
+
+                            func hourly(for city: City) async throws -> [Hour] {
+                                let url = endpoint.appending(path: city.id)
+                                let (data, _) = try await session.data(from: url)
+                                return try decoder.decode([Hour].self, from: data)
+                            }
+
+                            func today(for city: City) async throws -> Hour? {
+                                try await hourly(for: city).first
+                            }
+
+                            private var decoder: JSONDecoder {
+                                let decoder = JSONDecoder()
+                                decoder.dateDecodingStrategy = .iso8601
+                                return decoder
+                            }
+                        }
+                        """,
+                    languageID: Language.swift.rawValue, themeID: Theme.oneDark.id,
+                    date: date.addingTimeInterval(-7_200)),
+            ]
         }
     }
 

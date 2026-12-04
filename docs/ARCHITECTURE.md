@@ -185,8 +185,12 @@ recovery or purge. The observable store owns the global history toggle, shared b
 and all gallery windows; disabling retention does not delete data. `RecentsStore.storage`
 reports the capture count and the bytes of the archive and cached previews; it is refreshed
 from the writes and cache scans each mutation already does, so reading it never touches the
-disk. A damaged archive counts its original bytes until recovery. See [HISTORY.md](HISTORY.md)
-for the user-visible contract and limitations.
+disk. A damaged archive counts its original bytes until recovery. Previews render at the
+capture's natural canvas size, 640 px wide and cropped from the top-leading corner past 1:2
+or 4:1, so the gallery's `MasonryLayout` hangs each capture at its own shape; previews cached
+at an earlier format are pruned as orphans, and the gallery renders any missing preview when it opens. A launch over an isolated
+defaults suite keeps its previews in a temporary directory, so it never prunes the real cache.
+See [HISTORY.md](HISTORY.md) for the user-visible contract and limitations.
 
 ## Clipboard integration
 

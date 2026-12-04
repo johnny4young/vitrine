@@ -294,7 +294,7 @@ struct MenuBarContent: View {
                 navigation.show(.settings)
                 dismiss()
             } label: {
-                Text("Turn on Save capture history in Settings ▸ Export.")
+                Text("Turn on Keep recent captures in Settings ▸ General.")
                     .foregroundStyle(VitrineTokens.Accent.systemText)
             }
             .buttonStyle(.plain)
@@ -615,17 +615,9 @@ private struct RecentCaptureRow: View {
 
     /// Language · relative time · theme — the capture's visible context line.
     private var metadataLine: String {
-        let time = capture.relativeDateText(using: Self.relativeFormatter)
+        let time = capture.relativeDateText(using: Capture.shortDateFormatter)
         return "\(capture.language.displayName) · \(time) · \(theme.displayName)"
     }
-
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let formatter = RelativeDateTimeFormatter()
-        formatter.unitsStyle = .abbreviated
-        // Named, so a capture made this second reads "now", not "in 0 s".
-        formatter.dateTimeStyle = .named
-        return formatter
-    }()
 
     /// The 52×38 stylized thumbnail: a mini code card in the capture's theme
     /// color over the signature gradient.
