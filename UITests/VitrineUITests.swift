@@ -2577,6 +2577,35 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(
             scenePDF.wait(for: \.isEnabled, toEqual: true, timeout: 3),
             "A saved scene can be exported")
+
+        // The presenter steps through the saved scenes and Escape closes it.
+        hittableElement("comparison-board-present-button", in: app).click()
+        let presenter = element("comparison-presenter-window", in: app)
+        assertExists(presenter, in: app, timeout: 5)
+        for control in [
+            "comparison-presenter-scene", "comparison-presenter-clock",
+            "comparison-presenter-play", "comparison-presenter-previous",
+        ] {
+            assertExists(element(control, in: app), in: app)
+        }
+        let status = element("comparison-presenter-status", in: app)
+        func statusReads(_ text: String) -> Bool {
+            XCTWaiter.wait(
+                for: [
+                    XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "value == %@", text), object: status)
+                ],
+                timeout: 3) == .completed
+        }
+        XCTAssertTrue(
+            statusReads("Scene 1 of 2 · Paused"), "The presenter opens paused on the first scene")
+        hittableElement("comparison-presenter-next", in: app).click()
+        XCTAssertTrue(
+            statusReads("Scene 2 of 2"), "Next shows the last scene, which has no countdown")
+        XCTAssertFalse(element("comparison-presenter-next", in: app).isEnabled)
+        presenter.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(presenter.waitForNonExistence(timeout: 3), "Escape closes the presenter")
+
         hittableElement("comparison-board-scene-remove-1", in: app).click()
         XCTAssertTrue(secondScene.waitForNonExistence(timeout: 3))
 

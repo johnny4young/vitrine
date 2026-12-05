@@ -14,6 +14,10 @@ can never drift.
 
 ### Added
 
+- Present a comparison board's scenes: **Present** in Scenes opens a presenter window with the
+  scene on show between its dimmed neighbours, a clock, the scene count and a countdown to the
+  next scene. Play advances each scene after its duration; the arrow keys step, Space pauses
+  and Escape closes.
 - The check before copy, save, share and export also finds email addresses, IP addresses and
   card numbers (a valid check digit and a known issuer), skipping documentation values such as
   `example.com` and loopback. It now opens as a sheet that shows the capture, lists each
@@ -60,6 +64,8 @@ can never drift.
 
 ### Changed
 
+- The comparison board's Board size picker and its Scenes buttons use the neutral chrome of the
+  rest of the app instead of the system accent color.
 - Recents hangs each capture at its own shape in columns: a one-liner wide, a long file tall,
   up to 1:2 and 4:1, past which the preview keeps its top-left corner. Each piece is captioned
   with its first line, its time, and its kind: language and theme, or a diff's line counts.

@@ -252,13 +252,14 @@ struct ComparisonBoardEditorView: View {
                 }
 
                 inspectorSection("Board size") {
-                    Picker("Board size", selection: $draft.size) {
-                        ForEach(ComparisonBoard.Size.allCases, id: \.self) { size in
-                            size.title.tag(size)
+                    TokenSegmentedPicker(
+                        options: ComparisonBoard.Size.allCases.map { ($0, $0.title) },
+                        selection: $draft.size,
+                        optionIdentifiers: ComparisonBoard.Size.allCases.map {
+                            "comparison-board-size-\($0.rawValue)"
                         }
-                    }
-                    .labelsHidden()
-                    .pickerStyle(.segmented)
+                    )
+                    .accessibilityLabel("Board size")
                     .accessibilityIdentifier("comparison-board-size-picker")
                 }
 
@@ -344,7 +345,18 @@ struct ComparisonBoardEditorView: View {
     private var scenesEditor: some View {
         ComparisonBoardScenesEditor(
             draft: draft, progress: sceneProgress, exportPNGs: exportScenePNGs,
-            cancelPNGs: { sceneExport?.cancel() }, exportPDF: exportScenePDF)
+            cancelPNGs: { sceneExport?.cancel() }, exportPDF: exportScenePDF,
+            present: presentSceneSlides)
+    }
+
+    private func presentSceneSlides() {
+        do {
+            ComparisonBoardPresenterWindowController.shared.show(
+                slides: try ComparisonBoardPresenter.slides(
+                    for: draft, profile: settings.export.colorProfile))
+        } catch {
+            feedback(ExportFeedback.renderFailure(error))
+        }
     }
 
     private func exportScenePNGs() {

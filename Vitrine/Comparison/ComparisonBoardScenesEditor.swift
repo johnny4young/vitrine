@@ -7,6 +7,7 @@ struct ComparisonBoardScenesEditor: View {
     let exportPNGs: () -> Void
     let cancelPNGs: () -> Void
     let exportPDF: () -> Void
+    let present: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: VitrineTokens.Spacing.sm) {
@@ -46,8 +47,18 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Label("Add scene from view", systemImage: "plus.viewfinder")
             }
+            .buttonStyle(.borderless)
+            .foregroundStyle(VitrineTokens.Text.primary)
             .disabled(!draft.canAddScene || !draft.isValid)
             .accessibilityIdentifier("comparison-board-add-scene-button")
+
+            Button(action: present) {
+                Label("Present", systemImage: "play.rectangle")
+            }
+            .neutralBorderedButtonStyle()
+            .help("Step through the scenes on their timers")
+            .disabled(draft.scenes.isEmpty || !draft.isValid)
+            .accessibilityIdentifier("comparison-board-present-button")
 
             InspectorRow(label: Text("Export")) {
                 if let progress {
@@ -67,6 +78,7 @@ struct ComparisonBoardScenesEditor: View {
                         .accessibilityIdentifier("comparison-board-export-scenes-pdf")
                 }
             }
+            .neutralBorderedButtonStyle()
             .disabled(progress == nil && (draft.scenes.isEmpty || !draft.isValid))
         }
         .accessibilityElement(children: .contain)
@@ -126,6 +138,7 @@ struct ComparisonBoardScenesEditor: View {
             .accessibilityIdentifier("comparison-board-scene-remove-\(index)")
         }
         .buttonStyle(.borderless)
+        .foregroundStyle(VitrineTokens.Text.secondary)
     }
 
     private var zoomText: String {

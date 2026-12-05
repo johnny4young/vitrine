@@ -458,6 +458,8 @@ image during a debounced refresh. File encoding belongs to `ComparisonBoardExpor
 which renders once through the draft's captured scale and sends the resulting pixels
 through the shared raster/PDF encoders. Closing the window releases the entire draft and
 preview, and no board state enters `UserDefaults` or restoration.
+`ComparisonBoardPresenterWindowController` shows the scene crops the exporter makes in a
+separate presenter window; it holds those pixels only while open and closes with the board.
 
 ## Command-line renderer
 
@@ -1065,6 +1067,8 @@ Vitrine/
 │   ├── ComparisonBoardPreview.swift # debounced preview phase and failure state
 │   ├── ComparisonBoardEditorView.swift # preview, layout, captions, export controls
 │   ├── ComparisonBoardDividerHandle.swift # slider divider: pointer, keyboard, VoiceOver
+│   ├── ComparisonBoardPresenter.swift # scene timer: steps, clock, next-in countdown
+│   ├── ComparisonBoardPresenterView.swift # current scene between dimmed neighbours
 │   └── ComparisonBoardPresentation.swift # injected share operation
 ├── Settings/
 │   ├── AppSettings.swift      # UserDefaults-backed settings store (injectable)

@@ -93,6 +93,14 @@ Zoom goes up to 4×, the frame keeps the board's aspect, and it cannot leave the
 scene is a fixed frame on the board, not tied to a capture, so a layout or size change moves
 what it frames. The duration is for presenting and is not part of either export.
 
+**Present** opens the scenes in a presenter window: the scene on show sits between the
+previous and next scenes, dimmed, beside a clock, the scene count, and a countdown to the
+next scene. It opens paused on the first scene. **Play** advances each scene after its
+duration and stops on the last one; playing again starts over. Left and right arrows step
+between scenes and restart the countdown, Space plays or pauses, and Escape leaves full
+screen or closes the window. The presenter shows the same crops as the exports, as they
+were when it opened, and closes with the board.
+
 ## Session and privacy boundary
 
 Comparison mode is explicit and temporary:
