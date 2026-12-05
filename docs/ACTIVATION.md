@@ -1,4 +1,4 @@
-# PRO activation — direct-download (Lemon Squeezy) runbook
+# PRO activation — direct-download (Polar) runbook
 
 How to operate and certify real PRO activation for the **direct-download / Homebrew (DMG)**
 build. The checkout URL, release-secret injection, pinned product identity, online activation,
@@ -10,15 +10,15 @@ the published-artifact journey below. The Mac App Store channel is separate — 
 
 ```
 user pastes license key
-   → LicenseActivationService validates it once online (Lemon Squeezy /v1/licenses/activate)
-     and requires the pinned Vitrine store/product identity plus a live, active license
+   → LicenseActivationService validates it once online (Polar /v1/customer-portal/license-keys/activate)
+     and requires the pinned Vitrine organization/benefit identity plus an active, unexpired license
    → on success the app mints a LicenseToken and signs it LOCALLY with the build-injected
      private key (LicenseSigningKey.embedded)
    → LicenseKeyProvider stores the signed token plus a separate device-only Keychain record
      containing the provider instance id and credential, then mirrors only the signed token
      to the CLI file
    → every later check (relaunch + the `vitrine` CLI) verifies that token OFFLINE against the
-     embedded PUBLIC key — no network, no Lemon Squeezy round-trip
+     embedded PUBLIC key — no network, no Polar round-trip
    → Settings > About can later release exactly that machine instance online; local PRO state
      is cleared only after a conclusive provider verdict and only if the record still matches
 ```
@@ -36,7 +36,7 @@ stays free. This is the default build configuration, not a restriction on modify
 
 ## Prerequisites
 
-- The live Vitrine PRO Lemon Squeezy product with license keys enabled and a dedicated live QA
+- The live Vitrine PRO Polar product with a License Keys benefit enabled and a dedicated live QA
   license whose activation seat can be reset between release checks.
 - This repo, able to build the DMG (`scripts/build-dmg.sh`).
 - A clean compatible Mac for the published-DMG certification. Do not certify from DerivedData.
@@ -59,11 +59,12 @@ literal and update `embeddedPublicKeyIsThePinnedProductionKey` in
 `Tests/EntitlementsTests.swift` in the same change. Keep
 `embeddedVerifierRejectsForeignTokens` proving a foreign signer cannot unlock PRO.
 
-In [`Vitrine/Pro/LicenseActivation.swift`](../Vitrine/Pro/LicenseActivation.swift), keep
-`LemonSqueezyValidator.expectedStoreID` and `expectedProductID` aligned with the live public
-checkout. These public numeric identifiers prevent a valid license for another Lemon Squeezy
-product from minting a Vitrine token. A price change within the same product does not require an
-app update; replacing the product does.
+In [`Vitrine/Pro/LicenseActivation.swift`](../Vitrine/Pro/LicenseActivation.swift), `PolarValidator`
+reads `VitrinePolarOrganizationID` and `VitrinePolarBenefitID` from `Info.plist` (injected from
+`VITRINE_POLAR_ORGANIZATION_ID` and `VITRINE_POLAR_BENEFIT_ID` at build time). These public UUIDs
+prevent a valid license for another Polar product in the same organization from minting a Vitrine
+token. A price change within the same product does not require an app update; replacing the
+benefit does.
 
 ## Step 3 — Inject the PRIVATE key at build time (release machine only)
 
@@ -73,6 +74,9 @@ On the **release machine only**, before building the DMG:
 
 ```sh
 export VITRINE_LICENSE_SIGNING_KEY="<YOUR PRIVATE BASE64>"
+export VITRINE_POLAR_ORGANIZATION_ID="<YOUR POLAR ORG UUID>"
+export VITRINE_POLAR_BENEFIT_ID="<YOUR VITRINE PRO BENEFIT UUID>"
+export VITRINE_POLAR_CHECKOUT_URL="<YOUR POLAR CHECKOUT LINK>"
 scripts/build-dmg.sh
 ```
 
@@ -81,20 +85,22 @@ so `LicenseSigningKey.embedded == nil` and the build stays free. The value is ne
 repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
 `export VITRINE_LICENSE_SIGNING_KEY="$(security find-generic-password -s vitrine-license-key -w)"`.
 
-## Step 4 — Lemon Squeezy product contract
+## Step 4 — Polar product contract
 
 1. Keep **Vitrine PRO** a one-time product. The website currently advertises **$19.99** during
    the 2026 launch period and a planned **$25** regular price; the public checkout must agree
    before either claim changes.
-2. Enable **license keys** for the product. Set the **activation limit** (e.g. 3 machines per
-   license). New activations send the generic `instance_name` **Vitrine**, never the Mac's
-   hostname or user-defined computer name. Existing provider instances are not renamed or
-   reactivated; their stored instance ids remain the basis for release. Generic seat names
-   may look identical in the purchase portal.
-3. No API key is embedded in the app: activation uses only the buyer's license key against the
-   public `…/v1/licenses/activate` endpoint, which `LemonSqueezyValidator` already calls.
-4. Production activation accepts only the pinned Vitrine store/product, an active status, a
-   traceable license id, and a non-test-mode key. Any missing or foreign identity fails closed.
+2. Attach a **License Keys** benefit to the product. Set the **activation limit** (e.g. 3 machines
+   per license). New activations send the generic `label` **Vitrine**, never the Mac's hostname or
+   user-defined computer name. Existing provider activations are not renamed or reactivated; their
+   stored activation ids remain the basis for release. Generic seat names may look identical in the
+   customer portal.
+3. No API key is embedded in the app: activation uses only the buyer's license key and public
+   `organization_id` against the public `/v1/customer-portal/license-keys/activate` endpoint, which
+   `PolarValidator` already calls.
+4. Production activation accepts only the pinned Polar `organization_id` and `benefit_id`, a
+   `granted` status, an unexpired key, and a traceable license id. Any missing or foreign identity
+   fails closed.
 
 ## Step 5 — Certify the published direct-download artifact
 
@@ -110,7 +116,7 @@ repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
   and a PRO-only multi-size export succeeds. Never record the raw license key in screenshots,
   shell history, logs, issue text, or the QA record.
 - **Offline relaunch:** quit the app, disconnect every network interface, relaunch, and repeat a
-  PRO-only action. This proves the Keychain-backed token works without Lemon Squeezy.
+  PRO-only action. This proves the Keychain-backed token works without Polar.
 - **CLI handoff:** while still offline, exercise a capability that remains PRO even if basic
   terminal capture becomes free:
 
@@ -132,7 +138,7 @@ repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
   ```
 
 - **Seat release:** reconnect the clean Mac, open Settings → About, choose **Deactivate This
-  Mac…**, and confirm the destructive action. Confirm that Lemon Squeezy activation usage drops
+  Mac…**, and confirm the destructive action. Confirm that Polar activation usage drops
   by one, the app returns to free, and the CLI PRO command is refused. Repeat the action against
   a dedicated QA instance that was already removed in the provider dashboard; the app must
   converge to the same local free state. Never capture the credential-bearing request.
@@ -144,7 +150,7 @@ repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
 Record the app/build version, macOS version, architecture, dedicated QA license label or a
 redacted order/license identifier, and pass/fail for every step. **Never record** the license
 key, embedded private signing key, or token contents. Before the first public sale — and whenever
-checkout, pricing, email fulfillment, or Lemon Squeezy product configuration changes — also
+checkout, pricing, email fulfillment, or Polar product configuration changes — also
 complete a production-mode checkout from the public website and confirm the license email
 arrives before using that key for the same journey.
 
@@ -194,7 +200,7 @@ files. They do not certify production Keychain permissions or the published prov
   replay on another machine; the signed payload has no hardware binding.
 - The raw license key and provider instance id are stored in a separate device-only Keychain
   item. They are never mirrored to the CLI file, defaults, diagnostics, logs, screenshots, or QA
-  records. The app sends the license key to Lemon Squeezy's HTTPS activation endpoint on explicit
+  records. The app sends the license key to Polar's HTTPS activation endpoint on explicit
   activation, together with the generic instance name. It sends the stored key and instance id
   to the HTTPS deactivation endpoint only after explicit destructive confirmation.
 - Rotating the keypair invalidates every issued token (they were signed by the old private key):
@@ -202,15 +208,15 @@ files. They do not certify production Keychain permissions or the published prov
 
 ## What is already done (no action needed)
 
-- `LicenseActivationService` + `LemonSqueezyValidator` (the online check + local mint).
-- Pinned Lemon Squeezy store/product validation, including rejection of foreign and test keys.
+- `LicenseActivationService` + `PolarValidator` (the online check + local mint).
+- Pinned Polar organization/benefit validation, including rejection of foreign, revoked, and expired keys.
 - `LicenseSigningKey` (build-time private-key injection; nil ⇒ free).
 - `LicenseKeyProvider.setActivation` persists a bounded secret seat record before the token;
   it writes the CLI token file only after the local entitlement verifies. Matching-record cleanup
   prevents actor reentrancy from deleting a newer activation.
 - `CLIEntitlement` reads that file from the app's container path and verifies offline.
 - `Entitlements.activate(licenseKey:)` wires the paywall's license field to all of the above.
-- `Entitlements.deactivateLicense()` releases the recorded Lemon Squeezy instance and exposes
+- `Entitlements.deactivateLicense()` releases the recorded Polar activation and exposes
   typed, retryable outcomes to Settings without logging credentials.
 - Full unit + E2E tests (`Tests/LicenseActivationTests.swift`) using a development keypair.
 - Published-artifact structural QA plus a secret-safe manual activation checklist.

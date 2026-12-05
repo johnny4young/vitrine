@@ -239,7 +239,7 @@ import VitrineDomain
         /// Whether the stored token currently verifies — read instantly and offline at boot.
         var cachedIsPro: Bool { storedValidToken != nil }
 
-        /// Re-verifies the stored token offline (no network). A lenient periodic Lemon Squeezy
+        /// Re-verifies the stored token offline (no network). A lenient periodic provider
         /// re-validation (refund/deactivation) layers on later; the offline signature check is
         /// the fast path and the CLI's only path.
         func currentIsPro() async -> Bool { storedValidToken != nil }
