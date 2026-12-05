@@ -250,15 +250,19 @@ enum CLIRenderer {
 
         // `--copy`: put the rendered image on the clipboard (the share-now flow). A
         // raster `--out` is reused; a PDF output still needs its own PNG render.
+        // `--alt-text` is an explicit choice, so the copied PNG carries it too.
         if options.copyToClipboard {
             let copyOutcome: ExportManager.CopyOutcome
+            let metadata = ImageFileMetadata(config)
             if let raster = artifact?.raster {
                 copyOutcome = ExportManager.copyPNGToPasteboardOutcome(
-                    raster, concealed: options.concealClipboard, to: pasteboard)
+                    raster, metadata: metadata, concealed: options.concealClipboard,
+                    to: pasteboard)
             } else {
                 copyOutcome = ExportManager.copyToPasteboardOutcome(
                     config, scale: options.effectiveScale, fixedSize: options.fixedSize,
-                    profile: options.profile, concealed: options.concealClipboard,
+                    profile: options.profile, metadata: metadata,
+                    concealed: options.concealClipboard,
                     backgroundImageStore: backgroundStore,
                     foregroundImageStore: foregroundStore, pasteboard: pasteboard)
             }

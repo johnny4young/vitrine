@@ -66,7 +66,7 @@ struct CLIPreflightNoticeTests: CLITestSupport {
     @Test func unredactableTextDoesNotOfferTheFlag() throws {
         let flagged = try config(["--title", token, "--redact-secrets"], code: "let a = 1")
         let message = try #require(CLIPreflightNotice.message(for: flagged))
-        #expect(message.contains("header or annotation text (github-token)"))
+        #expect(message.contains("header, annotation or alternative text (github-token)"))
         #expect(!message.contains("--redact-secrets"))
     }
 

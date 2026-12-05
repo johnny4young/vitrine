@@ -420,7 +420,11 @@ extension EditorView {
     func presentMultiSizeExport() {
         ExportPreflightPrompt.afterAction {
             if entitlements.isUnlocked(.multiSizeExport),
-                !clearsPreflight(.export, settings.export.textSidecar ? .text : .image)
+                !clearsPreflight(
+                    .export,
+                    .file(
+                        format: settings.export.format, altText: settings.style.altText,
+                        sidecar: settings.export.textSidecar))
             {
                 return
             }

@@ -5803,19 +5803,19 @@
         }
       }
     },
-    "Describes this image in Markdown and HTML; not drawn on the image." : {
+    "Describes this image in Markdown, HTML and saved files; not drawn on the image." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describes this image in Markdown and HTML; not drawn on the image."
+            "value" : "Describes this image in Markdown, HTML and saved files; not drawn on the image."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe esta imagen en Markdown y HTML; no se dibuja en la imagen."
+            "value" : "Describe esta imagen en Markdown, HTML y los archivos guardados; no se dibuja en la imagen."
           }
         }
       }
@@ -10633,6 +10633,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar al portapapeles automáticamente"
+          }
+        }
+      }
+    },
+    "Alternative text in copied images" : {
+      "comment" : "Output pane: row label for writing the alternative text into copied PNGs.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative text in copied images"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto alternativo en las imágenes copiadas"
           }
         }
       }

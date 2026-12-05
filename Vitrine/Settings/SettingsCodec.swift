@@ -62,6 +62,7 @@ enum SettingsCodec {
         static let concealClipboard = "concealClipboard"
         static let embedEditableProject = "embedEditableProject"
         static let askToOpenEmbeddedProjects = "askToOpenEmbeddedProjects"
+        static let copyAltText = "copyAltText"
         static let textSidecar = "textSidecar"
         static let hotkeyAction = "hotkeyAction"
         static let acknowledgedMacOSHotkey = "acknowledgedMacOSHotkey"
@@ -137,7 +138,7 @@ enum SettingsCodec {
             backgroundStyle, autoCopy, alsoSaveToFile, closeAfterCopy, showsCopyPreview,
             exportScale, exportFormat,
             colorProfile, richClipboard, textSidecar, concealClipboard, embedEditableProject,
-            askToOpenEmbeddedProjects, hotkeyAction,
+            askToOpenEmbeddedProjects, copyAltText, hotkeyAction,
             acknowledgedMacOSHotkey, appLanguage,
             treatURLs,
             reindentOnPaste,

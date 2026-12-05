@@ -704,7 +704,8 @@ struct MultiSizeExportView: View {
 
     private var scanRequest: ScanRequest {
         ScanRequest(
-            config: baseConfig, payload: textSidecar || format == .pdf ? .text : .image)
+            config: baseConfig,
+            payload: .file(format: format, altText: baseConfig.altText, sidecar: textSidecar))
     }
 
     /// Runs on the main actor, so a large document is left to the check before the sheet.

@@ -465,11 +465,16 @@ struct ThemeLegibilityTests {
 
     @Test func measuringChangesNothingInTheRenderedImage() throws {
         let document = config("// only a comment", theme: .oneDark, language: .swift)
-        let before = ExportManager.renderCGImage(document, scale: 1).flatMap(ExportManager.pngData)
+        let before = ExportManager.renderCGImage(document, scale: 1).flatMap {
+            ExportManager.pngData(from: $0)
+        }
         _ = measure(document)
         _ = ThemeLegibility.betterTheme(for: document)
         #expect(
-            before == ExportManager.renderCGImage(document, scale: 1).flatMap(ExportManager.pngData)
+            before
+                == ExportManager.renderCGImage(document, scale: 1).flatMap {
+                    ExportManager.pngData(from: $0)
+                }
         )
     }
 }

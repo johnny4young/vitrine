@@ -22,12 +22,12 @@ extension ExportManager {
     /// `richText` and `plainText` add RTF/HTML or plain-text representations beside the
     /// same PNG bytes. Pasteboard failures stay distinct from a render rejection so
     /// callers can present the right recovery action. `onCopied` receives the exact PNG
-    /// bytes, only after they reached the pasteboard.
+    /// bytes, only after they reached the pasteboard. `metadata` is written into the PNG.
     @discardableResult
     public static func copyToPasteboardOutcome(
         _ config: SnapshotConfig, scale: CGFloat = 2, fixedSize: CGSize? = nil,
         profile: ColorProfile = .sRGB, richText: Bool = false, plainText: Bool = false,
-        concealed: Bool = false,
+        metadata: ImageFileMetadata = .none, concealed: Bool = false,
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer,
         pasteboard: NSPasteboard = .general,
@@ -40,7 +40,8 @@ extension ExportManager {
             do {
                 return try RichPasteboard.copyChecked(
                     config, scale: scale, fixedSize: fixedSize, profile: profile,
-                    includeRichText: richText, includePlainText: plainText, concealed: concealed,
+                    includeRichText: richText, includePlainText: plainText, metadata: metadata,
+                    concealed: concealed,
                     backgroundImageStore: backgroundImageStore,
                     foregroundImageStore: foregroundImageStore, to: pasteboard,
                     onCopied: onCopied)
@@ -60,17 +61,18 @@ extension ExportManager {
             return .renderFailed(error)
         }
         return copyPNGToPasteboardOutcome(
-            cgImage, concealed: concealed, to: pasteboard, onCopied: onCopied)
+            cgImage, metadata: metadata, concealed: concealed, to: pasteboard,
+            onCopied: onCopied)
     }
 
     /// Writes an already-rendered raster as PNG. Tests pass a scratch pasteboard
     /// instead of the general clipboard. Encoding and write failures stay distinct.
     @discardableResult
     public static func copyPNGToPasteboardOutcome(
-        _ cgImage: CGImage, concealed: Bool = false, to pasteboard: NSPasteboard = .general,
-        onCopied: (_ png: Data) -> Void = { _ in }
+        _ cgImage: CGImage, metadata: ImageFileMetadata = .none, concealed: Bool = false,
+        to pasteboard: NSPasteboard = .general, onCopied: (_ png: Data) -> Void = { _ in }
     ) -> CopyOutcome {
-        guard let png = pngData(from: cgImage) else {
+        guard let png = pngData(from: cgImage, metadata: metadata) else {
             RenderingLog.export.error("Copy to pasteboard failed: PNG encode returned nil")
             return .renderFailed(.encodingFailed)
         }

@@ -67,13 +67,14 @@ struct EditorPresentation {
 
     /// A file or pasteboard item with text riders exposes more than its pixels.
     static func copyPayload(of settings: AppSettings) -> ExportPreflight.Payload {
-        settings.export.richClipboard || settings.export.textSidecar ? .text : .image
+        settings.export.richClipboard || settings.export.textSidecar
+            || (settings.outputBehavior.copiesAltText && settings.style.altText != nil)
+            ? .text : .image
     }
 
-    /// A PDF keeps its text selectable; bitmap formats hold pixels only. An embedded
-    /// project is scanned separately by `EmbeddedProject.plan`, which withholds it.
+    /// An embedded project is scanned separately by `EmbeddedProject.plan`, which withholds it.
     static func savePayload(of settings: AppSettings) -> ExportPreflight.Payload {
-        settings.export.format == .pdf ? .text : .image
+        .file(format: settings.export.format, altText: settings.style.altText)
     }
 
     static let live = EditorPresentation(

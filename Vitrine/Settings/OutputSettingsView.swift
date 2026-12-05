@@ -130,6 +130,12 @@ struct OutputSettingsView: View {
                         .labelsHidden()
                         .accessibilityIdentifier("text-sidecar-toggle")
                 }
+                TokenRow(label: Text("Alternative text in copied images")) {
+                    Toggle("Alternative text in copied images", isOn: behavior.copiesAltText)
+                        .toggleStyle(.switch)
+                        .labelsHidden()
+                        .accessibilityIdentifier("copy-alt-text-toggle")
+                }
             }
 
             // Color management lives in its own "Advanced" group so the default

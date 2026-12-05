@@ -47,7 +47,8 @@ struct EmbeddedProjectTests {
 
     private func reopened(_ config: SnapshotConfig) throws -> SnapshotConfig {
         let data = try #require(
-            EmbeddedProject.pngData(from: try tinyImage(), embedding: try link(for: config)))
+            ExportManager.pngData(
+                from: try tinyImage(), metadata: .init(projectLink: try link(for: config))))
         var restored = SnapshotConfig()
         try #require(EmbeddedProject.snapshot(inPNG: data)).apply(to: &restored)
         return restored
@@ -84,7 +85,8 @@ struct EmbeddedProjectTests {
     @Test func aSavedPNGReopensAsTheSameShareLinkSnapshot() throws {
         let original = config()
         let data = try #require(
-            EmbeddedProject.pngData(from: try tinyImage(), embedding: try link(for: original)))
+            ExportManager.pngData(
+                from: try tinyImage(), metadata: .init(projectLink: try link(for: original))))
         #expect(textChunkKeywords(in: data).contains("iTXt:XML:com.adobe.xmp"))
         #expect(EmbeddedProject.snapshot(inPNG: data) == SharedSnapshot(capturing: original))
         let restored = try reopened(original)
@@ -96,7 +98,9 @@ struct EmbeddedProjectTests {
     @Test func theFileReaderChecksTheSignatureFirst() async throws {
         let image = try tinyImage()
         let png = try temporaryFile(
-            try #require(EmbeddedProject.pngData(from: image, embedding: try link(for: config()))),
+            try #require(
+                ExportManager.pngData(
+                    from: image, metadata: .init(projectLink: try link(for: config())))),
             ext: "png")
         let heic = try temporaryFile(try #require(ExportManager.heicData(from: image)), ext: "png")
         defer {
@@ -116,7 +120,8 @@ struct EmbeddedProjectTests {
         let image = try tinyImage()
         let plain = try #require(ExportManager.pngData(from: image))
         let embedded = try #require(
-            EmbeddedProject.pngData(from: image, embedding: try link(for: config())))
+            ExportManager.pngData(
+                from: image, metadata: .init(projectLink: try link(for: config()))))
         func pixels(_ data: Data) throws -> Data {
             let source = try #require(CGImageSourceCreateWithData(data as CFData, nil))
             let decoded = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
@@ -243,12 +248,14 @@ struct EmbeddedProjectTests {
             "vitrine://edit?d=abc",
             String(repeating: "A", count: EmbeddedProject.maxLinkLength + 1),
         ] {
-            let crafted = try #require(EmbeddedProject.pngData(from: image, embedding: value))
+            let crafted = try #require(
+                ExportManager.pngData(from: image, metadata: .init(projectLink: value)))
             #expect(EmbeddedProject.snapshot(inPNG: crafted) == nil)
         }
 
         let valid = try #require(
-            EmbeddedProject.pngData(from: image, embedding: try link(for: config())))
+            ExportManager.pngData(
+                from: image, metadata: .init(projectLink: try link(for: config()))))
         #expect(EmbeddedProject.snapshot(inPNG: valid.prefix(valid.count / 2)) == nil)
         var oversized = valid
         oversized.append(Data(count: BackgroundImageStore.maxImportBytes))
@@ -261,8 +268,9 @@ struct EmbeddedProjectTests {
         let json = try JSONEncoder().encode(snapshot)
         let encoded = Base64URL.encode(try Zlib.compress(json))
         let data = try #require(
-            EmbeddedProject.pngData(
-                from: try tinyImage(), embedding: "vitrine://open?d=\(encoded)"))
+            ExportManager.pngData(
+                from: try tinyImage(),
+                metadata: .init(projectLink: "vitrine://open?d=\(encoded)")))
         #expect(EmbeddedProject.snapshot(inPNG: data) == nil)
     }
 
