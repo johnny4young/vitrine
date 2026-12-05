@@ -84,3 +84,28 @@ struct OtherLinesRenderTests {
         #expect(try pixels(config(mode, highlighted: [])).data == plain)
     }
 }
+
+/// Each cover hides a redacted row its own way, and none draws the row's text.
+@MainActor
+@Suite("Redaction cover rendering")
+struct RedactionCoverRenderTests {
+    private func pixels(_ cover: RedactionCover?) throws -> [UInt8] {
+        var config = SnapshotConfig(
+            code: "let answer = 42\nlet token = \"value\"", language: .swift)
+        config.background = .gradient(.sunset)
+        config.showShadow = false
+        if let cover {
+            config.redactedLineRanges = [2...2]
+            config.redactionCover = cover
+        }
+        let image = try #require(ExportManager.renderCGImage(config, scale: 1))
+        return try #require(GoldenComparator.rgba8Bytes(image))
+    }
+
+    @Test func everyCoverDrawsTheRowDifferently() throws {
+        let plain = try pixels(nil)
+        let covers = try RedactionCover.allCases.map(pixels)
+        #expect(covers[0] != covers[1] && covers[1] != covers[2] && covers[0] != covers[2])
+        #expect(covers.allSatisfy { $0 != plain })
+    }
+}

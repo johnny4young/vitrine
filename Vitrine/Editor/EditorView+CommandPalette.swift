@@ -228,8 +228,10 @@ extension EditorView {
     }
 
     func presentDocumentationExport() {
-        guard clearsPreflight(.export, .text) else { return }
-        exportSheet = .documentationExport
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.export, .text) else { return }
+            exportSheet = .documentationExport
+        }
     }
 }
 

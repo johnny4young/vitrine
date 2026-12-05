@@ -346,6 +346,24 @@ struct CLIArgumentParsingTests: CLITestSupport {
         }
     }
 
+    @Test func redactionCoverTakesAStyleAndRefusesOthers() throws {
+        for cover in RedactionCover.allCases {
+            let options = try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--redaction-cover",
+                cover.rawValue.uppercased(),
+            ])
+            #expect(options.redactionCover == cover)
+            #expect(options.makeConfig(code: "", language: .swift).redactionCover == cover)
+        }
+        let unset = try CLIArguments.parse(["render", "snippet.swift", "-o", "o.png"])
+        #expect(unset.makeConfig(code: "", language: .swift).redactionCover == .blur)
+        #expect(throws: CLIError.self) {
+            try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--redaction-cover", "sticker",
+            ])
+        }
+    }
+
     @Test func terminalWidthDefaultsToNilAndFlowsIntoTheConfig() throws {
         // Absent flag → infer (nil); present → carried onto the rendered SnapshotConfig
         // so the canvas and the text sidecar reconstruct at exactly that width.

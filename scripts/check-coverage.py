@@ -66,6 +66,9 @@ DATA_ONLY_FILES = {
     # no file entry. RenderingLog.swift used to belong here for the same reason and no
     # longer does, because it gained a real logger factory that xccov does measure.
     "VitrineDomain/Support/LogCategory.swift",
+    # The redaction cover styles: a string-raw-value enum plus its default, declarations
+    # only, so xccov emits no file entry.
+    "VitrineDomain/Models/RedactionCover.swift",
 }
 HUNK_HEADER = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 # Added lines that can never execute: blank lines, line comments, and imports.

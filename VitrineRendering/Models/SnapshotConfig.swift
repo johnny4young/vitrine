@@ -82,6 +82,10 @@ public struct SnapshotConfig: Equatable {
     /// exporting text. Content-bound, so a new capture clears it (see `clearContentMarks`).
     public var redactedLineRanges: [ClosedRange<Int>] = []
 
+    /// How redacted rows are covered. A preference rather than content, so it outlives
+    /// the redactions it draws.
+    public var redactionCover: RedactionCover = .default
+
     /// How the lines outside the highlight are drawn so the highlighted ones stand out.
     /// Normal by default; see `effectiveOtherLines` for what renders.
     public var otherLines: OtherLinesMode = .normal

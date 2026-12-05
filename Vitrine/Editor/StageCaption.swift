@@ -66,7 +66,7 @@ struct StageCaption: View {
             }
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            secrets = .init(ExportPreflight(config, payload: scanInput.payload).findings)
+            secrets = .init(ExportPreflight(config, payload: scanInput.payload))
         }
         .task(id: estimateInput) { await measure(estimateInput) }
     }
@@ -227,7 +227,7 @@ struct StageCaption: View {
             if let secrets {
                 if !secretsClear { CheckGlyph(passed: false) }
                 CaptionLink(
-                    text: StageCaptionText.secrets(secrets.count), help: Text("Review secrets"),
+                    text: StageCaptionText.secrets(secrets), help: Text("Review secrets"),
                     identifier: "editor-caption-secrets",
                     action: config.usesImageContent && secrets.target == .lines
                         ? nil : open(secrets.target))
@@ -481,19 +481,24 @@ enum StageCaptionText {
     /// rows are redacted in Lines, a title or header is edited in Header.
     struct SecretScan: Equatable {
         let count: Int
+        /// An email or card number is private but no secret, so the count says so.
+        let includesPersonalData: Bool
         let target: InspectorReveal.Target
 
-        init(_ findings: [ExportPreflight.Finding]) {
+        init(_ report: ExportPreflight) {
+            let findings = report.findings
             count = findings.count
+            includesPersonalData = report.includesPersonalData
             target =
                 findings.contains { $0.location != .label } || findings.isEmpty ? .lines : .header
         }
     }
 
-    static func secrets(_ findings: Int, bundle: Bundle = .main) -> String {
-        findings == 0
-            ? String(localized: "No secrets found", bundle: bundle)
-            : String(localized: "\(findings) possible secrets", bundle: bundle)
+    static func secrets(_ scan: SecretScan, bundle: Bundle = .main) -> String {
+        if scan.count == 0 { return String(localized: "No secrets found", bundle: bundle) }
+        return scan.includesPersonalData
+            ? String(localized: "\(scan.count) things look private", bundle: bundle)
+            : String(localized: "\(scan.count) possible secrets", bundle: bundle)
     }
 
     static func altText(_ altText: SnapshotAltText?, bundle: Bundle = .main) -> String {

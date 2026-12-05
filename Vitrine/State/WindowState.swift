@@ -122,6 +122,8 @@ struct EditorWindowState: Codable, Equatable {
     var showLineNumbers: Bool
     var highlightedLines: String
     var redactedLines: String
+    /// `nil` for the default blur, so a blob that never chose a cover is unchanged.
+    var redactionCover: RedactionCover?
     var background: BackgroundStyle
     var metadata: SnapshotMetadata
     var altText: SnapshotAltText?
@@ -177,6 +179,7 @@ struct EditorWindowState: Codable, Equatable {
         showLineNumbers = config.showLineNumbers
         highlightedLines = LineHighlight.describe(config.highlightedLineRanges)
         redactedLines = LineHighlight.describe(config.redactedLineRanges)
+        redactionCover = config.redactionCover == .default ? nil : config.redactionCover
         background = config.background
         metadata = config.metadata
         altText = config.altText
@@ -254,6 +257,7 @@ struct EditorWindowState: Codable, Equatable {
         config.showLineNumbers = showLineNumbers
         config.highlightedLineRanges = LineHighlight.parse(highlightedLines)
         config.redactedLineRanges = LineHighlight.parse(redactedLines)
+        config.redactionCover = redactionCover ?? .default
         config.background = background
         config.metadata = metadata
         config.altText = altText
@@ -291,7 +295,8 @@ struct EditorWindowState: Codable, Equatable {
         case code, languageID, themeID, fontName, fontSize, fontLigatures
         case padding, paddingMode, cornerRadius, shadowRadius, showChrome, showShadow
         case adaptiveShadow
-        case showLineNumbers, highlightedLines, redactedLines, background, metadata, altText
+        case showLineNumbers, highlightedLines, redactedLines, redactionCover, background
+        case metadata, altText
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
         case windowTitle, wrapColumns, focusHighlightedLines, otherLines, diffDecorations
         case annotations
@@ -334,6 +339,8 @@ struct EditorWindowState: Codable, Equatable {
         redactedLines =
             (try? container.decode(String.self, forKey: .redactedLines))
             ?? LineHighlight.describe(fallback.redactedLineRanges)
+        redactionCover = try? container.decodeIfPresent(
+            RedactionCover.self, forKey: .redactionCover)
         background =
             (try? container.decode(BackgroundStyle.self, forKey: .background))
             ?? fallback.background

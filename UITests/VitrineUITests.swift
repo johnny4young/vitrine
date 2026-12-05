@@ -3133,7 +3133,7 @@ final class VitrineUITests: XCTestCase {
     func testExportPreflightAsksBeforeCopyingAndCanCancelOrRedact() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()
-        let app = launch(arguments: ["--demo-secret", "--open-editor"])
+        let app = launch(arguments: ["--demo-secret", "--open-editor", "--copy-preview-stays"])
         defer { app.terminate() }
         assertExists(element("code-editor-text-view", in: app), in: app, timeout: 8)
         assertHittable("copy-button", in: app, "Copy image is not reachable")
@@ -3150,8 +3150,30 @@ final class VitrineUITests: XCTestCase {
 
         element("copy-button", in: app).click()
         assertExists(redact, in: app, timeout: 5)
+        // Each flagged row has its own switch, and the cover is picked in the sheet.
+        for row in 0..<3 {
+            assertExists(element("export-preflight-row-\(row)", in: app), in: app)
+        }
+        let bar = element("export-preflight-cover-bar", in: app)
+        assertExists(bar, in: app)
+        bar.click()
         redact.click()
         XCTAssertTrue(redact.waitForNonExistence(timeout: 5), "Redact must dismiss the check")
+
+        // The copy closed the editor, so its preview brings it back to read the cover.
+        let preview = element("copy-preview-image", in: app)
+        assertExists(preview, in: app, timeout: 5)
+        preview.click()
+        let inspector = element("editor-inspector", in: app)
+        assertExists(inspector, in: app, timeout: 8)
+        for _ in 0..<5
+        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        element("inspector-disclosure-lines", in: app).click()
+        let cover = element("redaction-cover-bar", in: app)
+        assertExists(cover, in: app, timeout: 3)
+        XCTAssertTrue(cover.wait(for: \.isSelected, toEqual: true, timeout: 3))
     }
 
     @MainActor

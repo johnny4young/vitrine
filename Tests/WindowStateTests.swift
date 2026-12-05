@@ -102,6 +102,7 @@ struct EditorWindowStateTests {
         config.showLineNumbers = true
         config.highlightedLineRanges = [1...1, 3...5]
         config.redactedLineRanges = [2...2]
+        config.redactionCover = .color
         config.background = .gradient(.sunset)
         config.metadata = SnapshotMetadata(
             filename: "main.py", title: "Demo", caption: "A caption", showLanguageBadge: true)
@@ -181,6 +182,7 @@ struct EditorWindowStateTests {
         #expect(restored.showLineNumbers == original.showLineNumbers)
         #expect(restored.highlightedLineRanges == original.highlightedLineRanges)
         #expect(restored.redactedLineRanges == original.redactedLineRanges)
+        #expect(restored.redactionCover == .color)
         #expect(restored.background == original.background)
         #expect(restored.metadata == original.metadata)
         #expect(restored.windowTitle == original.windowTitle)

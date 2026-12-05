@@ -60,7 +60,7 @@ public enum SecretScanner {
     )
     private static let typeName = expression(#"^[A-Z][A-Za-z0-9_]*[a-z][A-Za-z0-9_]*$"#)
 
-    private static func expression(_ pattern: String) -> NSRegularExpression {
+    static func expression(_ pattern: String) -> NSRegularExpression {
         do {
             return try NSRegularExpression(pattern: pattern)
         } catch {
@@ -105,7 +105,14 @@ public enum SecretScanner {
         return detected
     }
 
+    /// Personal data rather than credentials: worth a look before sharing, but not a reason
+    /// to refuse history or video. Only scans that ask for it report these kinds.
+    public static let personalDataKinds: Set<String> = [
+        "email-address", "ip-address", "card-number",
+    ]
+
     /// Every detected secret in line order (a line may match more than one rule).
+    /// `includingPersonalData` adds email addresses, IP addresses and card numbers.
     ///
     /// Per-line and stateless, with one deliberate exception: a PEM or armored PGP private
     /// key spans many lines but only its `-----BEGIN … PRIVATE KEY-----` banner matches the rule
@@ -113,7 +120,7 @@ public enum SecretScanner {
     /// the block — the base64 key material and the `-----END …` banner (through EOF when
     /// the block is never closed). Without this, one-click redaction would cover the
     /// banner and leave the actual key bytes legible.
-    public static func scan(_ text: String) -> [Match] {
+    public static func scan(_ text: String, includingPersonalData: Bool = false) -> [Match] {
         var matches: [Match] = []
         var insidePrivateKeyBlock = false
         for (index, line) in text.components(separatedBy: "\n").enumerated() {
@@ -125,6 +132,11 @@ public enum SecretScanner {
             }
             if containsAssignedSecret(line, range: range) {
                 matches.append(Match(line: index + 1, kind: "assigned-secret"))
+            }
+            if includingPersonalData {
+                matches += PersonalData.kinds(in: line, range: range).map {
+                    Match(line: index + 1, kind: $0)
+                }
             }
             let closesBlock = line.contains("-----END") && line.contains("PRIVATE KEY")
             if insidePrivateKeyBlock {
@@ -140,7 +152,7 @@ public enum SecretScanner {
     }
 
     /// The 1-based line numbers that contain at least one likely secret, sorted + unique.
-    public static func secretLines(in text: String) -> [Int] {
-        Array(Set(scan(text).map(\.line))).sorted()
+    public static func secretLines(in text: String, includingPersonalData: Bool = false) -> [Int] {
+        Array(Set(scan(text, includingPersonalData: includingPersonalData).map(\.line))).sorted()
     }
 }

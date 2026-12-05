@@ -132,11 +132,12 @@ enum QuickCapture {
             if !report.isClean {
                 let action: ExportPreflight.Action =
                     behavior.autoCopy ? (behavior.alsoSaveToFile ? .copyAndSave : .copy) : .save
-                switch preflight(report, action) {
+                switch preflight(report, action, config) {
                 case .cancel:
                     return .nonProducing(.cancelled)
-                case .redact:
-                    config.redactedLineRanges = report.redactions(adding: config.redactedLineRanges)
+                case .redact(let lines, let cover):
+                    report.redact(&config, lines: lines, cover: cover)
+                    settings.style.redactionCover = cover
                 case .proceed:
                     break
                 }
@@ -473,8 +474,10 @@ enum QuickCapture {
             historyConsent: { decision in
                 focus.asking { HistoryConsentPrompt.resolve(decision) }
             },
-            preflight: { report, action in
-                focus.asking { ExportPreflightPrompt.resolve(report, action: action) }
+            preflight: { report, action, config in
+                focus.asking {
+                    ExportPreflightPrompt.resolve(report, action: action, config: config)
+                }
             })
         focus.finish()
         switch result.outcome {

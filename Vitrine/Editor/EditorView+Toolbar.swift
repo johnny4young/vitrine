@@ -248,8 +248,10 @@ extension EditorView {
     /// it gets out of the way once its job is done. Users who copy more than
     /// once can keep it open from Settings.
     func copyImage() {
-        // *This* window, captured via `WindowAccessor`, so it never depends on `keyWindow`.
-        session.copyImage(closing: editorWindow.value)
+        ExportPreflightPrompt.afterAction {
+            // *This* window, captured via `WindowAccessor`, so it never depends on `keyWindow`.
+            session.copyImage(closing: editorWindow.value)
+        }
     }
 
     /// A failed clipboard write leaves the editor open so the user can retry or save
@@ -262,9 +264,13 @@ extension EditorView {
     /// toolbar Save button gives the same feedback as the File-menu command.
     /// A cancelled save panel is silent.
     func saveImage() {
-        guard clearsPreflight(.save, EditorPresentation.savePayload(of: settings)) else { return }
-        if let feedback = EditorImageSave.run(settings) {
-            session.feedback(feedback)
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.save, EditorPresentation.savePayload(of: settings)) else {
+                return
+            }
+            if let feedback = EditorImageSave.run(settings) {
+                session.feedback(feedback)
+            }
         }
     }
 
@@ -412,21 +418,25 @@ extension EditorView {
 
     /// Routes both toolbar densities through one presentation state and one sheet host.
     func presentMultiSizeExport() {
-        if entitlements.isUnlocked(.multiSizeExport),
-            !clearsPreflight(.export, settings.export.textSidecar ? .text : .image)
-        {
-            return
+        ExportPreflightPrompt.afterAction {
+            if entitlements.isUnlocked(.multiSizeExport),
+                !clearsPreflight(.export, settings.export.textSidecar ? .text : .image)
+            {
+                return
+            }
+            exportSheet = .multiSize(isUnlocked: entitlements.isUnlocked(.multiSizeExport))
         }
-        exportSheet = .multiSize(isUnlocked: entitlements.isUnlocked(.multiSizeExport))
     }
 
     func presentCarouselExport() {
-        if entitlements.isUnlocked(.carouselExport), Self.carouselAccepts(settings.style),
-            !clearsPreflight(.export, .image)
-        {
-            return
+        ExportPreflightPrompt.afterAction {
+            if entitlements.isUnlocked(.carouselExport), Self.carouselAccepts(settings.style),
+                !clearsPreflight(.export, .image)
+            {
+                return
+            }
+            exportSheet = .carousel(isUnlocked: entitlements.isUnlocked(.carouselExport))
         }
-        exportSheet = .carousel(isUnlocked: entitlements.isUnlocked(.carouselExport))
     }
 
     @ViewBuilder
@@ -594,73 +604,83 @@ extension EditorView {
     // MARK: - Export/share actions
 
     func share() {
-        guard clearsPreflight(.share, .image) else { return }
-        do {
-            let image = try ExportManager.renderNSImageChecked(
-                settings.exportConfig, scale: CGFloat(settings.effectiveExportScale),
-                fixedSize: settings.effectiveFixedSize, profile: settings.export.colorProfile)
-            session.presentation.share(image, relativeTo: editorWindow.value?.contentView)
-        } catch let error {
-            session.feedback(ExportFeedback.renderFailure(error))
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.share, .image) else { return }
+            do throws(RenderBudgetError) {
+                let image = try ExportManager.renderNSImageChecked(
+                    settings.exportConfig, scale: CGFloat(settings.effectiveExportScale),
+                    fixedSize: settings.effectiveFixedSize, profile: settings.export.colorProfile)
+                session.presentation.share(image, relativeTo: editorWindow.value?.contentView)
+            } catch let error {
+                session.feedback(ExportFeedback.renderFailure(error))
+            }
         }
     }
 
     /// Copies the rendered image to the clipboard as a `data:image/png;base64,…`
     /// URI string, honoring the active preset's framing.
     func copyDataURI() {
-        guard clearsPreflight(.copy, .image) else { return }
-        session.feedback(
-            ExportFeedback.copyOutcome(
-                RichPasteboard.copyDataURIOutcome(
-                    for: settings.exportConfig,
-                    scale: CGFloat(settings.effectiveExportScale),
-                    fixedSize: settings.effectiveFixedSize,
-                    profile: settings.export.colorProfile,
-                    concealed: settings.outputBehavior.concealClipboard)))
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.copy, .image) else { return }
+            session.feedback(
+                ExportFeedback.copyOutcome(
+                    RichPasteboard.copyDataURIOutcome(
+                        for: settings.exportConfig,
+                        scale: CGFloat(settings.effectiveExportScale),
+                        fixedSize: settings.effectiveFixedSize,
+                        profile: settings.export.colorProfile,
+                        concealed: settings.outputBehavior.concealClipboard)))
+        }
     }
 
     /// Copies a self-contained Markdown image embed followed by the visible,
     /// redaction-safe source in a language-tagged code fence.
     func copyMarkdown() {
-        guard clearsPreflight(.copy, .text) else { return }
-        session.feedback(
-            ExportFeedback.copyOutcome(
-                RichPasteboard.copyMarkdownOutcome(
-                    for: settings.exportConfig,
-                    scale: CGFloat(settings.effectiveExportScale),
-                    fixedSize: settings.effectiveFixedSize,
-                    profile: settings.export.colorProfile,
-                    concealed: settings.outputBehavior.concealClipboard)))
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.copy, .text) else { return }
+            session.feedback(
+                ExportFeedback.copyOutcome(
+                    RichPasteboard.copyMarkdownOutcome(
+                        for: settings.exportConfig,
+                        scale: CGFloat(settings.effectiveExportScale),
+                        fixedSize: settings.effectiveFixedSize,
+                        profile: settings.export.colorProfile,
+                        concealed: settings.outputBehavior.concealClipboard)))
+        }
     }
 
     /// Copies the highlighted code as styled RTF/HTML, preserving the syntax colors
     /// and the selected font.
     func copyHighlightedCode() {
-        guard clearsPreflight(.copy, .text) else { return }
-        session.feedback(
-            ExportFeedback.sourceCopyOutcome(
-                RichPasteboard.copyHighlightedCode(
-                    for: settings.config,
-                    concealed: settings.outputBehavior.concealClipboard)))
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.copy, .text) else { return }
+            session.feedback(
+                ExportFeedback.sourceCopyOutcome(
+                    RichPasteboard.copyHighlightedCode(
+                        for: settings.config,
+                        concealed: settings.outputBehavior.concealClipboard)))
+        }
     }
 
     /// Copies a self-contained `vitrine://open` link that reproduces this snapshot. The
     /// link carries redaction-safe text and no local file references; an image background
     /// degrades to the default gradient.
     func copyShareLink() {
-        guard clearsPreflight(.copy, .transcript) else { return }
-        do {
-            let url = try SnapshotShareLink.url(for: SharedSnapshot(capturing: settings.config))
-            let copied = ClipboardWriter.copy(
-                url.absoluteString, concealed: settings.outputBehavior.concealClipboard)
-            session.feedback(ExportFeedback.shareLinkCopyOutcome(copied))
-        } catch SnapshotShareLink.ShareLinkError.tooLarge {
-            session.feedback(
-                Notifier.failure(
-                    String(localized: "This snapshot is too large to share as a link")))
-        } catch {
-            session.feedback(
-                Notifier.failure(String(localized: "Couldn't copy the share link")))
+        ExportPreflightPrompt.afterAction {
+            guard clearsPreflight(.copy, .transcript) else { return }
+            do {
+                let url = try SnapshotShareLink.url(for: SharedSnapshot(capturing: settings.config))
+                let copied = ClipboardWriter.copy(
+                    url.absoluteString, concealed: settings.outputBehavior.concealClipboard)
+                session.feedback(ExportFeedback.shareLinkCopyOutcome(copied))
+            } catch SnapshotShareLink.ShareLinkError.tooLarge {
+                session.feedback(
+                    Notifier.failure(
+                        String(localized: "This snapshot is too large to share as a link")))
+            } catch {
+                session.feedback(
+                    Notifier.failure(String(localized: "Couldn't copy the share link")))
+            }
         }
     }
 }

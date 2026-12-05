@@ -505,6 +505,10 @@ public struct SnapshotCanvas: View, Equatable {
                     LineHighlight.normalize(config.highlightedLineRanges)),
                 redactedRanges: terminalCrop.localRanges(
                     LineHighlight.normalize(config.redactedLineRanges)),
+                redactionCover: config.redactionCover,
+                // Only a colored cover reads the background, so other covers skip its ticks.
+                coverBackdrop: config.redactionCover == .color
+                    ? config.shadowBackdrop ?? config.background : nil,
                 font: codeFont,
                 lineSpacing: Self.codeLineSpacing,
                 codeColumnWidth: wrapWidth,

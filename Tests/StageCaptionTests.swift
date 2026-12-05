@@ -69,10 +69,32 @@ struct StageCaptionTests {
                 == "un color sólido")
     }
 
+    // Assembled at runtime so secret-shaped fixtures never trip push protection.
+    private static let token = "let t = \"" + "gh" + "p_" + String(repeating: "x", count: 36) + "\""
+    private static let email = "let to = \"ana" + "@" + "studio.dev\""
+
+    /// Flagged rows are kept apart so each one is its own finding.
+    private func scan(_ lines: String..., title: String = "") -> StageCaptionText.SecretScan {
+        var config = SnapshotConfig()
+        config.code = lines.joined(separator: "\nlet gap = 0\n")
+        config.language = .swift
+        config.windowTitle = title
+        return .init(ExportPreflight(config, payload: .image))
+    }
+
     @Test func checkLineReportsSecretsAndAltText() throws {
-        #expect(StageCaptionText.secrets(0, bundle: english) == "No secrets found")
-        #expect(StageCaptionText.secrets(1, bundle: english) == "1 possible secret")
-        #expect(StageCaptionText.secrets(3, bundle: spanish) == "3 posibles secretos")
+        let token = Self.token
+        #expect(StageCaptionText.secrets(scan("let a = 1"), bundle: english) == "No secrets found")
+        #expect(StageCaptionText.secrets(scan(token), bundle: english) == "1 possible secret")
+        #expect(
+            StageCaptionText.secrets(scan(token, token, token), bundle: spanish)
+                == "3 posibles secretos")
+        #expect(
+            StageCaptionText.secrets(scan(token, Self.email), bundle: english)
+                == "2 things look private")
+        #expect(
+            StageCaptionText.secrets(scan("let card = \"4242 4242 4242 4242\""), bundle: spanish)
+                == "1 dato parece privado")
         #expect(StageCaptionText.altText(nil, bundle: english) == "alt text missing")
         let drafted = try SnapshotAltText.normalized("A Swift struct")
         #expect(StageCaptionText.altText(drafted, bundle: english) == "alt text drafted")
@@ -89,11 +111,10 @@ struct StageCaptionTests {
     }
 
     @Test func secretsOpenTheSectionThatCanDealWithThem() {
-        let row = ExportPreflight.Finding(location: .lines(3...3), kind: "AWS access key")
-        let title = ExportPreflight.Finding(location: .label, kind: "AWS access key")
-        #expect(StageCaptionText.SecretScan([row, title]).target == .lines)
-        #expect(StageCaptionText.SecretScan([title]).target == .header)
-        #expect(StageCaptionText.SecretScan([]).count == 0)
+        let secret = String(Self.token.dropFirst(9).dropLast())
+        #expect(scan(Self.token, title: secret).target == .lines)
+        #expect(scan("let a = 1", title: secret).target == .header)
+        #expect(scan("let a = 1").count == 0)
     }
 
     @Test func canvasModeReachesOnlyPanes() {

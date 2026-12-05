@@ -258,7 +258,8 @@ extension CLIArgumentParser {
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
             || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
-            || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+            || redactSecrets || redactionCover != nil || focusHighlightedLines != nil
+            || otherLines != nil
             || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
             || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
@@ -280,7 +281,8 @@ extension CLIArgumentParser {
                 || metadataFilename != nil || metadataTitle != nil
                 || metadataCaption != nil || showLanguageBadge != nil || showLineNumbers != nil
                 || showChrome != nil || highlightedLineRanges != nil || redactedLineRanges != nil
-                || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+                || redactSecrets || redactionCover != nil || focusHighlightedLines != nil
+                || otherLines != nil
                 || diffDecorations != nil
                 || showDiffStats != nil || diffContextLines != nil || diffView != nil
                 || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
@@ -571,6 +573,7 @@ extension CLIArgumentParser {
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,
+            redactionCover: redactionCover,
             otherLines: otherLines
                 ?? focusHighlightedLines.map(OtherLinesMode.init(focusesHighlighted:)),
             diffDecorations: diffDecorations,

@@ -271,6 +271,9 @@ enum VitrineTokens {
             darkHighContrast: Color(hex: "#FFD98A")
         )
         static let warning = warningPalette.color
+        /// A flagged row's badge: one amber in both appearances, with dark ink (11:1).
+        static let badgeFill = warningPalette.dark
+        static let badgeInk = Color(hex: "#1A1B22")
     }
 
     // MARK: - Hairlines & separators

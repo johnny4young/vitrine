@@ -60,10 +60,13 @@ struct CodeLinesView: View {
     var firstLineNumber = 1
     /// Normalized 1-based inclusive ranges to highlight.
     let highlightedRanges: [ClosedRange<Int>]
-    /// Normalized 1-based inclusive ranges to redact: the code on these lines is blurred
-    /// (the same softening as a blur annotation) so a shared snapshot never exposes a
-    /// secret. The gutter number stays sharp so it's clear which line was hidden.
+    /// Normalized 1-based inclusive ranges to redact: the code on these lines is covered
+    /// so a shared snapshot never exposes a secret. The gutter number stays sharp so it's
+    /// clear which line was hidden.
     var redactedRanges: [ClosedRange<Int>] = []
+    /// How a redacted row is covered, and the background a colored cover takes its color from.
+    var redactionCover: RedactionCover = .default
+    var coverBackdrop: VitrineDomain.BackgroundStyle?
     /// The resolved code font, used for gutter sizing and the number glyphs.
     let font: NSFont
     /// The per-line vertical gap, matching the canvas's `lineSpacing` so the
@@ -430,12 +433,13 @@ struct CodeLinesView: View {
     ) -> some View {
         Group {
             if isRedacted {
-                redactedText(for: line)
-                    .foregroundStyle(textColor.opacity(0.55))
-                    .blur(radius: max(6, font.pointSize * 0.45))
-                    .textSelection(.disabled)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Redacted line"))
+                RedactionMask(
+                    text: redactedText(for: line), cover: redactionCover, font: font,
+                    textColor: textColor, backdrop: coverBackdrop
+                )
+                .textSelection(.disabled)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Redacted line"))
             } else {
                 textForLine(line)
             }

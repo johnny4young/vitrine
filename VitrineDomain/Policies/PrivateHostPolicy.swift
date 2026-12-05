@@ -87,7 +87,7 @@ nonisolated public enum PrivateHostPolicy {
         #endif
     }
 
-    private static func ipv6Bytes(from host: String) -> [UInt8]? {
+    static func ipv6Bytes(from host: String) -> [UInt8]? {
         #if canImport(Darwin)
             var address = in6_addr()
             guard host.withCString({ inet_pton(AF_INET6, $0, &address) }) == 1 else {
