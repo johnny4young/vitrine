@@ -71,9 +71,9 @@ a PNG on the editor asks whether to open it as a project or use it as an image.
 **Alternative text** travels inside the image. Save Image, **Also save to a file**,
 multi-size exports, documentation packages and `vitrine render --alt-text` write it as the
 PNG, HEIC or AVIF description, beside an embedded project when that is on; Finder and
-Spotlight show it as the file's description. Copies carry it only with **Alternative text in
-copied images** (**Settings ▸ Export**, off by default). PDF, carousel slides, step exports
-and comparison boards leave it out.
+Spotlight show it as the file's description. Copy Image carries it only with **Alternative
+text in copied images** (**Settings ▸ Export**, off by default). PDF, Copy as Data URI,
+carousel slides, step exports and comparison boards leave it out.
 
 ## What's New
 

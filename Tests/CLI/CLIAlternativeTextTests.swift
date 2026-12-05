@@ -31,6 +31,7 @@ struct CLIAlternativeTextTests: CLITestSupport {
         ["terminal-capture", "input.log", "--copy", "--alt-text", "Description"],
         ["render", "input.swift", "--out", "image.pdf", "--alt-text", "Description"],
         ["render", "input.swift", "--out", "image.pdf", "--text-sidecar", "--alt-text", "x"],
+        ["batch", "folder", "--out", "shots", "--alt-text", "Description"],
         [
             "render", "input.swift", "--out", "image.png", "--alt-text",
             String(repeating: "x", count: 1_025),
@@ -47,9 +48,26 @@ struct CLIAlternativeTextTests: CLITestSupport {
         ["render", "input.swift", "--out", "image.pdf", "--copy", "--alt-text", "Description"],
         ["render", "input.swift", "--out", "image.pdf", "--html-sidecar", "--alt-text", "x"],
         ["multi-size", "input.swift", "--out", "folder", "--alt-text", "Description"],
+        ["batch", "folder", "--out", "shots", "--markdown-sidecar", "--alt-text", "x"],
     ])
     func anOutputThatCarriesTheDescriptionAcceptsIt(_ arguments: [String]) throws {
         #expect(try CLIArguments.parse(arguments).altText != nil)
+    }
+
+    @Test func aPDFHintOffersCopyOnlyWhereTheCommandTakesIt() {
+        func message(_ arguments: [String]) -> String {
+            do {
+                _ = try CLIArguments.parse(arguments)
+                return ""
+            } catch { return String(describing: error) }
+        }
+        #expect(
+            message(["render", "in.swift", "--out", "x.pdf", "--alt-text", "x"]).contains("--copy"))
+        let multiSize = message([
+            "multi-size", "in.swift", "--out", "dir", "--format", "pdf", "--alt-text", "x",
+        ])
+        #expect(multiSize.contains("--alt-text"))
+        #expect(!multiSize.contains("--copy"))
     }
 
     @Test func theImageFileAndTheCopyCarryTheDescription() throws {

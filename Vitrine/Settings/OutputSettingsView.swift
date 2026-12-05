@@ -130,10 +130,7 @@ struct OutputSettingsView: View {
                         .labelsHidden()
                         .accessibilityIdentifier("text-sidecar-toggle")
                 }
-                TokenRow(
-                    label: Text("Alternative text in copied images"),
-                    caption: Text("Saved files always include it")
-                ) {
+                TokenRow(label: Text("Alternative text in copied images")) {
                     Toggle("Alternative text in copied images", isOn: behavior.copiesAltText)
                         .toggleStyle(.switch)
                         .labelsHidden()

@@ -351,13 +351,14 @@ extension ExportManager {
             let raster = try? renderCGImageChecked(
                 config, scale: scale, fixedSize: fixedSize, profile: profile)
         else { return nil }
-        return await encodedByteCount(raster, format: format)
+        return await encodedByteCount(
+            raster, format: format, metadata: ImageFileMetadata(config))
     }
 
     @concurrent nonisolated private static func encodedByteCount(
-        _ image: CGImage, format: ExportFormat
+        _ image: CGImage, format: ExportFormat, metadata: ImageFileMetadata = .none
     ) async -> Int? {
-        rasterData(from: image, format: format)?.count
+        rasterData(from: image, format: format, metadata: metadata)?.count
     }
 
     /// One finished raster in an image-set export, named without its extension.

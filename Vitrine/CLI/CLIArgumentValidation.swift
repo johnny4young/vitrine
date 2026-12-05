@@ -461,13 +461,21 @@ extension CLIArgumentParser {
         let resolvedFormat = try resolveFormat(
             explicitFormat, fallback: recipe?.output.format, command: mode,
             outputPath: resolvedOutput)
-        // Raster files and copies carry it as their description; a PDF needs a sidecar.
-        if seenOptionIDs.contains(.altText), resolvedFormat == .pdf, !copyToClipboard,
-            !markdownSidecar, !htmlSidecar
-        {
-            throw CLIError.incompatibleOptions(
-                "--alt-text with PDF output requires --copy, --markdown-sidecar or --html-sidecar; it is not drawn on the image."
-            )
+        // Raster files and copies carry it as their description; a PDF needs a sidecar, and a
+        // batch keeps it in sidecars so unrelated files don't share one description.
+        if seenOptionIDs.contains(.altText), !markdownSidecar, !htmlSidecar {
+            if mode == .batch {
+                throw CLIError.incompatibleOptions(
+                    "--alt-text with batch requires --markdown-sidecar or --html-sidecar; one description cannot describe every file."
+                )
+            }
+            if resolvedFormat == .pdf, !copyToClipboard {
+                throw CLIError.incompatibleOptions(
+                    mode == .render
+                        ? "--alt-text with PDF output requires --copy, --markdown-sidecar or --html-sidecar; it is not drawn on the image."
+                        : "--alt-text with PDF output requires --markdown-sidecar or --html-sidecar; it is not drawn on the image."
+                )
+            }
         }
         let watermarkFreePosition: CGPoint? =
             if let watermarkX, let watermarkY {

@@ -647,7 +647,8 @@ CLI grammar remains stable across OS versions and returns an encoding failure ra
 than ever writing mislabeled bytes.
 Every raster encode goes through one ImageIO helper in `ExportManager`, which takes an
 `ImageFileMetadata` (`VitrineRendering/Export/ImageFileMetadata.swift`): the alternative text
-as XMP `dc:description` and, for PNG only, the opt-in `EmbeddedProject` link, in one packet.
+as XMP `dc:description` plus EXIF `ImageDescription` and, for PNG only, the opt-in
+`EmbeddedProject` link in the same XMP packet.
 Saves pass the document's metadata; copies pass it only when `OutputBehavior.copiesAltText`
 is on, or when the CLI was given `--alt-text`.
 `--git-diff <revision-range>` is a bounded local source for `render` and `multi-size`.

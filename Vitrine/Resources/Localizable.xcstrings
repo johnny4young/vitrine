@@ -10637,23 +10637,6 @@
         }
       }
     },
-    "Saved files always include it" : {
-      "comment" : "Output pane: caption under the copied-alternative-text row.",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saved files always include it"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los archivos guardados siempre lo incluyen"
-          }
-        }
-      }
-    },
     "Alternative text in copied images" : {
       "comment" : "Output pane: row label for writing the alternative text into copied PNGs.",
       "localizations" : {

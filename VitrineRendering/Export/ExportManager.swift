@@ -318,15 +318,15 @@ public enum ExportManager {
                 data, typeIdentifier as CFString, 1, nil
             )
         else { return nil }
-        let options = quality.map {
-            [kCGImageDestinationLossyCompressionQuality: $0] as CFDictionary
-        }
         let kept = metadata.kept(by: typeIdentifier)
+        var options = kept.properties
+        if let quality { options[kCGImageDestinationLossyCompressionQuality] = quality }
         if kept.isEmpty {
-            CGImageDestinationAddImage(destination, cgImage, options)
+            CGImageDestinationAddImage(destination, cgImage, options as CFDictionary)
         } else {
             guard let xmp = kept.xmp() else { return nil }
-            CGImageDestinationAddImageAndMetadata(destination, cgImage, xmp, options)
+            CGImageDestinationAddImageAndMetadata(
+                destination, cgImage, xmp, options as CFDictionary)
         }
         guard CGImageDestinationFinalize(destination) else { return nil }
         return data as Data

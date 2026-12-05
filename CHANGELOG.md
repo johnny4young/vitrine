@@ -55,8 +55,8 @@ can never drift.
   packages carry it, beside an embedded project when that is on, and Spotlight lists it as the
   file's description. Copies carry it only with Settings › Export › Alternative text in copied
   images, which is off. The check before saving now also reads the alternative text.
-  `vitrine render --alt-text` writes it into the image and into `--copy`, so it no longer needs a
-  Markdown or HTML sidecar; a PDF output still does.
+  `vitrine render --alt-text` and `multi-size --alt-text` write it into the image (and `--copy`),
+  so they no longer need a Markdown or HTML sidecar; a PDF output and `batch` still do.
 
 ### Changed
 

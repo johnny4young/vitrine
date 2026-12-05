@@ -34,14 +34,17 @@ logs neither source content nor chosen filesystem paths.
 
 ## Inside the image file
 
-Saved PNG, HEIC and AVIF files carry the alternative text as their description: one XMP
-`dc:description` that ImageIO mirrors into the PNG `Description` text chunk, the IPTC caption
-and the EXIF `ImageDescription`, which Finder and Spotlight read as `kMDItemDescription`.
+Saved PNG, HEIC and AVIF files carry the alternative text as their description, written twice:
+as XMP `dc:description` and as EXIF `ImageDescription` (a PNG keeps EXIF in its `eXIf`
+chunk). ImageIO reports it as the PNG `Description` and the IPTC caption, and Finder and
+Spotlight read it as `kMDItemDescription`. ImageIO writes no PNG `tEXt` chunk, so a tool
+that reads only text chunks does not see it.
 Save Image, quick capture's **Also save to a file**, multi-size exports and the package's
 `image.png` write it; an embedded editable project shares the same XMP packet, and reopening
-that project restores the description. Clipboard copies, and drags that carry the copied
-image, include it only with **Alternative text in copied images** in **Settings ▸ Export**,
-off by default. PDF, carousel slides, step exports and comparison boards do not carry it.
+that project restores the description. Copy Image, and drags that carry the copied image,
+include it only with **Alternative text in copied images** in **Settings ▸ Export**,
+off by default. PDF, Copy as Data URI, carousel slides, step exports and comparison boards
+do not carry it.
 The check before saving or copying scans the description whenever the file carries it.
 
 ## Description lifecycle and privacy
@@ -67,7 +70,8 @@ vitrine render example.swift --out image.png --no-overwrite --json \
 `--alt-text` uses the same bounded value and markup builders as GUI packages. Without
 it, the previous label fallback remains. The flag never draws on the image; it is written
 as the description of a PNG, HEIC or AVIF `--out` and of the `--copy` PNG. A PDF output
-needs `--copy` or a Markdown or HTML sidecar to carry it, and `--edit` rejects it: free
+needs a Markdown or HTML sidecar (or, with `render`, `--copy`) to carry it, `batch` needs a
+sidecar because one description cannot describe every file, and `--edit` rejects it: free
 handoff carries source and language only.
 CLI sidecars retain their neighboring filenames and existing per-file write contract;
 the new all-or-nothing directory transaction belongs to the explicit GUI action.

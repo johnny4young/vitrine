@@ -17,7 +17,7 @@ enum CLIPreflightNotice {
             case .lines(let range):
                 place = "lines \(range.lowerBound + offset)-\(range.upperBound + offset)"
             case .terminalTranscript: place = "terminal transcript"
-            case .label: place = "header or annotation text"
+            case .label: place = "header, annotation or alternative text"
             }
             return "\(place) (\(finding.kind))"
         }

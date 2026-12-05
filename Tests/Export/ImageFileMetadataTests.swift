@@ -64,6 +64,23 @@ struct ImageFileMetadataTests {
         #expect(xmpDescription(data) == text)
     }
 
+    /// Readers that skip XMP find the EXIF copy, so the raw bytes hold the text twice.
+    @Test(arguments: ExportFormat.availableCases.filter { $0 != .pdf })
+    func theDescriptionIsAlsoWrittenAsEXIF(_ format: ExportFormat) throws {
+        let plain = "Prints the answer to the console"
+        let data = try #require(
+            ExportManager.rasterData(
+                from: try tinyImage(), format: format, metadata: .init(description: plain)))
+        let needle = Data(plain.utf8)
+        var count = 0
+        var start = data.startIndex
+        while let found = data.range(of: needle, in: start..<data.endIndex) {
+            count += 1
+            start = found.upperBound
+        }
+        #expect(count == 2)
+    }
+
     @Test func noMetadataKeepsThePlainEncodingAndPixels() throws {
         let image = try tinyImage()
         let plain = try #require(ExportManager.pngData(from: image))

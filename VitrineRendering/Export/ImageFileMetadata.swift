@@ -4,10 +4,10 @@ import UniformTypeIdentifiers
 import VitrineDomain
 
 /// Text a raster file carries beside its pixels: the capture's alternative text and the
-/// opt-in editable project, written together as one XMP packet.
+/// opt-in editable project. Both travel in one XMP packet; the description also as EXIF.
 public nonisolated struct ImageFileMetadata: Equatable, Sendable {
-    /// The image description. ImageIO mirrors `dc:description` into PNG `Description`,
-    /// IPTC Caption and EXIF `ImageDescription`, which Spotlight reads as `kMDItemDescription`.
+    /// The image description, written as XMP `dc:description` and EXIF `ImageDescription`.
+    /// ImageIO keeps a PNG's `Description` inside the XMP; Spotlight reads `kMDItemDescription`.
     public var description: String?
     /// An `EmbeddedProject` link; only PNG files keep it.
     public var projectLink: String?
@@ -33,6 +33,14 @@ public nonisolated struct ImageFileMetadata: Equatable, Sendable {
         ImageFileMetadata(
             description: description,
             projectLink: typeIdentifier == UTType.png.identifier ? projectLink : nil)
+    }
+
+    /// The EXIF fields, passed as destination properties beside the XMP.
+    var properties: [CFString: Any] {
+        guard let description else { return [:] }
+        return [
+            kCGImagePropertyTIFFDictionary: [kCGImagePropertyTIFFImageDescription: description]
+        ]
     }
 
     /// One XMP packet with every field, or `nil` if ImageIO refuses one.
