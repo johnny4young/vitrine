@@ -654,7 +654,7 @@ struct MultiSizeExportView: View {
             progress: progress,
             isExporting: isExporting,
             onChooseFolder: chooseFolder,
-            onExport: exportSelected,
+            onExport: { ExportPreflightPrompt.afterAction(exportSelected) },
             onCancel: { dismiss() })
     }
 

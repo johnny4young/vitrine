@@ -32,13 +32,20 @@ enum ExportPreflightPrompt {
         return model.choice
     }
 
+    /// Runs `work` once the SwiftUI action that asked for it has returned. A sheet opened
+    /// from inside a button action gets no clicks on its SwiftUI controls until then.
+    static func afterAction(_ work: @escaping () -> Void) {
+        Task { work() }
+    }
+
     static func makePanel(_ model: ExportPreflightModel) -> NSPanel {
         let hosting = NSHostingController(rootView: ExportPreflightView(model: model))
         // Sized once below; the default options re-measure on every update.
         hosting.sizingOptions = []
-        let panel = NSPanel(
+        let panel = Panel(
             contentRect: .zero, styleMask: [.titled, .fullSizeContentView],
             backing: .buffered, defer: false)
+        panel.onCancel = { model.finish(.cancel) }
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
         panel.isMovableByWindowBackground = true
@@ -51,6 +58,25 @@ enum ExportPreflightPrompt {
             in: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
         panel.setContentSize(NSSize(width: width, height: size.height))
         return panel
+    }
+
+    /// Escape cancels whichever control has focus, as it did on the alert. The sheet opens
+    /// with a row switch focused, which swallows Escape before the Cancel shortcut sees it.
+    final class Panel: NSPanel {
+        var onCancel: (() -> Void)?
+
+        override func performKeyEquivalent(with event: NSEvent) -> Bool {
+            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            if event.keyCode == 53, modifiers.subtracting([.function, .numericPad]).isEmpty {
+                onCancel?()
+                return true
+            }
+            return super.performKeyEquivalent(with: event)
+        }
+
+        override func cancelOperation(_ sender: Any?) {
+            onCancel?()
+        }
     }
 
     /// A finding as one row of the sheet.
