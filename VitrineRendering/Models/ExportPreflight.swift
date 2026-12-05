@@ -1,8 +1,8 @@
 import Foundation
 import VitrineDomain
 
-/// What an export would carry that looks like a secret, checked on this Mac before the
-/// export runs. Pure: it reports and never changes the document or stores its text.
+/// What an export would carry that looks like a secret or personal data, checked on this Mac
+/// before the export runs. Pure: it reports and never changes the document or stores its text.
 public struct ExportPreflight: Equatable, Sendable {
     public enum Action: String, Sendable {
         case copy, save, copyAndSave, share, export
@@ -44,6 +44,11 @@ public struct ExportPreflight: Equatable, Sendable {
 
     public var isClean: Bool { findings.isEmpty }
 
+    /// An email address or card number is private but no secret, so summaries say so.
+    public var includesPersonalData: Bool {
+        findings.contains { SecretScanner.personalDataKinds.contains($0.kind) }
+    }
+
     public init(_ config: SnapshotConfig, payload: Payload) {
         var unredacted = config
         unredacted.redactedLineRanges = []
@@ -53,7 +58,7 @@ public struct ExportPreflight: Equatable, Sendable {
         let rows = unredacted.uncroppedSidecarText
         let redactions = LineHighlight.normalize(config.redactedLineRanges)
         let kept = config.activeTerminalCrop.rows ?? 1...Int.max
-        let visible = SecretScanner.scan(rows).filter {
+        let visible = SecretScanner.scan(rows, includingPersonalData: true).filter {
             !LineHighlight.contains(redactions, line: $0.line) && kept.contains($0.line)
         }
         // Alternative text is never drawn, so pixels alone do not deliver it.
@@ -69,12 +74,16 @@ public struct ExportPreflight: Equatable, Sendable {
             payload == .transcript && config.language == .terminal && redactions.isEmpty
                 && config.activeTerminalCrop.isEmpty
             ? config.richClipboardText : ""
-        let transcriptKinds = transcript == rows ? [] : SecretScanner.scan(transcript).map(\.kind)
+        let transcriptKinds =
+            transcript == rows
+            ? [] : SecretScanner.scan(transcript, includingPersonalData: true).map(\.kind)
 
         findings =
             Self.groupedRows(visible)
             + Self.unique(transcriptKinds).map { Finding(location: .terminalTranscript, kind: $0) }
-            + Self.unique(labels.flatMap { SecretScanner.scan($0).map(\.kind) })
+            + Self.unique(
+                labels.flatMap { SecretScanner.scan($0, includingPersonalData: true).map(\.kind) }
+            )
             .map { Finding(location: .label, kind: $0) }
         redactableLines = Array(Set(visible.map(\.line))).sorted()
 
@@ -87,9 +96,27 @@ public struct ExportPreflight: Equatable, Sendable {
         contentHash = hasher.finalize()
     }
 
-    /// The existing redactions plus every flagged row.
-    public func redactions(adding existing: [ClosedRange<Int>]) -> [ClosedRange<Int>] {
-        LineHighlight.normalize(existing + redactableLines.map { $0...$0 })
+    /// The existing redactions plus every flagged row, or only `lines` of them.
+    public func redactions(
+        adding existing: [ClosedRange<Int>], lines: [Int]? = nil
+    ) -> [ClosedRange<Int>] {
+        let added = lines.map { Set($0).intersection(redactableLines).sorted() } ?? redactableLines
+        return LineHighlight.normalize(existing + added.map { $0...$0 })
+    }
+
+    /// The rows `findings` cover; a row another finding shares is covered as well.
+    public func lines(of findings: some Sequence<Finding>) -> [Int] {
+        var lines = Set<Int>()
+        for finding in findings {
+            if case .lines(let range) = finding.location { lines.formUnion(range) }
+        }
+        return lines.sorted()
+    }
+
+    /// Redacts the chosen flagged rows of `config` with `cover`.
+    public func redact(_ config: inout SnapshotConfig, lines: [Int], cover: RedactionCover) {
+        config.redactedLineRanges = redactions(adding: config.redactedLineRanges, lines: lines)
+        config.redactionCover = cover
     }
 
     /// Identifies the delivered content and destination, so only an unchanged "anyway" is

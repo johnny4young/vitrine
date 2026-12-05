@@ -728,10 +728,16 @@ Manual blur annotations change appearance only: use explicit line redaction or
 `--redact-secrets` when the source must not accompany an export.
 
 **Pre-flight check.** Before a copy, save, share, or export, the app scans the document on
-this Mac. A clean capture is not interrupted; otherwise it names the flagged rows and offers
-redact, continue anyway, or cancel. Quick capture asks before it touches the clipboard. The
-CLI cannot ask, so `render` and `batch` leave the output unchanged and warn on stderr with
-row numbers and kinds, never the matched text. The check reads text, not image pixels.
+this Mac for likely secrets and for personal data: email addresses, IP addresses and card
+numbers (with a valid check digit). Documentation values such as `example.com`, loopback
+and the reserved documentation address ranges are skipped. A clean capture is not
+interrupted; otherwise a sheet shows the capture, lists each flagged row with its own
+switch, and offers redact, continue anyway, or cancel. Redacted rows are covered with a
+bar, a blur or a bar in the background's color (Lines › Cover, or
+`--redaction-cover bar|blur|color`). Quick capture asks before it touches the clipboard.
+The CLI cannot ask, so `render` and `batch` leave the output unchanged and warn on stderr
+with row numbers and kinds, never the matched text; `--redact-secrets` covers the same
+rows. The check reads text, not image pixels.
 
 **Editable project in PNGs (opt-in):** **Settings → Export → Embed editable project in PNG
 files** is off by default. When it is on, the editor's Save Image and quick capture's **Also

@@ -23,7 +23,9 @@ enum CLIPreflightNotice {
         }
         let subject = source.map { "\($0): " } ?? ""
         let hint = report.redactableLines.isEmpty ? "" : "; --redact-secrets hides these rows"
-        return "vitrine: warning: \(subject)possible secrets at "
+        let what =
+            report.includesPersonalData ? "possible secrets or personal data" : "possible secrets"
+        return "vitrine: warning: \(subject)\(what) at "
             + "\(places.joined(separator: ", ")); output unchanged\(hint)\n"
     }
 

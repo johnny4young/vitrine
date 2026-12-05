@@ -117,6 +117,7 @@ final class PresetThumbnailModel {
         source.terminalCrop = style.terminalCrop
         source.highlightedLineRanges = style.highlightedLineRanges
         source.redactedLineRanges = style.redactedLineRanges
+        source.redactionCover = style.redactionCover
         source.otherLines = style.otherLines
         source.diffDecorations = style.diffDecorations
         source.foregroundImage = style.foregroundImage

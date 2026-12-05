@@ -75,6 +75,7 @@ struct CLIArgumentParser {
     var highlightedLineRanges: [ClosedRange<Int>]?
     var redactedLineRanges: [ClosedRange<Int>]?
     var redactSecrets = false
+    var redactionCover: RedactionCover?
     var focusHighlightedLines: Bool?
     var otherLines: OtherLinesMode?
     var diffDecorations: Bool?
@@ -372,6 +373,8 @@ struct CLIArgumentParser {
             redactedLineRanges = try resolveLineRanges(value, flag: token)
         case .redactSecrets:
             redactSecrets = true
+        case .redactionCover:
+            redactionCover = try resolveRedactionCover(value, flag: token)
         case .focusLines:
             focusHighlightedLines = token == "--focus-lines"
         case .diffBands:

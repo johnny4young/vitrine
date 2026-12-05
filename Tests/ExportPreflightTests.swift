@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import VitrineDomain
 import VitrineRendering
@@ -9,6 +10,21 @@ import VitrineRendering
 // Assembled at runtime so secret-shaped fixtures never trip push protection.
 private let token = "gh" + "p_" + String(repeating: "x", count: 36)
 private let awsKey = "AK" + "IA" + String(repeating: "A", count: 16)
+private let email = "ana" + "@" + "studio.dev"
+private let card = "4242 4242 " + "4242 4242"
+
+/// A resolver's answer; a redaction takes every flagged row with a bar cover.
+private enum Answer {
+    case cancel, proceed, redact
+
+    func choice(for report: ExportPreflight) -> ExportPreflightPrompt.Choice {
+        switch self {
+        case .cancel: .cancel
+        case .proceed: .proceed
+        case .redact: .redact(lines: report.redactableLines, cover: .bar)
+        }
+    }
+}
 
 private func codeConfig(_ code: String) -> SnapshotConfig {
     var config = SnapshotConfig()
@@ -40,6 +56,21 @@ struct ExportPreflightReportTests {
         )
         #expect(!String(describing: report).contains(token))
         #expect(!String(describing: report).contains(awsKey))
+    }
+
+    @Test func personalDataIsFlaggedOnRowsAndLabels() {
+        var config = codeConfig("let a = 1\nlet to = \"\(email)\"\nlet card = \"\(card)\"")
+        config.windowTitle = "10.0.12.7"
+        let report = ExportPreflight(config, payload: .image)
+        #expect(
+            report.findings == [
+                .init(location: .lines(2...2), kind: "email-address"),
+                .init(location: .lines(3...3), kind: "card-number"),
+                .init(location: .label, kind: "ip-address"),
+            ])
+        #expect(report.redactableLines == [2, 3])
+        #expect(report.redactions(adding: [1...1], lines: [3, 9]) == [1...1, 3...3])
+        #expect(report.lines(of: report.findings.prefix(1)) == [2])
     }
 
     @Test func privateKeyBlockReadsAsOneFindingButRedactsEveryRow() {
@@ -181,14 +212,14 @@ struct ExportPreflightReportTests {
 struct ExportPreflightGateTests {
     private final class ResolverSpy {
         var calls: [ExportPreflight.Action] = []
-        var answer = ExportPreflightPrompt.Choice.cancel
+        var answer = Answer.cancel
 
         var presentation: EditorPresentation {
             EditorPresentation(
                 presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
-                resolvePreflight: { [self] _, action in
+                resolvePreflight: { [self] report, action, _ in
                     calls.append(action)
-                    return answer
+                    return answer.choice(for: report)
                 })
         }
     }
@@ -291,11 +322,11 @@ struct ExportPreflightGateTests {
         var calls = 0
         let presentation = EditorPresentation(
             presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
-            resolvePreflight: { _, _ in
+            resolvePreflight: { report, _, _ in
                 calls += 1
                 // An asynchronous format landing while the dialog is open moves the secret.
                 if calls == 1 { document.config.code = "// header\nlet a = \"\(token)\"" }
-                return .redact
+                return Answer.redact.choice(for: report)
             })
         #expect(presentation.clearsPreflight(of: document, for: .copy, delivering: .text))
         #expect(calls == 2)
@@ -308,13 +339,29 @@ struct ExportPreflightGateTests {
         var calls = 0
         let presentation = EditorPresentation(
             presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
-            resolvePreflight: { _, _ in
+            resolvePreflight: { _, _, _ in
                 calls += 1
                 if calls == 1 { document.config.code = "let b = \"\(awsKey)\"" }
                 return calls == 1 ? .proceed : .cancel
             })
         #expect(!presentation.clearsPreflight(of: document, for: .copy, delivering: .text))
         #expect(calls == 2)
+    }
+
+    @Test func aPartialRedactionKeepsItsCoverAndIsNotAskedAgain() {
+        let document = settings("let a = \"\(token)\"\nlet b = \"\(card)\"")
+        var calls = 0
+        let presentation = EditorPresentation(
+            presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
+            resolvePreflight: { _, _, _ in
+                calls += 1
+                return .redact(lines: [1], cover: .bar)
+            })
+        #expect(presentation.clearsPreflight(of: document, for: .copy, delivering: .image))
+        #expect(document.config.redactedLineRanges == [1...1])
+        #expect(document.config.redactionCover == .bar)
+        #expect(presentation.clearsPreflight(of: document, for: .copy, delivering: .image))
+        #expect(calls == 1, "The row switched off was reviewed")
     }
 
     @Test func theMenuCopyAsksBeforeTouchingThePasteboard() throws {
@@ -360,7 +407,7 @@ struct QuickCapturePreflightTests {
                 consentAsked = true
                 return .doNotSave
             },
-            preflight: { _, _ in .cancel })
+            preflight: { _, _, _ in .cancel })
         #expect(result == .nonProducing(.cancelled))
         #expect(recents.captures.isEmpty)
         #expect(!consentAsked)
@@ -376,9 +423,9 @@ struct QuickCapturePreflightTests {
                 consentAsked = true
                 return .doNotSave
             },
-            preflight: { _, action in
+            preflight: { report, action, _ in
                 #expect(action == .copy)
-                return .redact
+                return Answer.redact.choice(for: report)
             })
         #expect(result.outcome == .copied)
         #expect(!consentAsked)
@@ -388,7 +435,10 @@ struct QuickCapturePreflightTests {
 
     @Test func cleanCaptureAndNoOutputNeverAsk() {
         let asked = {
-            (_: ExportPreflight, _: ExportPreflight.Action) -> ExportPreflightPrompt.Choice in
+            (
+                _: ExportPreflight, _: ExportPreflight.Action, _: SnapshotConfig
+            )
+                -> ExportPreflightPrompt.Choice in
             Issue.record("A capture with nothing to flag or nowhere to go must not ask")
             return .cancel
         }
@@ -411,7 +461,7 @@ struct QuickCapturePreflightTests {
             _ = QuickCapture.capture(
                 settings: settings, recents: RecentsStore(defaults: testDefaults()),
                 clipboard: { "let a = \"\(token)\"" },
-                preflight: { _, action in
+                preflight: { _, action, _ in
                     actions.append(action)
                     return .cancel
                 })
@@ -432,70 +482,121 @@ struct ExportPreflightPromptTests {
         ExportPreflight(codeConfig(code), payload: .image)
     }
 
-    @Test(arguments: [
-        ExportPreflight.Action.copy, .save, .copyAndSave, .share, .export,
-    ])
-    func redactIsTheDefaultAndEscapeCancels(action: ExportPreflight.Action) {
-        let alert = ExportPreflightPrompt.makeAlert(report(token), action: action)
-        #expect(
-            alert.buttons.map { $0.accessibilityIdentifier() } == [
-                "export-preflight-redact", "export-preflight-anyway", "export-preflight-cancel",
-            ])
-        #expect(alert.buttons[0].keyEquivalent == "\r")
-        #expect(alert.buttons[1].keyEquivalent.isEmpty)
-        #expect(alert.buttons[2].keyEquivalent == "\u{1b}")
-        #expect(!alert.informativeText.contains(token))
+    private func model(
+        _ config: SnapshotConfig, action: ExportPreflight.Action = .copy
+    )
+        -> ExportPreflightModel
+    {
+        ExportPreflightModel(
+            report: ExportPreflight(config, payload: .image), action: action, config: config)
     }
 
-    @Test func bothOutputsAreNamedOnTheButtons() {
-        let alert = ExportPreflightPrompt.makeAlert(report(token), action: .copyAndSave)
-        #expect(alert.buttons[0].title == String(localized: "Redact \(1), copy and save"))
-        #expect(alert.buttons[1].title == String(localized: "Copy and save anyway"))
-    }
-
-    @Test func withNothingToRedactNoPositiveChoiceIsDefault() throws {
-        var config = codeConfig("let a = 1")
-        config.metadata = SnapshotMetadata(title: token)
-        let alert = ExportPreflightPrompt.makeAlert(
-            ExportPreflight(config, payload: .image), action: .copy)
-        #expect(
-            alert.buttons.map { $0.accessibilityIdentifier() } == [
-                "export-preflight-cancel", "export-preflight-anyway",
-            ])
-        #expect(alert.buttons[0].keyEquivalent == "\u{1b}")
-        #expect(alert.buttons[1].keyEquivalent.isEmpty)
-    }
-
-    @Test func responsesMapToChoices() {
-        typealias Prompt = ExportPreflightPrompt
-        #expect(Prompt.choice(for: .alertFirstButtonReturn, canRedact: true) == .redact)
-        #expect(Prompt.choice(for: .alertSecondButtonReturn, canRedact: true) == .proceed)
-        #expect(Prompt.choice(for: .alertThirdButtonReturn, canRedact: true) == .cancel)
-        #expect(Prompt.choice(for: .alertFirstButtonReturn, canRedact: false) == .cancel)
-        #expect(Prompt.choice(for: .alertSecondButtonReturn, canRedact: false) == .proceed)
-    }
-
-    @Test func longListsAreCapped() {
-        let code = Array(repeating: token, count: 20).joined(separator: "\nlet a = 1\n")
-        let rows = ExportPreflightPrompt.rows(for: report(code))
-        #expect(rows.count == 7)
-        #expect(rows.last == String(localized: "And \(14) more"))
-    }
-
-    @Test func everyLocationHasARow() throws {
-        var config = codeConfig("-----BEGIN RSA PRIVATE " + "KEY-----\nbWF0ZXJpYWw=\n\(token)")
+    @Test func rowsNamePlacesAndKindsButNeverTheMatchedText() throws {
+        var config = codeConfig(
+            "-----BEGIN RSA PRIVATE " + "KEY-----\nbWF0ZXJpYWw=\nlet to = \"\(email)\"")
         config.metadata = SnapshotMetadata(caption: awsKey)
         let rows = ExportPreflightPrompt.rows(for: ExportPreflight(config, payload: .image))
-        #expect(rows.count == 3, "An unclosed key block runs to the end of the document")
-        #expect(rows.allSatisfy { !$0.contains(token) && !$0.contains(awsKey) })
+        #expect(rows.map(\.place) == ["Lines 1–3", "Line 3", "Header"])
+        #expect(rows.map(\.kind) == ["Private key", "Email address", "AWS access key"])
+        #expect(rows.map(\.isRedactable) == [true, true, false])
+        #expect(rows.allSatisfy { !$0.kind.contains(email) && !$0.place.contains(awsKey) })
 
         var terminal = SnapshotConfig()
         terminal.language = .terminal
         terminal.code = "\(token)\r\u{1B}[2Kclean\n"
+        let transcript = ExportPreflightPrompt.rows(
+            for: ExportPreflight(terminal, payload: .transcript))
+        #expect(transcript.map(\.place) == ["Transcript"])
+        #expect(transcript.allSatisfy { !$0.isRedactable })
+    }
+
+    @Test func everyFlaggedRowStartsRedactedWithTheDocumentsCover() {
+        var config = codeConfig("let a = \"\(token)\"\nlet b = 1\nlet c = \"\(card)\"")
+        config.redactionCover = .color
+        let model = model(config, action: .save)
+        #expect(model.canRedact)
+        #expect(model.redactedLines == [1, 3])
+        model.redact()
+        #expect(model.choice == .redact(lines: [1, 3], cover: .color))
+    }
+
+    @Test func aRowSwitchedOffStaysVisibleUnlessAnotherFindingSharesIt() {
+        let model = model(codeConfig("let a = \"\(token)\" // \(email)\nlet b = \"\(card)\""))
+        let rows = model.rows
+        #expect(rows.map(\.kind) == ["GitHub token", "Email address", "Card number"])
+        model.isRedacted(rows[2]).wrappedValue = false
+        #expect(model.redactedLines == [1])
+        model.isRedacted(rows[1]).wrappedValue = false
+        #expect(model.redactedLines == [1], "The token on the same row still covers it")
+        model.isRedacted(rows[0]).wrappedValue = false
+        #expect(model.redactedLines.isEmpty)
+        model.cover = .bar
+        model.redact()
+        #expect(model.choice == .redact(lines: [], cover: .bar))
+    }
+
+    @Test func thePreviewShowsTheRedactionAsChosen() {
+        var config = codeConfig("let a = \"\(token)\"\nlet b = \"\(card)\"\nlet c = 3")
+        config.redactedLineRanges = [3...3]
+        let model = model(config)
+        model.isRedacted(model.rows[1]).wrappedValue = false
+        model.cover = .bar
+        #expect(model.preview.redactedLineRanges == [1...1, 3...3])
+        #expect(model.preview.redactionCover == .bar)
+    }
+
+    @Test func thePreviewKeepsBlurBoxesButNotAnnotationText() {
+        var config = codeConfig("let a = \"\(token)\"")
+        config.annotations = [
+            Annotation(kind: .blur, start: .zero, end: CGPoint(x: 40, y: 20)),
+            Annotation(kind: .text, start: .zero, end: .zero, text: "note"),
+        ]
+        #expect(model(config).preview.annotations.map(\.kind) == [.blur])
+    }
+
+    @Test func withNothingToRedactOnlyCancelAndAnywayRemain() {
+        var config = codeConfig("let a = 1")
+        config.metadata = SnapshotMetadata(title: email)
+        let model = model(config)
+        #expect(!model.canRedact)
+        #expect(model.rows.map(\.isRedactable) == [false])
+        model.finish(.proceed)
+        #expect(model.choice == .proceed)
+    }
+
+    @Test func bothOutputsAreNamedOnTheButtons() {
         #expect(
-            ExportPreflightPrompt.rows(for: ExportPreflight(terminal, payload: .transcript))
-                .count
-                == 1)
+            ExportPreflightPrompt.redactTitle(count: 1, action: .copyAndSave)
+                == String(localized: "Redact \(1), copy and save"))
+        #expect(
+            ExportPreflightPrompt.anywayTitle(for: .copyAndSave)
+                == String(localized: "Copy and save anyway"))
+    }
+
+    @Test func theSheetIsAFixedWidthPanelThatClosesOnAChoice() throws {
+        let model = model(codeConfig("let a = \"\(token)\""))
+        let panel = ExportPreflightPrompt.makePanel(model)
+        #expect(panel.frame.width == ExportPreflightPrompt.width)
+        #expect(
+            panel.frame.height > 200, "\(panel.frame) \(panel.contentView?.fittingSize ?? .zero)")
+        #expect(!panel.hidesOnDeactivate, "A modal run waits on it while another app is frontmost")
+        var finished = false
+        model.onFinish = { finished = true }
+        model.finish(.cancel)
+        #expect(finished && model.choice == .cancel)
+    }
+
+    @Test func coverNamesAreLocalized() throws {
+        let spanish = try #require(
+            Bundle.main.path(forResource: "es", ofType: "lproj").flatMap(Bundle.init(path:)))
+        #expect(
+            RedactionCover.allCases.map { RedactionCoverPicker.name($0) } == [
+                "Bar", "Blur", "Color",
+            ])
+        #expect(
+            RedactionCover.allCases.map { RedactionCoverPicker.name($0, bundle: spanish) } == [
+                "Barra", "Desenfoque", "Color",
+            ])
     }
 }
 

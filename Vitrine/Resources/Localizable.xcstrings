@@ -3280,17 +3280,6 @@
         }
       }
     },
-    "Full terminal transcript: %@" : {
-      "comment" : "Export pre-flight finding in the raw terminal transcript a share link keeps.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcripción completa de la terminal: %@"
-          }
-        }
-      }
-    },
     "Redact %lld, copy and save" : {
       "comment" : "Export pre-flight button: redact the flagged lines, then copy and save.",
       "localizations" : {
@@ -3309,61 +3298,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar y guardar de todos modos"
-          }
-        }
-      }
-    },
-    "This capture may contain secrets" : {
-      "comment" : "Export pre-flight dialog title.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta captura podría contener secretos"
-          }
-        }
-      }
-    },
-    "And %lld more" : {
-      "comment" : "Export pre-flight dialog: findings beyond the listed rows.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Y %lld más"
-          }
-        }
-      }
-    },
-    "Line %lld: %@" : {
-      "comment" : "Export pre-flight finding: a line number and the kind of secret.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Línea %lld: %@"
-          }
-        }
-      }
-    },
-    "Lines %lld–%lld: %@" : {
-      "comment" : "Export pre-flight finding: a line range and the kind of secret.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas %lld–%lld: %@"
-          }
-        }
-      }
-    },
-    "Header or annotation text, can't be redacted: %@" : {
-      "comment" : "Export pre-flight finding in header, annotation or alternative text.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texto de encabezado o anotación, no se puede ocultar: %@"
           }
         }
       }
@@ -3485,6 +3419,248 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posible secreto"
+          }
+        }
+      }
+    },
+    "Before this leaves your Mac" : {
+      "comment" : "Export pre-flight sheet title.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de que salga de tu Mac"
+          }
+        }
+      }
+    },
+    "%lld things look private." : {
+      "comment" : "Export pre-flight sheet: how many findings the check listed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thing looks private."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld things look private."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dato parece privado."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld datos parecen privados."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld things look private" : {
+      "comment" : "Stage caption check line: findings that include personal data such as an email address.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thing looks private"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld things look private"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dato parece privado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld datos parecen privados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Checked on this Mac; nothing was sent anywhere." : {
+      "comment" : "Export pre-flight sheet: the check ran locally.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisado en este Mac; no se envió nada a ningún lado."
+          }
+        }
+      }
+    },
+    "Transcript" : {
+      "comment" : "Export pre-flight sheet: a finding in the raw terminal transcript a share link keeps.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripción"
+          }
+        }
+      }
+    },
+    "Can't be redacted" : {
+      "comment" : "Export pre-flight sheet: a header or transcript finding that has no row to cover.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede ocultar"
+          }
+        }
+      }
+    },
+    "Redact %@: %@" : {
+      "comment" : "Export pre-flight sheet: VoiceOver label of a row's switch, place then kind.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Email address" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo electrónico"
+          }
+        }
+      }
+    },
+    "IP address" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección IP"
+          }
+        }
+      }
+    },
+    "Card number" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número de tarjeta"
+          }
+        }
+      }
+    },
+    "redaction.cover" : {
+      "comment" : "Label of the control that picks how redacted rows are covered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubrir con"
+          }
+        }
+      }
+    },
+    "redaction.cover.bar" : {
+      "comment" : "Redaction cover: a solid bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra"
+          }
+        }
+      }
+    },
+    "redaction.cover.blur" : {
+      "comment" : "Redaction cover: the row blurred.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenfoque"
+          }
+        }
+      }
+    },
+    "redaction.cover.color" : {
+      "comment" : "Redaction cover: a bar in the background's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
           }
         }
       }

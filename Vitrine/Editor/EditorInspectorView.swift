@@ -227,6 +227,23 @@ struct EditorInspectorView: View {
                                     }
                                 }
                             }
+                            if !settings.style.redactedLineRanges.isEmpty {
+                                // A long translation stacks the picker under its label.
+                                ViewThatFits(in: .horizontal) {
+                                    InspectorRow(
+                                        label: Text(verbatim: RedactionCoverPicker.label())
+                                    ) {
+                                        RedactionCoverPicker(cover: $settings.style.redactionCover)
+                                    }
+                                    VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
+                                        Text(verbatim: RedactionCoverPicker.label())
+                                            .font(.system(size: VitrineTokens.FontSize.body))
+                                            .foregroundStyle(VitrineTokens.Text.primary)
+                                            .accessibilityHidden(true)
+                                        RedactionCoverPicker(cover: $settings.style.redactionCover)
+                                    }
+                                }
+                            }
                             if let summary = secretScan?.summary(
                                 describing: settings.style.redactedLineRanges)
                             {
@@ -732,7 +749,7 @@ struct SecretScanReport {
     /// Adds the detected lines to `existing`, like `--redact-secrets`, so a scan never
     /// reveals a line the user redacted by hand.
     init(scanning text: String, keeping existing: [ClosedRange<Int>] = []) {
-        let lines = SecretScanner.secretLines(in: text)
+        let lines = SecretScanner.secretLines(in: text, includingPersonalData: true)
         ranges = LineHighlight.normalize(existing + lines.map { $0...$0 })
         summary =
             lines.isEmpty

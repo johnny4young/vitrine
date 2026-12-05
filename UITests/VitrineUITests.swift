@@ -3150,8 +3150,18 @@ final class VitrineUITests: XCTestCase {
 
         element("copy-button", in: app).click()
         assertExists(redact, in: app, timeout: 5)
+        // Each flagged row has its own switch, and the cover is picked in the sheet.
+        for row in 0..<3 {
+            assertExists(element("export-preflight-row-\(row)", in: app), in: app)
+        }
+        let bar = element("export-preflight-cover-bar", in: app)
+        assertExists(bar, in: app)
+        bar.click()
         redact.click()
         XCTAssertTrue(redact.waitForNonExistence(timeout: 5), "Redact must dismiss the check")
+
+        element("inspector-disclosure-lines", in: app).click()
+        assertExists(element("redaction-cover-bar", in: app), in: app, timeout: 3)
     }
 
     @MainActor

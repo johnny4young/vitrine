@@ -33,6 +33,20 @@ struct CLIPreflightNoticeTests: CLITestSupport {
         #expect(flagged.sidecarText.contains(token))
     }
 
+    @Test func personalDataIsNamedAndRedactedWithSecrets() throws {
+        let code = "let a = 1\nlet to = \"ana" + "@" + "studio.dev\"\nlet b = \"\(token)\""
+        let message = try #require(CLIPreflightNotice.message(for: try config(code: code)))
+        #expect(
+            message.hasPrefix(
+                "vitrine: warning: possible secrets or personal data at line 2 (email-address), "
+                    + "line 3 (github-token)"))
+        #expect(message.contains("; --redact-secrets hides these rows"))
+        #expect(!message.contains("studio.dev"))
+        let redacted = try config(["--redact-secrets"], code: code)
+        #expect(CLIPreflightNotice.message(for: redacted) == nil)
+        #expect(redacted.redactedLineRanges == [2...3])
+    }
+
     @Test func redactionFlagsSilenceTheRowsTheyCover() throws {
         let code = "let b = \"\(token)\""
         #expect(

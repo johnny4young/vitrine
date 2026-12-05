@@ -102,6 +102,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case highlightLines
     case redactLines
     case redactSecrets
+    case redactionCover
     case focusLines
     case otherLines
     case diffBands
@@ -547,8 +548,12 @@ nonisolated enum CLIArgumentSchema {
             description: "Redact 1-based lines/ranges; sidecars replace them with [redacted]."),
         definition(
             .redactSecrets, ["--redact-secrets"], .flag, synopsis: "--redact-secrets",
-            description: "Scan for likely secrets and redact matching rows.",
+            description: "Scan for likely secrets and personal data and redact matching rows.",
             terminalCaptureAllowed: true),
+        definition(
+            .redactionCover, ["--redaction-cover"], .value("bar|blur|color"),
+            synopsis: "--redaction-cover <bar|blur|color>",
+            description: "Cover redacted rows with a solid bar, a blur or the background's color."),
         definition(
             .focusLines, ["--focus-lines", "--no-focus-lines"], .flag,
             synopsis: "--focus-lines / --no-focus-lines",
@@ -736,7 +741,7 @@ nonisolated enum CLIArgumentSchema {
     private static let stepsExcluded: Set<CLIOptionID> = [
         .copy, .concealClipboard, .edit, .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath,
         .gitContext, .image, .frame, .frameAppearance, .format, .transparent, .lines,
-        .redactLines, .redactSecrets, .blurBox, .terminalWidth, .terminalPalette,
+        .redactLines, .redactSecrets, .redactionCover, .blurBox, .terminalWidth, .terminalPalette,
         .terminalCursor, .terminalCropRows, .terminalCropColumns, .diffBands, .diffStats,
         .diffContext, .diffView, .diffWordMarks, .diffHunks, .diffLineNumbers, .textSidecar,
         .markdownSidecar, .htmlSidecar, .sidecars, .altText,

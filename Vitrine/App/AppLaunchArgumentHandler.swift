@@ -78,7 +78,7 @@ import VitrineRendering
         /// `--demo-large-document` preloads a source just above the interactive-highlighting ceiling;
         /// `--demo-html-format` preloads compact markup for the Format Code smoke test;
         /// `--demo-sql-format` does the same for a compact query;
-        /// `--demo-secret` preloads a synthetic token for the export pre-flight smoke test;
+        /// `--demo-secret` preloads a synthetic token, email and IP address for the pre-flight;
         /// `--demo-terminal` preloads a colored capture with a project and command header;
         /// `--demo-snap-guide` (Debug) draws a box snapped to the code rows with its guides up;
         /// `--brand-accent` (Debug) keeps the brand accent whatever the macOS accent is;
@@ -193,7 +193,12 @@ import VitrineRendering
             }
             if arguments.contains("--demo-secret") {
                 var demo = settings.config
-                demo.code = "let token = \"gh" + "p_" + String(repeating: "x", count: 36) + "\""
+                // Assembled here so no secret- or address-shaped literal sits in the source.
+                demo.code = [
+                    "let token = \"gh" + "p_" + String(repeating: "x", count: 36) + "\"",
+                    "let support = \"ana" + "@" + "studio.dev\"",
+                    "let host = \"10.0.12.7\"",
+                ].joined(separator: "\n")
                 demo.language = .swift
                 settings.config = demo
             }

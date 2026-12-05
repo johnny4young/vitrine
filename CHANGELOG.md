@@ -14,6 +14,15 @@ can never drift.
 
 ### Added
 
+- The check before copy, save, share and export also finds email addresses, IP addresses and
+  card numbers (a valid check digit and a known issuer), skipping documentation values such as
+  `example.com` and loopback. It now opens as a sheet that shows the capture, lists each
+  flagged row with its own switch, so a sample address can stay, and picks how redacted rows
+  are covered: a bar, a blur or a bar in the background's color. The cover is also in Lines
+  once a row is redacted, is remembered for new captures, and `vitrine render
+  --redaction-cover bar|blur|color` sets it from the command line. The stage caption counts
+  personal data as "things look private", and Lines › Scan and `--redact-secrets` cover
+  personal data along with secrets.
 - Export code steps as a video: the film button beside Steps opens a sheet with each step as a
   thumbnail and a timeline where you drag a step's edge, or press up and down, to set how long it
   shows. It writes an MP4 (30 fps), a GIF (15 fps, up to 960 px) or one PNG per step, with the

@@ -583,7 +583,7 @@ two flags are mutually exclusive so scripts cannot request JSON and suppress it.
 `--background-blur <0...40>`, `--background-dimming <0...1>`, style controls
 (`--font-size`, `--padding`, `--padding-mode`, `--corner-radius`, `--shadow-radius`,
 `--shadow-mode <off|soft|adaptive>`, `--wrap-columns`, `--line-numbers`, `--no-chrome`, `--shadow`, `--no-shadow`, `--highlight-lines <spec>`,
-`--redact-lines <spec>`, `--redact-secrets`, `--focus-lines`, `--no-focus-lines`,
+`--redact-lines <spec>`, `--redact-secrets`, `--redaction-cover <bar|blur|color>`, `--focus-lines`, `--no-focus-lines`,
 `--other-lines <normal|dim|blur|grey>`,
 `--diff-bands`, `--no-diff-bands`, `--diff-stats`, `--no-diff-stats`,
 `--diff-context <0...5>`, `--diff-view <unified|split>`, `--diff-word-marks`,
@@ -596,7 +596,11 @@ loud instead of silently dropping malformed fragments; `--redact-secrets` reuses
 same deterministic `SecretScanner` as the editor and merges detected rows with any
 manual `--redact-lines` ranges. Redacted rows are replaced with `[redacted]` before
 copyable sidecars are written. Without the flag, `ExportPreflight` reports the same
-matches: the CLI warns on stderr and the app's export actions ask first. The scanner is a conservative line-based heuristic,
+matches plus personal data (`SecretScanner.scan(_:includingPersonalData:)`: email
+addresses, IP addresses, Luhn-valid card numbers): the CLI warns on stderr and the app's
+export actions ask first, and Lines › Scan and `--redact-secrets` redact the same rows.
+History retention, step videos and run headers keep scanning for secrets only. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
+redacted row; every cover draws over the same neutral mask, never the source text. The scanner is a conservative line-based heuristic,
 not a guarantee that all credentials are detected. Provider patterns run independently
 of generic assignment parsing; the latter excludes constructor calls, a type name
 directly followed by `(` such as `passwordField = NSSecureTextField()`, only when no

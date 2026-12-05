@@ -74,7 +74,7 @@ struct MultiSizeExportView: View {
 
     @State private var estimator = PresetSizeEstimator()
     @State private var estimateRestarts = 0
-    @State private var secrets: Int?
+    @State private var secrets: StageCaptionText.SecretScan?
     @State private var dropsLegendAtSomeSize = false
 
     @State private var board = EverySizeBoardModel(renderer: .sized(longestSide: 440))
@@ -663,7 +663,7 @@ struct MultiSizeExportView: View {
         if let secrets {
             facts.append(
                 .init(
-                    kind: secrets == 0 ? .passed : .warning,
+                    kind: secrets.count == 0 ? .passed : .warning,
                     text: StageCaptionText.secrets(secrets), id: "multi-size-fact-secrets"))
         }
         facts.append(
@@ -715,7 +715,7 @@ struct MultiSizeExportView: View {
         }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        secrets = ExportPreflight(request.config, payload: request.payload).findings.count
+        secrets = .init(ExportPreflight(request.config, payload: request.payload))
     }
 
     // MARK: - Export

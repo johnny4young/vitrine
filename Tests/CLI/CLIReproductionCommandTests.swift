@@ -191,6 +191,17 @@ struct CLIReproductionCommandTests: CLITestSupport {
         try expectRoundTrip(command(style))
     }
 
+    @Test func aRedactionCarriesItsCoverOnlyWhenChosen() throws {
+        var style = SnapshotConfig()
+        style.redactionCover = .bar
+        #expect(try !line(command(style).outcome()).contains("--redaction-cover"))
+        style.code = "let a = 1"
+        style.redactedLineRanges = [1...1]
+        let withCover = try line(command(style).outcome())
+        #expect(withCover.contains("--redaction-cover bar"))
+        try expectRoundTrip(command(style))
+    }
+
     @Test func aSplitDiffCarriesItsLayout() throws {
         var style = SnapshotConfig()
         style.language = .diff

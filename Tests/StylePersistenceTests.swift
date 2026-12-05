@@ -44,6 +44,7 @@ struct StyleCodecCompletenessTests {
         config.terminalCursor = .bar
         config.highlightedLineRanges = [1...1, 3...5]
         config.otherLines = .grey
+        config.redactionCover = .bar
         config.diffDecorations = true
         config.showDiffStats = true
         config.diffContextLines = 2
