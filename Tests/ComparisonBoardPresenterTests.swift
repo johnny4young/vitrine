@@ -98,6 +98,36 @@ struct ComparisonBoardPresenterTests {
         #expect(presenter.timeUntilNextChange == .milliseconds(700))
     }
 
+    /// Time played since the last wake-up counts when pausing or stepping.
+    @Test func pausingAndSteppingKeepTheTimeSinceTheLastWake() {
+        final class ManualClock {
+            var now = ContinuousClock.now
+        }
+        let clock = ManualClock()
+        let presenter = ComparisonBoardPresenter(
+            slides: [3, 4].enumerated().map { index, seconds in
+                .init(id: UUID(), name: "Scene \(index + 1)", seconds: seconds, image: Self.image)
+            },
+            now: { clock.now })
+        presenter.play()
+        clock.now += .milliseconds(1_500)
+        presenter.pause()
+        presenter.play()
+        clock.now += .milliseconds(1_000)
+        presenter.advance()
+        #expect(presenter.clockSeconds == 2)
+        #expect(presenter.secondsUntilNext == 1)
+
+        clock.now += .milliseconds(400)
+        presenter.step(by: 1)
+        #expect(presenter.clockSeconds == 2)
+        clock.now += .milliseconds(1_200)
+        presenter.advance()
+        #expect(presenter.clockSeconds == 4)
+        #expect(presenter.secondsUntilNext == nil)
+        #expect(presenter.isPlaying, "The last scene still has 2.8 seconds to run")
+    }
+
     @Test func emptyPresenterNeverPlays() {
         let presenter = ComparisonBoardPresenter(slides: [])
         presenter.play()

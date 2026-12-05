@@ -1061,17 +1061,6 @@
         }
       }
     },
-    "Paused" : {
-      "comment" : "Presenter status while the scene timer is stopped.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En pausa"
-          }
-        }
-      }
-    },
     "Scene %lld of %lld" : {
       "comment" : "Presenter status: the scene on show and the scene count.",
       "localizations" : {
@@ -1083,13 +1072,24 @@
         }
       }
     },
-    "next in %lld s" : {
-      "comment" : "Presenter status: seconds until the next scene.",
+    "Scene %lld of %lld · next in %lld s" : {
+      "comment" : "Presenter status while playing: the scene on show, the scene count and seconds until the next scene.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "siguiente en %lld s"
+            "value" : "Escena %1$lld de %2$lld · siguiente en %3$lld s"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld · Paused" : {
+      "comment" : "Presenter status while the scene timer is stopped.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld · En pausa"
           }
         }
       }

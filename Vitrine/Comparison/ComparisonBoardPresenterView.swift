@@ -106,17 +106,12 @@ struct ComparisonBoardPresenterView: View {
             : duration.formatted(.time(pattern: .hourMinuteSecond))
     }
 
-    /// Feeds real elapsed time to the presenter while it plays, waking only when the clock
-    /// or the countdown changes; a late wake-up never stretches a scene.
+    /// Wakes the presenter while it plays, only when the clock or the countdown changes;
+    /// a late wake-up never stretches a scene.
     private func drive() async {
-        guard presenter.isPlaying else { return }
-        let clock = ContinuousClock()
-        var last = clock.now
-        while !Task.isCancelled {
+        while presenter.isPlaying, !Task.isCancelled {
             try? await Task.sleep(for: presenter.timeUntilNextChange)
-            let now = clock.now
-            presenter.tick(by: now - last)
-            last = now
+            presenter.advance()
         }
     }
 }
@@ -127,6 +122,7 @@ private struct PresenterInfo: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: VitrineTokens.Spacing.xs) {
+            // The window's only visible title; its title bar is hidden.
             TokenGroupLabel(title: Text("Presenter"))
                 .accessibilityHidden(true)
             MeasureText(
@@ -187,12 +183,15 @@ private struct PresenterInfo: View {
         }
     }
 
+    /// One catalog key per variant, so translators can reorder the whole line.
     private var statusText: String {
-        let count = String(
-            localized: "Scene \(presenter.index + 1) of \(presenter.slides.count)")
-        guard let seconds = presenter.secondsUntilNext else { return count }
-        return count + " · "
-            + (presenter.isPlaying
-                ? String(localized: "next in \(seconds) s") : String(localized: "Paused"))
+        let scene = presenter.index + 1
+        let count = presenter.slides.count
+        guard let seconds = presenter.secondsUntilNext else {
+            return String(localized: "Scene \(scene) of \(count)")
+        }
+        return presenter.isPlaying
+            ? String(localized: "Scene \(scene) of \(count) · next in \(seconds) s")
+            : String(localized: "Scene \(scene) of \(count) · Paused")
     }
 }

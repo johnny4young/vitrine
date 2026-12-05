@@ -47,8 +47,7 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Label("Add scene from view", systemImage: "plus.viewfinder")
             }
-            .buttonStyle(.borderless)
-            .foregroundStyle(VitrineTokens.Text.primary)
+            .neutralBorderlessButtonStyle(VitrineTokens.Text.primary)
             .disabled(!draft.canAddScene || !draft.isValid)
             .accessibilityIdentifier("comparison-board-add-scene-button")
 
@@ -115,6 +114,8 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Image(systemName: "arrow.up")
             }
+            // Inside `.disabled`, so the style sees the button's own state.
+            .neutralBorderlessButtonStyle()
             .disabled(index == 0)
             .help("Move scene earlier")
             .accessibilityLabel("Move scene earlier")
@@ -124,6 +125,7 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Image(systemName: "arrow.down")
             }
+            .neutralBorderlessButtonStyle()
             .disabled(index == draft.scenes.count - 1)
             .help("Move scene later")
             .accessibilityLabel("Move scene later")
@@ -135,10 +137,10 @@ struct ComparisonBoardScenesEditor: View {
             }
             .help("Remove scene")
             .accessibilityLabel("Remove scene")
+            .neutralBorderlessButtonStyle()
             .accessibilityIdentifier("comparison-board-scene-remove-\(index)")
         }
         .buttonStyle(.borderless)
-        .foregroundStyle(VitrineTokens.Text.secondary)
     }
 
     private var zoomText: String {

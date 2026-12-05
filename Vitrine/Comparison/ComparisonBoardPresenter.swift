@@ -23,9 +23,12 @@ final class ComparisonBoardPresenter {
 
     @ObservationIgnored private var elapsed: Duration = .zero
     @ObservationIgnored private var sceneElapsed: Duration = .zero
+    @ObservationIgnored private let now: () -> ContinuousClock.Instant
+    @ObservationIgnored private var lastAdvance: ContinuousClock.Instant?
 
-    init(slides: [Slide]) {
+    init(slides: [Slide], now: @escaping () -> ContinuousClock.Instant = { .now }) {
         self.slides = slides
+        self.now = now
         publish()
     }
 
@@ -60,16 +63,30 @@ final class ComparisonBoardPresenter {
             sceneElapsed = .zero
         }
         isPlaying = true
+        lastAdvance = now()
         publish()
     }
 
+    /// Counts the time played since the last advance, so pausing never drops it.
     func pause() {
+        advance()
         isPlaying = false
+        lastAdvance = nil
         publish()
+    }
+
+    /// Feeds the real time since the last advance to the timer while it plays.
+    func advance() {
+        guard isPlaying, let last = lastAdvance else { return }
+        let current = now()
+        lastAdvance = current
+        tick(by: current - last)
     }
 
     /// A manual step restarts the countdown and keeps playing or paused as it was.
     func step(by offset: Int) {
+        // Time before the step belongs to the scene being left.
+        advance()
         guard slides.indices.contains(index + offset) else { return }
         index += offset
         sceneElapsed = .zero
