@@ -27,6 +27,10 @@ struct PersonalDataScannerTests {
         #expect(kinds("contact: \(local)\("@")mail.studio.co.uk") == ["email-address"])
     }
 
+    @Test func findsAnAddressAtASingleLetterDomain() {
+        #expect(kinds("dm: ana\(at)x.com") == ["email-address"])
+    }
+
     @Test(arguments: [
         "user\("@")example.com", "user\("@")docs.example.org", "user\("@")host.test",
         "user\("@")box.localhost", "icon\("@")2x.png", "image\("@")3x.jpg",
@@ -49,6 +53,7 @@ struct PersonalDataScannerTests {
         "127.0.0.1", "0.0.0.0", "255.255.255.255", "192.0.2.10", "198.51.100.7", "203.0.113.5",
         "::1", "::", "2001:db8::1", "version 1.2.3", "v10.0.0.1", "1.2.3.4.5", "256.1.1.1",
         "std::vector<int>", "a::b", "12:30:45", "aa:bb:cc:dd:ee:ff", "Self::new()",
+        "netmask 255.255.255.0", "use abc::def;", "dead::beef", "chunk = data[1024::2]",
     ])
     func skipsReservedAddressesAndLookalikes(_ text: String) {
         #expect(!kinds(text).contains("ip-address"))
@@ -57,6 +62,7 @@ struct PersonalDataScannerTests {
     @Test(arguments: [
         "4242 4242 4242 4242", "4111-1111-1111-1111", "5555555555554444", "378282246310005",
         "6011111111111117", "3530111333300000", "2223003122003222",
+        "4242 4242 4242 4242 12/27", "4242424242424242 123", "5555 5555 5555 4444 12/26 cvc 123",
     ])
     func findsCardNumbersWithAValidCheckDigit(_ number: String) {
         #expect(kinds("card = \"\(number)\"") == ["card-number"])

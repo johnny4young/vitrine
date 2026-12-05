@@ -4,7 +4,7 @@ import VitrineDomain
 import VitrineRendering
 
 /// Asks what to do when an export would carry flagged text. It names rows and kinds but
-/// never quotes the match, so the sheet cannot itself spell out a secret on a shared screen.
+/// never quotes the match, and its thumbnail shows only rows the user chose to keep.
 enum ExportPreflightPrompt {
     enum Choice: Equatable {
         case cancel
@@ -167,8 +167,15 @@ final class ExportPreflightModel {
     var preview: SnapshotConfig {
         var preview = config
         report.redact(&preview, lines: redactedLines, cover: cover)
-        // Annotation text can't be redacted, so it stays out; a blur box still covers its spot.
+        // Header and annotation text can't be redacted, so it stays out; a blur box still
+        // covers its spot.
         preview.annotations.removeAll { !$0.text.isEmpty }
+        if report.findings.contains(where: { $0.location == .label }) {
+            preview.windowTitle = ""
+            preview.metadata.filename = nil
+            preview.metadata.title = nil
+            preview.metadata.caption = nil
+        }
         return preview
     }
 
@@ -370,7 +377,7 @@ struct ExportPreflightView: View {
             GradientCTAButton(verticalPadding: 8) {
                 Text(
                     verbatim: ExportPreflightPrompt.redactTitle(
-                        count: model.redacted.count, action: model.action))
+                        count: model.redactedLines.count, action: model.action))
             } action: {
                 model.redact()
             }

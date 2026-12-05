@@ -554,6 +554,18 @@ struct ExportPreflightPromptTests {
         #expect(model(config).preview.annotations.map(\.kind) == [.blur])
     }
 
+    @Test func thePreviewLeavesOutAFlaggedHeader() {
+        var config = codeConfig("let a = 1")
+        config.windowTitle = "Deploy"
+        config.metadata.caption = "key \(token)"
+        let preview = model(config).preview
+        #expect(preview.windowTitle.isEmpty)
+        #expect(preview.metadata.caption == nil)
+        var clean = codeConfig("let a = \"\(token)\"")
+        clean.windowTitle = "Deploy"
+        #expect(model(clean).preview.windowTitle == "Deploy")
+    }
+
     @Test func withNothingToRedactOnlyCancelAndAnywayRemain() {
         var config = codeConfig("let a = 1")
         config.metadata = SnapshotMetadata(title: email)

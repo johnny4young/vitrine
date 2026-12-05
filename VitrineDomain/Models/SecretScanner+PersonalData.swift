@@ -72,7 +72,8 @@ extension SecretScanner {
             guard let topLevel = labels.last, !fileExtensions.contains(String(topLevel)) else {
                 return false
             }
-            if let first = labels.first, first.last == "x", first.dropLast().allSatisfy(\.isNumber)
+            if let first = labels.first, first.count > 1, first.last == "x",
+                first.dropLast().allSatisfy(\.isNumber)
             {
                 return false
             }
@@ -88,22 +89,40 @@ extension SecretScanner {
             switch (octets[0], octets[1], octets[2]) {
             case (0, _, _), (127, _, _): return false
             case (192, 0, 2), (198, 51, 100), (203, 0, 113): return false
-            default: return octets != [255, 255, 255, 255]
+            // Multicast, reserved and broadcast; every netmask such as 255.255.255.0 falls here.
+            case (224...255, _, _): return false
+            default: return true
             }
         }
 
         private static func isPersonalIPv6(_ text: String) -> Bool {
             guard let bytes = PrivateHostPolicy.ipv6Bytes(from: text) else { return false }
-            // Loopback, unspecified and the 2001:db8::/32 documentation prefix.
-            if bytes.dropLast().allSatisfy({ $0 == 0 }), bytes[15] <= 1 { return false }
             if bytes.starts(with: [0x20, 0x01, 0x0D, 0xB8]) { return false }
-            // `a::b` parses, but hardly anyone writes an address with so few digits.
-            return text.filter(\.isHexDigit).count >= 4
+            // Only global, unique-local and link-local space names a host, which also keeps
+            // `abc::def` paths and `data[1024::2]` slices out.
+            let first = UInt16(bytes[0]) << 8 | UInt16(bytes[1])
+            return (0x2000...0x3FFF).contains(first) || (0xFC00...0xFDFF).contains(first)
+                || (0xFE80...0xFEBF).contains(first)
+        }
+
+        /// A run can trail into an expiry or CVC (`4242 … 4242 12/27`), so each group
+        /// boundary is tried as the end of the card.
+        private static func isCardNumber(_ text: String) -> Bool {
+            var digits: [Int] = []
+            var ends: [Int] = []
+            for character in text {
+                if let digit = character.wholeNumberValue {
+                    digits.append(digit)
+                } else if !digits.isEmpty {
+                    ends.append(digits.count)
+                }
+            }
+            ends.append(digits.count)
+            return ends.reversed().contains { isCard(Array(digits.prefix($0))) }
         }
 
         /// A known issuer prefix and length, and a valid Luhn check digit.
-        private static func isCardNumber(_ text: String) -> Bool {
-            let digits = text.compactMap(\.wholeNumberValue)
+        private static func isCard(_ digits: [Int]) -> Bool {
             guard (13...19).contains(digits.count), hasIssuerPrefix(digits) else { return false }
             var sum = 0
             for (offset, digit) in digits.reversed().enumerated() {
