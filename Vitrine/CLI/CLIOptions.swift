@@ -32,13 +32,14 @@ struct CLIOptions: Equatable {
         case render
         case multiSize = "multi-size"
         case batch
+        case steps
 
         /// Keeps entitlement policy exhaustive: adding a command forces an explicit
         /// free-versus-PRO decision at compile time rather than inheriting an unsafe default.
         var requiresPro: Bool {
             switch self {
             case .terminalCapture: false
-            case .render, .multiSize, .batch: true
+            case .render, .multiSize, .batch, .steps: true
             }
         }
     }
@@ -91,6 +92,7 @@ struct CLIOptions: Equatable {
         else {
             return []
         }
+        if command == .steps { return stepInputPaths.map { URL(fileURLWithPath: $0) } }
         return [URL(fileURLWithPath: inputPath)]
     }
 
@@ -350,6 +352,14 @@ struct CLIOptions: Equatable {
     /// `<pre><code>` block, ready to paste into web docs without trusting the source
     /// filename or code as markup. Same constraints as the other sidecars.
     var htmlSidecar: Bool = false
+
+    /// For `steps`, the step files in playing order; `inputPath` repeats the first.
+    var stepInputPaths: [String] = []
+    /// For `steps`, each step's hold in seconds; empty holds every step for the default.
+    var stepDurations: [Double] = []
+    var stepTransition: CodeStepTransitionStyle = .morph
+    /// For `steps`, the container the `--out` extension names.
+    var stepVideoFormat: CodeStepVideoFormat = .mp4
 
     /// Stable CLI-facing watermark placements. Free placement uses normalized coordinates
     /// supplied by `--watermark-x` and `--watermark-y`.

@@ -39,6 +39,17 @@ extension CLIArgumentParser {
         return value
     }
 
+    /// A step's hold, refused outside the range the timeline plays rather than clamped
+    /// into it, and snapped to the tenths the timeline keeps.
+    func resolveStepDuration(_ raw: String, flag: String) throws -> Double {
+        guard let value = Double(raw), value.isFinite,
+            CodeStepTimeline.holdRange.contains(value)
+        else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
+        }
+        return CodeStepTimeline.clamped(value)
+    }
+
     /// A comma-separated list of 1-based hunk positions, such as `1,3`.
     func resolveDiffHunks(_ raw: String, flag: String) throws -> [Int] {
         var hunks: [Int] = []

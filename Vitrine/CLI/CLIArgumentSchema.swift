@@ -123,6 +123,8 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case markdownSidecar
     case htmlSidecar
     case sidecars
+    case stepDuration
+    case transition
     case help
 }
 
@@ -137,6 +139,7 @@ nonisolated struct CLIOptionDefinition: Sendable {
         case terminalCaptureOnly
         case multiSizeOnly
         case batchOnly
+        case stepsOnly
     }
 
     let id: CLIOptionID
@@ -168,13 +171,14 @@ nonisolated enum CLIArgumentSchema {
     static let options: [CLIOptionDefinition] = [
         definition(
             .out, ["--out", "-o"], .value("path"), synopsis: "-o, --out <path>",
-            description: "Output image path, or folder for multi-size/batch."),
+            description: "Output image path, folder for multi-size/batch, or video for steps."),
         definition(
             .quiet, ["--quiet", "-q"], .flag, synopsis: "-q, --quiet",
             description: "Suppress success output; errors still print."),
         definition(
             .json, ["--json"], .flag, synopsis: "--json",
-            description: "Print render/multi-size/batch success output as JSON (not with --quiet)."),
+            description:
+                "Print render/multi-size/batch/steps success output as JSON (not with --quiet)."),
         definition(
             .concealClipboard, ["--conceal-clipboard"], .flag, synopsis: "--conceal-clipboard",
             description:
@@ -633,6 +637,18 @@ nonisolated enum CLIArgumentSchema {
             .sidecars, ["--sidecars"], .value("list"), synopsis: "--sidecars <list>",
             description: "Enable sidecars by comma-separated list: text, markdown, html, or all."),
         definition(
+            .stepDuration, ["--step-duration"], .value("seconds"),
+            synopsis: "--step-duration <seconds>",
+            description:
+                "Steps only: how long a step holds, 0.5-10 seconds in tenths (defaults to 1.5). Give one value for every step, or repeat it once per step in order.",
+            validationGroup: .stepsOnly),
+        definition(
+            .transition, ["--transition"], .value("morph|fade"),
+            synopsis: "--transition <morph|fade>",
+            description:
+                "Steps only: glide shared tokens between steps (the default) or cross-fade the whole frame.",
+            validationGroup: .stepsOnly),
+        definition(
             .help, ["--help", "-h"], .flag, synopsis: "-h, --help", description: "Show this help.",
             terminalCaptureAllowed: true),
     ]
@@ -686,9 +702,16 @@ nonisolated enum CLIArgumentSchema {
             return definition.terminalCaptureAllowed || definition.id == .help
         case .render:
             return definition.validationGroup == .general
+        case .steps:
+            guard
+                definition.validationGroup == .general
+                    || definition.validationGroup == .stepsOnly
+            else { return false }
+            return !stepsExcluded.contains(definition.id)
         case .multiSize:
             guard definition.validationGroup != .batchOnly,
-                definition.validationGroup != .terminalCaptureOnly
+                definition.validationGroup != .terminalCaptureOnly,
+                definition.validationGroup != .stepsOnly
             else { return false }
             let excluded: Set<CLIOptionID> = [
                 .preset, .canvasSize, .scale, .image, .frame, .frameAppearance,
@@ -697,13 +720,34 @@ nonisolated enum CLIArgumentSchema {
             return !excluded.contains(definition.id)
         case .batch:
             guard definition.validationGroup != .multiSizeOnly,
-                definition.validationGroup != .terminalCaptureOnly
+                definition.validationGroup != .terminalCaptureOnly,
+                definition.validationGroup != .stepsOnly
             else { return false }
             let excluded: Set<CLIOptionID> = [
                 .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath, .gitContext,
                 .image, .frame, .frameAppearance, .copy, .concealClipboard, .edit, .lines,
             ]
             return !excluded.contains(definition.id)
+        }
+    }
+
+    /// General options a video of steps has no use for: other sources and outputs, and
+    /// whatever covers or reshapes one state of the code, which another step would undo.
+    private static let stepsExcluded: Set<CLIOptionID> = [
+        .copy, .concealClipboard, .edit, .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath,
+        .gitContext, .image, .frame, .frameAppearance, .format, .transparent, .lines,
+        .redactLines, .redactSecrets, .blurBox, .terminalWidth, .terminalPalette,
+        .terminalCursor, .terminalCropRows, .terminalCropColumns, .diffBands, .diffStats,
+        .diffContext, .diffView, .diffWordMarks, .diffHunks, .diffLineNumbers, .textSidecar,
+        .markdownSidecar, .htmlSidecar, .sidecars, .altText,
+    ]
+
+    /// The first option `steps` saw that it does not take, in schema order.
+    static func validateStepsOptions(seen: Set<CLIOptionID>) throws {
+        for definition in options
+        where seen.contains(definition.id) && !isSupported(definition, in: .steps) {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine steps with \(definition.canonicalFlag).")
         }
     }
 
@@ -773,6 +817,7 @@ nonisolated enum CLIArgumentSchema {
                 case .terminalCaptureOnly: command == .terminalCapture
                 case .multiSizeOnly: command == .multiSize
                 case .batchOnly: command == .batch
+                case .stepsOnly: command == .steps
                 }
             guard isAllowed else {
                 throw CLIError.incompatibleOptions(

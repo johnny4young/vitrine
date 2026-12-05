@@ -75,6 +75,16 @@ export const cliCommands: CLICommandDoc[] = [
     ),
   },
   {
+    id: 'steps',
+    name: 'steps',
+    syntax: 'vitrine steps <step-file> <step-file> [<step-file>…] --out <video.mp4|video.gif> [--step-duration <seconds>] [--transition morph|fade]',
+    summary: both('Code steps as a short video', 'Pasos de código como video corto'),
+    detail: both(
+      'Each file is one version of the code. Shared tokens glide between steps, as in the editor, or the steps cross-fade with --transition fade. A step holding a detected secret is refused.',
+      'Cada archivo es una versión del código. Los tokens compartidos se deslizan entre pasos, como en el editor, o los pasos se funden con --transition fade. Un paso que contiene un secreto detectado se rechaza.',
+    ),
+  },
+  {
     id: 'batch',
     name: 'batch',
     syntax: 'vitrine batch <input-folder> --out <output-folder> [options]',

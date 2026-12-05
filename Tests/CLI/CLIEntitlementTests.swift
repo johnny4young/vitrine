@@ -96,7 +96,9 @@ struct CLIEntitlementTests: CLITestSupport {
 
         #expect(CLIOptions.Command.allCases.filter { !$0.requiresPro } == [.terminalCapture])
         #expect(
-            CLIOptions.Command.allCases.filter(\.requiresPro) == [.render, .multiSize, .batch])
+            CLIOptions.Command.allCases.filter(\.requiresPro) == [
+                .render, .multiSize, .batch, .steps,
+            ])
     }
 
     @Test func freeTerminalCaptureNeverEvaluatesTheProUnlockCheck() throws {

@@ -270,6 +270,26 @@ public path that re-emits that glyph layout as SVG `<text>`/`<path>` vectors. So
   extension. PDF preserves a transparent background (real alpha, no matte), the
   same guarantee as the PNG path.
 
+## Code steps as video
+
+A capture's code steps export as an MP4, a GIF or one PNG per step, from the editor and from
+`vitrine steps`. Both share one path in `VitrineRendering/Export/`:
+
+- `CodeStepTimeline` (Domain) holds each step's length, the fixed 0.6 s transition the stage
+  also plays, the stage's easing curve, and folds the frames of a hold into one run.
+- `CodeStepFrameRenderer` renders on the main actor through `ImageRenderer`, like every
+  export. Frames share one logical size (the destination's, or the largest step's), so the
+  card sits centered on the background. A transition is the stage's token morph frozen at the
+  frame's eased progress; under Reduce Motion, with line rows or wrapping, or where tokens
+  can't pair, the two held steps cross-fade.
+- `CodeStepVideoEncoder` is an actor: AVAssetWriter H.264 at 30 fps (up to 3840 × 2160), or an
+  ImageIO GIF at 15 fps (up to 960 px), whose holds are single frames with long delays.
+  `CodeStepVideoExporter` hands it one frame at a time, so the renderer keeps at most the two
+  steps a transition joins (a GIF keeps its downscaled frames until it finalizes); cancelling
+  deletes the partial file.
+- A step with a detected secret, fewer than two steps, or a capture that steps refuse
+  (redactions, blur boxes, terminal output, images) is refused before any frame renders.
+
 ## Syntax-highlighting memory and responsiveness
 
 `HighlightManager` owns one long-lived Highlight.js context, but its derived output is
@@ -461,7 +481,7 @@ IPC surface and keeps the render in-process where it can reuse the app's exact p
 constrained `terminal-capture` command. It always resolves terminal language, requires
 clipboard copy or editor handoff, and its parser allowlist accepts only capture width,
 secret redaction, and filename/title context. That basic path is free. General `render`,
-`multi-size`, and `batch` remain PRO and verify the signed offline token at the executable
+`multi-size`, `batch`, and `steps` remain PRO and verify the signed offline token at the executable
 boundary before file work. `CLIOptions.Command.requiresPro` uses an exhaustive switch
 so every future command must make an explicit product decision; a new general flag
 remains unavailable to the free command until its allowlist is deliberately changed.
@@ -1069,6 +1089,7 @@ Vitrine/
 │   ├── CLIRecipeCommand.swift # stateless recipe validate/show inspection
 │   ├── CLIOptions.swift       # parsed options → SnapshotConfig (app-matching defaults)
 │   ├── CLIRenderer.swift      # stable render/multi-size/edit/batch operation facade
+│   ├── CLIStepsRenderer.swift # `vitrine steps`: step files → MP4/GIF via CodeStepVideoExporter
 │   ├── CLISourceLines.swift   # --lines slicing and row remap; CLISourceOrigin (work tree, branch)
 │   ├── CLIRunCommand.swift    # `vitrine run`: posix_spawn of script, CLIRunScratch cleanup
 │   ├── CLIRunHeader.swift     # `vitrine run` header: program only, or masked arguments
@@ -1448,7 +1469,7 @@ line's text is kept in memory only.
 | Editor text ingress / Open Code in Editor | Free handoff; no export performed | Direct download and App Store |
 | `render --edit`, `vpane -e`, `vghostty -e` | Free handoff; no image, output file, sidecar, or general clipboard write | Direct-download CLI |
 | `terminal-capture` / `vgrab` / `vpane` / `vghostty` / `vitrine run` | Constrained free terminal copy or handoff | Direct-download CLI |
-| General CLI render/copy/save, multi-size, batch, `vitrine mcp` `render_snippet` & file output | PRO; authorized before input reads (`mcp` `list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | Direct-download CLI |
+| General CLI render/copy/save, multi-size, batch, steps video, `vitrine mcp` `render_snippet` & file output | PRO; authorized before input reads (`mcp` `list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | Direct-download CLI |
 | Render Code Image intent / macOS image Service | PRO automation | Direct download and App Store |
 
 The CLI has no StoreKit bridge. Parser validation rejects handoff/output combinations

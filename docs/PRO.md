@@ -158,7 +158,7 @@ width plus filename/title context. The parser rejects every general style, outpu
 automation flag on that command. `render --edit` is also free: it only hands text to the
 editor, matching the free Open Code in Editor intent. It cannot copy, save an image, emit
 sidecars, or accept render-only style options. Closing the editor does not create an export.
-`render` image output, `multi-size`, and `batch` remain PRO. `CLICommandLine` authorizes the
+`render` image output, `multi-size`, `batch`, and `steps` remain PRO. `CLICommandLine` authorizes the
 validated operation before AppKit initialization or input reads; free handoffs never inspect
 the activation token. `CLIRenderer` stays independently testable. Both `vgrab` and `vpane`
 use the free `terminal-capture` / `vitrine run` paths with and without `-e`.

@@ -363,10 +363,12 @@ private struct AnnotationHandle: View {
             Ellipse()
                 .fill(Color.clear)
                 .contentShape(Ellipse())
-                .gesture(lensGesture.exclusively(before: TapGesture().onEnded { onSelect() }))
         }
         .frame(width: max(lens.width, 24), height: max(lens.height, 24))
         .position(x: lens.midX, y: lens.midY)
+        // Attached outside the moving frame, so the drag measures in canvas space instead of
+        // a space that follows the lens and eats part of each move.
+        .gesture(lensGesture.exclusively(before: TapGesture().onEnded { onSelect() }))
         .accessibilityElement()
         .accessibilityLabel(Text("Lens"))
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)

@@ -14,6 +14,14 @@ can never drift.
 
 ### Added
 
+- Export code steps as a video: the film button beside Steps opens a sheet with each step as a
+  thumbnail and a timeline where you drag a step's edge, or press up and down, to set how long it
+  shows. It writes an MP4 (30 fps), a GIF (15 fps, up to 960 px) or one PNG per step, with the
+  same token animation as the preview, or cross-fades when Reduce Motion is on. A step holding a
+  detected secret is refused, and step lengths are saved with the document.
+- `vitrine steps <step-file> <step-file>… --out demo.mp4` (or `.gif`) writes the same video from
+  the command line, one file per step, with `--step-duration` and `--transition morph|fade`
+  (PRO).
 - Mesh backgrounds: nine colors on a 3 × 3 grid blended smoothly. Magic now shows its results as
   tiles under the swatches, four gradients and a mesh derived from the capture's colors, and
   Shuffle steps through all five. Mesh is also a background kind with a color well per grid
