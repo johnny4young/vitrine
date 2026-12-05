@@ -366,11 +366,6 @@ extension CLIArgumentParser {
             throw CLIError.incompatibleOptions(
                 "--text-sidecar needs an --out path to write beside.")
         }
-        if seenOptionIDs.contains(.altText), !markdownSidecar, !htmlSidecar {
-            throw CLIError.incompatibleOptions(
-                "--alt-text requires --markdown-sidecar or --html-sidecar; it is not drawn on the image."
-            )
-        }
         if markdownSidecar, outputPath == nil {
             throw CLIError.incompatibleOptions(
                 "--markdown-sidecar needs an --out path to write beside.")
@@ -466,6 +461,14 @@ extension CLIArgumentParser {
         let resolvedFormat = try resolveFormat(
             explicitFormat, fallback: recipe?.output.format, command: mode,
             outputPath: resolvedOutput)
+        // Raster files and copies carry it as their description; a PDF needs a sidecar.
+        if seenOptionIDs.contains(.altText), resolvedFormat == .pdf, !copyToClipboard,
+            !markdownSidecar, !htmlSidecar
+        {
+            throw CLIError.incompatibleOptions(
+                "--alt-text with PDF output requires --copy, --markdown-sidecar or --html-sidecar; it is not drawn on the image."
+            )
+        }
         let watermarkFreePosition: CGPoint? =
             if let watermarkX, let watermarkY {
                 CGPoint(x: watermarkX, y: watermarkY)

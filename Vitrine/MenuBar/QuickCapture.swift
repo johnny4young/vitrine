@@ -250,11 +250,12 @@ enum QuickCapture {
         // `autoCopy` implies `needsRaster`, so the binding always succeeds here;
         // it simply keeps the optional handling explicit.
         if settings.outputBehavior.autoCopy, let cgImage {
+            let copiedMetadata = settings.outputBehavior.copiedMetadata(for: plan.config)
             if settings.export.richClipboard || settings.export.textSidecar {
                 switch RichPasteboard.copyOutcome(
                     cgImage: cgImage, config: plan.config,
                     includeRichText: settings.export.richClipboard,
-                    includePlainText: settings.export.textSidecar,
+                    includePlainText: settings.export.textSidecar, metadata: copiedMetadata,
                     concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
                     onCopied: { copiedPNG = $0 })
                 {
@@ -267,7 +268,8 @@ enum QuickCapture {
                 }
             } else {
                 switch ExportManager.copyPNGToPasteboardOutcome(
-                    cgImage, concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
+                    cgImage, metadata: copiedMetadata,
+                    concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
                     onCopied: { copiedPNG = $0 })
                 {
                 case .copied:
@@ -295,7 +297,7 @@ enum QuickCapture {
                 let outcome = ExportManager.saveToFile(
                     cgImage: cgImage, format: settings.export.format,
                     suggestedName: SuggestedFilename.basename(for: plan.config),
-                    embeddedProject: projectPlan.link)
+                    metadata: ImageFileMetadata(plan.config, projectLink: projectPlan.link))
                 didSave = outcome == .saved
                 if case .renderFailed(let error) = outcome {
                     deferredRenderFailure = deferredRenderFailure ?? error

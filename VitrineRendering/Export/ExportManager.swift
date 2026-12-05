@@ -275,16 +275,10 @@ public enum ExportManager {
     /// PNG-encodes a `CGImage` via ImageIO. `nonisolated` because it is a pure
     /// function of a `Sendable` `CGImage` over thread-safe ImageIO, so the multi-size
     /// export can encode off the main actor.
-    nonisolated public static func pngData(from cgImage: CGImage) -> Data? {
-        let data = NSMutableData()
-        guard
-            let destination = CGImageDestinationCreateWithData(
-                data, UTType.png.identifier as CFString, 1, nil
-            )
-        else { return nil }
-        CGImageDestinationAddImage(destination, cgImage, nil)
-        guard CGImageDestinationFinalize(destination) else { return nil }
-        return data as Data
+    nonisolated public static func pngData(
+        from cgImage: CGImage, metadata: ImageFileMetadata = .none
+    ) -> Data? {
+        imageData(from: cgImage, typeIdentifier: UTType.png.identifier, metadata: metadata)
     }
 
     /// HEIC-encodes a `CGImage` via ImageIO — the same rendered, color-managed
@@ -292,24 +286,31 @@ public enum ExportManager {
     /// wikis that accept it. Alpha survives (HEIC carries an alpha plane), and
     /// the near-lossless quality keeps text crisp; the codec is still lossy, so
     /// PNG remains the byte-exact default.
-    nonisolated public static func heicData(from cgImage: CGImage) -> Data? {
-        lossyImageData(
-            from: cgImage, typeIdentifier: UTType.heic.identifier, quality: 0.95)
+    nonisolated public static func heicData(
+        from cgImage: CGImage, metadata: ImageFileMetadata = .none
+    ) -> Data? {
+        imageData(
+            from: cgImage, typeIdentifier: UTType.heic.identifier, quality: 0.95,
+            metadata: metadata)
     }
 
     /// AVIF-encodes a `CGImage` through ImageIO. AVIF keeps the same color-managed
     /// pixels and alpha channel as PNG while producing compact web-ready artifacts.
     /// `UTType` does not currently expose an `avif` static convenience, so the
     /// system-declared public identifier is resolved explicitly.
-    nonisolated public static func avifData(from cgImage: CGImage) -> Data? {
-        lossyImageData(from: cgImage, typeIdentifier: "public.avif", quality: 0.95)
+    nonisolated public static func avifData(
+        from cgImage: CGImage, metadata: ImageFileMetadata = .none
+    ) -> Data? {
+        imageData(
+            from: cgImage, typeIdentifier: "public.avif", quality: 0.95, metadata: metadata)
     }
 
-    /// Shared ImageIO path for alpha-capable lossy raster formats. Keeping destination
-    /// creation, quality, image addition, and finalization in one place prevents HEIC
-    /// and AVIF behavior from drifting as export surfaces evolve.
-    nonisolated private static func lossyImageData(
-        from cgImage: CGImage, typeIdentifier: String, quality: Double
+    /// Shared ImageIO path for every raster format. Keeping destination creation,
+    /// quality, metadata, and finalization in one place prevents PNG, HEIC and AVIF
+    /// behavior from drifting as export surfaces evolve. `quality` is for lossy codecs.
+    nonisolated private static func imageData(
+        from cgImage: CGImage, typeIdentifier: String, quality: Double? = nil,
+        metadata: ImageFileMetadata
     ) -> Data? {
         let data = NSMutableData()
         guard
@@ -317,8 +318,16 @@ public enum ExportManager {
                 data, typeIdentifier as CFString, 1, nil
             )
         else { return nil }
-        let options = [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary
-        CGImageDestinationAddImage(destination, cgImage, options)
+        let options = quality.map {
+            [kCGImageDestinationLossyCompressionQuality: $0] as CFDictionary
+        }
+        let kept = metadata.kept(by: typeIdentifier)
+        if kept.isEmpty {
+            CGImageDestinationAddImage(destination, cgImage, options)
+        } else {
+            guard let xmp = kept.xmp() else { return nil }
+            CGImageDestinationAddImageAndMetadata(destination, cgImage, xmp, options)
+        }
         guard CGImageDestinationFinalize(destination) else { return nil }
         return data as Data
     }
@@ -508,10 +517,12 @@ public enum ExportManager {
     /// Throwing payload ladder for user-facing and automation surfaces. A safe-size
     /// rejection, allocation failure, or encoder failure remains distinguishable all
     /// the way to the caller instead of being collapsed into an ambiguous `nil`.
+    /// `metadata` is written into raster files only; PDF keeps its own text.
     public static func encodedPayloadChecked(
         _ format: ExportFormat,
         raster: () throws(RenderBudgetError) -> CGImage,
-        pdf: () -> Data?
+        pdf: () -> Data?,
+        metadata: ImageFileMetadata = .none
     ) throws(RenderBudgetError) -> (data: Data, type: UTType, ext: String) {
         if case .pdf = format {
             guard let data = pdf() else { throw .encodingFailed }
@@ -519,24 +530,25 @@ public enum ExportManager {
         }
 
         let image = try raster()
-        guard let data = rasterData(from: image, format: format),
-            let metadata = rasterMetadata(for: format)
+        guard let data = rasterData(from: image, format: format, metadata: metadata),
+            let fileType = rasterMetadata(for: format)
         else {
             throw .encodingFailed
         }
-        return (data, metadata.type, metadata.ext)
+        return (data, fileType.type, fileType.ext)
     }
 
     /// The single raster format→bytes mapping: every save/batch
     /// path used to carry its own PNG/HEIC/AVIF switch, three copies that had to stay
     /// in sync by hand. `nonisolated` — a pure function of a `Sendable` `CGImage` —
     /// so the main-actor payload ladder and the off-main batch writer share it.
-    nonisolated public static func rasterData(from cgImage: CGImage, format: ExportFormat) -> Data?
-    {
+    nonisolated public static func rasterData(
+        from cgImage: CGImage, format: ExportFormat, metadata: ImageFileMetadata = .none
+    ) -> Data? {
         switch format {
-        case .png: pngData(from: cgImage)
-        case .heic: heicData(from: cgImage)
-        case .avif: avifData(from: cgImage)
+        case .png: pngData(from: cgImage, metadata: metadata)
+        case .heic: heicData(from: cgImage, metadata: metadata)
+        case .avif: avifData(from: cgImage, metadata: metadata)
         case .pdf: nil
         }
     }

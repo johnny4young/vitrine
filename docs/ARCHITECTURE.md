@@ -645,6 +645,11 @@ encodability is a property of the running host, not of the portable `ExportForma
 Persisted or imported AVIF settings fall back to PNG on a Mac without the writer; the
 CLI grammar remains stable across OS versions and returns an encoding failure rather
 than ever writing mislabeled bytes.
+Every raster encode goes through one ImageIO helper in `ExportManager`, which takes an
+`ImageFileMetadata` (`VitrineRendering/Export/ImageFileMetadata.swift`): the alternative text
+as XMP `dc:description` and, for PNG only, the opt-in `EmbeddedProject` link, in one packet.
+Saves pass the document's metadata; copies pass it only when `OutputBehavior.copiesAltText`
+is on, or when the CLI was given `--alt-text`.
 `--git-diff <revision-range>` is a bounded local source for `render` and `multi-size`.
 `GitDiffInputLoader` executes `/usr/bin/git` directly with a fixed argument vector,
 disables pagers, external diff drivers, textconv, and color, and puts repeatable

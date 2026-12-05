@@ -60,13 +60,20 @@ webpage loads on this Mac, but the website still receives a request. See the
 [capability reference](CAPABILITIES.md) and [permissions](PERMISSIONS.md) for
 retention, consent, and channel details. Review web capture's network use in **Settings ▸ Input**.
 
-**Embed editable project in PNG files** (**Settings ▸ Output**, off by default) puts the
+**Embed editable project in PNG files** (**Settings ▸ Export**, off by default) puts the
 source code, style, header, annotations and alt text inside saved PNGs. Anyone with the file
 can extract that source code. Only the editor's Save Image and quick capture's **Also save to
 a file** embed it; clipboard copies, multi-size and carousel exports, comparison boards,
 Recents, Services, App Intents and the CLI never do. Redacted lines, blur boxes, terminal
 captures and anything the secret check flags keep the project out of the file. Dropping such
 a PNG on the editor asks whether to open it as a project or use it as an image.
+
+**Alternative text** travels inside the image. Save Image, **Also save to a file**,
+multi-size exports, documentation packages and `vitrine render --alt-text` write it as the
+PNG, HEIC or AVIF description, beside an embedded project when that is on; Finder and
+Spotlight show it as the file's description. Copies carry it only with **Alternative text in
+copied images** (**Settings ▸ Export**, off by default). PDF, carousel slides, step exports
+and comparison boards leave it out.
 
 ## What's New
 

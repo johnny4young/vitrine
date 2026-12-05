@@ -47,7 +47,7 @@ struct AlternativeTextField: View {
             .padding(.vertical, 6)
             .padding(.horizontal, 10)
             .tokenFieldChrome(isFocused: isFocused, isInvalid: draft.rejected)
-            .help("Describes this image in Markdown and HTML; not drawn on the image.")
+            .help("Describes this image in Markdown, HTML and saved files; not drawn on the image.")
             .accessibilityIdentifier("alternative-text-field")
             if draft.rejected {
                 Text("Alternative text must contain at most 1024 characters.")

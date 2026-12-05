@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import ImageIO
 import Testing
 import VitrineDomain
 import VitrineRendering
@@ -27,9 +29,8 @@ struct CLIAlternativeTextTests: CLITestSupport {
     @Test(arguments: [
         ["render", "input.swift", "--edit", "--alt-text", "Description"],
         ["terminal-capture", "input.log", "--copy", "--alt-text", "Description"],
-        ["render", "input.swift", "--out", "image.png", "--alt-text", "Description"],
-        ["render", "input.swift", "--copy", "--alt-text", "Description"],
-        ["render", "input.swift", "--out", "image.png", "--text-sidecar", "--alt-text", "x"],
+        ["render", "input.swift", "--out", "image.pdf", "--alt-text", "Description"],
+        ["render", "input.swift", "--out", "image.pdf", "--text-sidecar", "--alt-text", "x"],
         [
             "render", "input.swift", "--out", "image.png", "--alt-text",
             String(repeating: "x", count: 1_025),
@@ -37,6 +38,41 @@ struct CLIAlternativeTextTests: CLITestSupport {
     ])
     func invalidCombinationsAndOversizeDescriptionsFail(_ arguments: [String]) {
         #expect(throws: CLIError.self) { try CLIArguments.parse(arguments) }
+    }
+
+    @Test(arguments: [
+        ["render", "input.swift", "--out", "image.png", "--alt-text", "Description"],
+        ["render", "input.swift", "--out", "image.heic", "--alt-text", "Description"],
+        ["render", "input.swift", "--copy", "--alt-text", "Description"],
+        ["render", "input.swift", "--out", "image.pdf", "--copy", "--alt-text", "Description"],
+        ["render", "input.swift", "--out", "image.pdf", "--html-sidecar", "--alt-text", "x"],
+        ["multi-size", "input.swift", "--out", "folder", "--alt-text", "Description"],
+    ])
+    func anOutputThatCarriesTheDescriptionAcceptsIt(_ arguments: [String]) throws {
+        #expect(try CLIArguments.parse(arguments).altText != nil)
+    }
+
+    @Test func theImageFileAndTheCopyCarryTheDescription() throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let input = try writeInput("print(42)", named: "input.swift", in: directory)
+        let output = directory.appendingPathComponent("image.png")
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name(UUID().uuidString))
+        defer { pasteboard.releaseGlobally() }
+        let options = try CLIArguments.parse([
+            "render", input, "--out", output.path, "--copy", "--alt-text", "Prints the answer",
+        ])
+        _ = try CLIRenderer.run(options, pasteboard: pasteboard)
+        func description(_ data: Data) -> String? {
+            guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+                let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
+                    as? [CFString: Any],
+                let png = properties[kCGImagePropertyPNGDictionary] as? [CFString: Any]
+            else { return nil }
+            return png[kCGImagePropertyPNGDescription] as? String
+        }
+        #expect(description(try Data(contentsOf: output)) == "Prints the answer")
+        #expect(description(try #require(pasteboard.data(forType: .png))) == "Prints the answer")
     }
 
     @Test func allSidecarsUseSafeSourceAndExplicitAlternativeText() throws {

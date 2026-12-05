@@ -264,7 +264,8 @@ enum CLIOutputWriter {
                         config, fixedSize: options.fixedSize,
                         backgroundImageStore: backgroundStore,
                         foregroundImageStore: foregroundStore)
-                })
+                },
+                metadata: ImageFileMetadata(config))
         } catch let error {
             throw CLIError.renderFailure(error)
         }

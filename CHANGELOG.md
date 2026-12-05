@@ -50,6 +50,14 @@ can never drift.
   named by background and theme, with the font, padding, destination and format beside them
   and Edit in Style to change it.
 
+- The alternative text is written into saved PNG, HEIC and AVIF files as their description, so
+  it survives a download: Save Image, Also save to a file, multi-size exports and documentation
+  packages carry it, beside an embedded project when that is on, and Spotlight lists it as the
+  file's description. Copies carry it only with Settings › Export › Alternative text in copied
+  images, which is off. The check before saving now also reads the alternative text.
+  `vitrine render --alt-text` writes it into the image and into `--copy`, so it no longer needs a
+  Markdown or HTML sidecar; a PDF output still does.
+
 ### Changed
 
 - Recents hangs each capture at its own shape in columns: a one-liner wide, a long file tall,

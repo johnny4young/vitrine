@@ -95,7 +95,10 @@ struct DocumentationExportSheet: View {
                 try Task.checkCancellation()
                 let image = try ExportManager.renderCGImageChecked(
                     config, scale: scale, fixedSize: fixedSize, profile: profile)
-                guard let png = ExportManager.pngData(from: image) else {
+                guard
+                    let png = ExportManager.pngData(
+                        from: image, metadata: ImageFileMetadata(config))
+                else {
                     throw RenderBudgetError.encodingFailed
                 }
                 let package = DocumentationPackage(

@@ -8,7 +8,7 @@ General CLI rendering, sidecars, multi-size, and batch retain their existing PRO
 
 Write optional **Alternative text** under the code (or the image) in the editor's left
 column; the inspector's **Output** header links to that field. It describes this image in
-Markdown and HTML; it does not draw another header or change the pixels. The limit is
+Markdown, HTML and saved image files; it does not draw another header or change the pixels. The limit is
 1,024 Unicode characters. Blank input restores the existing fallback; excess input is
 rejected with feedback, not silently truncated. **Draft** describes code from its language,
 line count and header without reading the source, and **Redraft** replaces the text with a
@@ -32,6 +32,18 @@ own staging directory and never publishes a partial package. The final rename re
 to replace any existing destination, including an empty directory or symlink. The app
 logs neither source content nor chosen filesystem paths.
 
+## Inside the image file
+
+Saved PNG, HEIC and AVIF files carry the alternative text as their description: one XMP
+`dc:description` that ImageIO mirrors into the PNG `Description` text chunk, the IPTC caption
+and the EXIF `ImageDescription`, which Finder and Spotlight read as `kMDItemDescription`.
+Save Image, quick capture's **Also save to a file**, multi-size exports and the package's
+`image.png` write it; an embedded editable project shares the same XMP packet, and reopening
+that project restores the description. Clipboard copies, and drags that carry the copied
+image, include it only with **Alternative text in copied images** in **Settings ▸ Export**,
+off by default. PDF, carousel slides, step exports and comparison boards do not carry it.
+The check before saving or copying scans the description whenever the file carries it.
+
 ## Description lifecycle and privacy
 
 Alternative text belongs to this document. Replacing content clears it; restoring a
@@ -53,7 +65,9 @@ vitrine render example.swift --out image.png --no-overwrite --json \
 ```
 
 `--alt-text` uses the same bounded value and markup builders as GUI packages. Without
-it, the previous label fallback remains. The flag does not draw on or embed text into
-PNG metadata, and `--edit` rejects it: free handoff carries source and language only.
+it, the previous label fallback remains. The flag never draws on the image; it is written
+as the description of a PNG, HEIC or AVIF `--out` and of the `--copy` PNG. A PDF output
+needs `--copy` or a Markdown or HTML sidecar to carry it, and `--edit` rejects it: free
+handoff carries source and language only.
 CLI sidecars retain their neighboring filenames and existing per-file write contract;
 the new all-or-nothing directory transaction belongs to the explicit GUI action.

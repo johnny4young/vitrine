@@ -539,6 +539,10 @@ final class VitrineUITests: XCTestCase {
         let ask = element("ask-embedded-project-toggle", in: settings)
         assertExists(ask, in: settings)
         XCTAssertEqual(ask.value as? Int, 1, "A dropped project asks by default")
+        let copiesAltText = element("copy-alt-text-toggle", in: settings)
+        assertExists(copiesAltText, in: settings)
+        XCTAssertEqual(
+            copiesAltText.value as? Int, 0, "Copies carry the alternative text only when chosen")
         settings.terminate()
 
         try skipUnlessADisplayFitsTheEditor()

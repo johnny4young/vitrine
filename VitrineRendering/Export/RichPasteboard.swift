@@ -225,13 +225,14 @@ public enum RichPasteboard {
         profile: ColorProfile,
         includeRichText: Bool,
         includePlainText: Bool = false,
+        metadata: ImageFileMetadata = .none,
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer
     ) -> Payload? {
         try? makePayloadChecked(
             for: config, scale: scale, fixedSize: fixedSize, profile: profile,
             includeRichText: includeRichText, includePlainText: includePlainText,
-            backgroundImageStore: backgroundImageStore,
+            metadata: metadata, backgroundImageStore: backgroundImageStore,
             foregroundImageStore: foregroundImageStore)
     }
 
@@ -244,6 +245,7 @@ public enum RichPasteboard {
         profile: ColorProfile,
         includeRichText: Bool,
         includePlainText: Bool = false,
+        metadata: ImageFileMetadata = .none,
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer
     ) throws(RenderBudgetError) -> Payload {
@@ -254,7 +256,7 @@ public enum RichPasteboard {
         guard
             let payload = makePayload(
                 cgImage: cgImage, for: config, includeRichText: includeRichText,
-                includePlainText: includePlainText)
+                includePlainText: includePlainText, metadata: metadata)
         else {
             throw .encodingFailed
         }
@@ -269,9 +271,10 @@ public enum RichPasteboard {
         cgImage: CGImage,
         for config: SnapshotConfig,
         includeRichText: Bool,
-        includePlainText: Bool = false
+        includePlainText: Bool = false,
+        metadata: ImageFileMetadata = .none
     ) -> Payload? {
-        guard let png = ExportManager.pngData(from: cgImage) else {
+        guard let png = ExportManager.pngData(from: cgImage, metadata: metadata) else {
             RenderingLog.export.error("Rich payload build failed: PNG encode returned nil")
             return nil
         }
@@ -351,6 +354,7 @@ public enum RichPasteboard {
         profile: ColorProfile,
         includeRichText: Bool,
         includePlainText: Bool = false,
+        metadata: ImageFileMetadata = .none,
         concealed: Bool = false,
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer,
@@ -360,7 +364,7 @@ public enum RichPasteboard {
         let payload = try makePayloadChecked(
             for: config, scale: scale, fixedSize: fixedSize, profile: profile,
             includeRichText: includeRichText, includePlainText: includePlainText,
-            backgroundImageStore: backgroundImageStore,
+            metadata: metadata, backgroundImageStore: backgroundImageStore,
             foregroundImageStore: foregroundImageStore)
         guard write(payload, concealed: concealed, to: pasteboard) else { return false }
         onCopied(payload.png)
@@ -375,6 +379,7 @@ public enum RichPasteboard {
         config: SnapshotConfig,
         includeRichText: Bool,
         includePlainText: Bool = false,
+        metadata: ImageFileMetadata = .none,
         concealed: Bool = false,
         to pasteboard: NSPasteboard = .general,
         onCopied: (_ png: Data) -> Void = { _ in }
@@ -382,7 +387,7 @@ public enum RichPasteboard {
         guard
             let payload = makePayload(
                 cgImage: cgImage, for: config, includeRichText: includeRichText,
-                includePlainText: includePlainText)
+                includePlainText: includePlainText, metadata: metadata)
         else { return .renderFailed(.encodingFailed) }
         guard write(payload, concealed: concealed, to: pasteboard) else { return .failed }
         onCopied(payload.png)

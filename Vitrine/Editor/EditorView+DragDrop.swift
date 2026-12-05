@@ -323,7 +323,7 @@ extension EditorView {
             demo.language = .swift
             guard let link = EmbeddedProject.plan(for: demo, format: .png, enabled: true).link,
                 let image = ExportManager.renderCGImage(demo, scale: 1),
-                let data = EmbeddedProject.pngData(from: image, embedding: link),
+                let data = ExportManager.pngData(from: image, metadata: .init(projectLink: link)),
                 let reference = try? await foregroundImageStore.importImageConcurrently(
                     data: data, preferredExtension: "png")
             else { return }

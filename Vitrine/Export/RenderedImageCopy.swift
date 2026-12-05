@@ -23,7 +23,8 @@ enum RenderedImageCopy {
                 config, scale: CGFloat(settings.effectiveExportScale),
                 fixedSize: settings.effectiveFixedSize, profile: settings.export.colorProfile)
         else { return nil }
-        return ExportManager.pngData(from: image)
+        return ExportManager.pngData(
+            from: image, metadata: settings.outputBehavior.copiedMetadata(for: config))
     }
 
     /// The same copy at explicit geometry, for one-off destination presets.
@@ -35,6 +36,7 @@ enum RenderedImageCopy {
         ExportManager.copyToPasteboardOutcome(
             config, scale: scale, fixedSize: fixedSize, profile: output.colorProfile,
             richText: output.richClipboard, plainText: output.textSidecar,
+            metadata: behavior.copiedMetadata(for: config),
             concealed: behavior.concealClipboard, pasteboard: pasteboard, onCopied: onCopied)
     }
 }

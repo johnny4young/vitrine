@@ -12,7 +12,7 @@ public struct ExportPreflight: Equatable, Sendable {
     public enum Payload: String, Sendable {
         /// Pixels only.
         case image
-        /// Pixels and copyable text, such as Markdown, rich text or a sidecar.
+        /// Pixels and text, such as Markdown, rich text, a sidecar or a file description.
         case text
         /// A share link, which keeps an unredacted terminal transcript verbatim.
         case transcript
@@ -147,5 +147,15 @@ public struct ExportPreflight: Equatable, Sendable {
     private static func unique(_ kinds: [String]) -> [String] {
         var seen = Set<String>()
         return kinds.filter { seen.insert($0).inserted }
+    }
+}
+
+extension ExportPreflight.Payload {
+    /// A written file: a PDF keeps its text selectable, a sidecar adds text, and a bitmap
+    /// carries the alternative text as its description; otherwise it holds pixels only.
+    public static func file(
+        format: ExportFormat, altText: SnapshotAltText?, sidecar: Bool = false
+    ) -> Self {
+        format == .pdf || sidecar || altText != nil ? .text : .image
     }
 }

@@ -510,7 +510,7 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .altText, ["--alt-text"], .value("text"), synopsis: "--alt-text <text>",
             description:
-                "Alternative text for the Markdown/HTML sidecars (requires one); at most 1024 characters, not drawn on the image."
+                "Alternative text written into PNG, HEIC and AVIF files and copies, and into the Markdown/HTML sidecars; at most 1024 characters, not drawn on the image."
         ),
         definition(
             .caption, ["--caption"], .value("text"), synopsis: "--caption <text>",
