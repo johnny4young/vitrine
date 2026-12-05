@@ -52,6 +52,22 @@ import VitrineRendering
             defaults.set(true, forKey: "historyRecoveryFixtureSeeded")
         }
 
+        private static func seedScenes(in draft: ComparisonBoardDraft) {
+            let scenes: [(String, Int, ComparisonBoardViewport)] = [
+                ("Before", 3, ComparisonBoardViewport(zoom: 2, center: CGPoint(x: 0.25, y: 0.5))),
+                ("After", 3, ComparisonBoardViewport(zoom: 2, center: CGPoint(x: 0.75, y: 0.5))),
+                ("Side by side", 5, .whole),
+            ]
+            for (name, seconds, viewport) in scenes {
+                draft.camera = viewport
+                draft.addSceneFromView()
+                guard let id = draft.scenes.last?.id else { continue }
+                draft.renameScene(id: id, to: name)
+                draft.setSeconds(seconds, forScene: id)
+            }
+            draft.camera = .whole
+        }
+
         /// Two saved presets, an opened Presets section, and the docs recipe as the folder
         /// recipe of the open document.
         private func seedPresetStripDemo() {
@@ -383,6 +399,25 @@ import VitrineRendering
             if arguments.contains("--open-recents") {
                 RecentsGalleryWindowController.shared.show()
                 didOpenWindow = true
+            }
+            // Needs `--demo-recents`: a board of the two newest captures with three scenes;
+            // `--demo-presenter` also opens them in the presenter.
+            if arguments.contains("--demo-comparison-scenes"),
+                case let captures = Array(environment.recents.captures.prefix(2)),
+                captures.count == 2
+            {
+                let controller = ComparisonBoardWindowController.shared
+                if let draft = try? controller.makeDraft(captures: captures) {
+                    Self.seedScenes(in: draft)
+                    controller.show(draft: draft)
+                    if arguments.contains("--demo-presenter"),
+                        let slides = try? ComparisonBoardPresenter.slides(
+                            for: draft, profile: settings.export.colorProfile)
+                    {
+                        ComparisonBoardPresenterWindowController.shared.show(slides: slides)
+                    }
+                    didOpenWindow = true
+                }
             }
             if arguments.contains("--history-consent-demo"),
                 ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false

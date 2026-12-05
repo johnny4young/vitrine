@@ -66,8 +66,7 @@ enum ExportPreflightPrompt {
         var onCancel: (() -> Void)?
 
         override func performKeyEquivalent(with event: NSEvent) -> Bool {
-            let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-            if event.keyCode == 53, modifiers.subtracting([.function, .numericPad]).isEmpty {
+            if event.isPlainEscape {
                 onCancel?()
                 return true
             }

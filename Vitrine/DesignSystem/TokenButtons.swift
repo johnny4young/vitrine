@@ -196,6 +196,23 @@ extension View {
     func neutralBorderedButtonStyle() -> some View {
         buttonStyle(.bordered).tint(nil)
     }
+
+    /// A borderless button in a text tier instead of the accent. A fixed label colour
+    /// loses the system's disabled dimming, so this fades the label itself.
+    func neutralBorderlessButtonStyle(_ color: Color = VitrineTokens.Text.secondary) -> some View {
+        modifier(NeutralBorderlessButton(color: color))
+    }
+}
+
+private struct NeutralBorderlessButton: ViewModifier {
+    let color: Color
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content
+            .buttonStyle(.borderless)
+            .foregroundStyle(color.opacity(isEnabled ? 1 : 0.4))
+    }
 }
 
 // MARK: - Menus

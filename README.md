@@ -233,7 +233,8 @@ you can edit labels and details, reorder or remove items, and choose automatic, 
 column, grid, or (for two captures) slider layout before copying, saving, or sharing the
 finished image. Select one capture and choose **Theme Variants** instead to see it in up
 to four themes on one board. Zoom into part of a board and save it as a **scene** to
-export a folder of PNGs or a PDF with one page per scene. The board
+export a folder of PNGs or a PDF with one page per scene, or step through them on their
+timers in a presenter window. The board
 is session-only and path-free: it stores neither source-file locations nor references
 back into Recents. See [Comparison boards](docs/COMPARISON-BOARDS.md).
 

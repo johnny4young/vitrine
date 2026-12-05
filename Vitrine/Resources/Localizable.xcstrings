@@ -973,6 +973,127 @@
         }
       }
     },
+    "Presenter" : {
+      "comment" : "Window that steps through a comparison board's scenes, and its label.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentador"
+          }
+        }
+      }
+    },
+    "Present" : {
+      "comment" : "Comparison board button that opens the scenes in the presenter window.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentar"
+          }
+        }
+      }
+    },
+    "Step through the scenes on their timers" : {
+      "comment" : "Tooltip of the comparison board Present button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorre las escenas con sus tiempos"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "comment" : "Presenter button that starts stepping through the scenes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "comment" : "Presenter button that stops the scene timer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        }
+      }
+    },
+    "Previous scene" : {
+      "comment" : "Presenter button that shows the scene before the current one.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena anterior"
+          }
+        }
+      }
+    },
+    "Next scene" : {
+      "comment" : "Presenter button that shows the scene after the current one.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena siguiente"
+          }
+        }
+      }
+    },
+    "Elapsed time" : {
+      "comment" : "VoiceOver label of the presenter clock.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo transcurrido"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld" : {
+      "comment" : "Presenter status: the scene on show and the scene count.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld · next in %lld s" : {
+      "comment" : "Presenter status while playing: the scene on show, the scene count and seconds until the next scene.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld · siguiente en %3$lld s"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld · Paused" : {
+      "comment" : "Presenter status while the scene timer is stopped.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld · En pausa"
+          }
+        }
+      }
+    },
     "Move scene earlier" : {
       "comment" : "Comparison board button that moves a scene up the list.",
       "localizations" : {
