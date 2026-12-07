@@ -18,14 +18,14 @@
     "prebuild": "npm run images"
   },
   "dependencies": {
-    "@astrojs/sitemap": "3.7.6",
-    "astro": "7.4.13"
+    "@astrojs/sitemap": "3.7.7",
+    "astro": "7.4.14"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "sharp": "0.35.6",
     "typescript": "6.0.3",
-    "wrangler": "4.169.1"
+    "wrangler": "4.171.0"
   },
   "engines": {
     "node": ">=26.14.0"
