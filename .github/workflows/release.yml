@@ -177,6 +177,9 @@ jobs:
           MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
           VITRINE_LICENSE_SIGNING_KEY: ${{ secrets.VITRINE_LICENSE_SIGNING_KEY }}
+          VITRINE_POLAR_ORGANIZATION_ID: ${{ vars.VITRINE_POLAR_ORGANIZATION_ID }}
+          VITRINE_POLAR_BENEFIT_ID: ${{ vars.VITRINE_POLAR_BENEFIT_ID }}
+          VITRINE_POLAR_CHECKOUT_URL: ${{ vars.VITRINE_POLAR_CHECKOUT_URL }}
         run: |
           set -euo pipefail
           missing=()
@@ -186,12 +189,18 @@ jobs:
             MACOS_CODE_SIGN_IDENTITY \
             MACOS_NOTARY_TEAM_ID \
             SPARKLE_EDDSA_PRIVATE_KEY \
-            VITRINE_LICENSE_SIGNING_KEY
+            VITRINE_LICENSE_SIGNING_KEY \
+            VITRINE_POLAR_ORGANIZATION_ID \
+            VITRINE_POLAR_BENEFIT_ID \
+            VITRINE_POLAR_CHECKOUT_URL
           do
             if [ -z "${!name:-}" ]; then
               missing+=("${name}")
             fi
           done
+          if [ -n "${VITRINE_POLAR_CHECKOUT_URL:-}" ] && [[ "${VITRINE_POLAR_CHECKOUT_URL}" != https://* ]]; then
+            missing+=("VITRINE_POLAR_CHECKOUT_URL (must be https://)")
+          fi
 
           api_key_complete=false
           if [ -n "${MACOS_NOTARY_KEY_ID:-}" ] \
@@ -285,6 +294,9 @@ jobs:
           # PR build never gets it). The matching public key is committed in source. The value
           # is a GitHub Actions secret, masked in logs and never echoed by build-dmg.sh.
           VITRINE_LICENSE_SIGNING_KEY: ${{ secrets.VITRINE_LICENSE_SIGNING_KEY }}
+          VITRINE_POLAR_ORGANIZATION_ID: ${{ vars.VITRINE_POLAR_ORGANIZATION_ID }}
+          VITRINE_POLAR_BENEFIT_ID: ${{ vars.VITRINE_POLAR_BENEFIT_ID }}
+          VITRINE_POLAR_CHECKOUT_URL: ${{ vars.VITRINE_POLAR_CHECKOUT_URL }}
         run: ./scripts/build-dmg.sh
 
       # Drop the imported signing identity the moment signing is done: none of the

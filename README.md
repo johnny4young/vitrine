@@ -13,7 +13,7 @@ capture step and no escape-code wrangling. It also renders code, images, URLs, a
 pasted HTML, entirely on your Mac.
 
 [![Website](https://img.shields.io/badge/website-vitrineframe.app-6E56CF.svg)](https://vitrineframe.app)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: FSL-1.1-MIT](https://img.shields.io/badge/License-FSL--1.1--MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
 [![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](#status)
@@ -53,7 +53,8 @@ friction adds up.
 
 Code, terminal, image, and pasted-HTML rendering all work offline with no account or
 telemetry. The direct-download build uses the network for Sparkle updates, license
-activation, and URL content you explicitly ask it to load. MIT-licensed — with an
+activation, and URL content you explicitly ask it to load. Source-available under
+FSL-1.1-MIT (converting to MIT after two years) — with an
 optional [**PRO**](#vitrine-pro) tier for people who publish professionally.
 
 The [Ray.so source](https://github.com/raycast/ray-so) documents a polished web
@@ -392,7 +393,7 @@ Shortcuts and App Intents.
 
 ## Vitrine PRO
 
-Vitrine is MIT-licensed and free to use. Core capture and editing remain free — no
+Vitrine is source-available under [FSL-1.1-MIT](LICENSE) and free to use. Core capture and editing remain free — no
 watermark, no resolution cap, no launch-time nags. **PRO** is an optional **one-time**
 license for people who publish professionally:
 
@@ -450,8 +451,8 @@ Vitrine is private by design, and that promise does not soften as the product gr
   cached responses and service workers. This does not revoke server-side sessions or
   erase another browser’s data. See [web capture validation](docs/WEB-CAPTURE.md).
 - **PRO activation contacts only the license provider, once.** On the direct-download build,
-  activating a PRO license makes a single online check to the license provider (Lemon
-  Squeezy) to validate your key; afterward PRO is verified from an offline signed token and
+  activating a PRO license makes a single online check to the license provider (Polar)
+  to validate your key; afterward PRO is verified from an offline signed token and
   never touches the network again. Nothing about your code or usage is sent. (On the Mac App
   Store, PRO is an ordinary StoreKit purchase.)
 - **No analytics, no telemetry, ever.** Code rendering, URL capture, and PRO activation
@@ -827,7 +828,7 @@ in [`docs/`](docs/):
 - [**docs/CAPABILITIES.md**](docs/CAPABILITIES.md) — channel, Free/PRO, privacy, and release boundaries.
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — menu-bar UX, user flow, modules, data model.
 - [**docs/PRO.md**](docs/PRO.md) — the PRO subsystem: the open-core gate, per-build providers, Brand Kit, multi-size export, and automation.
-- [**docs/ACTIVATION.md**](docs/ACTIVATION.md) — direct-download PRO activation runbook: keypair generation, build-time key injection, and the Lemon Squeezy product.
+- [**docs/ACTIVATION.md**](docs/ACTIVATION.md) — direct-download PRO activation runbook: keypair generation, build-time key injection, and the Polar product.
 - [**docs/RENDERING.md**](docs/RENDERING.md) — how every supported input reaches the local render and export pipeline.
 - [**docs/SCREEN-CAPTURE.md**](docs/SCREEN-CAPTURE.md) — why arbitrary screen/window capture is outside the product boundary.
 - [**docs/LIVING-SNAPSHOTS.md**](docs/LIVING-SNAPSHOTS.md) — explicit session-only file refresh, conflict behavior, and privacy boundary.
@@ -875,4 +876,4 @@ and the conventions in [AGENTS.md](AGENTS.md). Usage questions follow
 
 ## License
 
-[MIT](LICENSE) © johnny4young
+[FSL-1.1-MIT](LICENSE) © 2026 johnny4young

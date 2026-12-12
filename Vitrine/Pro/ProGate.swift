@@ -154,9 +154,9 @@ struct PaywallSheet: View {
     private var unlockControls: some View {
         #if VITRINE_DIRECT_DOWNLOAD
             VStack(spacing: 10) {
-                // The buy path: open the Lemon Squeezy checkout. The license key arrives by
+                // The buy path: open the Polar checkout. The license key arrives by
                 // email; pasting it in the field below activates PRO (verified offline after).
-                if let checkout = VitrineLinks.lemonSqueezyCheckout {
+                if let checkout = VitrineLinks.polarCheckout {
                     Link(destination: checkout) {
                         Text("Get Vitrine PRO").frame(maxWidth: .infinity)
                     }

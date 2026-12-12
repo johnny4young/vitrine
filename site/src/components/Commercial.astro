@@ -6,6 +6,8 @@ interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
 
 const releaseVersion = '2.1.0';
+const rawPolarCheckout = (import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO ?? '').trim();
+const polarCheckoutUrl = rawPolarCheckout.startsWith('https://') ? rawPolarCheckout : '';
 
 if (releaseVersion !== currentVersion) {
   throw new Error(
@@ -54,7 +56,7 @@ if (releaseVersion !== currentVersion) {
           <li><span class="chk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7"></path></svg></span> <span data-copy="pro.l4" set:html={copy.home["pro.l4"]}></span></li>
         </ul>
         <div class="cta pro-cta">
-          <a class="btn btn-primary" href="https://johnny4young.lemonsqueezy.com/checkout/buy/314e7d43-efa1-41be-a319-7474628e5185"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 3.5L12 5l4 6.5L20 8l-1.4 9.5H5.4z"></path></svg><span data-copy="pro.cta1" set:html={copy.home["pro.cta1"]}></span></a>
+          <a class="btn btn-primary" href={polarCheckoutUrl || '/download'}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8l4 3.5L12 5l4 6.5L20 8l-1.4 9.5H5.4z"></path></svg><span data-copy="pro.cta1" set:html={copy.home["pro.cta1"]}></span></a>
           <a class="btn btn-ghost" data-download href="/download"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 19.5h14"></path></svg><span data-copy="pro.cta2" set:html={copy.home["pro.cta2"]}></span></a>
         </div>
         <p class="meta pro-foot" data-copy="pro.foot" set:html={copy.home["pro.foot"]}></p>

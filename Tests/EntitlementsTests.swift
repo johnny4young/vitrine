@@ -232,7 +232,7 @@ struct EntitlementsTests {
             #expect(fixture.contains("VITRINE_USER_DEFAULTS_SUITE"))
             #expect(fixture.contains("KeychainLicenseStore") == false)
             #expect(fixture.contains("KeychainLicenseActivationRecordStore") == false)
-            #expect(fixture.contains("LemonSqueezyValidator()") == false)
+            #expect(fixture.contains("PolarValidator") == false)
             #expect(fixture.contains("URLSession") == false)
             #expect(environmentRoot.contains("entitlements ?? Entitlements.makeDefault()"))
             #expect(uiTests.contains("VITRINE_MANAGED_LICENSE_UI_TEST"))
@@ -599,11 +599,9 @@ struct LicenseKeyTests {
         }
 
         nonisolated struct StubDeactivator: LicenseKeyDeactivator {
-            let result: Result<LicenseDeactivation, LicenseDeactivationError>
+            let result: Result<Void, LicenseDeactivationError>
 
-            func deactivate(
-                licenseKey: String, instanceID: String
-            ) async throws -> LicenseDeactivation {
+            func deactivate(licenseKey: String, instanceID: String) async throws {
                 try result.get()
             }
         }
@@ -709,15 +707,13 @@ struct LicenseKeyTests {
         actor ControlledDeactivator: LicenseKeyDeactivator {
             private var didStart = false
             private var startWaiter: CheckedContinuation<Void, Never>?
-            private var response: CheckedContinuation<LicenseDeactivation, Error>?
+            private var response: CheckedContinuation<Void, Error>?
 
-            func deactivate(
-                licenseKey: String, instanceID: String
-            ) async throws -> LicenseDeactivation {
+            func deactivate(licenseKey: String, instanceID: String) async throws {
                 didStart = true
                 startWaiter?.resume()
                 startWaiter = nil
-                return try await withCheckedThrowingContinuation { continuation in
+                try await withCheckedThrowingContinuation { continuation in
                     response = continuation
                 }
             }
@@ -729,8 +725,8 @@ struct LicenseKeyTests {
                 }
             }
 
-            func succeed(licenseID: String) {
-                response?.resume(returning: LicenseDeactivation(licenseID: licenseID))
+            func succeed() {
+                response?.resume(returning: ())
                 response = nil
             }
         }
@@ -900,8 +896,7 @@ struct LicenseKeyTests {
             #expect(
                 await entitlements.deactivateLicense(
                     using: LicenseDeactivationService(
-                        deactivator: StubDeactivator(
-                            result: .success(LicenseDeactivation(licenseID: "LEGACY")))))
+                        deactivator: StubDeactivator(result: .success(()))))
                     == .notActivated)
             #expect(entitlements.isPro)
         }
@@ -930,10 +925,10 @@ struct LicenseKeyTests {
         func conclusiveDeactivationRelocksAppAndCLI(alreadyInactive: Bool) async throws {
             let fixture = try activeFixture(licenseID: "L1")
             let entitlements = Entitlements(provider: fixture.provider)
-            let result: Result<LicenseDeactivation, LicenseDeactivationError> =
+            let result: Result<Void, LicenseDeactivationError> =
                 alreadyInactive
                 ? .failure(.alreadyInactive)
-                : .success(LicenseDeactivation(licenseID: "L1"))
+                : .success(())
 
             let outcome = await entitlements.deactivateLicense(
                 using: LicenseDeactivationService(
@@ -952,8 +947,7 @@ struct LicenseKeyTests {
 
             let outcome = await entitlements.deactivateLicense(
                 using: LicenseDeactivationService(
-                    deactivator: StubDeactivator(
-                        result: .success(LicenseDeactivation(licenseID: "L1")))))
+                    deactivator: StubDeactivator(result: .success(()))))
 
             #expect(outcome == .localCleanupFailed)
             #expect(entitlements.isPro)
@@ -986,7 +980,7 @@ struct LicenseKeyTests {
                     signedToken: newToken,
                     record: newRecord))
 
-            await controlled.succeed(licenseID: "OLD")
+            await controlled.succeed()
             #expect(await task.value == .superseded)
             #expect(fixture.provider.cachedIsPro)
             #expect(fixture.provider.activationRecordForDeactivation == newRecord)
@@ -1011,8 +1005,7 @@ struct LicenseKeyTests {
             let fixture = try activeFixture(licenseID: "PANE")
             let entitlements = Entitlements(provider: fixture.provider)
             let service = LicenseDeactivationService(
-                deactivator: StubDeactivator(
-                    result: .success(LicenseDeactivation(licenseID: "PANE"))))
+                deactivator: StubDeactivator(result: .success(())))
 
             let task = try #require(entitlements.startLicenseDeactivation(using: service))
             #expect(entitlements.isDeactivatingLicense)
