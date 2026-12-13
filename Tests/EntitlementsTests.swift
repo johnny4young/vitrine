@@ -1455,6 +1455,160 @@ struct LicenseKeyTests {
             func write(_ token: String?) -> Bool { false }
         }
 
+        private final class FailingClearTokenStore: LicenseTokenStore {
+            var token: String?
+            init(_ token: String?) { self.token = token }
+            func read() -> String? { token }
+            var isItemDefinitelyMissing: Bool { token == nil }
+            func write(_ token: String?) -> Bool {
+                guard let token else { return false }
+                self.token = token
+                return true
+            }
+        }
+
+        @Test func keychainClassificationAndPersistenceRollbacksHold() throws {
+            let sample = Data("tok".utf8)
+            #expect(
+                KeychainLicenseDataStore.classifyRead(
+                    status: errSecSuccess, item: sample as CFTypeRef) == .found(sample))
+            #expect(
+                KeychainLicenseDataStore.classifyRead(status: errSecItemNotFound, item: nil)
+                    == .notFound)
+            #expect(
+                KeychainLicenseDataStore.classifyRead(status: errSecAuthFailed, item: nil)
+                    == .unavailable)
+
+            // CLITokenFile.read ignores empty/whitespace and oversized files.
+            let emptyTokenURL = tempTokenURL()
+            try FileManager.default.createDirectory(
+                at: emptyTokenURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try "   \n".write(to: emptyTokenURL, atomically: true, encoding: .utf8)
+            #expect(CLITokenFile(url: emptyTokenURL).read() == nil)
+            try Data(repeating: 0x41, count: 9 * 1024).write(to: emptyTokenURL)
+            #expect(CLITokenFile(url: emptyTokenURL).read() == nil)
+
+            // LicenseSeatReferenceFile container path and error-handling branches.
+            #expect(LicenseSeatReferenceFile.appContainerURL.lastPathComponent == "pro-seat.json")
+            let missingSeatFile = LicenseSeatReferenceFile(url: tempTokenURL())
+            #expect(missingSeatFile.write(nil))
+            let blockerDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent(
+                    "vitrine-seat-blocker-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: blockerDir, withIntermediateDirectories: true)
+            let seatRef = try #require(
+                LicenseSeatReference(licenseID: "LIC-ERR", instanceID: "inst-err"))
+            let dirSeatFile = LicenseSeatReferenceFile(url: blockerDir)
+            #expect(!dirSeatFile.write(seatRef))
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o555], ofItemAtPath: blockerDir.path)
+            defer {
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o755], ofItemAtPath: blockerDir.path)
+                try? FileManager.default.removeItem(at: blockerDir)
+            }
+            let lockedChild = blockerDir.appendingPathComponent("locked-seat.json")
+            #expect(!LicenseSeatReferenceFile(url: lockedChild).write(seatRef))
+
+            // setActivation rolls back stale mirrors when Keychain token write fails.
+            let key = Curve25519.Signing.PrivateKey()
+            let token = try LicenseSigner.sign(
+                LicenseToken(licenseID: "LIC-RB", issuedAt: .now), with: key)
+            let record = try #require(
+                LicenseActivationRecord(
+                    licenseKey: "KEY-RB", licenseID: "LIC-RB", instanceID: "inst-rb"))
+            let tokenURL1 = tempTokenURL()
+            let rbProvider1 = LicenseKeyProvider(
+                store: FailingWriteTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: tokenURL1))
+            #expect(!rbProvider1.setActivation(signedToken: token, record: record))
+            #expect(rbProvider1.activationRecordForDeactivation == record)
+
+            // setActivation rolls back Keychain token when CLI mirror write fails.
+            let cliBlocker = FileManager.default.temporaryDirectory
+                .appendingPathComponent(
+                    "vitrine-cli-blocker-\(UUID().uuidString)", isDirectory: true)
+            try FileManager.default.createDirectory(
+                at: cliBlocker, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: cliBlocker) }
+            let tokenStore2 = InMemoryTokenStore()
+            let rbProvider2 = LicenseKeyProvider(
+                store: tokenStore2,
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: cliBlocker))
+            #expect(!rbProvider2.setActivation(signedToken: token, record: record))
+            #expect(tokenStore2.read() == nil)
+
+            // clearActivation restores CLI token and seat reference if Keychain clear fails.
+            let tokenURL3 = tempTokenURL()
+            let failingClearStore = FailingClearTokenStore(nil)
+            let recordStore3 = InMemoryActivationRecordStore()
+            let rbProvider3 = LicenseKeyProvider(
+                store: failingClearStore,
+                activationRecordStore: recordStore3,
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: tokenURL3))
+            #expect(rbProvider3.setActivation(signedToken: token, record: record))
+            #expect(rbProvider3.clearActivation(ifMatching: record) == .failed)
+            #expect(CLITokenFile(url: tokenURL3).read() == token)
+            #expect(
+                LicenseSeatReferenceFile(
+                    url: LicenseSeatReferenceFile.siblingURL(forCLITokenURL: tokenURL3)
+                ).read() == LicenseSeatReference(record))
+
+            // clearActivation restores CLI token when seat file removal fails.
+            let unremovableSeatDir = FileManager.default.temporaryDirectory
+                .appendingPathComponent("vitrine-seat-unrm-\(UUID().uuidString)", isDirectory: true)
+            let unremovableSeatFile = unremovableSeatDir.appendingPathComponent("pro-seat.json")
+            try FileManager.default.createDirectory(
+                at: unremovableSeatDir, withIntermediateDirectories: true)
+            let seatData = try JSONEncoder().encode(LicenseSeatReference(record))
+            try seatData.write(to: unremovableSeatFile)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0o555], ofItemAtPath: unremovableSeatDir.path)
+            defer {
+                try? FileManager.default.setAttributes(
+                    [.posixPermissions: 0o755], ofItemAtPath: unremovableSeatDir.path)
+                try? FileManager.default.removeItem(at: unremovableSeatDir)
+            }
+            let tokenURL4 = tempTokenURL()
+            try FileManager.default.createDirectory(
+                at: tokenURL4.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try token.write(to: tokenURL4, atomically: true, encoding: .utf8)
+            let recordStore4 = InMemoryActivationRecordStore()
+            _ = recordStore4.write(record)
+            let tokenStore4 = InMemoryTokenStore()
+            _ = tokenStore4.write(token)
+            let rbProvider4 = LicenseKeyProvider(
+                store: tokenStore4,
+                activationRecordStore: recordStore4,
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: tokenURL4),
+                seatReferenceFile: LicenseSeatReferenceFile(url: unremovableSeatFile))
+            #expect(rbProvider4.clearActivation(ifMatching: record) == .failed)
+            #expect(CLITokenFile(url: tokenURL4).read() == token)
+
+            // clearMigratedActivation restores CLI token when seat file removal fails.
+            let tokenURL5 = tempTokenURL()
+            try FileManager.default.createDirectory(
+                at: tokenURL5.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try token.write(to: tokenURL5, atomically: true, encoding: .utf8)
+            let migProvider5 = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: tokenURL5),
+                seatReferenceFile: LicenseSeatReferenceFile(url: unremovableSeatFile))
+            #expect(
+                migProvider5.clearMigratedActivation(ifMatching: LicenseSeatReference(record))
+                    == .failed)
+            #expect(CLITokenFile(url: tokenURL5).read() == token)
+        }
+
         private actor RecordingDeactivator: LicenseKeyDeactivator {
             let result: Result<Void, LicenseDeactivationError>
             private(set) var releasedInstances: [String] = []

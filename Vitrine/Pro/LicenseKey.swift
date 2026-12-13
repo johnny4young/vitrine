@@ -130,8 +130,8 @@ import VitrineDomain
     /// Shared Keychain byte primitive for the separate token and secret-record accounts.
     /// Updating in place avoids the delete-before-add window that could discard a working
     /// entitlement if `SecItemAdd` later failed.
-    private struct KeychainLicenseDataStore {
-        enum ReadOutcome {
+    struct KeychainLicenseDataStore {
+        enum ReadOutcome: Equatable {
             case found(Data)
             case notFound
             case unavailable
@@ -149,19 +149,20 @@ import VitrineDomain
             ]
         }
 
+        static func classifyRead(status: OSStatus, item: CFTypeRef?) -> ReadOutcome {
+            if status == errSecSuccess, let data = item as? Data { return .found(data) }
+            if status == errSecItemNotFound { return .notFound }
+            return .unavailable
+        }
+
         func readOutcome() -> ReadOutcome {
             var query = baseQuery
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
-            let status = SecItemCopyMatching(query as CFDictionary, &item)
-            if status == errSecSuccess, let data = item as? Data {
-                return .found(data)
-            }
-            if status == errSecItemNotFound {
-                return .notFound
-            }
-            return .unavailable
+            return Self.classifyRead(
+                status: SecItemCopyMatching(query as CFDictionary, &item),
+                item: item)
         }
 
         func read() -> Data? {
