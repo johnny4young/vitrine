@@ -254,7 +254,7 @@ struct AlternativeTextModelDrafterTests {
             }
         }
 
-        let settings = AppSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = AppSettings(defaults: testDefaults())
         settings.config.language = .swift
         settings.config.code = "let answer = 42"
         let undoManager = UndoManager()
@@ -299,7 +299,7 @@ struct AlternativeTextModelDrafterTests {
             }
         }
 
-        let settings = AppSettings(defaults: UserDefaults(suiteName: UUID().uuidString)!)
+        let settings = AppSettings(defaults: testDefaults())
         settings.config.language = .swift
         settings.config.code = "let answer = 42"
         let undoManager = UndoManager()
