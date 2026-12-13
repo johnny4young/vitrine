@@ -348,4 +348,99 @@ struct CLIStepsTests: CLITestSupport {
         }
         #expect(!FileManager.default.fileExists(atPath: output.path))
     }
+
+    // MARK: - Cast recordings
+
+    @Test func castOptionsValidateAgainstStepFilesAndIdleLimitBounds() throws {
+        let parsed = try parse(["--cast", "session.cast", "--out", "demo.mp4", "--idle-limit", "2"])
+        #expect(parsed.castInputPath == "session.cast")
+        #expect(parsed.castIdleLimit == 2.0)
+
+        #expect(throws: CLIError.incompatibleOptions("--idle-limit requires --cast.")) {
+            try parse(["a.swift", "b.swift", "--out", "demo.mp4", "--idle-limit", "2"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine --cast with step input files.")
+        ) {
+            try parse(["--cast", "session.cast", "a.swift", "--out", "demo.mp4"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine --cast with --step-duration.")
+        ) {
+            try parse(["--cast", "session.cast", "--out", "demo.mp4", "--step-duration", "2"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine --cast with --transition.")
+        ) {
+            try parse(["--cast", "session.cast", "--out", "demo.mp4", "--transition", "fade"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine --cast with --language.")
+        ) {
+            try parse(["--cast", "session.cast", "--out", "demo.mp4", "--language", "swift"])
+        }
+        #expect(
+            throws: CLIError.incompatibleOptions("Cannot combine --cast with --format-code.")
+        ) {
+            try parse(["--cast", "session.cast", "--out", "demo.mp4", "--format-code"])
+        }
+        #expect(throws: CLIError.invalidValue(flag: "--idle-limit", value: "0")) {
+            try parse(["--cast", "session.cast", "--out", "demo.mp4", "--idle-limit", "0"])
+        }
+        #expect(CLIUsage.text(for: .steps).contains("--cast"))
+        #expect(CLIUsage.text(for: .steps).contains("--idle-limit"))
+    }
+
+    @Test func castCLIExportHonorsIdleLimitAndRedactsSecrets() async throws {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let token = "gh" + "p_" + String(repeating: "R", count: 36)
+        let cast = """
+            {"version": 2, "width": 80, "height": 24}
+            [0.0, "o", "$ echo \(token)\\r\\n"]
+            [6.0, "o", "done alice@company.dev\\r\\n"]
+            """
+        let input = try writeInput(cast, named: "session.cast", in: directory)
+        let uncappedOut = directory.appendingPathComponent("uncapped.gif")
+        let cappedOut = directory.appendingPathComponent("capped.gif")
+        let humanOut = directory.appendingPathComponent("human.gif")
+
+        let uncappedJSON = try await CLIRenderer.runSteps(
+            try parse(["--cast", input, "--out", uncappedOut.path, "--json"] + Self.fast))
+        var warnings: [String] = []
+        let cappedJSON = try await CLIRenderer.runSteps(
+            try parse(
+                ["--cast", input, "--out", cappedOut.path, "--idle-limit", "2", "--json"]
+                    + Self.fast),
+            warn: { warnings.append($0) })
+        let humanSummary = try await CLIRenderer.runSteps(
+            try parse(
+                ["--cast", input, "--out", humanOut.path, "--idle-limit", "1"] + Self.fast))
+
+        struct Summary: Decodable {
+            let durationSeconds: Double
+            let steps: Int
+        }
+        let uncapped = try JSONDecoder().decode(Summary.self, from: Data(uncappedJSON.utf8))
+        let capped = try JSONDecoder().decode(Summary.self, from: Data(cappedJSON.utf8))
+
+        #expect(FileManager.default.fileExists(atPath: uncappedOut.path))
+        #expect(FileManager.default.fileExists(atPath: cappedOut.path))
+        #expect(humanSummary.contains("frames"))
+        #expect(warnings.count == 1)
+        #expect(warnings[0].contains("email-address"))
+        #expect(uncapped.durationSeconds >= 6.0)
+        #expect(capped.durationSeconds <= 3.0)
+        #expect(capped.durationSeconds < uncapped.durationSeconds)
+
+        // Invalid cast file is rejected cleanly.
+        let invalid = try writeInput("not a cast", named: "bad.cast", in: directory)
+        let badOut = directory.appendingPathComponent("bad.gif")
+        await #expect(
+            throws: CLIError.incompatibleOptions(
+                "steps --cast requires a valid asciinema v2 or v3 .cast recording.")
+        ) {
+            try await CLIRenderer.runSteps(try parse(["--cast", invalid, "--out", badOut.path]))
+        }
+    }
 }

@@ -45,6 +45,8 @@ public enum FileInputLoader {
         /// The explicitly selected source URL, retained only for machine-local
         /// workspace association matching. Decoded text and pasted content have none.
         public var sourceURL: URL? = nil
+        /// The parsed timed recording when this file was decoded from an asciinema `.cast`.
+        public var castRecording: AsciinemaCast.Recording? = nil
 
         /// Swift synthesizes the memberwise initializer at `internal`, so crossing a
         /// module boundary needs an explicit one. The type is `nonisolated` — matching
@@ -52,12 +54,14 @@ public enum FileInputLoader {
         /// it fills are reachable from the same places, rather than letting a caller
         /// construct a value off the main actor that it cannot then read.
         public init(
-            text: String, language: Language, filename: String, sourceURL: URL? = nil
+            text: String, language: Language, filename: String, sourceURL: URL? = nil,
+            castRecording: AsciinemaCast.Recording? = nil
         ) {
             self.text = text
             self.language = language
             self.filename = filename
             self.sourceURL = sourceURL
+            self.castRecording = castRecording
         }
 
         /// Writes this loaded drop into `config` in place — the same mutation the
@@ -246,9 +250,11 @@ public enum FileInputLoader {
         // wrote, which the ANSI/terminal pipeline renders as-is. A `.cast`-named
         // file that is not a real recording falls through to the ordinary path.
         if AsciinemaCast.isCastFilename(filename),
+            let recording = AsciinemaCast.recording(from: text),
             let replay = AsciinemaCast.terminalText(from: text)
         {
-            return LoadedFile(text: replay, language: .terminal, filename: filename)
+            return LoadedFile(
+                text: replay, language: .terminal, filename: filename, castRecording: recording)
         }
 
         let language = inferLanguage(forFilename: filename, content: text)

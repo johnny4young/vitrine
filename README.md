@@ -683,14 +683,19 @@ vitrine multi-size launch.swift --out launch-assets \
 A capture taller than a size is cropped around `--focal-point x,y` (0–1 across and down);
 `--focal-point instagram-story=0.5,0.2` gives one size its own crop.
 
-**Animate a change as a video.** Each file is one step, in order; the `--out` extension
-picks MP4 or GIF. A step holds 1.5 seconds unless `--step-duration` says otherwise (once
-for every step, or once per step), and `--transition fade` cross-fades instead of gliding
-tokens. A step with a detected secret is refused, since a video cannot redact it.
+**Animate a change or terminal recording as a video.** For code steps, each file is one
+step in order; the `--out` extension picks MP4 or GIF. A step holds 1.5 seconds unless
+`--step-duration` says otherwise (once for every step, or once per step), and
+`--transition fade` cross-fades instead of gliding tokens. A code step with a detected
+secret is refused, while terminal `.cast` recordings (`--cast`) automatically redact
+secret rows per frame (including retroactively for typed secrets) and support
+`--idle-limit` to cap long pauses.
 
 ```bash
 vitrine steps before.swift after.swift --out refactor.mp4 \
   --step-duration 2 --theme dracula
+
+vitrine steps --cast session.cast --out demo.mp4 --idle-limit 2 --theme dracula
 ```
 
 **Make a documentation batch strict enough for CI.** Dry-run first, require at least one

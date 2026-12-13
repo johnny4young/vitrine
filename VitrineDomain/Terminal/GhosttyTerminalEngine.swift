@@ -208,6 +208,307 @@ enum GhosttyTerminalEngine {
             hasCapturedAltFrame: hasCapturedAlt)
     }
 
+    /// Stable per-row identity reported by `libghostty-vt` across viewport updates and scrolling.
+    struct RowIdentity: Hashable, Sendable {
+        let lo: UInt64
+        let hi: UInt64
+
+        static let invalid = RowIdentity(lo: 0, hi: 0)
+        var isValid: Bool { lo != 0 || hi != 0 }
+    }
+
+    /// A single timed frame captured while replaying a `.cast` recording through `libghostty-vt`.
+    struct TimedSnapshot: Equatable, Sendable {
+        var rows: [[TerminalCell]]
+        /// Whether row `i` soft-wrapped onto row `i + 1` in the terminal grid.
+        var rowWraps: [Bool]
+        /// Stable per-row identity across scrolling (`libghostty-vt` row IDs).
+        var rowIDs: [RowIdentity]
+        var cursorRow: Int
+        var cursorCol: Int
+        var cursorVisible: Bool
+        var columns: Int
+        var screenRows: Int
+        var duration: Double
+    }
+
+    struct TimedReplayResult: Equatable, Sendable {
+        var snapshots: [TimedSnapshot]
+        var isTruncated: Bool
+    }
+
+    /// Replays `recording` chronologically through one `GhosttyTerminal`, handling `"o"`
+    /// output bytes and `"r"` resizes, capping idle gaps (`idleLimit`), coalescing bursts
+    /// to `maxFramesPerSecond`, capping total duration (`maximumDuration`), and deduplicating
+    /// identical consecutive frames.
+    static func replayTimed(
+        _ recording: AsciinemaCast.Recording,
+        idleLimit: Double?,
+        maxFramesPerSecond: Int,
+        maximumDuration: Double,
+        finalHold: Double
+    ) -> TimedReplayResult {
+        guard !recording.events.isEmpty else {
+            return TimedReplayResult(snapshots: [], isTruncated: false)
+        }
+
+        var currentCols = max(1, min(recording.width, 1000))
+        var currentRows = max(1, min(recording.height, 1000))
+
+        var terminal: GhosttyTerminal?
+        guard
+            ghostty_terminal_new(nil, &terminal, UInt16(currentCols), UInt16(currentRows))
+                == GHOSTTY_SUCCESS,
+            let terminal
+        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
+        defer { ghostty_terminal_free(terminal) }
+
+        let hasCR = recording.events.contains { event in
+            if case .output(let text) = event.kind { return text.contains("\r") }
+            return false
+        }
+        configure(terminal, enableLineFeedNewline: !hasCR)
+
+        var renderState: GhosttyRenderState?
+        guard ghostty_render_state_new(nil, &renderState) == GHOSTTY_SUCCESS, let renderState
+        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
+        defer { ghostty_render_state_free(renderState) }
+
+        var rowIterator: GhosttyRenderStateRowIterator?
+        guard
+            ghostty_render_state_row_iterator_new(nil, &rowIterator) == GHOSTTY_SUCCESS,
+            let rowIterator
+        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
+        defer { ghostty_render_state_row_iterator_free(rowIterator) }
+
+        var rowCells: GhosttyRenderStateRowCells?
+        guard
+            ghostty_render_state_row_cells_new(nil, &rowCells) == GHOSTTY_SUCCESS,
+            let rowCells
+        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
+        defer { ghostty_render_state_row_cells_free(rowCells) }
+
+        var graphemeBuf = [UInt8](repeating: 0, count: 64)
+        let cappedDuration = max(0.1, maximumDuration)
+        let effectiveFinalHold = max(0.1, finalHold)
+        let minStep = 1.0 / Double(max(1, maxFramesPerSecond))
+
+        // Normalize every event onto the capped timeline first so burst coalescing and
+        // duration math share one source of truth.
+        struct AdjustedEvent {
+            let time: Double
+            let kind: AsciinemaCast.Event.Kind
+        }
+        var adjusted: [AdjustedEvent] = []
+        adjusted.reserveCapacity(recording.events.count)
+        var previousRaw = recording.events[0].time
+        var timelineTime = 0.0
+        var isTruncated = false
+        for event in recording.events {
+            let rawGap = max(0, event.time - previousRaw)
+            previousRaw = event.time
+            let gap =
+                if let idleLimit, idleLimit > 0 { min(rawGap, idleLimit) } else { rawGap }
+            timelineTime += gap
+            if timelineTime > cappedDuration {
+                isTruncated = true
+                break
+            }
+            adjusted.append(AdjustedEvent(time: timelineTime, kind: event.kind))
+        }
+        guard !adjusted.isEmpty else {
+            return TimedReplayResult(snapshots: [], isTruncated: isTruncated)
+        }
+
+        func applyEvent(_ kind: AsciinemaCast.Event.Kind) {
+            switch kind {
+            case .output(let chunk):
+                var copy = chunk
+                copy.withUTF8 { buffer in
+                    guard let base = buffer.baseAddress, !buffer.isEmpty else { return }
+                    ghostty_terminal_vt_write(terminal, base, buffer.count)
+                }
+            case .resize(let columns, let rows):
+                let nextCols = max(1, min(columns, 1000))
+                let nextRows = max(1, min(rows, 1000))
+                if ghostty_terminal_resize(
+                    terminal, UInt16(nextCols), UInt16(nextRows), 0, 0) == GHOSTTY_SUCCESS
+                {
+                    currentCols = nextCols
+                    currentRows = nextRows
+                }
+            }
+        }
+
+        func capture(duration: Double) -> TimedSnapshot {
+            let (rows, wraps, ids) = readTimedFrame(
+                terminal: terminal,
+                renderState: renderState,
+                rowIterator: rowIterator,
+                rowCells: rowCells,
+                rowCount: currentRows,
+                graphemeBuf: &graphemeBuf)
+            let (cursorRow, cursorCol) = cursorPosition(of: terminal)
+            var visible = true
+            _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
+            return TimedSnapshot(
+                rows: rows,
+                rowWraps: wraps,
+                rowIDs: ids,
+                cursorRow: cursorRow,
+                cursorCol: cursorCol,
+                cursorVisible: visible,
+                columns: currentCols,
+                screenRows: currentRows,
+                duration: duration)
+        }
+
+        var frames: [TimedSnapshot] = []
+        var index = 0
+        while index < adjusted.count {
+            let bucketStart = adjusted[index].time
+            applyEvent(adjusted[index].kind)
+            index += 1
+            // Coalesce rapid bursts inside one frame interval so high-throughput dumps do
+            // not create thousands of redundant snapshots.
+            while index < adjusted.count, adjusted[index].time - bucketStart < minStep {
+                applyEvent(adjusted[index].kind)
+                index += 1
+            }
+
+            let duration: Double
+            if index < adjusted.count {
+                duration = max(minStep, adjusted[index].time - bucketStart)
+            } else {
+                let remaining = max(0.0, cappedDuration - bucketStart)
+                duration = min(effectiveFinalHold, max(minStep, remaining))
+            }
+
+            let snapshot = capture(duration: duration)
+            if let last = frames.last,
+                last.rows == snapshot.rows,
+                last.rowWraps == snapshot.rowWraps,
+                last.cursorRow == snapshot.cursorRow,
+                last.cursorCol == snapshot.cursorCol,
+                last.cursorVisible == snapshot.cursorVisible,
+                last.columns == snapshot.columns,
+                last.screenRows == snapshot.screenRows
+            {
+                frames[frames.count - 1].duration += duration
+            } else {
+                frames.append(snapshot)
+            }
+        }
+
+        return TimedReplayResult(snapshots: frames, isTruncated: isTruncated)
+    }
+
+    private static func readTimedFrame(
+        terminal: GhosttyTerminal,
+        renderState: GhosttyRenderState,
+        rowIterator: GhosttyRenderStateRowIterator,
+        rowCells: GhosttyRenderStateRowCells,
+        rowCount: Int,
+        graphemeBuf: inout [UInt8]
+    ) -> (rows: [[TerminalCell]], wraps: [Bool], ids: [RowIdentity]) {
+        guard ghostty_render_state_update(renderState, terminal) == GHOSTTY_SUCCESS else {
+            return (
+                Array(repeating: [], count: rowCount),
+                Array(repeating: false, count: rowCount),
+                Array(repeating: .invalid, count: rowCount)
+            )
+        }
+        var iteratorRef: GhosttyRenderStateRowIterator? = rowIterator
+        guard
+            ghostty_render_state_get(
+                renderState, GHOSTTY_RENDER_STATE_DATA_ROW_ITERATOR, &iteratorRef)
+                == GHOSTTY_SUCCESS
+        else {
+            return (
+                Array(repeating: [], count: rowCount),
+                Array(repeating: false, count: rowCount),
+                Array(repeating: .invalid, count: rowCount)
+            )
+        }
+
+        var rows: [[TerminalCell]] = []
+        var wraps: [Bool] = []
+        var ids: [RowIdentity] = []
+        rows.reserveCapacity(rowCount)
+        wraps.reserveCapacity(rowCount)
+        ids.reserveCapacity(rowCount)
+        var rowIndex: UInt32 = 0
+
+        while ghostty_render_state_row_iterator_next(rowIterator) {
+            var wrapped = false
+            var rawRow: GhosttyRow = 0
+            if ghostty_render_state_row_get(
+                rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_RAW, &rawRow) == GHOSTTY_SUCCESS
+            {
+                _ = ghostty_row_get(rawRow, GHOSTTY_ROW_DATA_WRAP, &wrapped)
+            }
+
+            var rawID = GhosttyRenderStateRowId(bits: (0, 0))
+            _ = ghostty_render_state_row_get(
+                rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_ID, &rawID)
+            let identity = RowIdentity(lo: rawID.bits.0, hi: rawID.bits.1)
+
+            var cellsRef: GhosttyRenderStateRowCells? = rowCells
+            guard
+                ghostty_render_state_row_get(
+                    rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cellsRef) == GHOSTTY_SUCCESS
+            else {
+                rows.append([])
+                wraps.append(wrapped)
+                ids.append(identity)
+                rowIndex += 1
+                continue
+            }
+
+            var row: [TerminalCell] = []
+            var colIndex: UInt16 = 0
+            while ghostty_render_state_row_cells_next(rowCells) {
+                var rawCell: GhosttyCell = 0
+                _ = ghostty_render_state_row_cells_get(
+                    rowCells, GHOSTTY_RENDER_STATE_ROW_CELLS_DATA_RAW, &rawCell)
+
+                var wide = GHOSTTY_CELL_WIDE_NARROW
+                _ = ghostty_cell_get(rawCell, GHOSTTY_CELL_DATA_WIDE, &wide)
+
+                let style = readStyle(
+                    terminal: terminal,
+                    rowCells: rowCells,
+                    rawCell: rawCell,
+                    rowIndex: rowIndex,
+                    colIndex: colIndex)
+
+                switch wide {
+                case GHOSTTY_CELL_WIDE_SPACER_TAIL:
+                    row.append(TerminalCell(content: .continuation, style: style))
+                case GHOSTTY_CELL_WIDE_SPACER_HEAD:
+                    row.append(TerminalCell(content: .grapheme(" "), style: style))
+                default:
+                    let text = readGrapheme(rowCells: rowCells, buffer: &graphemeBuf)
+                    row.append(TerminalCell(content: .grapheme(text), style: style))
+                }
+                colIndex &+= 1
+            }
+
+            while let last = row.last, last.isBlank { row.removeLast() }
+            rows.append(row)
+            wraps.append(wrapped)
+            ids.append(identity)
+            rowIndex += 1
+        }
+
+        while rows.count < rowCount {
+            rows.append([])
+            wraps.append(false)
+            ids.append(.invalid)
+        }
+        return (rows, wraps, ids)
+    }
+
     /// Replays `text` and flattens the final frame into styled runs using the same
     /// trimming and cursor-overlay policy as ``TerminalScreen``.
     static func runs(

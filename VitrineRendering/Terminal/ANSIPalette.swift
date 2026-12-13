@@ -236,7 +236,13 @@ public enum ANSIRenderer {
     public static func styledText(
         _ text: String, columns: Int? = nil, crop: TerminalCrop
     ) -> String {
-        let runs = exportRuns(text, columns: columns, redacting: [], crop: crop)
+        styledText(from: exportRuns(text, columns: columns, redacting: [], crop: crop))
+    }
+
+    /// Serializes already-reconstructed terminal runs into SGR-only ANSI text (no cursor
+    /// positioning escapes), so pre-replayed `.cast` frames render identically through
+    /// `SnapshotCanvas`.
+    public static func styledText(from runs: [ANSIRun]) -> String {
         guard !runs.isEmpty else { return "" }
         return runs.map { "\u{1B}[" + sgrCodes($0.style).joined(separator: ";") + "m" + $0.text }
             .joined() + "\u{1B}[0m"

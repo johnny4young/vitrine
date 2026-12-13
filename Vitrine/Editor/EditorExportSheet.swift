@@ -10,6 +10,7 @@ enum EditorExportSheet: String, Hashable, Identifiable {
     case carouselExport
     case carouselPaywall
     case stepsVideo
+    case castVideo
     case automationPaywall
     case framePaywall
 

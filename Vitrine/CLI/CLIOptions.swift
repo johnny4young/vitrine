@@ -92,7 +92,10 @@ struct CLIOptions: Equatable {
         else {
             return []
         }
-        if command == .steps { return stepInputPaths.map { URL(fileURLWithPath: $0) } }
+        if command == .steps {
+            if let castInputPath { return [URL(fileURLWithPath: castInputPath)] }
+            return stepInputPaths.map { URL(fileURLWithPath: $0) }
+        }
         return [URL(fileURLWithPath: inputPath)]
     }
 
@@ -362,6 +365,10 @@ struct CLIOptions: Equatable {
     var stepTransition: CodeStepTransitionStyle = .morph
     /// For `steps`, the container the `--out` extension names.
     var stepVideoFormat: CodeStepVideoFormat = .mp4
+    /// For `steps --cast`, the asciinema `.cast` recording path to render as video.
+    var castInputPath: String? = nil
+    /// For `steps --cast`, optional cap on idle gaps between consecutive events, in seconds.
+    var castIdleLimit: Double? = nil
 
     /// Stable CLI-facing watermark placements. Free placement uses normalized coordinates
     /// supplied by `--watermark-x` and `--watermark-y`.

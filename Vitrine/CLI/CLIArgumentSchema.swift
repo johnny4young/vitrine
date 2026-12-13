@@ -126,6 +126,8 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case sidecars
     case stepDuration
     case transition
+    case cast
+    case idleLimit
     case help
 }
 
@@ -652,6 +654,18 @@ nonisolated enum CLIArgumentSchema {
             synopsis: "--transition <morph|fade>",
             description:
                 "Steps only: glide shared tokens between steps (the default) or cross-fade the whole frame.",
+            validationGroup: .stepsOnly),
+        definition(
+            .cast, ["--cast"], .value("file"),
+            synopsis: "--cast <file>",
+            description:
+                "Steps only: export an asciinema .cast recording as MP4 or GIF with per-frame secret redaction.",
+            validationGroup: .stepsOnly),
+        definition(
+            .idleLimit, ["--idle-limit"], .value("seconds"),
+            synopsis: "--idle-limit <seconds>",
+            description:
+                "Steps --cast only: cap idle pauses between terminal events to at most this many seconds (0.1-60).",
             validationGroup: .stepsOnly),
         definition(
             .help, ["--help", "-h"], .flag, synopsis: "-h, --help", description: "Show this help.",

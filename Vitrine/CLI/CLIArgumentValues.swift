@@ -50,6 +50,13 @@ extension CLIArgumentParser {
         return CodeStepTimeline.clamped(value)
     }
 
+    func resolveCastIdleLimit(_ raw: String, flag: String) throws -> Double {
+        guard let value = Double(raw), value.isFinite, (0.1...60.0).contains(value) else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
+        }
+        return value
+    }
+
     /// A comma-separated list of 1-based hunk positions, such as `1,3`.
     func resolveDiffHunks(_ raw: String, flag: String) throws -> [Int] {
         var hunks: [Int] = []

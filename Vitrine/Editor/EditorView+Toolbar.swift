@@ -205,6 +205,15 @@ extension EditorView {
                     .accessibilityIdentifier("copy-reproduction-command-button")
             }
 
+            if session.activeCastRecording != nil {
+                Button {
+                    exportSheet = .castVideo
+                } label: {
+                    Label("Export Recording as Video…", systemImage: "film")
+                }
+                .accessibilityIdentifier("export-cast-video-button")
+            }
+
             if foldsExports {
                 Button(action: presentMultiSizeExport) {
                     Label(
@@ -484,6 +493,17 @@ extension EditorView {
                 setDurations: { [settings, undoManager] in
                     Self.setCodeStepDurations($0, in: settings, undoManager: undoManager)
                 })
+        case .castVideo:
+            if let loadedCast = session.activeCastRecording {
+                CastVideoExportView(
+                    baseConfig: settings.exportConfig,
+                    recording: loadedCast.recording,
+                    sourceFilename: loadedCast.filename,
+                    fixedSize: settings.effectiveFixedSize,
+                    exportScale: settings.effectiveExportScale,
+                    profile: settings.export.colorProfile,
+                    feedback: session.feedback)
+            }
         case .automationPaywall:
             PaywallSheet(feature: .automation, entitlements: entitlements)
         case .framePaywall:
