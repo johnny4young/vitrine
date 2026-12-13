@@ -10,9 +10,12 @@ Write optional **Alternative text** under the code (or the image) in the editor'
 column; the inspector's **Output** header links to that field. It describes this image in
 Markdown, HTML and saved image files; it does not draw another header or change the pixels. The limit is
 1,024 Unicode characters. Blank input restores the existing fallback; excess input is
-rejected with feedback, not silently truncated. **Draft** describes code from its language,
-line count and header without reading the source, and **Redraft** replaces the text with a
-new draft as one undoable edit. It is not an automatic secret filter.
+rejected with feedback, not silently truncated. **Draft** uses macOS's on-device system
+language model when available — running entirely locally on already-redacted text (never raw
+code, never content under blur boxes, and discarding any output flagged by `SecretScanner`) —
+and falls back silently to describing the language, line count and header otherwise.
+**Redraft** replaces the text with a new draft as one undoable edit. It is not an automatic
+secret filter.
 
 Choose **Export for Documentation** from the copy-options menu, compact actions menu,
 or command palette. Markdown is selected initially; HTML and plain text are optional.
