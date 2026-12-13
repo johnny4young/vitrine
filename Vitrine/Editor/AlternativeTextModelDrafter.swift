@@ -52,16 +52,8 @@ nonisolated struct FoundationModelsAlternativeTextGenerator: AlternativeTextMode
 }
 
 /// Drafts descriptive alternative text using the on-device system language model when
-/// available, falling back silently to `AlternativeTextDrafter`'s metadata heuristic.
-///
-/// Privacy contract:
-/// - Unredacted credentials and personal data are masked locally before reading `sidecarText`
-///   so raw secrets, emails, IP addresses, or card numbers never enter the model prompt.
-/// - Captures containing visual blur boxes skip the model entirely and use the heuristic.
-/// - Header metadata is screened through `SecretScanner` (including personal data).
-/// - Both the raw and normalized model outputs are checked with
-///   `SecretScanner.scan(_:includingPersonalData: true)`; any flagged output falls back to
-///   the heuristic.
+/// available, screening inputs and outputs with `SecretScanner` (including personal data)
+/// and falling back silently to `AlternativeTextDrafter`'s heuristic.
 enum AlternativeTextModelDrafter {
     /// Bound the prompt body so huge captures stay well inside the on-device context window.
     nonisolated static let maximumPromptBodyCharacters = 4_000
