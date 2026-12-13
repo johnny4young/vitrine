@@ -91,6 +91,11 @@ const englishHome = {
   "story5.t2": "Portable JSON",
   "story5.t3": "Explicit CLI",
   "story5.t4": "No repository scan",
+  "story6.h": "Show the change, not just the result.",
+  "story6.p": "Keep versions of the code as steps and export them as a short video. The tokens two versions share glide into place, and a timeline sets how long each step stays on screen.",
+  "story6.t1": "MP4, GIF or PNG",
+  "story6.t2": "Timeline",
+  "story6.t3": "Free in the app",
   "term.eyebrow": "Terminal",
   "term.lead": "Paste styled terminal output, run <code>vgrab</code> / <code>vpane</code> / <code>vghostty</code>, or open <code>.vt</code> files — including full-screen apps like <code>htop</code>, <code>lazygit</code>, and Neovim. Powered by <code>libghostty-vt</code>, Vitrine reconstructs the final screen — cursor moves, colors, OSC 8 links, wide CJK, and emoji — in your theme.",
   "term.title": "Even full-screen TUIs.",
@@ -190,6 +195,11 @@ const spanishHome: HomeCopy = {
   "story5.t2": "JSON portátil",
   "story5.t3": "CLI explícita",
   "story5.t4": "Sin escanear repositorios",
+  "story6.h": "Muestra el cambio, no solo el resultado.",
+  "story6.p": "Guarda versiones del código como pasos y expórtalas como un video corto. Los tokens que comparten dos versiones se deslizan a su lugar, y una línea de tiempo define cuánto se ve cada paso.",
+  "story6.t1": "MP4, GIF o PNG",
+  "story6.t2": "Línea de tiempo",
+  "story6.t3": "Gratis en la app",
   "term.eyebrow": "Terminal",
   "term.lead": "Pega salida con color, usa <code>vgrab</code> / <code>vpane</code> / <code>vghostty</code> o abre archivos <code>.vt</code> — incluidas apps de pantalla completa como <code>htop</code>, <code>lazygit</code> y Neovim. Impulsado por <code>libghostty-vt</code>, Vitrine reconstruye la pantalla final — cursor, colores, enlaces OSC 8, CJK y emoji — en tu tema.",
   "term.title": "Hasta TUIs de pantalla completa.",
@@ -229,6 +239,9 @@ const englishUI = {
   "image6": "htop's system monitor reconstructed as a Vitrine image — CPU and memory meters, the process table, and the function-key bar",
   "image7": "The lazygit multi-panel git dashboard reconstructed as a Vitrine image",
   "image8": "A Neovim editing session reconstructed as a Vitrine image with syntax highlighting",
+  "video1": "A Swift function changing in three steps, from a completion handler to async/await with a response check",
+  "playVideo": "Play video",
+  "pauseVideo": "Pause video",
   "board": "A responsive board composed by Vitrine: one landing page rendered at several viewports — social, desktop, and phone — scaled to a uniform height on a single dark shareable card, each render labelled with its name and size."
 } as const;
 
@@ -265,6 +278,9 @@ const spanishUI: SiteUI = {
   "image6": "El monitor htop reconstruido como imagen: medidores de CPU y memoria, tabla de procesos y barra de teclas de función",
   "image7": "El panel Git de lazygit reconstruido como imagen de Vitrine",
   "image8": "Una sesión de Neovim reconstruida como imagen con resaltado de sintaxis",
+  "video1": "Una función de Swift que cambia en tres pasos, de un completion handler a async/await con verificación de la respuesta",
+  "playVideo": "Reproducir video",
+  "pauseVideo": "Pausar video",
   "board": "Un tablero de Vitrine con una página en tamaños social, escritorio y móvil, alineados a la misma altura en una tarjeta oscura y etiquetados con su nombre y dimensiones."
 };
 

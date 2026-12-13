@@ -34,6 +34,9 @@ can never drift.
   shows. It writes an MP4 (30 fps), a GIF (15 fps, up to 960 px) or one PNG per step, with the
   same token animation as the preview, or cross-fades when Reduce Motion is on. A step holding a
   detected secret is refused, and step lengths are saved with the document.
+
+  ![A Swift function moving from a completion handler to async/await in three code steps](https://raw.githubusercontent.com/johnny4young/vitrine/v2.2.0/site/public/screenshots/code-steps.gif)
+
 - `vitrine steps <step-file> <step-file>… --out demo.mp4` (or `.gif`) writes the same video from
   the command line, one file per step, with `--step-duration` and `--transition morph|fade`
   (PRO).

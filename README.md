@@ -164,6 +164,8 @@ light and dark.
 
 <img src="site/public/screenshots/editor.png" alt="The editor: lit-case stage with edge dimensions, live caption, destination miniatures, code pane, and style inspector with Presets on top" width="760">
 
+<img src="site/public/screenshots/code-steps.gif" alt="Code steps exported as a video: a Swift function moves from a completion handler to async/await, with shared tokens gliding between the three steps" width="760">
+
 | First-run quick-start | Settings | Menu-bar panel |
 | --- | --- | --- |
 | <img src="site/public/screenshots/welcome.png" alt="Onboarding quick-start: the welcome header and three numbered steps, with capture triggered from the menu bar" width="250"> | <img src="site/public/screenshots/settings.png" alt="Settings — Style pane with the pinned live preview, sub-tabs, and theme and font chip pickers" width="250"> | <img src="site/public/screenshots/menu-bar.png" alt="The menu-bar panel: gradient capture action, recent captures, theme chips, and explicit command rows" width="250"> |
