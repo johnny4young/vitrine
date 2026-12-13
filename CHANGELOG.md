@@ -12,6 +12,8 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-12
+
 ### Added
 
 - Present a comparison board's scenes: **Present** in Scenes opens a presenter window with the
@@ -53,7 +55,6 @@ can never drift.
 - Settings › General opens on the default look: new captures rendered small on the lit wall,
   named by background and theme, with the font, padding, destination and format beside them
   and Edit in Style to change it.
-
 - The alternative text is written into saved PNG, HEIC and AVIF files as their description, so
   it survives a download: Save Image, Also save to a file, multi-size exports and documentation
   packages carry it, beside an embedded project when that is on, and Spotlight lists it as the
@@ -76,7 +77,6 @@ can never drift.
   to right.
 - Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the
   stats header is on, as split cards already did, since the header names the file.
-
 - A magnifier shows its lens beside the box it enlarges, joined by a leader line, so the code
   around the box stays readable. Drag the lens to move it; the box still picks what it shows.
   VoiceOver offers actions to move the lens. The lens has a heavier ring and a drop shadow.
@@ -84,7 +84,6 @@ can never drift.
   lens beside it when it becomes a magnifier.
 - The elbow arrow bends once: up or down from its tail, then sideways into the target, so the
   head meets a line of code from the side.
-
 - A comment pinned to a diff line is drawn as a card with its file line ("Line 12") under the
   text, and sits after the line's code instead of over it. When the code fills the row, the card
   moves below the line at its column's trailing edge. The card is white on dark themes and dark
@@ -2157,7 +2156,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/johnny4young/vitrine/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnny4young/vitrine/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/johnny4young/vitrine/compare/v1.2.3...v1.3.0
