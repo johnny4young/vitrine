@@ -210,15 +210,19 @@ struct CastVideoExportView: View {
         }
         .task(id: replayKey) {
             guard !isUnavailable else { return }
-            let source = recording
-            let options = playbackOptions
-            let computed = await Task.detached(priority: .userInitiated) {
-                CastPlayback.replay(source, options: options)
-            }.value
+            let computed = await Self.replayTimeline(recording, options: playbackOptions)
             guard !Task.isCancelled else { return }
             timeline = computed
         }
         .onDisappear { exportTask?.cancel() }
+    }
+
+    @concurrent
+    private static func replayTimeline(
+        _ recording: AsciinemaCast.Recording,
+        options: CastPlayback.Options
+    ) async -> CastPlayback.Timeline {
+        CastPlayback.replay(recording, options: options)
     }
 
     private func summaryStat(label: String, value: String) -> some View {
