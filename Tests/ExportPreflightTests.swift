@@ -388,6 +388,107 @@ struct ExportPreflightGateTests {
     }
 }
 
+@Suite("Code steps pre-flight")
+struct StepsPreflightTests {
+    private static let clean = ["let a = 1", "let a = 2"]
+
+    private func settings(_ steps: [String], active: Int? = 0) -> AppSettings {
+        let settings = AppSettings(defaults: testDefaults())
+        var config = codeConfig(active.map { steps[$0] } ?? "let draft = 0")
+        config.codeSteps = steps
+        config.activeCodeStep = active
+        settings.config = config
+        return settings
+    }
+
+    private func presentation(
+        _ answer: Answer, asked: @escaping (ExportPreflight, SnapshotConfig) -> Void
+    ) -> EditorPresentation {
+        EditorPresentation(
+            presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
+            resolvePreflight: { report, action, config in
+                #expect(action == .export)
+                asked(report, config)
+                return answer.choice(for: report)
+            })
+    }
+
+    /// Opens the export once per answer and returns every report the prompt was given.
+    private func reports(_ settings: AppSettings, cancelled: Bool = true) -> [ExportPreflight] {
+        var reports: [ExportPreflight] = []
+        let gate = presentation(cancelled ? .cancel : .proceed) { report, _ in
+            reports.append(report)
+        }
+        #expect(gate.clearsStepsPreflight(of: settings) == !cancelled)
+        return reports
+    }
+
+    @Test func cleanStepsOpenWithoutAsking() {
+        let settings = settings(Self.clean)
+        #expect(reports(settings, cancelled: false).isEmpty)
+        let check = StepsVideoExportView.Check(settings.config).status(fades: false)
+        #expect(check.kind == .passed)
+        #expect(check.text == String(localized: "No secrets found"))
+    }
+
+    @Test func anEmailInTheSecondStepAsksAndIsNotCalledClean() {
+        let settings = settings(["let a = 1", "let a = 2\nlet to = \"\(email)\""])
+        let reports = reports(settings)
+        #expect(reports.count == 1)
+        #expect(reports.first?.findings.map(\.kind) == ["email-address"])
+        for fades in [false, true] {
+            let check = StepsVideoExportView.Check(settings.config).status(fades: fades)
+            #expect(check.kind == .warning)
+            #expect(check.text == String(localized: "\(1) things look private"))
+        }
+    }
+
+    @Test func aTokenInTheWindowTitleAsksOnceAndIsNotCalledClean() {
+        let settings = settings(Self.clean)
+        settings.config.windowTitle = token
+        let reports = reports(settings)
+        #expect(reports.first?.findings == [.init(location: .label, kind: "github-token")])
+        let check = StepsVideoExportView.Check(settings.config).status(fades: false)
+        #expect(check.kind == .warning)
+        #expect(check.text == String(localized: "\(1) possible secrets"))
+    }
+
+    @Test func anywayOpensTheSheetAndIsRememberedUntilAStepChanges() {
+        let settings = settings(["let a = 1", "let to = \"\(email)\""])
+        #expect(reports(settings, cancelled: false).count == 1)
+        #expect(reports(settings, cancelled: false).isEmpty)
+        settings.config.codeSteps[1] += "\nlet b = 2"
+        #expect(reports(settings, cancelled: false).count == 1)
+    }
+
+    @Test func thePromptNamesTheStepAndOffersNoRedaction() throws {
+        let settings = settings(["let a = 1", "let a = 2\nlet to = \"\(email)\""], active: 1)
+        let report = try #require(reports(settings).first)
+        let model = ExportPreflightModel(report: report, action: .export, config: settings.config)
+        let place = String(localized: "Step \(2)") + " · " + String(localized: "Line \(2)")
+        #expect(model.rows.map(\.place) == [place])
+        #expect(!model.canRedact, "Steps refuse redactions")
+        #expect(model.preview.redactedLineRanges == [2...2], "The thumbnail never shows the match")
+    }
+
+    @Test func thePromptShowsAnExportedStepRatherThanALooseDraft() {
+        let settings = settings(["let to = \"\(email)\"", "let a = 2"], active: nil)
+        var shown: SnapshotConfig?
+        let gate = presentation(.cancel) { shown = $1 }
+        #expect(!gate.clearsStepsPreflight(of: settings))
+        #expect(shown?.code == settings.config.codeSteps[0])
+        #expect(shown?.activeCodeStep == 0)
+    }
+
+    @Test func aCredentialInAStepIsRefusedByTheSheetInsteadOfOffered() {
+        let settings = settings(["let to = \"\(email)\"", "let a = \"\(token)\""])
+        #expect(reports(settings, cancelled: false).isEmpty)
+        let check = StepsVideoExportView.Check(settings.config).status(fades: false)
+        #expect(check.kind == .warning)
+        #expect(check.text == StepsVideoExportView.message(for: .secret(step: 1)))
+    }
+}
+
 @Suite("Quick capture pre-flight", .serialized)
 struct QuickCapturePreflightTests {
     private func settings(autoCopy: Bool) -> AppSettings {

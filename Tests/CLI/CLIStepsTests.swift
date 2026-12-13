@@ -255,6 +255,56 @@ struct CLIStepsTests: CLITestSupport {
         #expect(!FileManager.default.fileExists(atPath: output.path))
     }
 
+    /// What `steps` warns about, rendering for real so the notice stays wired to the command.
+    private func warnings(
+        _ sources: [String], arguments: [String] = []
+    ) async throws -> [String] {
+        let directory = try makeTempDirectory()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let files = try sources.enumerated().map {
+            try writeInput($1, named: "Part\($0 + 1).swift", in: directory)
+        }
+        let output = directory.appendingPathComponent("demo.gif")
+        var warnings: [String] = []
+        try await CLIRenderer.runSteps(
+            try parse(
+                files + ["--out", output.path, "--step-duration", "0.5"] + Self.fast + arguments),
+            warn: { warnings.append($0) })
+        #expect(FileManager.default.fileExists(atPath: output.path))
+        return warnings
+    }
+
+    @Test func cleanStepsWarnAboutNothing() async throws {
+        #expect(try await warnings([Self.first, Self.second]).isEmpty)
+    }
+
+    @Test func personalDataInALaterStepNamesThatFile() async throws {
+        let email = "ana" + "@" + "studio.dev"
+        let warnings = try await warnings([Self.first, "let a = 1\nlet to = \"\(email)\"\n"])
+        #expect(
+            warnings == [
+                "vitrine: warning: step 2 (Part2.swift): possible secrets or personal data at "
+                    + "line 2 (email-address); output unchanged\n"
+            ])
+    }
+
+    @Test func aTokenInTheWindowTitleIsReportedOnceBesideTheSteps() async throws {
+        let email = "ana" + "@" + "studio.dev"
+        let token = "gh" + "p_" + String(repeating: "x", count: 36)
+        let warnings = try await warnings(
+            ["let to = \"\(email)\"\n", "let cc = \"\(email)\"\n"],
+            arguments: ["--window-title", token])
+        #expect(
+            warnings == [
+                "vitrine: warning: step 1 (Part1.swift): possible secrets or personal data at "
+                    + "line 1 (email-address); output unchanged\n",
+                "vitrine: warning: step 2 (Part2.swift): possible secrets or personal data at "
+                    + "line 1 (email-address); output unchanged\n",
+                "vitrine: warning: possible secrets at header or annotation text (github-token); "
+                    + "output unchanged\n",
+            ])
+    }
+
     @Test func noOverwriteKeepsAnExistingVideo() async throws {
         let directory = try makeTempDirectory()
         defer { try? FileManager.default.removeItem(at: directory) }

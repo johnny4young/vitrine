@@ -12,6 +12,13 @@ can never drift.
 
 ## [Unreleased]
 
+### Fixed
+
+- Exporting code steps checks every step for personal data, and the header and annotation text
+  for secrets and personal data. The editor asks before the export sheet opens, and the sheet
+  says "No secrets found" only when all of it is clean. `vitrine steps` warns about each flagged
+  step by file name; it used to check only the first one.
+
 ## [2.2.0] - 2026-12-12
 
 ### Added

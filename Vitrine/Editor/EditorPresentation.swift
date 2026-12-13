@@ -37,16 +37,45 @@ struct EditorPresentation {
         of settings: AppSettings, for action: ExportPreflight.Action,
         delivering payload: ExportPreflight.Payload
     ) -> Bool {
-        var report = ExportPreflight(settings.config, payload: payload)
+        clears(settings, for: action) { ExportPreflight($0, payload: payload) }
+    }
+
+    /// Whether the steps export may open. The prompt covers what the sheet would let through;
+    /// a credential in a step opens the sheet unasked, which names the step and refuses it.
+    func clearsStepsPreflight(of settings: AppSettings) -> Bool {
+        guard CodeStepFrameRenderer.secretStep(in: settings.config.codeStepsWithDraft) == nil
+        else { return true }
+        return clears(settings, for: .export, showing: Self.exportedStep) {
+            ExportPreflight(steps: $0.codeStepsWithDraft, of: $0, payload: .image)
+        }
+    }
+
+    /// The editor can hold a draft that belongs to no step, which the export leaves out.
+    private static func exportedStep(_ config: SnapshotConfig) -> SnapshotConfig {
+        let steps = config.codeStepsWithDraft
+        let step = config.activeCodeStep.flatMap { steps.indices.contains($0) ? $0 : nil } ?? 0
+        guard steps.indices.contains(step) else { return config }
+        var shown = config
+        shown.activeCodeStep = step
+        shown.code = steps[step]
+        return shown
+    }
+
+    private func clears(
+        _ settings: AppSettings, for action: ExportPreflight.Action,
+        showing shown: (SnapshotConfig) -> SnapshotConfig = { $0 },
+        scan: (SnapshotConfig) -> ExportPreflight
+    ) -> Bool {
+        var report = scan(settings.config)
         while true {
             guard !report.isClean else { return true }
             let acknowledgement = report.acknowledgement(for: action)
             guard !settings.acknowledgedPreflights.contains(acknowledgement) else { return true }
-            let choice = resolvePreflight(report, action, settings.config)
+            let choice = resolvePreflight(report, action, shown(settings.config))
             if choice == .cancel { return false }
             // A format finishing behind the dialog can move rows, and the answer only covers
             // what was shown, so a changed document is asked about again.
-            let current = ExportPreflight(settings.config, payload: payload)
+            let current = scan(settings.config)
             guard current.acknowledgement(for: action) == acknowledgement else {
                 report = current
                 continue
@@ -54,7 +83,7 @@ struct EditorPresentation {
             if case .redact(let lines, let cover) = choice {
                 report.redact(&settings.style, lines: lines, cover: cover)
                 // Rows switched off were reviewed, so the redacted document is not asked again.
-                let rest = ExportPreflight(settings.config, payload: payload)
+                let rest = scan(settings.config)
                 if !rest.isClean {
                     settings.acknowledgedPreflights.insert(rest.acknowledgement(for: action))
                 }

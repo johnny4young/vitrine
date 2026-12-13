@@ -18,8 +18,7 @@ struct StepsVideoExportView: View {
     let chooseFile: @MainActor (_ suggestedName: String, _ type: UTType) -> URL?
     /// Stores edited step lengths in the document as one undoable change.
     let setDurations: ([Double]) -> Void
-    /// The first step holding a detected secret, which blocks the export.
-    private let secretStep: Int?
+    private let check: Check
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -56,10 +55,35 @@ struct StepsVideoExportView: View {
         self.presentation = presentation
         self.chooseFile = chooseFile
         self.setDurations = setDurations
-        secretStep = CodeStepFrameRenderer.secretStep(in: baseConfig.codeStepsWithDraft)
+        check = Check(baseConfig)
         _durations = State(initialValue: baseConfig.codeStepDurations)
         let last = max(0, baseConfig.codeSteps.count - 1)
         _selectedStep = State(initialValue: min(max(0, baseConfig.activeCodeStep ?? 0), last))
+    }
+
+    /// What the footer reports about the steps and the text around them.
+    struct Check {
+        /// The first step holding a detected secret, which blocks the export.
+        let secretStep: Int?
+        /// Everything flagged in any step or label, which the editor asked about beforehand.
+        private let scan: StageCaptionText.SecretScan
+
+        init(_ config: SnapshotConfig) {
+            let steps = config.codeStepsWithDraft
+            secretStep = CodeStepFrameRenderer.secretStep(in: steps)
+            scan = .init(ExportPreflight(steps: steps, of: config, payload: .image))
+        }
+
+        func status(fades: Bool) -> (kind: CheckGlyph.Kind, text: String) {
+            if let secretStep { return (.warning, message(for: .secret(step: secretStep))) }
+            guard scan.count == 0 else { return (.warning, StageCaptionText.secrets(scan)) }
+            return (
+                .passed,
+                fades
+                    ? String(localized: "No secrets found · cross-fades for Reduce Motion")
+                    : StageCaptionText.secrets(scan)
+            )
+        }
     }
 
     private struct Preview {
@@ -234,7 +258,7 @@ struct StepsVideoExportView: View {
 
     private var footer: some View {
         HStack(alignment: .center, spacing: VitrineTokens.Spacing.md) {
-            status
+            statusLine
             Spacer(minLength: VitrineTokens.Spacing.sm)
             if let progress {
                 ProgressView(value: progress)
@@ -261,26 +285,20 @@ struct StepsVideoExportView: View {
             } action: {
                 export()
             }
-            .disabled(secretStep != nil || preview == nil || progress != nil)
+            .disabled(check.secretStep != nil || preview == nil || progress != nil)
             .keyboardShortcut(.return, modifiers: .command)
             .accessibilityIdentifier("steps-video-export")
         }
     }
 
-    @ViewBuilder private var status: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            if let secretStep {
-                CheckGlyph(kind: .warning)
-                Text("Step \(secretStep + 1) holds a detected secret.")
-                    .foregroundStyle(VitrineTokens.Text.primary)
-            } else {
-                CheckGlyph(kind: .passed)
-                if output != .stills, reduceMotion {
-                    Text("No secrets found · cross-fades for Reduce Motion")
-                } else {
-                    Text("No secrets found")
-                }
-            }
+    private var statusLine: some View {
+        let status = check.status(fades: output != .stills && reduceMotion)
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            CheckGlyph(kind: status.kind)
+            Text(verbatim: status.text)
+                .foregroundStyle(
+                    status.kind == .passed
+                        ? VitrineTokens.Text.secondary : VitrineTokens.Text.primary)
         }
         .font(.system(size: VitrineTokens.FontSize.subhead))
         .foregroundStyle(VitrineTokens.Text.secondary)
@@ -344,7 +362,7 @@ struct StepsVideoExportView: View {
     }
 
     private func export() {
-        guard secretStep == nil, progress == nil, let preview else { return }
+        guard check.secretStep == nil, progress == nil, let preview else { return }
         failureNote = nil
         commitDurations()
         let base = SuggestedFilename.basename(for: baseConfig)
