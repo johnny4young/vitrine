@@ -1355,10 +1355,104 @@ struct LicenseKeyTests {
                 styleMask: [.titled],
                 backing: .buffered,
                 defer: false)
+            window.isReleasedWhenClosed = false
             window.contentView = hosting
             hosting.layoutSubtreeIfNeeded()
             #expect(hosting.fittingSize.width > 0)
+            window.contentView = nil
             window.close()
+        }
+
+        @Test func migratedEdgeCasesAndRollbackPathsHold() async throws {
+            let oldMac = try activeFixture(licenseID: "MIG-EDGE")
+
+            // Read-only container fallback when Keychain write fails on migration adoption.
+            let failingStore = FailingWriteTokenStore()
+            let fallbackProvider = LicenseKeyProvider(
+                store: failingStore,
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            #expect(fallbackProvider.cachedIsPro)
+            #expect(fallbackProvider.migratedSeatReference?.licenseID == "MIG-EDGE")
+
+            // clearMigratedActivation rejects mismatched seats and rolls back if Keychain clear fails.
+            let wrongSeat = try #require(
+                LicenseSeatReference(licenseID: "OTHER", instanceID: "inst-x"))
+            #expect(fallbackProvider.clearMigratedActivation(ifMatching: wrongSeat) == .superseded)
+            let realSeat = try #require(fallbackProvider.migratedSeatReference)
+            #expect(fallbackProvider.clearMigratedActivation(ifMatching: realSeat) == .failed)
+            #expect(CLITokenFile(url: oldMac.cliTokenURL).read() != nil)
+            #expect(
+                LicenseSeatReferenceFile(
+                    url: LicenseSeatReferenceFile.siblingURL(forCLITokenURL: oldMac.cliTokenURL)
+                ).read() == realSeat)
+
+            // Reject a different license key when old seat deactivation returns .alreadyInactive.
+            let differentKeyValidator = RecordingValidator(
+                result: .success(
+                    LicenseActivation(
+                        licenseID: "DIFFERENT-LIC", instanceID: "inst-other", status: "granted")))
+            let deactivator = RecordingDeactivator(result: .failure(.alreadyInactive))
+            let newMacProvider = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            let entitlements = Entitlements(provider: newMacProvider)
+            let mismatchResult = await entitlements.reactivateMigratedLicense(
+                licenseKey: "KEY-OTHER",
+                deactivationService: LicenseDeactivationService(deactivator: deactivator),
+                activationService: LicenseActivationService(
+                    validator: differentKeyValidator, signingKey: oldMac.key))
+            #expect(mismatchResult == .invalidKey)
+            #expect(
+                await deactivator.releasedInstances == [oldMac.record.instanceID, "inst-other"])
+
+            // Activation error branches during migrated reactivation keep migrated state intact.
+            for (validatorResult, expected):
+                (
+                    Result<LicenseActivation, LicenseActivationError>, LicenseActivationResult
+                ) in [
+                    (.failure(.invalidKey), .invalidKey),
+                    (.failure(.activationLimitReached), .limitReached),
+                    (.failure(.network("down")), .network),
+                ]
+            {
+                let res = await entitlements.reactivateMigratedLicense(
+                    licenseKey: "KEY-EDGE",
+                    deactivationService: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .success(()))),
+                    activationService: LicenseActivationService(
+                        validator: RecordingValidator(result: validatorResult),
+                        signingKey: oldMac.key))
+                #expect(res == expected)
+            }
+
+            // deactivateMigratedLicense refuses blank keys and unconfirmed 404s, and reports
+            // .notActivated when no migrated seat is present.
+            #expect(await entitlements.deactivateMigratedLicense(licenseKey: "  ") == .refused)
+            #expect(
+                await entitlements.deactivateMigratedLicense(
+                    licenseKey: "KEY-EDGE",
+                    using: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .failure(.alreadyInactive))))
+                    == .refused)
+            let freshEntitlements = Entitlements(
+                provider: LicenseKeyProvider(
+                    store: InMemoryTokenStore(),
+                    activationRecordStore: InMemoryActivationRecordStore(),
+                    verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                    cliTokenFile: CLITokenFile(url: tempTokenURL())))
+            #expect(
+                await freshEntitlements.deactivateMigratedLicense(licenseKey: "KEY-EDGE")
+                    == .notActivated)
+        }
+
+        private final class FailingWriteTokenStore: LicenseTokenStore {
+            func read() -> String? { nil }
+            var isItemDefinitelyMissing: Bool { true }
+            func write(_ token: String?) -> Bool { false }
         }
 
         private actor RecordingDeactivator: LicenseKeyDeactivator {
