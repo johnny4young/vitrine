@@ -150,9 +150,7 @@ extension EditorView {
             .accessibilityLabel("Code Steps")
             .accessibilityIdentifier("code-steps")
             .disabled(!codeStepsAvailable)
-            Button {
-                exportSheet = .stepsVideo
-            } label: {
+            Button(action: presentStepsExport) {
                 Image(systemName: "film")
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(VitrineTokens.Text.secondary)
@@ -194,6 +192,13 @@ extension EditorView {
         style.codeStepDurations = durations
         CodeStepEditor(settings: settings, textView: nil, undoManager: undoManager)
             .commit(style, text: nil, actionName: String(localized: "Change Step Length"))
+    }
+
+    private func presentStepsExport() {
+        ExportPreflightPrompt.afterAction {
+            guard session.presentation.clearsStepsPreflight(of: settings) else { return }
+            exportSheet = .stepsVideo
+        }
     }
 
     func addCodeStep() {
