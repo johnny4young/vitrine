@@ -21,6 +21,8 @@ public struct ExportPreflight: Equatable, Sendable {
     public enum Location: Hashable, Sendable {
         /// Rendered rows, which a line redaction can cover.
         case lines(ClosedRange<Int>)
+        /// Rows of one 0-based code step. Steps refuse redactions, so nothing can cover them.
+        case stepLines(step: Int, lines: ClosedRange<Int>)
         /// The raw terminal transcript, which only a share link delivers. It can hold output
         /// that is no longer on screen, and any row redaction drops it from the link.
         case terminalTranscript
@@ -36,6 +38,9 @@ public struct ExportPreflight: Equatable, Sendable {
             self.location = location
             self.kind = kind
         }
+
+        /// An email address or card number is private but no secret.
+        public var isPersonalData: Bool { SecretScanner.personalDataKinds.contains(kind) }
     }
 
     public let findings: [Finding]
@@ -44,10 +49,8 @@ public struct ExportPreflight: Equatable, Sendable {
 
     public var isClean: Bool { findings.isEmpty }
 
-    /// An email address or card number is private but no secret, so summaries say so.
-    public var includesPersonalData: Bool {
-        findings.contains { SecretScanner.personalDataKinds.contains($0.kind) }
-    }
+    /// Summaries say "private" rather than "secret" when this holds.
+    public var includesPersonalData: Bool { findings.contains(where: \.isPersonalData) }
 
     public init(_ config: SnapshotConfig, payload: Payload) {
         var unredacted = config
@@ -94,6 +97,25 @@ public struct ExportPreflight: Equatable, Sendable {
         hasher.combine(transcript)
         hasher.combine(findings)
         contentHash = hasher.finalize()
+    }
+
+    /// Checks an export of `steps` in the style of `config`: every step's rows, and the header
+    /// and annotation text they share once.
+    public init(steps: [String], of config: SnapshotConfig, payload: Payload) {
+        let reports = steps.map { step in
+            var config = config
+            config.code = step
+            return ExportPreflight(config, payload: payload)
+        }
+        let rows = reports.enumerated().flatMap { step, report in
+            report.findings.compactMap { finding -> Finding? in
+                guard case .lines(let lines) = finding.location else { return nil }
+                return Finding(location: .stepLines(step: step, lines: lines), kind: finding.kind)
+            }
+        }
+        findings = rows + (reports.first?.findings.filter { $0.location == .label } ?? [])
+        redactableLines = []
+        contentHash = reports.map(\.contentHash).hashValue
     }
 
     /// The existing redactions plus every flagged row, or only `lines` of them.

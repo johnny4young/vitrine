@@ -95,10 +95,10 @@ enum ExportPreflightPrompt {
         report.findings.enumerated().map { index, finding in
             let place: String
             switch finding.location {
-            case .lines(let range) where range.count == 1:
-                place = String(localized: "Line \(range.lowerBound)")
             case .lines(let range):
-                place = String(localized: "Lines \(LineHighlight.label(range))")
+                place = linesName(range)
+            case .stepLines(let step, let range):
+                place = String(localized: "Step \(step + 1)") + " · " + linesName(range)
             case .terminalTranscript:
                 place = String(localized: "Transcript")
             case .label:
@@ -107,6 +107,12 @@ enum ExportPreflightPrompt {
             return Row(
                 id: index, place: place, kind: kindName(finding.kind), location: finding.location)
         }
+    }
+
+    private static func linesName(_ range: ClosedRange<Int>) -> String {
+        range.count == 1
+            ? String(localized: "Line \(range.lowerBound)")
+            : String(localized: "Lines \(LineHighlight.label(range))")
     }
 
     static func kindName(_ kind: String) -> String {
@@ -192,6 +198,15 @@ final class ExportPreflightModel {
     var preview: SnapshotConfig {
         var preview = config
         report.redact(&preview, lines: redactedLines, cover: cover)
+        // A step's rows can't be redacted in the export, so the thumbnail covers the ones it
+        // would draw.
+        let stepRows = report.findings.compactMap { finding -> ClosedRange<Int>? in
+            guard case .stepLines(let step, let lines) = finding.location,
+                step == config.activeCodeStep
+            else { return nil }
+            return lines
+        }
+        preview.redactedLineRanges = LineHighlight.normalize(preview.redactedLineRanges + stepRows)
         // Header and annotation text can't be redacted, so it stays out; a blur box still
         // covers its spot.
         preview.annotations.removeAll { !$0.text.isEmpty }
