@@ -19286,6 +19286,234 @@
         }
       }
     },
+    "Code steps as video, safer sharing, scene presenter" : {
+      "comment" : "What's New headline for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos de código en video, compartir más seguro y presentador de escenas"
+          }
+        }
+      }
+    },
+    "Export steps as video." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporta pasos como video."
+          }
+        }
+      }
+    },
+    "Turn code steps into an MP4, a GIF, or one PNG per step, and drag each step's edge on the timeline to set how long it shows." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte los pasos de código en un MP4, un GIF o un PNG por paso, y arrastra el borde de cada paso en la línea de tiempo para ajustar cuánto dura."
+          }
+        }
+      }
+    },
+    "Personal data check." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión de datos personales."
+          }
+        }
+      }
+    },
+    "Before you copy, save, share, or export, Vitrine also flags email addresses, IP addresses, and card numbers, and lets you cover them with a bar, a blur, or the background's color." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de copiar, guardar, compartir o exportar, Vitrine también marca correos, direcciones IP y números de tarjeta, y te deja cubrirlos con una barra, un desenfoque o el color del fondo."
+          }
+        }
+      }
+    },
+    "Present your scenes." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presenta tus escenas."
+          }
+        }
+      }
+    },
+    "Step through a comparison board's scenes in a presenter window with a clock, a scene count, and a countdown to the next one." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorre las escenas de un tablero de comparación en una ventana de presentador con reloj, conteo de escenas y cuenta regresiva a la siguiente."
+          }
+        }
+      }
+    },
+    "Mesh backgrounds." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondos de malla."
+          }
+        }
+      }
+    },
+    "Blend nine colors on a grid, or pick one of the five backgrounds Magic derives from your capture." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mezcla nueve colores en una cuadrícula o elige uno de los cinco fondos que Mágico deriva de tu captura."
+          }
+        }
+      }
+    },
+    "Sharper diff reviews." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisiones de diffs más claras."
+          }
+        }
+      }
+    },
+    "Pick hunks right on the preview, read pinned comments as cards beside the code, and see word marks on the lines that really changed." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige bloques directo en la vista previa, lee los comentarios fijados como tarjetas junto al código y ve las marcas de palabras en las líneas que de verdad cambiaron."
+          }
+        }
+      }
+    },
+    "Magnifier beside the code." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lupa junto al código."
+          }
+        }
+      }
+    },
+    "The lens now sits next to the box it enlarges, so the code around it stays readable, and you can drag it anywhere." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lente ahora queda al lado del recuadro que amplía, así el código alrededor se sigue leyendo, y puedes arrastrarla a donde quieras."
+          }
+        }
+      }
+    },
+    "Recents at true shape." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recientes en su forma real."
+          }
+        }
+      }
+    },
+    "Recents hangs each capture at its own proportions and shows how many it keeps and how much space they use." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recientes cuelga cada captura en sus proporciones y muestra cuántas guarda y cuánto espacio ocupan."
+          }
+        }
+      }
+    },
+    "Preview from the menu bar." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa desde la barra."
+          }
+        }
+      }
+    },
+    "The menu-bar panel can show the next capture before you open it, and recent captures drag straight into other apps." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El panel de la barra de menús puede mostrar la próxima captura antes de abrirla, y las capturas recientes se arrastran directo a otras apps."
+          }
+        }
+      }
+    },
+    "Alt text travels along." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto alternativo viaja."
+          }
+        }
+      }
+    },
+    "Saved PNG, HEIC, and AVIF files carry the alternative text as their description, and Settings can add it to copied images too." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos PNG, HEIC y AVIF guardados llevan el texto alternativo como descripción, y en Ajustes puedes agregarlo también a las imágenes copiadas."
+          }
+        }
+      }
+    },
     "Sharper stage, Ghostty engine, richer presets" : {
       "comment" : "What's New headline for version 2.1.0.",
       "extractionState" : "manual",

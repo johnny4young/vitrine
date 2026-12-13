@@ -16,7 +16,7 @@ pasted HTML, entirely on your Mac.
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
-[![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](#status)
+[![Version](https://img.shields.io/badge/version-v2.2.0-blue.svg)](#status)
 
 | `vgrab htop` | `vgrab lazygit` | `vgrab nvim` |
 | --- | --- | --- |
@@ -163,6 +163,8 @@ light and dark.
 <div align="center">
 
 <img src="site/public/screenshots/editor.png" alt="The editor: lit-case stage with edge dimensions, live caption, destination miniatures, code pane, and style inspector with Presets on top" width="760">
+
+<img src="site/public/screenshots/code-steps.gif" alt="Code steps exported as a video: a Swift function moves from a completion handler to async/await, with shared tokens gliding between the three steps" width="760">
 
 | First-run quick-start | Settings | Menu-bar panel |
 | --- | --- | --- |
@@ -840,7 +842,7 @@ in [`docs/`](docs/):
 ## Status
 
 **Feature descriptions in this README cover current source, including Unreleased changes.**
-**v2.1.0 (build 41) remains the version identifier in source.** Public artifacts are published only
+**v2.2.0 (build 42) remains the version identifier in source.** Public artifacts are published only
 through the vetted release workflow; the [Releases page](https://github.com/johnny4young/vitrine/releases)
 is the source of truth for the newest downloadable version. Everything under
 [Features](#features) is driven by one design-token system
@@ -858,7 +860,7 @@ qualified candidate bytes. The website validates every change on main but deploy
 production only from a published stable tag, so its source-feature descriptions are not
 proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
-not part of the v2.1.0 release line.
+not part of the v2.2.0 release line.
 
 Two explicit product boundaries — no arbitrary screen/window capture and no dependency
 on a hosted web-render service — are documented in

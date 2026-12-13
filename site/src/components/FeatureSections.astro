@@ -28,6 +28,22 @@ const terminalSizes = '(max-width: 760px) calc(100vw - 56px), (max-width: 1140px
 
     <div class="story">
       <div>
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M10.5 9.5v5l4-2.5z"></path></svg></div>
+        <h3 data-copy="story6.h" set:html={copy.home["story6.h"]}></h3>
+        <p data-copy="story6.p" set:html={copy.home["story6.p"]}></p>
+        <div class="tagrow"><span class="tag-pill" data-copy="story6.t1" set:html={copy.home["story6.t1"]}></span><span class="tag-pill" data-copy="story6.t2" set:html={copy.home["story6.t2"]}></span><span class="tag-pill" data-copy="story6.t3" set:html={copy.home["story6.t3"]}></span></div>
+      </div>
+      <div class="story-media">
+        <video src="/screenshots/code-steps.mp4" poster="/screenshots/code-steps-poster.webp" width="1328" height="606"
+          aria-label={copy.ui.video1} controls muted loop playsinline preload="none"></video>
+        <button type="button" class="video-toggle" data-play={copy.ui.playVideo} data-pause={copy.ui.pauseVideo} hidden>
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path><path class="play" d="M8 5v14l11-7z"></path></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="story">
+      <div>
         <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 5.5l4 4M4 20l1-4L16 5a2 2 0 0 1 3 3L8 19z"></path></svg></div>
         <h3 data-copy="story2.h" set:html={copy.home["story2.h"]}></h3>
         <p data-copy="story2.p" set:html={copy.home["story2.p"]}></p>

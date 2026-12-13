@@ -57,6 +57,39 @@ enum ReleaseNotes {
     /// "What's New" list both assume index `0` is newest.
     static let all: [ReleaseNote] = [
         ReleaseNote(
+            version: "2.2.0",
+            headline: "Code steps as video, safer sharing, scene presenter",
+            ledHighlights: [
+                "Export steps as video.":
+                    "Turn code steps into an MP4, a GIF, or one PNG per step, and drag each "
+                    + "step's edge on the timeline to set how long it shows.",
+                "Personal data check.":
+                    "Before you copy, save, share, or export, Vitrine also flags email "
+                    + "addresses, IP addresses, and card numbers, and lets you cover them with "
+                    + "a bar, a blur, or the background's color.",
+                "Present your scenes.":
+                    "Step through a comparison board's scenes in a presenter window with a "
+                    + "clock, a scene count, and a countdown to the next one.",
+                "Mesh backgrounds.":
+                    "Blend nine colors on a grid, or pick one of the five backgrounds Magic "
+                    + "derives from your capture.",
+                "Sharper diff reviews.":
+                    "Pick hunks right on the preview, read pinned comments as cards beside "
+                    + "the code, and see word marks on the lines that really changed.",
+                "Magnifier beside the code.":
+                    "The lens now sits next to the box it enlarges, so the code around it "
+                    + "stays readable, and you can drag it anywhere.",
+                "Recents at true shape.":
+                    "Recents hangs each capture at its own proportions and shows how many it "
+                    + "keeps and how much space they use.",
+                "Preview from the menu bar.":
+                    "The menu-bar panel can show the next capture before you open it, and "
+                    + "recent captures drag straight into other apps.",
+                "Alt text travels along.":
+                    "Saved PNG, HEIC, and AVIF files carry the alternative text as their "
+                    + "description, and Settings can add it to copied images too.",
+            ]),
+        ReleaseNote(
             version: "2.1.0",
             headline: "Sharper stage, Ghostty engine, richer presets",
             ledHighlights: [

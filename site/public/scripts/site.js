@@ -97,3 +97,57 @@
       show(button.dataset.errorLabel);
     });
   });
+
+  /* ---------- story demo videos ---------- */
+  (function () {
+    var buttons = document.querySelectorAll(".video-toggle");
+    if (!buttons.length) return;
+    var reduced = typeof matchMedia === "function"
+      ? matchMedia("(prefers-reduced-motion: reduce)")
+      : { matches: false, addEventListener: function () {} };
+
+    buttons.forEach(function (button) {
+      var video = button.previousElementSibling;
+      if (!video) return;
+      var userPaused = false;
+      function label() {
+        button.classList.toggle("paused", video.paused);
+        button.setAttribute("aria-label", video.paused ? button.dataset.play : button.dataset.pause);
+      }
+      function start() {
+        var result = video.play();
+        if (result && typeof result.catch === "function") {
+          result.catch(function () { video.pause(); label(); });
+        }
+      }
+      function stopForReducedMotion() {
+        if (!reduced.matches) return;
+        video.pause();
+      }
+      /* Native controls stay for visitors without JavaScript; here they would cover the code. */
+      video.controls = false;
+      button.hidden = false;
+      button.addEventListener("click", function () {
+        if (video.paused) { userPaused = false; start(); }
+        else { userPaused = true; video.pause(); }
+      });
+      video.addEventListener("play", label);
+      video.addEventListener("pause", label);
+      reduced.addEventListener("change", stopForReducedMotion);
+      if (typeof IntersectionObserver === "function") {
+        new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (entry.isIntersecting) {
+              if (!userPaused && !reduced.matches && video.paused) start();
+            } else if (!video.paused) {
+              video.pause();
+            }
+          });
+        }).observe(video);
+      } else if (!reduced.matches) {
+        start();
+      }
+      stopForReducedMotion();
+      label();
+    });
+  })();
