@@ -12,6 +12,13 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- Vitrine is now licensed under FSL-1.1-MIT: each release becomes MIT two years after it ships.
+  Earlier releases keep the license they shipped with.
+- PRO for the direct download is sold and activated through Polar instead of Lemon Squeezy. A Mac
+  that is already activated stays PRO.
+
 ### Fixed
 
 - Exporting code steps checks every step for personal data, and the header and annotation text
