@@ -118,8 +118,8 @@ export const comparisons: ComparisonEntry[] = [
         'Empezar con vgrab -e <cmd> en la terminal y rematar con flechas, notas, blur o encuadre OpenGraph en un editor nativo de macOS.',
       ),
       both(
-        'Full-screen TUI snapshots (htop, lazygit, nvim, k9s) reconstructed through libghostty-vt plus native Ghostty keybinds.',
-        'Capturas de TUIs en pantalla completa (htop, lazygit, nvim, k9s) reconstruidas con libghostty-vt más atajos nativos de Ghostty.',
+        'One-command full-screen TUI snapshots (htop, lazygit, nvim, k9s, or custom TUIs) via vgrab or vitrine run — no tmux capture-pane step required — plus native Ghostty keybinds.',
+        'Capturas de TUIs en pantalla completa en un solo comando (htop, lazygit, nvim, k9s o TUIs propias) con vgrab o vitrine run — sin paso de tmux capture-pane — más atajos nativos de Ghostty.',
       ),
       both(
         'Built-in secret redaction, split Git diff views, comparison boards, and a local vitrine mcp server.',
@@ -144,8 +144,8 @@ export const comparisons: ComparisonEntry[] = [
       },
       {
         feature: both('Terminal emulation engine', 'Motor de emulación de terminal'),
-        vitrine: both('libghostty-vt C ABI (full alternate screen, 24-bit color, ITU colon SGR, wide CJK/emoji)', 'ABI en C de libghostty-vt (pantalla alterna, truecolor 24-bit, SGR ITU con dos puntos, CJK/emoji)'),
-        competitor: both('Go ANSI parser for linear command output', 'Parser ANSI en Go orientado a salida lineal'),
+        vitrine: both('libghostty-vt C ABI — one-command full-screen TUI capture without tmux (alternate screen, 24-bit color, ITU colon SGR, wide CJK/emoji)', 'ABI en C de libghostty-vt — captura de TUI en pantalla completa en un comando sin tmux (pantalla alterna, truecolor 24-bit, SGR ITU con dos puntos, CJK/emoji)'),
+        competitor: both('Go ANSI parser; full-screen TUIs require an extra tmux capture-pane step', 'Parser ANSI en Go; las TUIs a pantalla completa requieren un paso extra de tmux capture-pane'),
       },
       {
         feature: both('Themes & fonts', 'Temas y fuentes'),
@@ -186,8 +186,8 @@ export const comparisons: ComparisonEntry[] = [
         'Captura rápida desde la barra de menú (⌘⇧S), seguimiento vivo de archivos (Living Snapshots) e historial con copia en 1 clic.',
       ),
       both(
-        'Capturing terminal commands (vgrab), tmux panes (vpane), and Ghostty screens with real VT colors.',
-        'Capturar comandos de terminal (vgrab), paneles tmux (vpane) y pantallas de Ghostty con colores VT reales.',
+        'One-command full-screen TUI capture without tmux (vgrab, vitrine run), plus tmux panes (vpane) and Ghostty screens with real VT colors.',
+        'Captura de TUIs en pantalla completa en un solo comando sin tmux (vgrab, vitrine run), además de paneles tmux (vpane) y pantallas de Ghostty con colores VT reales.',
       ),
       both(
         'Zero-network core privacy, automatic secret redaction, and reproducible CLI / MCP rendering.',
@@ -217,8 +217,8 @@ export const comparisons: ComparisonEntry[] = [
       },
       {
         feature: both('Terminal & TUI support', 'Soporte de terminal y TUI'),
-        vitrine: both('Full VT emulation via libghostty-vt (vgrab, vpane, Ghostty integration, asciinema .cast)', 'Emulación VT completa con libghostty-vt (vgrab, vpane, integración Ghostty, .cast)'),
-        competitor: both('Static code text only', 'Solo texto estático de código'),
+        vitrine: both('One-command full-screen TUI capture without tmux via libghostty-vt (vgrab, vitrine run, vpane, Ghostty, .cast)', 'Captura de TUI en pantalla completa en un comando sin tmux con libghostty-vt (vgrab, vitrine run, vpane, Ghostty, .cast)'),
+        competitor: both('Static code text only (web app, no native terminal capture)', 'Solo texto estático de código (app web, sin captura nativa de terminal)'),
       },
       {
         feature: both('Annotations & comparison boards', 'Anotaciones y tableros comparativos'),
