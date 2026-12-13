@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFile, stat } from 'node:fs/promises';
 import { test } from 'node:test';
 import sharp from 'sharp';
-import { imageReferences } from './asset-contract.mjs';
+import { imageReferences, videoReferences } from './asset-contract.mjs';
 
 const dist = new URL('../dist/', import.meta.url);
 const manifest = JSON.parse(await readFile(new URL('../src/generated/images.json', import.meta.url)));
@@ -80,13 +80,37 @@ test('immutable cache rules match generated asset routes, not mutable scripts or
   }
 });
 
-test('README image URLs still resolve to the unchanged public PNG originals', async () => {
+test('README image URLs still resolve to the unchanged public originals', async () => {
   const readme = await readFile(new URL('../../README.md', import.meta.url), 'utf8');
-  const references = [...readme.matchAll(/src="site\/public\/([^" ]+\.png)"/g)];
+  const references = [...readme.matchAll(/src="site\/public\/([^" ]+\.(?:png|gif))"/g)];
   assert.ok(references.length > 0);
   for (const [, path] of references) {
     const original = await readFile(new URL(`../public/${path}`, import.meta.url));
     const published = await readFile(new URL(path, dist));
     assert.deepEqual(published, original);
+  }
+});
+
+test('home pages ship valid video geometry, poster dimensions, and existing media assets', async () => {
+  for (const page of ['index.html', 'es.html']) {
+    const html = await readFile(new URL(page, dist), 'utf8');
+    const videos = videoReferences(html);
+    assert.ok(videos.length > 0, `${page}: expected demo video`);
+    for (const video of videos) {
+      await stat(new URL(video.src.slice(1), dist));
+      const metadata = await sharp(new URL(video.poster.slice(1), dist).pathname).metadata();
+      assert.equal(metadata.width, video.width, `${page}: poster width must match video`);
+      assert.equal(metadata.height, video.height, `${page}: poster height must match video`);
+    }
+  }
+});
+
+test('invalid video attributes are rejected', () => {
+  for (const invalid of [
+    home.replace(/<video\b([^>]*)>/, '<video$1 loading="lazy">'),
+    home.replace(/<video\b([^>]*)>/, '<video$1 autoplay>'),
+    home.replace(/<video\b[^>]*>/, (tag) => tag.replace(/\baria-label="[^"]+"/, '')),
+  ]) {
+    assert.throws(() => videoReferences(invalid));
   }
 });

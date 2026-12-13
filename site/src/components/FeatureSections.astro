@@ -35,38 +35,10 @@ const terminalSizes = '(max-width: 760px) calc(100vw - 56px), (max-width: 1140px
       </div>
       <div class="story-media">
         <video src="/screenshots/code-steps.mp4" poster="/screenshots/code-steps-poster.webp" width="1328" height="606"
-          aria-label={copy.ui.video1} controls autoplay muted loop playsinline loading="lazy" preload="none"></video>
+          aria-label={copy.ui.video1} controls muted loop playsinline preload="none"></video>
         <button type="button" class="video-toggle" data-play={copy.ui.playVideo} data-pause={copy.ui.pauseVideo} hidden>
           <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path class="pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"></path><path class="play" d="M8 5v14l11-7z"></path></svg>
         </button>
-        <script is:inline>
-          (() => {
-            // Native controls stay for visitors without JavaScript; here they would cover the code.
-            const button = document.currentScript.previousElementSibling;
-            const video = button.previousElementSibling;
-            const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-            const label = () => {
-              button.classList.toggle('paused', video.paused);
-              button.setAttribute('aria-label', video.paused ? button.dataset.play : button.dataset.pause);
-            };
-            const stopForReducedMotion = () => {
-              if (!reduced.matches) return;
-              video.removeAttribute('autoplay');
-              video.pause();
-            };
-            video.controls = false;
-            button.hidden = false;
-            button.addEventListener('click', () => {
-              if (video.paused) video.play().catch(label);
-              else video.pause();
-            });
-            video.addEventListener('play', label);
-            video.addEventListener('pause', label);
-            reduced.addEventListener('change', stopForReducedMotion);
-            stopForReducedMotion();
-            label();
-          })();
-        </script>
       </div>
     </div>
 

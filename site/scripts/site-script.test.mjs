@@ -22,3 +22,56 @@ test('install copy failure is reported without the clipboard API', () => {
   copy();
   assert.equal(feedback.textContent, 'No se pudo copiar');
 });
+
+test('demo video stays paused under Reduce Motion and plays only on click', () => {
+  const { video, videoButton } = loadSiteScript({ reducedMotion: true, videoOptions: {} });
+  assert.equal(video.controls, false);
+  assert.equal(videoButton.hidden, false);
+  assert.equal(video.playCalls, 0);
+  assert.equal(video.paused, true);
+  assert.equal(videoButton.classList.contains('paused'), true);
+  assert.equal(videoButton.attributes['aria-label'], 'Play video');
+
+  videoButton.emit('click');
+  assert.equal(video.playCalls, 1);
+  assert.equal(video.paused, false);
+  assert.equal(videoButton.classList.contains('paused'), false);
+  assert.equal(videoButton.attributes['aria-label'], 'Pause video');
+});
+
+test('demo video defers playback until visible and respects user pause', () => {
+  const { video, videoButton, observed, intersect, mediaQuery } = loadSiteScript({
+    reducedMotion: false, videoOptions: {}, withIntersectionObserver: true,
+  });
+  assert.deepEqual(observed, [video]);
+  assert.equal(video.playCalls, 0);
+
+  intersect(true);
+  assert.equal(video.playCalls, 1);
+  assert.equal(video.paused, false);
+
+  // User pauses explicitly: scrolling out and back must not resume.
+  videoButton.emit('click');
+  assert.equal(video.paused, true);
+  intersect(false);
+  intersect(true);
+  assert.equal(video.playCalls, 1);
+
+  // User resumes explicitly, then Reduce Motion turns on and stops playback.
+  videoButton.emit('click');
+  assert.equal(video.paused, false);
+  mediaQuery.setMatches(true);
+  assert.equal(video.paused, true);
+  assert.equal(videoButton.attributes['aria-label'], 'Play video');
+});
+
+test('rejected video.play() resets paused state so the toggle stays on Play', async () => {
+  const { video, videoButton } = loadSiteScript({
+    reducedMotion: true, videoOptions: { rejectPlay: true },
+  });
+  videoButton.emit('click');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(video.paused, true);
+  assert.equal(videoButton.classList.contains('paused'), true);
+  assert.equal(videoButton.attributes['aria-label'], 'Play video');
+});

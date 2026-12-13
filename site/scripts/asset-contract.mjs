@@ -26,3 +26,23 @@ export function imageReferences(html) {
   }
   return { images, variants };
 }
+
+export function videoReferences(html) {
+  return [...html.matchAll(/<video\b[^>]*>/g)].map(([tag]) => {
+    const width = tag.match(/\bwidth="([1-9]\d*)"/)?.[1];
+    const height = tag.match(/\bheight="([1-9]\d*)"/)?.[1];
+    const src = tag.match(/\bsrc="([^"]+)"/)?.[1];
+    const poster = tag.match(/\bposter="([^"]+)"/)?.[1];
+    assert.ok(width, 'Video must reserve width');
+    assert.ok(height, 'Video must reserve height');
+    assert.ok(src, 'Video must declare src');
+    assert.ok(poster, 'Video must declare poster');
+    assert.match(tag, /\baria-label="[^"]+"/, 'Video must declare aria-label');
+    assert.doesNotMatch(tag, /\bloading=/, 'Video must not use invalid loading attribute');
+    assert.ok(
+      !(/\bautoplay(?:\b|=)/.test(tag) && /\bpreload="none"/.test(tag)),
+      'Video must not combine static autoplay with preload="none"',
+    );
+    return { src, poster, width: Number(width), height: Number(height) };
+  });
+}
