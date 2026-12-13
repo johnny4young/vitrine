@@ -85,6 +85,10 @@ so `LicenseSigningKey.embedded == nil` and the build stays free. The value is ne
 repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
 `export VITRINE_LICENSE_SIGNING_KEY="$(security find-generic-password -s vitrine-license-key -w)"`.
 
+`release.yml` reads the three public Polar values from repository **variables** with the same
+names, plus `PUBLIC_POLAR_CHECKOUT_PRO`, the checkout link the website's Buy button uses. Its
+preflight fails when any is missing or either link is not `https://`.
+
 ## Step 4 — Polar product contract
 
 1. Keep **Vitrine PRO** a one-time product. The website currently advertises **$19.99** during

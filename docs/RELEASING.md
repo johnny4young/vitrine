@@ -71,9 +71,12 @@ section top to bottom; the sections below hold the detail behind each step.
    `MACOS_NOTARY_KEY_P8` (the configured notarization style), `SPARKLE_EDDSA_PRIVATE_KEY`
    and `VITRINE_LICENSE_SIGNING_KEY` for the candidate, and `TAP_DEPLOY_KEY`,
    `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for promotion. Never read or print
-   their values. `gh auth status` must have write access to this repository. Where the
-   original Developer ID `.p12` and App Store Connect key are kept, and when the
-   certificate expires: ask the author.
+   their values. `gh variable list --repo johnny4young/vitrine` must list the public Polar
+   settings `VITRINE_POLAR_ORGANIZATION_ID`, `VITRINE_POLAR_BENEFIT_ID`,
+   `VITRINE_POLAR_CHECKOUT_URL` and `PUBLIC_POLAR_CHECKOUT_PRO` (the website's checkout
+   link). `gh auth status` must have write access to this repository. Where the original
+   Developer ID `.p12` and App Store Connect key are kept, and when the certificate
+   expires: ask the author.
 5. **Tag the release commit** once the author agrees. Tag it explicitly, because `main`
    may have moved, and never from the author's own checkout:
 

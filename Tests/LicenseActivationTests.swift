@@ -372,6 +372,19 @@ import VitrineDomain
             }
         }
 
+        @Test func rateLimitingIsRetryableAndNeverBlamesTheKey() {
+            #expect(throws: LicenseActivationError.network("License service error (HTTP 429).")) {
+                try PolarValidator.parse(
+                    status: 429,
+                    data: Data(#"{"detail":"Rate limit exceeded"}"#.utf8),
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID)
+            }
+            #expect(throws: LicenseDeactivationError.network("License service error (HTTP 429).")) {
+                try PolarValidator.parseDeactivation(status: 429, data: Data())
+            }
+        }
+
         @Test func deactivationRequestUsesTheDedicatedBoundedJSONContract() throws {
             let endpoint = try #require(
                 URL(string: "https://api.polar.sh/v1/customer-portal/license-keys/deactivate"))

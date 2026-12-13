@@ -340,6 +340,27 @@ struct ReleaseSigningTests {
             "the key-staging step must be gated on the .p8 secret")
     }
 
+    /// An unset checkout variable ships a Buy button that opens the download page, so the
+    /// preflight must read and require each one.
+    @Test func releasePreflightRequiresThePolarVariables() throws {
+        let release = try Self.release()
+        let start = try #require(release.range(of: "- name: Require production release secrets"))
+        let end = try #require(
+            release.range(
+                of: "- name: Import Developer ID certificate",
+                range: start.upperBound..<release.endIndex))
+        let preflight = String(release[start.upperBound..<end.lowerBound])
+        for name in [
+            "VITRINE_POLAR_ORGANIZATION_ID", "VITRINE_POLAR_BENEFIT_ID",
+            "VITRINE_POLAR_CHECKOUT_URL", "PUBLIC_POLAR_CHECKOUT_PRO",
+        ] {
+            #expect(preflight.contains("\(name): ${{ vars.\(name) }}"))
+            #expect(preflight.contains("            \(name)"), "preflight must require \(name)")
+        }
+        #expect(
+            preflight.contains("for name in VITRINE_POLAR_CHECKOUT_URL PUBLIC_POLAR_CHECKOUT_PRO"))
+    }
+
     // MARK: - Contract: stapling succeeds for the app and/or DMG
 
     @Test func staplingRunsForTheAppAndDMG() throws {

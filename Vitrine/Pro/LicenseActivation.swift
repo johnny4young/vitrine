@@ -240,7 +240,7 @@ import os
             expectedBenefitID: String,
             now: Date = Date()
         ) throws -> LicenseActivation {
-            if status == 0 || status >= 500 {
+            if isRetryable(status) {
                 throw LicenseActivationError.network("License service error (HTTP \(status)).")
             }
             guard (200...299).contains(status) else {
@@ -297,7 +297,7 @@ import os
             if (200...299).contains(status) {
                 return
             }
-            if status == 0 || status >= 500 {
+            if isRetryable(status) {
                 throw LicenseDeactivationError.network("License service error (HTTP \(status)).")
             }
             let message = extractErrorMessage(from: data)
@@ -324,6 +324,11 @@ import os
             let basic = ISO8601DateFormatter()
             basic.formatOptions = [.withInternetDateTime]
             return basic.date(from: raw)
+        }
+
+        /// Polar rate-limits these routes per IP, so a 429 says nothing about the key or seat.
+        private nonisolated static func isRetryable(_ status: Int) -> Bool {
+            status == 0 || status == 429 || status >= 500
         }
 
         private nonisolated static func isLimitMessage(_ message: String) -> Bool {

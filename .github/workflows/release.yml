@@ -180,6 +180,7 @@ jobs:
           VITRINE_POLAR_ORGANIZATION_ID: ${{ vars.VITRINE_POLAR_ORGANIZATION_ID }}
           VITRINE_POLAR_BENEFIT_ID: ${{ vars.VITRINE_POLAR_BENEFIT_ID }}
           VITRINE_POLAR_CHECKOUT_URL: ${{ vars.VITRINE_POLAR_CHECKOUT_URL }}
+          PUBLIC_POLAR_CHECKOUT_PRO: ${{ vars.PUBLIC_POLAR_CHECKOUT_PRO }}
         run: |
           set -euo pipefail
           missing=()
@@ -192,15 +193,18 @@ jobs:
             VITRINE_LICENSE_SIGNING_KEY \
             VITRINE_POLAR_ORGANIZATION_ID \
             VITRINE_POLAR_BENEFIT_ID \
-            VITRINE_POLAR_CHECKOUT_URL
+            VITRINE_POLAR_CHECKOUT_URL \
+            PUBLIC_POLAR_CHECKOUT_PRO
           do
             if [ -z "${!name:-}" ]; then
               missing+=("${name}")
             fi
           done
-          if [ -n "${VITRINE_POLAR_CHECKOUT_URL:-}" ] && [[ "${VITRINE_POLAR_CHECKOUT_URL}" != https://* ]]; then
-            missing+=("VITRINE_POLAR_CHECKOUT_URL (must be https://)")
-          fi
+          for name in VITRINE_POLAR_CHECKOUT_URL PUBLIC_POLAR_CHECKOUT_PRO; do
+            if [ -n "${!name:-}" ] && [[ "${!name}" != https://* ]]; then
+              missing+=("${name} (must be https://)")
+            fi
+          done
 
           api_key_complete=false
           if [ -n "${MACOS_NOTARY_KEY_ID:-}" ] \
@@ -218,7 +222,7 @@ jobs:
           fi
 
           if [ "${#missing[@]}" -ne 0 ]; then
-            printf '::error::Release candidate is missing required secret: %s\n' "${missing[@]}"
+            printf '::error::Release candidate is missing required secret or variable: %s\n' "${missing[@]}"
             exit 1
           fi
           echo "Production signing, notarization, update, and activation inputs are configured." >> "$GITHUB_STEP_SUMMARY"
