@@ -177,6 +177,10 @@ jobs:
           MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
           VITRINE_LICENSE_SIGNING_KEY: ${{ secrets.VITRINE_LICENSE_SIGNING_KEY }}
+          VITRINE_POLAR_ORGANIZATION_ID: ${{ vars.VITRINE_POLAR_ORGANIZATION_ID }}
+          VITRINE_POLAR_BENEFIT_ID: ${{ vars.VITRINE_POLAR_BENEFIT_ID }}
+          VITRINE_POLAR_CHECKOUT_URL: ${{ vars.VITRINE_POLAR_CHECKOUT_URL }}
+          PUBLIC_POLAR_CHECKOUT_PRO: ${{ vars.PUBLIC_POLAR_CHECKOUT_PRO }}
         run: |
           set -euo pipefail
           missing=()
@@ -186,10 +190,19 @@ jobs:
             MACOS_CODE_SIGN_IDENTITY \
             MACOS_NOTARY_TEAM_ID \
             SPARKLE_EDDSA_PRIVATE_KEY \
-            VITRINE_LICENSE_SIGNING_KEY
+            VITRINE_LICENSE_SIGNING_KEY \
+            VITRINE_POLAR_ORGANIZATION_ID \
+            VITRINE_POLAR_BENEFIT_ID \
+            VITRINE_POLAR_CHECKOUT_URL \
+            PUBLIC_POLAR_CHECKOUT_PRO
           do
             if [ -z "${!name:-}" ]; then
               missing+=("${name}")
+            fi
+          done
+          for name in VITRINE_POLAR_CHECKOUT_URL PUBLIC_POLAR_CHECKOUT_PRO; do
+            if [ -n "${!name:-}" ] && [[ "${!name}" != https://* ]]; then
+              missing+=("${name} (must be https://)")
             fi
           done
 
@@ -209,7 +222,7 @@ jobs:
           fi
 
           if [ "${#missing[@]}" -ne 0 ]; then
-            printf '::error::Release candidate is missing required secret: %s\n' "${missing[@]}"
+            printf '::error::Release candidate is missing required secret or variable: %s\n' "${missing[@]}"
             exit 1
           fi
           echo "Production signing, notarization, update, and activation inputs are configured." >> "$GITHUB_STEP_SUMMARY"
@@ -285,6 +298,9 @@ jobs:
           # PR build never gets it). The matching public key is committed in source. The value
           # is a GitHub Actions secret, masked in logs and never echoed by build-dmg.sh.
           VITRINE_LICENSE_SIGNING_KEY: ${{ secrets.VITRINE_LICENSE_SIGNING_KEY }}
+          VITRINE_POLAR_ORGANIZATION_ID: ${{ vars.VITRINE_POLAR_ORGANIZATION_ID }}
+          VITRINE_POLAR_BENEFIT_ID: ${{ vars.VITRINE_POLAR_BENEFIT_ID }}
+          VITRINE_POLAR_CHECKOUT_URL: ${{ vars.VITRINE_POLAR_CHECKOUT_URL }}
         run: ./scripts/build-dmg.sh
 
       # Drop the imported signing identity the moment signing is done: none of the

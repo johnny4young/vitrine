@@ -8,13 +8,31 @@ import Foundation
 enum VitrineLinks {
     nonisolated static let githubRepository = trustedHTTPSURL(
         "https://github.com/johnny4young/vitrine")
-    nonisolated static let lemonSqueezyActivationEndpoint = trustedHTTPSURL(
-        "https://api.lemonsqueezy.com/v1/licenses/activate")
-    nonisolated static let lemonSqueezyDeactivationEndpoint = trustedHTTPSURL(
-        "https://api.lemonsqueezy.com/v1/licenses/deactivate")
-    nonisolated static let lemonSqueezyCheckout = trustedHTTPSURL(
-        "https://johnny4young.lemonsqueezy.com/checkout/buy/"
-            + "314e7d43-efa1-41be-a319-7474628e5185")
+    nonisolated static let polarActivationEndpoint = trustedHTTPSURL(
+        "https://api.polar.sh/v1/customer-portal/license-keys/activate")
+    nonisolated static let polarDeactivationEndpoint = trustedHTTPSURL(
+        "https://api.polar.sh/v1/customer-portal/license-keys/deactivate")
+    nonisolated static let proPage = trustedHTTPSURL(
+        "https://vitrineframe.app/#pro")
+
+    /// Checkout URL for direct-download PRO, injected via `VitrinePolarCheckoutURL` at
+    /// release time and falling back to the public PRO section on vitrineframe.app.
+    nonisolated static var polarCheckout: URL? {
+        polarCheckout(
+            configuredURL: Bundle.main.object(forInfoDictionaryKey: "VitrinePolarCheckoutURL")
+                as? String)
+    }
+
+    nonisolated static func polarCheckout(configuredURL: String?) -> URL? {
+        if let raw = configuredURL?.trimmingCharacters(in: .whitespacesAndNewlines),
+            !raw.isEmpty,
+            !raw.hasPrefix("$("),
+            let url = trustedHTTPSURL(raw)
+        {
+            return url
+        }
+        return proPage
+    }
 
     /// Parses a credential-free absolute HTTPS URL without terminating the process.
     ///

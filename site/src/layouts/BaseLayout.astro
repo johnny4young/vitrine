@@ -21,6 +21,10 @@ const {
 const canonical = new URL(path, Astro.site);
 const alternateEnglish = new URL(alternatePath || '/', Astro.site);
 const alternateSpanish = new URL(`/es${alternatePath}`, Astro.site);
+const rawPolarCheckout = (import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO ?? '').trim();
+const polarCheckoutOfferUrl = rawPolarCheckout.startsWith('https://')
+  ? rawPolarCheckout
+  : 'https://vitrineframe.app/#pro';
 
 const productSchema = {
   '@context': 'https://schema.org',
@@ -45,7 +49,7 @@ const productSchema = {
       price: '19.99',
       priceCurrency: 'USD',
       category: 'PRO',
-      url: 'https://johnny4young.lemonsqueezy.com/checkout/buy/314e7d43-efa1-41be-a319-7474628e5185',
+      url: polarCheckoutOfferUrl,
     },
   ],
   author: {

@@ -10,7 +10,7 @@
     /// credential stores, an isolated temporary CLI path (or a nondirectory for write failure),
     /// and local activation/deactivation providers.
     /// Consequently, exercising Settings never reads a real Keychain item, exposes a real
-    /// license key, mutates the user's CLI entitlement, or contacts Lemon Squeezy.
+    /// license key, mutates the user's CLI entitlement, or contacts Polar.
     enum ManagedLicenseUITestFixture {
         static let environmentKey = "VITRINE_MANAGED_LICENSE_UI_TEST"
 
@@ -112,22 +112,19 @@
                     throw LicenseActivationError.invalidKey
                 }
                 return LicenseActivation(
-                    licenseID: record.licenseID, instanceID: record.instanceID, status: "active")
+                    licenseID: record.licenseID, instanceID: record.instanceID, status: "granted")
             }
         }
 
         private nonisolated struct LocalDeactivator: LicenseKeyDeactivator {
             let record: LicenseActivationRecord
 
-            func deactivate(
-                licenseKey: String, instanceID: String
-            ) async throws -> LicenseDeactivation {
+            func deactivate(licenseKey: String, instanceID: String) async throws {
                 guard licenseKey == record.licenseKey,
                     instanceID == record.instanceID
                 else {
                     throw LicenseDeactivationError.refused("UI fixture identity mismatch")
                 }
-                return LicenseDeactivation(licenseID: record.licenseID)
             }
         }
     }

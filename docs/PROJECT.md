@@ -1,6 +1,6 @@
 # Vitrine — Project Overview
 
-Vitrine is an open-source macOS menu-bar app for turning code, terminal output,
+Vitrine is a source-available macOS menu-bar app for turning code, terminal output,
 web content, social cards, and imported images into polished, reproducible assets.
 It is native, fast, and local-first: the render core does not depend on a hosted
 service, an account, analytics, or telemetry.
@@ -57,7 +57,8 @@ they add meaningful value without fragmenting the codebase.
 
 ## Distribution and business model
 
-The source and free product are MIT-licensed. Signed, notarized releases are
+The source is licensed under FSL-1.1-MIT (converting to MIT two years after each
+release) and the core product is free to use. Signed, notarized releases are
 available through two canonical channels: the signed, notarized DMG linked by the
 website and GitHub Releases, and the Homebrew cask. Homebrew is the recommended
 developer route because it also places the CLI on `PATH`; the DMG is the direct route

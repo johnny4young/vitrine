@@ -29,7 +29,7 @@ final class Entitlements {
     private let provider: EntitlementProvider
 
     #if VITRINE_DIRECT_DOWNLOAD
-        /// The remote seat-release boundary. Production uses Lemon Squeezy; a Debug-only
+        /// The remote seat-release boundary. Production uses Polar; a Debug-only
         /// UI fixture injects a deterministic local deactivator so automation never handles
         /// a real credential or contacts the network.
         private let licenseDeactivationService: LicenseDeactivationService
@@ -58,7 +58,7 @@ final class Entitlements {
             provider: EntitlementProvider,
             licenseActivationService: LicenseActivationService? = nil,
             licenseDeactivationService: LicenseDeactivationService = LicenseDeactivationService(
-                deactivator: LemonSqueezyValidator())
+                deactivator: PolarValidator())
         ) {
             self.provider = provider
             self.licenseActivationService = licenseActivationService
@@ -152,7 +152,7 @@ final class Entitlements {
             return provider.hasLegacyActivation ? .legacy : .unavailable
         }
 
-        /// Activates a Lemon Squeezy license key on the direct-download build (
+        /// Activates a Polar license key on the direct-download build (
         /// embedded-key activation model), reporting why an attempt did not unlock PRO.
         ///
         /// Validates the key once online via `LicenseActivationService`, which on success mints
@@ -164,7 +164,7 @@ final class Entitlements {
             let service =
                 licenseActivationService
                 ?? LicenseActivationService(
-                    validator: LemonSqueezyValidator(), signingKey: LicenseSigningKey.embedded)
+                    validator: PolarValidator(), signingKey: LicenseSigningKey.embedded)
             return await activate(licenseKey: licenseKey, using: service)
         }
 

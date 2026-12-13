@@ -59,8 +59,9 @@ sites honest and leaves room for finer gating later.
 
 ## The direct-download license model (offline, honor-based)
 
-The official direct-download build validates a Lemon Squeezy license key once, confirms that the
-response belongs to the source-pinned Vitrine store/product (and is not a test-mode key), then signs the
+The official direct-download build validates a Polar license key once, confirms that the
+response belongs to the build-pinned Polar organization and Vitrine PRO benefit (and is active
+and unexpired), then signs the
 offline `LicenseToken` **locally** with the build-injected Ed25519 private key
 (`LicenseSigningKey.embedded`). This is a deliberate honor/convenience model, not server-side
 DRM: the private key is injected into the signed release binary and can be extracted from it.
@@ -81,7 +82,7 @@ keep their names and instance ids; there is no renaming or reactivation migratio
 Only one activation request can run at a time, and a recoverable record blocks a new seat.
 See [ACTIVATION.md](ACTIVATION.md#concurrency-and-partial-persistence) for partial-write recovery.
 
-New activations also store the validated raw key, license id, and Lemon Squeezy instance id in a
+New activations also store the validated raw key, license id, and Polar activation id in a
 separate device-only Keychain `LicenseActivationRecord`. That record never enters defaults, the
 CLI token mirror, diagnostics, logs, or screenshots. Settings uses it only after an explicit
 confirmation to release the exact provider seat. Remote refusal or network failure preserves
@@ -194,11 +195,11 @@ key marker strings.
 
 ## Release/account status and certification
 
-The direct-download production path is wired: the app and website point at the live Vitrine PRO
-checkout, the release workflow injects `VITRINE_LICENSE_SIGNING_KEY`, the runtime pins the public
-key plus Lemon Squeezy store/product identifiers, and `scripts/qa-release.sh` rejects a published
-artifact whose private signer is missing or malformed. None of those static facts proves that a
-real buyer journey succeeded.
+The direct-download production path is wired: the app and website read the Polar Vitrine PRO
+checkout URL, the release workflow injects `VITRINE_LICENSE_SIGNING_KEY` plus the Polar
+organization/benefit identifiers, the runtime pins the public key, and `scripts/qa-release.sh`
+rejects a published artifact whose private signer is missing or malformed. None of those static
+facts proves that a real buyer journey succeeded.
 
 Every direct-download release still needs the secret-safe published-artifact procedure in
 [`ACTIVATION.md`](ACTIVATION.md) and [`RELEASING.md`](RELEASING.md): online activation with a
@@ -210,7 +211,7 @@ The App Store channel remains separate: its StoreKit non-consumable and real pur
 journey must be certified before that channel is distributed.
 
 **Known direct-download lifecycle boundary:** Settings → About can deactivate seats created by
-current builds because activation retains the exact Lemon Squeezy instance identity. Tokens
+current builds because activation retains the exact Polar activation identity. Tokens
 minted before activation records existed remain valid offline, but the app cannot reconstruct
 their provider instance; those users must release the seat through the purchase portal or
 support. Moving to a clean Mac still requires activating again. Automatic cross-device Restore,
@@ -228,7 +229,7 @@ be claimed as supported.
    `Entitlements` graph (which resolves via StoreKit in an App Store process). The free
    `terminal-capture` command must stay constrained by an explicit parser allowlist.
 5. A successful provider response is not enough: direct-download activation must match the
-   pinned Lemon Squeezy store/product and reject test-mode, foreign, incomplete, or inactive keys.
+   pinned Polar organization and benefit ids and reject foreign, expired, incomplete, or inactive keys.
 6. Invalid static public-key or HTTPS-link configuration must fail closed, never terminate app or
    CLI startup: an unconfigured verifier rejects every token, provider calls stop before sending
    credentials, and unavailable external links stay out of the UI.

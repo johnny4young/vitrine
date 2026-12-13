@@ -67,6 +67,11 @@ export VITRINE_ENTITLEMENTS_FILE ?= Vitrine/Resources/Vitrine.entitlements
 # before `make` / scripts/build-dmg.sh. Never store the real value in the repo — see
 # docs/ACTIVATION.md.
 export VITRINE_LICENSE_SIGNING_KEY ?=
+# Polar Customer Portal identifiers and checkout URL injected into Info.plist at release time.
+# Empty by default so unconfigured builds fail closed without contacting Polar.
+export VITRINE_POLAR_ORGANIZATION_ID ?=
+export VITRINE_POLAR_BENEFIT_ID ?=
+export VITRINE_POLAR_CHECKOUT_URL ?=
 
 .DEFAULT_GOAL := all
 .PHONY: test-repository sanitizer-check test-ci-coverage test-lanes-check test-goldens golden-check all bootstrap project open build build-release cli test test-coverage coverage-check swift-features-check test-asan test-tsan build-ui-tests test-ui test-visual ui-test-preflight-check screenshot-tour-check perf perf-check memory-smoke memory-smoke-all memory-soak-matrix memory-smoke-check build-boundaries build-boundaries-check informational-update-check appcast-requirements-check ci-changes-check ci-reuse-check ui-selection-check release-promotion-check commit-ci-check project-version-check bump bump-check qa-handoff-check record-goldens gallery site-test format lint hygiene changelog-check icon clean

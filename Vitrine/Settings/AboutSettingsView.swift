@@ -32,7 +32,7 @@ struct AboutSettingsView: View {
                     .padding(.top, 10)
                 // The version line's template is localized through the catalog;
                 // the version value itself is a semver, inserted verbatim.
-                Text("Version \(appVersion) · MIT")
+                Text("Version \(appVersion) · FSL-1.1-MIT")
                     .font(.system(size: VitrineTokens.FontSize.subhead))
                     .foregroundStyle(VitrineTokens.Text.secondary)
                 Text("Turn code into beautiful images, from your menu bar.")
@@ -79,7 +79,7 @@ struct AboutSettingsView: View {
 
                 // A stable legal/brand string, shown verbatim like the "Vitrine"
                 // wordmark above so it bypasses the String Catalog.
-                Text(verbatim: "© 2026 johnny4young · MIT")
+                Text(verbatim: "© 2026 johnny4young · FSL-1.1-MIT")
                     .font(.system(size: VitrineTokens.FontSize.caption))
                     .foregroundStyle(VitrineTokens.Text.tertiary)
                     .padding(.top, 6)
