@@ -66,6 +66,10 @@ struct SnapshotRenderRequest: Equatable {
     /// over any preset background. Off by default.
     var transparent: Bool = false
 
+    /// Automatically cover rows flagged by `SecretScanner` (including personal data)
+    /// before rendering. Off by default.
+    var redactSecrets: Bool = false
+
     /// A fixed canvas size used when no preset pins one, so the Services action can
     /// match the size of the user's selected destination.
     var fixedSizeOverride: CGSize?
@@ -95,6 +99,13 @@ struct SnapshotRenderRequest: Equatable {
         let intake = resolvedIntake
         config.code = intake.code
         config.language = intake.language
+        if redactSecrets {
+            let secretRanges = SecretScanner.secretLines(
+                in: config.uncroppedSidecarText, includingPersonalData: true
+            ).map { $0...$0 }
+            config.redactedLineRanges = LineHighlight.normalize(
+                config.redactedLineRanges + secretRanges)
+        }
         return config
     }
 

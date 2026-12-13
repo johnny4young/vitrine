@@ -382,6 +382,110 @@ struct SnapshotRenderServiceTests {
         #expect(serviceImage.height == direct.height)
     }
 
+    @Test func renderCodeImageIntentPreflightBlocksRedactsAndAllowsExplicitOverride() throws {
+        let environment = try makeAutomationEnvironment(isPro: true)
+        let awsKey = "AKIA" + "IOSFODNN7EXAMPLE"
+        let snippet = "let key = \"\(awsKey)\""
+
+        func makeIntent(
+            code: String = snippet,
+            redactSecrets: Bool = false,
+            allowSensitiveExport: Bool = false
+        ) -> RenderCodeImageIntent {
+            let intent = RenderCodeImageIntent()
+            intent.code = code
+            intent.language = .swift
+            intent.theme = .default
+            intent.destination = .none
+            intent.format = .png
+            intent.transparentBackground = false
+            intent.resolution = 1
+            intent.redactSecrets = redactSecrets
+            intent.allowSensitiveExport = allowSensitiveExport
+            return intent
+        }
+
+        // Default: refuses to export unredacted secrets and never echoes the raw secret.
+        do {
+            _ = try makeIntent().execute(in: environment)
+            Issue.record("Expected IntentRenderError when code contains an unredacted secret")
+        } catch let error as IntentRenderError {
+            #expect(error.message.contains(String(localized: "Line 1")))
+            #expect(error.message.contains(ExportPreflightPrompt.kindName("aws-access-key")))
+            #expect(!error.message.contains(awsKey))
+        }
+
+        // Personal data is also gated by default (use a non-RFC-2606 domain so it is not exempt).
+        do {
+            _ = try makeIntent(code: "let email = \"alice@company.dev\"").execute(in: environment)
+            Issue.record("Expected IntentRenderError when code contains personal data")
+        } catch let error as IntentRenderError {
+            #expect(error.message.contains(String(localized: "Line 1")))
+            #expect(!error.message.contains("alice@company.dev"))
+        }
+
+        // Redact Secrets covers the flagged row so preflight passes and renders a PNG.
+        let redactedFile = try makeIntent(redactSecrets: true).execute(in: environment)
+        #expect(!redactedFile.data.isEmpty)
+        let redactedImage = try #require(decodeCGImage(redactedFile.data))
+        #expect(redactedImage.width > 0 && redactedImage.height > 0)
+
+        // Allow Sensitive Export lets the caller opt in explicitly without redacting.
+        let overrideFile = try makeIntent(allowSensitiveExport: true).execute(in: environment)
+        #expect(!overrideFile.data.isEmpty)
+        #expect(overrideFile.data != redactedFile.data)
+
+        // Non-redactable metadata findings still block even with redactSecrets unless overridden,
+        // and mixed code + header findings do not claim Redact Secrets alone is sufficient.
+        environment.appSettings.config.windowTitle = "Key \(awsKey)"
+        do {
+            _ = try makeIntent(code: snippet, redactSecrets: false).execute(in: environment)
+            Issue.record("Expected IntentRenderError for mixed code and header secrets")
+        } catch let error as IntentRenderError {
+            #expect(error.message.contains(String(localized: "Header")))
+            #expect(!error.message.contains(String(localized: "Redact Secrets")))
+            #expect(!error.message.contains(awsKey))
+        }
+
+        do {
+            _ = try makeIntent(code: "let safe = 1", redactSecrets: true).execute(in: environment)
+            Issue.record("Expected IntentRenderError for unredactable secret in window title")
+        } catch let error as IntentRenderError {
+            #expect(error.message.contains(String(localized: "Header")))
+            #expect(!error.message.contains(awsKey))
+        }
+
+        let labelOverride = try makeIntent(
+            code: "let safe = 1", redactSecrets: true, allowSensitiveExport: true
+        ).execute(in: environment)
+        #expect(!labelOverride.data.isEmpty)
+
+        // Many non-consecutive findings are bounded with a "+N more" suffix rather than an unbounded alert.
+        environment.appSettings.config.windowTitle = ""
+        let manyEmails = (1...8).map { "let e\($0) = \"user\($0)@company.dev\"" }
+            .joined(separator: "\n\n")
+        do {
+            _ = try makeIntent(code: manyEmails).execute(in: environment)
+            Issue.record("Expected IntentRenderError for many personal-data findings")
+        } catch let error as IntentRenderError {
+            #expect(error.message.contains(String(format: String(localized: "+%lld more"), 3)))
+            #expect(!error.message.contains("user1@company.dev"))
+        }
+    }
+
+    @Test func snapshotRenderRequestRedactSecretsCoversSecretRowsOnlyWhenEnabled() {
+        let awsKey = "AKIA" + "IOSFODNN7EXAMPLE"
+        let code = "let safe = 1\nlet key = \"\(awsKey)\""
+
+        let unredacted = SnapshotRenderRequest(code: code, language: .swift).makeConfig()
+        #expect(unredacted.redactedLineRanges.isEmpty)
+
+        let redacted = SnapshotRenderRequest(
+            code: code, language: .swift, redactSecrets: true
+        ).makeConfig()
+        #expect(redacted.redactedLineRanges == [2...2])
+    }
+
     /// Decodes PNG `data` back into a `CGImage` so a render's pixel dimensions can be
     /// asserted independently of its exact byte encoding.
     private func decodeCGImage(_ data: Data) -> CGImage? {

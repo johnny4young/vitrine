@@ -1,5 +1,6 @@
 import Foundation
 import VitrineDomain
+import VitrineRendering
 
 /// Zero-dependency local MCP (`stdio` JSON-RPC 2.0) server for AI coding agents.
 ///
@@ -247,7 +248,9 @@ enum CLIMCPCommand {
                     argv.append(lineNumbers ? "--line-numbers" : "--no-line-numbers")
                 }
                 if redactSecrets == true { argv.append("--redact-secrets") }
-                return executeCLI(argv: argv, authorize: authorize, render: render)
+                return executeCLI(
+                    argv: argv, stagedContents: code, stagedFilename: stagedName,
+                    authorize: authorize, render: render)
             }
         } catch ArgumentError.invalid(let message) {
             return ToolOutcome(text: message, isError: true)
@@ -286,7 +289,9 @@ enum CLIMCPCommand {
                 }
                 if let columns { argv += ["--terminal-width", String(columns)] }
                 if redactSecrets == true { argv.append("--redact-secrets") }
-                return executeCLI(argv: argv, authorize: authorize, render: render)
+                return executeCLI(
+                    argv: argv, stagedContents: ansi, stagedFilename: "terminal.ansi",
+                    authorize: authorize, render: render)
             }
         } catch ArgumentError.invalid(let message) {
             return ToolOutcome(text: message, isError: true)
@@ -297,19 +302,47 @@ enum CLIMCPCommand {
 
     private static func executeCLI(
         argv: [String],
+        stagedContents: String,
+        stagedFilename: String,
         authorize: (CLIOptions) throws -> Void,
         render: (CLIOptions) throws -> String
     ) -> ToolOutcome {
         do {
             let options = try CLIArguments.parse(argv)
             try authorize(options)
+            let warning = preflightWarning(
+                for: options, contents: stagedContents, filename: stagedFilename)
             let summary = try render(options)
-            return ToolOutcome(text: summary, isError: false)
+            let text: String
+            if let warning, !warning.isEmpty {
+                text = summary.isEmpty ? warning : "\(summary)\n\(warning)"
+            } else {
+                text = summary
+            }
+            return ToolOutcome(text: text, isError: false)
         } catch let error as CLIError {
             return ToolOutcome(text: error.message, isError: true)
         } catch {
             return ToolOutcome(text: error.localizedDescription, isError: true)
         }
+    }
+
+    private static func preflightWarning(
+        for options: CLIOptions, contents: String, filename: String
+    ) -> String? {
+        guard options.inputKind == .code else { return nil }
+        let allowTerminalNULPadding = options.language == .terminal
+        guard
+            let loaded = try? FileInputLoader.decode(
+                data: Data(contents.utf8), filename: filename,
+                allowTerminalNULPadding: allowTerminalNULPadding)
+        else { return nil }
+        let language = options.language ?? loaded.language
+        let config = options.makeConfig(code: loaded.text, language: language)
+        return CLIPreflightNotice.message(
+            for: config, redactionOption: "redact_secrets: true"
+        )?
+        .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // MARK: - Strict JSON argument extraction

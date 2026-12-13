@@ -602,8 +602,12 @@ same deterministic `SecretScanner` as the editor and merges detected rows with a
 manual `--redact-lines` ranges. Redacted rows are replaced with `[redacted]` before
 copyable sidecars are written. Without the flag, `ExportPreflight` reports the same
 matches plus personal data (`SecretScanner.scan(_:includingPersonalData:)`: email
-addresses, IP addresses, Luhn-valid card numbers): the CLI warns on stderr and the app's
-export actions ask first, and Lines › Scan and `--redact-secrets` redact the same rows.
+addresses, IP addresses, Luhn-valid card numbers) across all four export surfaces: the CLI
+warns on stderr, the MCP server appends the same preflight warning to its tool response
+for code and terminal renders whenever findings are unredacted, the app's export actions
+ask first, and the Shortcuts `RenderCodeImageIntent` fails with an actionable error unless
+`redactSecrets` covers every flagged row or `allowSensitiveExport` opts in explicitly;
+Lines › Scan and `--redact-secrets` redact the same rows.
 History retention and run headers keep scanning for secrets only, and a step video refuses only
 secrets. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
 redacted row; every cover draws over the same neutral mask, never the source text. The scanner is a conservative line-based heuristic,
