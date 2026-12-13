@@ -19741,6 +19741,176 @@
           }
         }
       }
+    },
+    "Vitrine PRO was migrated from another Mac. Reactivate here to release the previous Mac's seat." : {
+      "comment" : "Settings About pane message for a license migrated via Migration Assistant",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine PRO was migrated from another Mac. Reactivate here to release the previous Mac's seat."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine PRO se migró desde otra Mac. Reactiva aquí para liberar el puesto de la Mac anterior."
+          }
+        }
+      }
+    },
+    "Reactivate on This Mac…" : {
+      "comment" : "Settings About button to open migrated license recovery sheet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reactivate on This Mac…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reactivar en esta Mac…"
+          }
+        }
+      }
+    },
+    "Move Your License Seat" : {
+      "comment" : "Migrated license recovery sheet title",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Your License Seat"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mueve el puesto de tu licencia"
+          }
+        }
+      }
+    },
+    "Vitrine PRO was migrated from another Mac. Enter your license key once to release the previous Mac's seat and activate this Mac." : {
+      "comment" : "Migrated license recovery sheet explanation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine PRO was migrated from another Mac. Enter your license key once to release the previous Mac's seat and activate this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine PRO se migró desde otra Mac. Ingresa tu clave de licencia una vez para liberar el puesto de la Mac anterior y activar esta Mac."
+          }
+        }
+      }
+    },
+    "Reactivate Here" : {
+      "comment" : "Primary button in migrated license recovery sheet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reactivate Here"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reactivar aquí"
+          }
+        }
+      }
+    },
+    "Release Previous Mac" : {
+      "comment" : "Secondary button in migrated license recovery sheet",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release Previous Mac"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar Mac anterior"
+          }
+        }
+      }
+    },
+    "Updating license seat…" : {
+      "comment" : "Progress indicator label while moving or releasing a migrated license seat",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Updating license seat…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualizando puesto de licencia…"
+          }
+        }
+      }
+    },
+    "Release the previous Mac's seat?" : {
+      "comment" : "Confirmation dialog title when releasing a migrated license seat",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release the previous Mac's seat?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Liberar el puesto de la Mac anterior?"
+          }
+        }
+      }
+    },
+    "Release Seat and Remove PRO" : {
+      "comment" : "Destructive button confirming release of a migrated seat",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Release Seat and Remove PRO"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Liberar puesto y quitar PRO"
+          }
+        }
+      }
+    },
+    "This releases the previous Mac's seat and removes PRO access from this Mac." : {
+      "comment" : "Confirmation dialog body when releasing a migrated seat",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This releases the previous Mac's seat and removes PRO access from this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esto libera el puesto de la Mac anterior y quita el acceso PRO de esta Mac."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

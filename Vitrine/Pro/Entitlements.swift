@@ -49,6 +49,11 @@ final class Entitlements {
         private(set) var isDeactivatingLicense = false
         /// The finished seat release the About pane has not shown yet.
         private(set) var unacknowledgedDeactivationOutcome: LicenseDeactivationOutcome?
+
+        /// Bumped whenever license state changes so SwiftUI views observing
+        /// `directLicenseManagementState` invalidate even when `isPro` stays `true`
+        /// (for example `.migrated` → `.active`).
+        private var licenseStateRevision = 0
     #endif
 
     /// Seeds `isPro` from the provider's cached flag — instant and offline, so the first
@@ -102,6 +107,9 @@ final class Entitlements {
     func refresh() async {
         let current = await provider.currentIsPro()
         if current != isPro { isPro = current }
+        #if VITRINE_DIRECT_DOWNLOAD
+            licenseStateRevision &+= 1
+        #endif
     }
 
     /// Begins live entitlement updates: re-resolves the entitlement now, and on the
@@ -145,9 +153,13 @@ final class Entitlements {
     #if VITRINE_DIRECT_DOWNLOAD
         /// The direct-download license state Settings can manage without revealing secrets.
         var directLicenseManagementState: DirectLicenseManagementState {
+            _ = licenseStateRevision
             guard let provider = provider as? LicenseKeyProvider else { return .unavailable }
             if provider.activationRecordForDeactivation != nil {
                 return isPro ? .active : .cleanupNeeded
+            }
+            if provider.migratedSeatReference != nil {
+                return .migrated
             }
             return provider.hasLegacyActivation ? .legacy : .unavailable
         }
@@ -257,6 +269,122 @@ final class Entitlements {
             case .failed: return .localCleanupFailed
             }
         }
+
+        /// Releases the previous Mac's migrated seat and activates this Mac using `licenseKey`.
+        func reactivateMigratedLicense(licenseKey: String) async -> LicenseActivationResult {
+            let activationService =
+                licenseActivationService
+                ?? LicenseActivationService(
+                    validator: PolarValidator(), signingKey: LicenseSigningKey.embedded)
+            return await reactivateMigratedLicense(
+                licenseKey: licenseKey,
+                deactivationService: licenseDeactivationService,
+                activationService: activationService)
+        }
+
+        /// Injectable form for deterministic tests: deactivates the migrated `instanceID`
+        /// first so the license's seat budget is not wasted, then activates this Mac cleanly.
+        /// Keeps migrated state intact on any error so a typo or transient network drop
+        /// never wipes PRO or blocks retrying.
+        func reactivateMigratedLicense(
+            licenseKey: String,
+            deactivationService: LicenseDeactivationService,
+            activationService: LicenseActivationService
+        ) async -> LicenseActivationResult {
+            guard !licenseActivationInFlight, !isDeactivatingLicense else { return .busy }
+            guard activationService.signingKey != nil else { return .notConfigured }
+            guard let licenseProvider = provider as? LicenseKeyProvider,
+                let seat = licenseProvider.migratedSeatReference
+            else { return .notConfigured }
+            let trimmedKey = licenseKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard
+                let oldRecord = LicenseActivationRecord(
+                    licenseKey: trimmedKey,
+                    licenseID: seat.licenseID,
+                    instanceID: seat.instanceID)
+            else { return .invalidKey }
+
+            licenseActivationInFlight = true
+            defer { licenseActivationInFlight = false }
+
+            licenseOperationGeneration += 1
+            let generation = licenseOperationGeneration
+            let releaseOutcome = await deactivationService.deactivate(record: oldRecord)
+            guard generation == licenseOperationGeneration else { return .busy }
+            switch releaseOutcome {
+            case .deactivated, .alreadyInactive:
+                break
+            case .network:
+                return .network
+            case .refused, .notActivated, .superseded, .localCleanupFailed:
+                return .invalidKey
+            }
+
+            let outcome = await activationService.activate(licenseKey: trimmedKey)
+            guard generation == licenseOperationGeneration else { return .busy }
+            switch outcome {
+            case .activated(let signedToken, let newRecord):
+                // Reject a different license key when deactivation returned `.alreadyInactive`
+                // (Polar returns the same 404 for a mismatched key and a removed seat), so the
+                // previous Mac's seat is never silently orphaned.
+                if releaseOutcome == .alreadyInactive, newRecord.licenseID != seat.licenseID {
+                    _ = await deactivationService.deactivate(record: newRecord)
+                    return .invalidKey
+                }
+                let persisted = licenseProvider.setActivation(
+                    signedToken: signedToken,
+                    record: newRecord)
+                await refresh()
+                return persisted && isPro ? .activated : .persistenceFailed
+            case .invalidKey: return .invalidKey
+            case .activationLimitReached: return .limitReached
+            case .network: return .network
+            case .notConfigured: return .notConfigured
+            }
+        }
+
+        /// Releases the previous Mac's migrated seat without activating this Mac, removing
+        /// the migrated container token and seat reference atomically. Requires a confirmed
+        /// `.deactivated` verdict (HTTP 204) because Polar returns the same 404 for a mistyped
+        /// user-entered key and an already-removed seat.
+        func deactivateMigratedLicense(
+            licenseKey: String,
+            using service: LicenseDeactivationService? = nil
+        ) async -> LicenseDeactivationOutcome {
+            guard !licenseActivationInFlight, !isDeactivatingLicense else { return .superseded }
+            guard let licenseProvider = provider as? LicenseKeyProvider,
+                let seat = licenseProvider.migratedSeatReference
+            else { return .notActivated }
+            let trimmedKey = licenseKey.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard
+                let record = LicenseActivationRecord(
+                    licenseKey: trimmedKey,
+                    licenseID: seat.licenseID,
+                    instanceID: seat.instanceID)
+            else { return .refused }
+
+            licenseActivationInFlight = true
+            defer { licenseActivationInFlight = false }
+
+            licenseOperationGeneration += 1
+            let generation = licenseOperationGeneration
+            let deactivationService = service ?? licenseDeactivationService
+            let remoteOutcome = await deactivationService.deactivate(record: record)
+            guard generation == licenseOperationGeneration else { return .superseded }
+            // Treat `.alreadyInactive` as `.refused` here: with a user-typed key, Polar's 404
+            // ResourceNotFound cannot distinguish a typo from a previously released seat.
+            guard remoteOutcome == .deactivated else {
+                return remoteOutcome == .alreadyInactive ? .refused : remoteOutcome
+            }
+
+            let cleanup = licenseProvider.clearMigratedActivation(ifMatching: seat)
+            await refresh()
+            switch cleanup {
+            case .cleared: return remoteOutcome
+            case .superseded: return .superseded
+            case .failed: return .localCleanupFailed
+            }
+        }
     #endif
 
     /// The provider backing `shared`, chosen per build. The App Store build resolves PRO
@@ -348,6 +476,9 @@ final class Entitlements {
     enum DirectLicenseManagementState: Equatable {
         case unavailable
         case active
+        /// A valid token and non-secret seat reference migrated from another Mac without its
+        /// device-only Keychain record; the user can reactivate here and release the previous Mac.
+        case migrated
         /// A valid token issued before instance records were introduced.
         case legacy
         /// A provider seat exists but local entitlement persistence/cleanup needs retrying.

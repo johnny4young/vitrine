@@ -211,7 +211,13 @@ The App Store channel remains separate: its StoreKit non-consumable and real pur
 journey must be certified before that channel is distributed.
 
 **Known direct-download lifecycle boundary:** Settings → About can deactivate seats created by
-current builds because activation retains the exact Polar activation identity. Tokens
+current builds because activation retains the exact Polar activation identity. When migrating to
+a new Mac with macOS Migration Assistant, the device-only Keychain items do not transfer, while
+the signed CLI token mirror and a non-secret seat reference (`licenseID`, `instanceID` — never
+the raw license key) do migrate inside the app container. On launch, `LicenseKeyProvider` adopts
+the valid migrated token so the app and `vitrine` CLI stay in agreement instead of dropping to
+Free, and Settings → About lets the user enter their license key once to release the previous
+Mac's seat and reactivate on the new Mac (or release the previous seat cleanly). Tokens
 minted before activation records existed remain valid offline, but the app cannot reconstruct
 their provider instance; those users must release the seat through the purchase portal or
 support. Moving to a clean Mac still requires activating again. Automatic cross-device Restore,

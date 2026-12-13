@@ -13,6 +13,8 @@ struct AboutSettingsView: View {
         @State private var showsDeactivationConfirmation = false
         @State private var showsDeactivationResult = false
         @State private var deactivationResultMessage = ""
+        @State private var showsMigratedRecoverySheet = false
+        @State private var pendingMigratedDeactivationOutcome: LicenseDeactivationOutcome?
     #else
         @State private var isRestoring = false
         @State private var restoreMessage: String?
@@ -47,8 +49,9 @@ struct AboutSettingsView: View {
                 }
 
                 #if VITRINE_DIRECT_DOWNLOAD
-                    if entitlements.directLicenseManagementState != .unavailable {
-                        licenseManagement
+                    let licenseState = entitlements.directLicenseManagementState
+                    if licenseState != .unavailable {
+                        licenseManagement(state: licenseState)
                             .padding(.top, 14)
                     }
                 #else
@@ -114,6 +117,19 @@ struct AboutSettingsView: View {
             } message: {
                 Text(deactivationResultMessage)
             }
+            .sheet(
+                isPresented: $showsMigratedRecoverySheet,
+                onDismiss: {
+                    if let outcome = pendingMigratedDeactivationOutcome {
+                        pendingMigratedDeactivationOutcome = nil
+                        presentDeactivationOutcome(outcome)
+                    }
+                }
+            ) {
+                MigratedLicenseRecoverySheet(entitlements: entitlements) { outcome in
+                    pendingMigratedDeactivationOutcome = outcome
+                }
+            }
             // Shown when the release finishes, or on return if the user left the pane.
             .onAppear { presentDeactivationOutcomeIfNeeded() }
             .onChange(of: entitlements.unacknowledgedDeactivationOutcome) {
@@ -127,7 +143,7 @@ struct AboutSettingsView: View {
     }
 
     #if VITRINE_DIRECT_DOWNLOAD
-        private var licenseManagement: some View {
+        private func licenseManagement(state: DirectLicenseManagementState) -> some View {
             VStack(spacing: 8) {
                 Divider()
                     .frame(width: 360)
@@ -136,7 +152,7 @@ struct AboutSettingsView: View {
                     .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
                     .foregroundStyle(VitrineTokens.Text.primary)
 
-                switch entitlements.directLicenseManagementState {
+                switch state {
                 case .active:
                     Text("Vitrine PRO is active on this Mac.")
                         .foregroundStyle(VitrineTokens.Text.secondary)
@@ -147,6 +163,16 @@ struct AboutSettingsView: View {
                     .disabled(entitlements.isDeactivatingLicense)
                     .accessibilityIdentifier("deactivate-license-button")
                     deactivationProgress
+                case .migrated:
+                    Text(
+                        "Vitrine PRO was migrated from another Mac. Reactivate here to release the previous Mac's seat."
+                    )
+                    .foregroundStyle(VitrineTokens.Text.secondary)
+                    Button("Reactivate on This Mac…") {
+                        showsMigratedRecoverySheet = true
+                    }
+                    .neutralBorderedButtonStyle()
+                    .accessibilityIdentifier("migrated-license-recover-button")
                 case .legacy:
                     Text(
                         "Vitrine PRO is active. This activation predates in-app seat management; use your purchase portal or support to release it."
@@ -187,6 +213,10 @@ struct AboutSettingsView: View {
         private func presentDeactivationOutcomeIfNeeded() {
             guard let outcome = entitlements.unacknowledgedDeactivationOutcome else { return }
             entitlements.acknowledgeDeactivationOutcome()
+            presentDeactivationOutcome(outcome)
+        }
+
+        private func presentDeactivationOutcome(_ outcome: LicenseDeactivationOutcome) {
             deactivationResultMessage =
                 switch outcome {
                 case .deactivated:

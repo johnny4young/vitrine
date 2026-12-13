@@ -15,8 +15,10 @@ user pastes license key
    → on success the app mints a LicenseToken and signs it LOCALLY with the build-injected
      private key (LicenseSigningKey.embedded)
    → LicenseKeyProvider stores the signed token plus a separate device-only Keychain record
-     containing the provider instance id and credential, then mirrors only the signed token
-     to the CLI file
+     containing the provider instance id and credential, mirrors the signed token to the CLI
+     file (`pro-license.token`), and writes a non-secret seat reference (`pro-seat.json`,
+     `licenseID` + `instanceID` only — never the raw license key) so a Mac restored via
+     Migration Assistant can recover and release the previous Mac's seat
    → every later check (relaunch + the `vitrine` CLI) verifies that token OFFLINE against the
      embedded PUBLIC key — no network, no Polar round-trip
    → Settings > About can later release exactly that machine instance online; local PRO state
@@ -171,7 +173,10 @@ seat. Any other 404 is treated as a network failure.
 Valid tokens minted before this record existed remain PRO after upgrade, but the app cannot
 reconstruct their provider instance id. Settings reports that boundary instead of fabricating a
 seat or silently consuming another activation. Those users release a seat through their purchase
-portal or support. A clean Mac still activates again; automatic cross-device Restore, periodic
+portal or support. Existing activations that already have a Keychain `LicenseActivationRecord`
+automatically backfill `pro-seat.json` at launch so a later macOS Migration Assistant transfer
+adopts the valid signed container token and offers seat reactivation/release in Settings → About
+once the user re-enters their license key. A clean Mac still activates again; automatic cross-device Restore, periodic
 refund revocation, and background provider validation are not implemented. Do not claim those
 flows as tested or supported.
 
@@ -187,10 +192,13 @@ Local persistence is ordered, not an atomic transaction across Keychain and the 
   The provider may already have allocated the seat; use the purchase portal or support if no
   recovery record could be retained.
 - If the token write fails, the seat record remains available for explicit deactivation.
-- If the CLI mirror fails, the app attempts to remove the new token and retains the seat record.
+- If the CLI mirror fails, the app attempts to remove the new token, any stale CLI mirror, and
+  any stale `pro-seat.json`, while retaining the seat record.
   If that cleanup also fails, app and CLI state can differ; do not report the activation as
   successfully completed. The paywall keeps the failure visible with an explicit exit, even
   if cached PRO becomes true. Settings can retry deactivation with the retained record.
+- Writing `pro-seat.json` is best-effort after the token and CLI mirror succeed; a write failure
+  never rolls back a paid activation and is backfilled automatically on the next launch.
 
 No failure path silently starts a replacement activation or deletes a different seat record.
 Tests use ephemeral signing keys, in-memory stores, controlled continuations, and temporary
@@ -205,9 +213,12 @@ files. They do not certify production Keychain permissions or the published prov
   ThisDeviceOnly`) and mirrored to a `0600` file. These control local access, not copying or
   replay on another machine; the signed payload has no hardware binding.
 - The raw license key and provider instance id are stored in a separate device-only Keychain
-  item. They are never mirrored to the CLI file, defaults, diagnostics, logs, screenshots, or QA
-  records. The app sends the license key to Polar's HTTPS activation endpoint on explicit
-  activation, together with the generic instance name. It sends the stored key and instance id
+  item. The raw license key is never written to the CLI file, `pro-seat.json`, defaults,
+  diagnostics, logs, screenshots, or QA records. Only the non-secret `licenseID` and
+  `instanceID` identifiers are mirrored to the `0600` `pro-seat.json` container file so
+  Migration Assistant recovery can target the previous Mac's seat after the user re-enters their
+  license key. The app sends the license key to Polar's HTTPS activation endpoint on explicit
+  activation, together with the generic instance name. It sends the key and instance id
   to the HTTPS deactivation endpoint only after explicit destructive confirmation.
 - Rotating the keypair invalidates every issued token (they were signed by the old private key):
   only do it deliberately, and re-issue.

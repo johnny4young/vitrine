@@ -310,4 +310,151 @@ struct PaywallSheet: View {
             isPro && !isWorking && !retainsPartialActivation
         }
     }
+
+    /// Recovery sheet for a direct-download license migrated via macOS Migration Assistant.
+    /// The user re-enters their license key once to release the previous Mac's seat and
+    /// reactivate on this Mac (or release the previous seat without reactivating).
+    struct MigratedLicenseRecoverySheet: View {
+        let entitlements: Entitlements
+        var onDeactivationOutcome: (LicenseDeactivationOutcome) -> Void = { _ in }
+
+        @Environment(\.dismiss) private var dismiss
+        @State private var licenseKey = ""
+        @State private var isWorking = false
+        @State private var failureMessage: String?
+        @State private var showsReleaseConfirmation = false
+
+        var body: some View {
+            VStack(spacing: 14) {
+                Text("Move Your License Seat")
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(VitrineTokens.Text.primary)
+
+                Text(
+                    "Vitrine PRO was migrated from another Mac. Enter your license key once to release the previous Mac's seat and activate this Mac."
+                )
+                .font(.system(size: VitrineTokens.FontSize.body))
+                .foregroundStyle(VitrineTokens.Text.secondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+
+                SecureField("Enter your license key", text: $licenseKey)
+                    .textFieldStyle(.roundedBorder)
+                    .disabled(isWorking)
+                    .accessibilityIdentifier("migrated-license-key-field")
+
+                Button {
+                    let key = licenseKey
+                    isWorking = true
+                    failureMessage = nil
+                    Task {
+                        let result = await entitlements.reactivateMigratedLicense(licenseKey: key)
+                        isWorking = false
+                        if result.succeeded {
+                            dismiss()
+                        } else {
+                            failureMessage = result.message
+                        }
+                    }
+                } label: {
+                    Text("Reactivate Here").frame(maxWidth: .infinity)
+                }
+                .accentProminentButtonStyle()
+                .disabled(isWorking || trimmedKey.isEmpty)
+                .keyboardShortcut(.defaultAction)
+                .accessibilityIdentifier("reactivate-migrated-license-button")
+
+                Button {
+                    showsReleaseConfirmation = true
+                } label: {
+                    Text("Release Previous Mac").frame(maxWidth: .infinity)
+                }
+                .neutralBorderedButtonStyle()
+                .disabled(isWorking || trimmedKey.isEmpty)
+                .accessibilityIdentifier("release-migrated-license-button")
+
+                if isWorking {
+                    ProgressView("Updating license seat…")
+                        .controlSize(.small)
+                        .accessibilityIdentifier("migrated-license-progress")
+                }
+
+                if let failureMessage {
+                    Text(verbatim: failureMessage)
+                        .font(.system(size: VitrineTokens.FontSize.caption))
+                        .foregroundStyle(.red)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("migrated-license-error")
+                }
+
+                Button("Cancel") { dismiss() }
+                    .buttonStyle(.plain)
+                    .font(.system(size: VitrineTokens.FontSize.subhead))
+                    .foregroundStyle(VitrineTokens.Text.secondary)
+                    .disabled(isWorking)
+                    .keyboardShortcut(.cancelAction)
+            }
+            .padding(22)
+            .frame(width: 360)
+            .interactiveDismissDisabled(isWorking)
+            .confirmationDialog(
+                "Release the previous Mac's seat?",
+                isPresented: $showsReleaseConfirmation
+            ) {
+                Button("Release Seat and Remove PRO", role: .destructive) {
+                    let key = licenseKey
+                    isWorking = true
+                    failureMessage = nil
+                    Task {
+                        let outcome = await entitlements.deactivateMigratedLicense(licenseKey: key)
+                        isWorking = false
+                        if outcome == .deactivated {
+                            onDeactivationOutcome(outcome)
+                            dismiss()
+                        } else {
+                            failureMessage =
+                                switch outcome {
+                                case .network:
+                                    String(
+                                        localized:
+                                            "Vitrine PRO remains active because the license service could not be reached. Try again."
+                                    )
+                                case .localCleanupFailed:
+                                    String(
+                                        localized:
+                                            "The seat was released, but local license cleanup did not finish. Try again."
+                                    )
+                                case .notActivated:
+                                    String(
+                                        localized:
+                                            "There is no recorded license seat to deactivate."
+                                    )
+                                case .superseded:
+                                    String(
+                                        localized:
+                                            "The license changed while deactivation was in progress. The newer activation was kept."
+                                    )
+                                default:
+                                    String(
+                                        localized:
+                                            "Vitrine PRO remains active because the provider did not confirm deactivation."
+                                    )
+                                }
+                        }
+                    }
+                }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text(
+                    "This releases the previous Mac's seat and removes PRO access from this Mac."
+                )
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("migrated-license-recovery-sheet")
+        }
+
+        private var trimmedKey: String {
+            licenseKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+    }
 #endif

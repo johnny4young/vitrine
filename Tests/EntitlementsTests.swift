@@ -1046,6 +1046,262 @@ struct LicenseKeyTests {
             #expect(await unrelated.callCount == 0)
         }
 
+        @Test func activationMirrorsNonSecretSeatReferenceAndClearsItAtomically() throws {
+            let fixture = try activeFixture(licenseID: "SEAT-REF")
+            let seatURL = LicenseSeatReferenceFile.siblingURL(forCLITokenURL: fixture.cliTokenURL)
+            let rawJSON = try String(contentsOf: seatURL, encoding: .utf8)
+            #expect(rawJSON.contains("SEAT-REF"))
+            #expect(rawJSON.contains("instance-SEAT-REF"))
+            // Raw license key must never be written to the migratable container file.
+            #expect(!rawJSON.contains(fixture.record.licenseKey))
+
+            #expect(fixture.provider.clearActivation(ifMatching: fixture.record) == .cleared)
+            #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
+            #expect(!FileManager.default.fileExists(atPath: seatURL.path))
+            #expect(!fixture.provider.cachedIsPro)
+        }
+
+        @Test func migratedContainerTokenIsAdoptedAndCanReactivateAndReleasePreviousMac()
+            async throws
+        {
+            // Simulate Old Mac activating PRO, then Migration Assistant copying only the
+            // container files (`pro-license.token` and `pro-seat.json`) to a New Mac with
+            // empty device-only Keychain stores.
+            let oldMac = try activeFixture(licenseID: "MIG-1")
+            let newMacTokenStore = InMemoryTokenStore()
+            let newMacRecordStore = InMemoryActivationRecordStore()
+            let newMacProvider = LicenseKeyProvider(
+                store: newMacTokenStore,
+                activationRecordStore: newMacRecordStore,
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            let newMacEntitlements = Entitlements(provider: newMacProvider)
+
+            // App adopts the valid container token so GUI and CLI stay in agreement.
+            #expect(newMacEntitlements.isPro)
+            #expect(newMacTokenStore.read() != nil)
+            #expect(newMacEntitlements.directLicenseManagementState == .migrated)
+            #expect(
+                newMacProvider.migratedSeatReference
+                    == LicenseSeatReference(
+                        licenseID: "MIG-1", instanceID: "instance-MIG-1"))
+
+            // Tampered container token must never be adopted when Keychain is empty.
+            let tamperedURL = tempTokenURL()
+            #expect(CLITokenFile(url: tamperedURL).write("not-a-valid-token"))
+            let tamperedProvider = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: tamperedURL))
+            #expect(!tamperedProvider.cachedIsPro)
+
+            // Reactivating on the new Mac releases the old instanceID first, then activates
+            // this Mac and persists the new Keychain record and updated seat reference.
+            let deactivator = RecordingDeactivator(result: .success(()))
+            let validator = RecordingValidator(
+                result: .success(
+                    LicenseActivation(
+                        licenseID: "MIG-1", instanceID: "instance-NEW-MAC", status: "granted")))
+            let result = await newMacEntitlements.reactivateMigratedLicense(
+                licenseKey: "KEY-MIG-1",
+                deactivationService: LicenseDeactivationService(deactivator: deactivator),
+                activationService: LicenseActivationService(
+                    validator: validator, signingKey: oldMac.key))
+
+            #expect(result == .activated)
+            #expect(await deactivator.releasedInstances == ["instance-MIG-1"])
+            #expect(await validator.callCount == 1)
+            #expect(newMacEntitlements.isPro)
+            #expect(newMacEntitlements.directLicenseManagementState == .active)
+            #expect(
+                newMacProvider.activationRecordForDeactivation?.instanceID == "instance-NEW-MAC")
+            let seatURL = LicenseSeatReferenceFile.siblingURL(forCLITokenURL: oldMac.cliTokenURL)
+            #expect(
+                LicenseSeatReferenceFile(url: seatURL).read()
+                    == LicenseSeatReference(licenseID: "MIG-1", instanceID: "instance-NEW-MAC"))
+        }
+
+        @Test func migratedDeactivationClearsBothKeychainAndContainerFilesAtomically() async throws
+        {
+            let oldMac = try activeFixture(licenseID: "MIG-REL")
+            let newMacTokenStore = InMemoryTokenStore()
+            let newMacProvider = LicenseKeyProvider(
+                store: newMacTokenStore,
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            let entitlements = Entitlements(provider: newMacProvider)
+            #expect(entitlements.directLicenseManagementState == .migrated)
+
+            // Network error preserves migrated PRO state and container files.
+            let offlineOutcome = await entitlements.deactivateMigratedLicense(
+                licenseKey: "KEY-MIG-REL",
+                using: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .failure(.network("offline")))))
+            #expect(offlineOutcome == .network)
+            #expect(entitlements.isPro)
+            #expect(FileManager.default.fileExists(atPath: oldMac.cliTokenURL.path))
+
+            // Successful release clears Keychain token, CLI token file, and seat reference.
+            let deactivator = RecordingDeactivator(result: .success(()))
+            let outcome = await entitlements.deactivateMigratedLicense(
+                licenseKey: "KEY-MIG-REL",
+                using: LicenseDeactivationService(deactivator: deactivator))
+            #expect(outcome == .deactivated)
+            #expect(await deactivator.releasedInstances == ["instance-MIG-REL"])
+            #expect(!entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .unavailable)
+            #expect(newMacTokenStore.read() == nil)
+            #expect(!FileManager.default.fileExists(atPath: oldMac.cliTokenURL.path))
+            let seatURL = LicenseSeatReferenceFile.siblingURL(forCLITokenURL: oldMac.cliTokenURL)
+            #expect(!FileManager.default.fileExists(atPath: seatURL.path))
+        }
+
+        @Test func migratedTypoAndTransientFailuresPreserveProAndAllowRetry() async throws {
+            let oldMac = try activeFixture(licenseID: "MIG-SAFE")
+            let newMacTokenStore = InMemoryTokenStore()
+            let newMacProvider = LicenseKeyProvider(
+                store: newMacTokenStore,
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            let entitlements = Entitlements(provider: newMacProvider)
+            let seatURL = LicenseSeatReferenceFile.siblingURL(forCLITokenURL: oldMac.cliTokenURL)
+
+            // 1. Typo on "Release Previous Mac" hitting Polar 404 (alreadyInactive) must NOT wipe PRO.
+            let typoRelease = await entitlements.deactivateMigratedLicense(
+                licenseKey: "WRONG-KEY",
+                using: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .failure(.alreadyInactive))))
+            #expect(typoRelease == .refused)
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .migrated)
+            #expect(FileManager.default.fileExists(atPath: seatURL.path))
+
+            // 2. Typo on "Reactivate Here" (alreadyInactive + invalidKey) must NOT wipe PRO.
+            let typoReactivate = await entitlements.reactivateMigratedLicense(
+                licenseKey: "WRONG-KEY",
+                deactivationService: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .failure(.alreadyInactive))),
+                activationService: LicenseActivationService(
+                    validator: RecordingValidator(result: .failure(.invalidKey)),
+                    signingKey: oldMac.key))
+            #expect(typoReactivate == .invalidKey)
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .migrated)
+
+            // 3. Different valid license key when old seat returned alreadyInactive must not orphan old seat.
+            let otherDeactivator = RecordingDeactivator(result: .failure(.alreadyInactive))
+            let otherKeyResult = await entitlements.reactivateMigratedLicense(
+                licenseKey: "OTHER-LICENSE-KEY",
+                deactivationService: LicenseDeactivationService(deactivator: otherDeactivator),
+                activationService: LicenseActivationService(
+                    validator: RecordingValidator(
+                        result: .success(
+                            LicenseActivation(
+                                licenseID: "OTHER-ID", instanceID: "other-inst", status: "granted")
+                        )),
+                    signingKey: oldMac.key))
+            #expect(otherKeyResult == .invalidKey)
+            #expect(entitlements.directLicenseManagementState == .migrated)
+            #expect(
+                await otherDeactivator.releasedInstances == ["instance-MIG-SAFE", "other-inst"])
+
+            // 4. Missing signing key returns .notConfigured before touching the deactivator.
+            let unconfiguredDeactivator = RecordingDeactivator(result: .success(()))
+            let noSignerResult = await entitlements.reactivateMigratedLicense(
+                licenseKey: "KEY-MIG-SAFE",
+                deactivationService: LicenseDeactivationService(
+                    deactivator: unconfiguredDeactivator),
+                activationService: LicenseActivationService(
+                    validator: RecordingValidator(result: .failure(.invalidKey)),
+                    signingKey: nil))
+            #expect(noSignerResult == .notConfigured)
+            #expect(await unconfiguredDeactivator.releasedInstances.isEmpty)
+
+            // 5. Step-1 release succeeds, Step-2 network drops -> migrated state survives so retry works.
+            let dropResult = await entitlements.reactivateMigratedLicense(
+                licenseKey: "KEY-MIG-SAFE",
+                deactivationService: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .success(()))),
+                activationService: LicenseActivationService(
+                    validator: RecordingValidator(result: .failure(.network("offline"))),
+                    signingKey: oldMac.key))
+            #expect(dropResult == .network)
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .migrated)
+
+            let retryResult = await entitlements.reactivateMigratedLicense(
+                licenseKey: "KEY-MIG-SAFE",
+                deactivationService: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .failure(.alreadyInactive))),
+                activationService: LicenseActivationService(
+                    validator: RecordingValidator(
+                        result: .success(
+                            LicenseActivation(
+                                licenseID: "MIG-SAFE", instanceID: "instance-RETRY",
+                                status: "granted"))),
+                    signingKey: oldMac.key))
+            #expect(retryResult == .activated)
+            #expect(entitlements.directLicenseManagementState == .active)
+        }
+
+        @Test
+        func existingActiveInstallBackfillsSeatReferenceAndBestEffortWriteNeverBlocksActivation()
+            throws
+        {
+            // Simulate upgrading from an earlier build that has Keychain token + record + CLI file,
+            // but no pro-seat.json yet.
+            let old = try activeFixture(licenseID: "UPG-1")
+            let seatURL = LicenseSeatReferenceFile.siblingURL(forCLITokenURL: old.cliTokenURL)
+            try FileManager.default.removeItem(at: seatURL)
+            #expect(!FileManager.default.fileExists(atPath: seatURL.path))
+
+            let upgraded = LicenseKeyProvider(
+                store: old.tokenStore,
+                activationRecordStore: old.recordStore,
+                verifier: LicenseVerifier(publicKey: old.key.publicKey),
+                cliTokenFile: CLITokenFile(url: old.cliTokenURL))
+            #expect(upgraded.cachedIsPro)
+            #expect(
+                LicenseSeatReferenceFile(url: seatURL).read()
+                    == LicenseSeatReference(licenseID: "UPG-1", instanceID: "instance-UPG-1"))
+
+            // An unwritable seatReferenceFile path must NOT roll back an otherwise valid activation.
+            let key = Curve25519.Signing.PrivateKey()
+            let token = try LicenseSigner.sign(
+                LicenseToken(licenseID: "BEST-EFFORT", issuedAt: .now), with: key)
+            let record = try #require(
+                LicenseActivationRecord(
+                    licenseKey: "KEY-BE", licenseID: "BEST-EFFORT", instanceID: "inst-BE"))
+            let cliURL = tempTokenURL()
+            let provider = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: cliURL),
+                seatReferenceFile: LicenseSeatReferenceFile(
+                    url: URL(fileURLWithPath: "/dev/null/pro-seat.json")))
+            #expect(provider.setActivation(signedToken: token, record: record))
+            #expect(provider.cachedIsPro)
+            #expect(FileManager.default.fileExists(atPath: cliURL.path))
+        }
+
+        private actor RecordingDeactivator: LicenseKeyDeactivator {
+            let result: Result<Void, LicenseDeactivationError>
+            private(set) var releasedInstances: [String] = []
+
+            init(result: Result<Void, LicenseDeactivationError>) {
+                self.result = result
+            }
+
+            func deactivate(licenseKey: String, instanceID: String) async throws {
+                releasedInstances.append(instanceID)
+                try result.get()
+            }
+        }
+
         private struct ActiveFixture {
             let key: Curve25519.Signing.PrivateKey
             let tokenStore: InMemoryTokenStore
