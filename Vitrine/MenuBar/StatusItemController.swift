@@ -54,7 +54,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// The app the user was in when the panel opened, so focus can return to it.
     private var previousFrontmostApplication: NSRunningApplication?
     /// Observable panel state refreshed on every presentation.
-    let panelState = MenuBarPanelState()
+    let panelState = MenuBarPanelState.forLaunch()
     /// The data graph supplied to the panel and every quick-capture action it starts.
     let environment: AppEnvironment
     /// The UI lifecycle presenter retained alongside the panel so transient and inline

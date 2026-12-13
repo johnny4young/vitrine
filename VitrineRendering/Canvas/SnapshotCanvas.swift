@@ -179,9 +179,12 @@ public struct SnapshotCanvas: View, Equatable {
     @ViewBuilder
     private func withAnnotationMarks(_ composite: some View) -> some View {
         if config.hasLineAnchoredAnnotations {
+            let lines = config.diffCommentLines
+            let palette = HighlightManager.shared.commentCardPalette(for: config.theme)
             composite.overlayPreferenceValue(DiffLineFrameKey.self) { anchors in
                 AnchoredAnnotationMarks(
-                    annotations: config.annotations.cappingMagnifiers(), anchors: anchors
+                    annotations: config.annotations.cappingMagnifiers(), anchors: anchors,
+                    lines: lines, palette: palette
                 )
                 .allowsHitTesting(false)
             }
@@ -212,17 +215,14 @@ public struct SnapshotCanvas: View, Equatable {
         config.annotations.cappingMagnifiers().filter(\.isMagnifier)
     }
 
-    /// How much a magnifier enlarges the content under it.
-    static let magnification: CGFloat = 2
-
     /// The canvas with its lenses, drawn from one resolved content render. A lens enlarges
-    /// the redacted content and the marks over it, and blur boxes apply last, so a blur box
-    /// hides whatever ends up beneath it, enlarged or not.
+    /// the redacted content and the marks over its box, wherever the lens sits, and blur boxes
+    /// apply last, so a blur box hides whatever ends up beneath it, enlarged or not.
     private var magnifiedCanvas: some View {
         let lenses = lenses
         let blurs = config.annotations.filter { $0.kind == .blur }
         let radius = Self.blurRadius
-        let zoom = Self.magnification
+        let zoom = Annotation.magnification
         return Canvas { context, size in
             guard let content = context.resolveSymbol(id: 0),
                 let marks = context.resolveSymbol(id: 1)
@@ -250,12 +250,25 @@ public struct SnapshotCanvas: View, Equatable {
             func lensed(_ context: GraphicsContext) {
                 redacted(context)
                 for lens in lenses {
-                    let rect = lens.rect(in: size)
+                    guard let rect = lens.lensRect(in: size) else { continue }
+                    let source = lens.rect(in: size)
+                    let shadow = MagnifierMetrics.shadow(diameter: min(rect.width, rect.height))
+                    // Shadow only, outside the lens, so a lens over transparent content
+                    // does not show a black disc.
+                    var shade = context
+                    shade.clip(to: Path(ellipseIn: rect), options: .inverse)
+                    shade.drawLayer { layer in
+                        layer.addFilter(
+                            .shadow(
+                                color: .black.opacity(MagnifierMetrics.shadowOpacity),
+                                radius: shadow.radius, x: 0, y: shadow.y, options: .shadowOnly))
+                        layer.fill(Path(ellipseIn: rect), with: .color(.black))
+                    }
                     var inside = context
                     inside.clip(to: Path(ellipseIn: rect))
                     inside.translateBy(x: rect.midX, y: rect.midY)
                     inside.scaleBy(x: zoom, y: zoom)
-                    inside.translateBy(x: -rect.midX, y: -rect.midY)
+                    inside.translateBy(x: -source.midX, y: -source.midY)
                     redacted(inside)
                     inside.draw(marks, in: frame)
                 }
@@ -492,6 +505,10 @@ public struct SnapshotCanvas: View, Equatable {
                     LineHighlight.normalize(config.highlightedLineRanges)),
                 redactedRanges: terminalCrop.localRanges(
                     LineHighlight.normalize(config.redactedLineRanges)),
+                redactionCover: config.redactionCover,
+                // Only a colored cover reads the background, so other covers skip its ticks.
+                coverBackdrop: config.redactionCover == .color
+                    ? config.shadowBackdrop ?? config.background : nil,
                 font: codeFont,
                 lineSpacing: Self.codeLineSpacing,
                 codeColumnWidth: wrapWidth,
@@ -503,20 +520,18 @@ public struct SnapshotCanvas: View, Equatable {
                 gutterLabels: gutter?.labels,
                 gutterColumns: gutter?.columns,
                 commentSlots: config.diffCommentSlots,
+                fadedRows: config.diffFadedRows,
+                hunkHeaders: config.diffHunkHeaders,
                 joinedText: rows.count > CodeLinesView.compactRowThreshold ? highlightedCode : nil
             )
             // An empty capture's placeholder is not a diff, so it shows once, full width.
             if config.diffUsesSplitView, !config.code.isEmpty, let diff {
-                let omitHeaders =
-                    config.showDiffStats
-                    && diff.singleFilePath(redacting: config.redactedLineRanges) != nil
                 SplitDiffLinesView(
                     lines: lines,
                     rows: diff.splitRows(
                         displayRows ?? diff.rowKinds.indices.map { .line($0 + 1) },
                         firstLineNumber: config.firstLineNumber,
-                        redacting: config.redactedLineRanges,
-                        omitFileHeaders: omitHeaders),
+                        redacting: config.redactedLineRanges),
                     numbering: config.diffFileNumbering
                 )
                 .textSelection(.enabled)

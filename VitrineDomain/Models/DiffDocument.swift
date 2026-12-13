@@ -190,6 +190,15 @@ public struct DiffDocument: Equatable, Sendable {
         return file.path
     }
 
+    /// The `diff --git` / `index` / `---` / `+++` rows a single-file diff leaves out under a
+    /// stats header that already names the file. Renames and mode changes stay, and so does
+    /// every header while one of them is redacted or the diff has no hunk.
+    public func omittedFileHeaderRows(redacting redactions: [ClosedRange<Int>]) -> Set<Int> {
+        guard hasHunks, singleFilePath(redacting: redactions) != nil, let file = files.first
+        else { return [] }
+        return boilerplateHeaderRows.filter(file.headerRows.contains)
+    }
+
     /// A redacted row that keeps its diff markers, which carry no content, so whoever parses
     /// the masked text reads the same hunks and counts.
     public static func maskedRow(_ row: String, placeholder: String) -> String {

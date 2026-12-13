@@ -5,12 +5,13 @@ import SwiftUI
 struct CaptionTitle: View {
     let text: Text
     var size: CGFloat = VitrineTokens.Typography.displayMinimumSize
+    var lineLimit = 1
 
     var body: some View {
         text
             .font(VitrineTokens.Typography.display(size: size))
             .foregroundStyle(VitrineTokens.Text.primary)
-            .lineLimit(1)
+            .lineLimit(lineLimit)
             .truncationMode(.middle)
             .accessibilityAddTraits(.isHeader)
     }

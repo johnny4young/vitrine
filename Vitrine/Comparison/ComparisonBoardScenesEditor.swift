@@ -7,6 +7,7 @@ struct ComparisonBoardScenesEditor: View {
     let exportPNGs: () -> Void
     let cancelPNGs: () -> Void
     let exportPDF: () -> Void
+    let present: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: VitrineTokens.Spacing.sm) {
@@ -46,8 +47,17 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Label("Add scene from view", systemImage: "plus.viewfinder")
             }
+            .neutralBorderlessButtonStyle(VitrineTokens.Text.primary)
             .disabled(!draft.canAddScene || !draft.isValid)
             .accessibilityIdentifier("comparison-board-add-scene-button")
+
+            Button(action: present) {
+                Label("Present", systemImage: "play.rectangle")
+            }
+            .neutralBorderedButtonStyle()
+            .help("Step through the scenes on their timers")
+            .disabled(draft.scenes.isEmpty || !draft.isValid)
+            .accessibilityIdentifier("comparison-board-present-button")
 
             InspectorRow(label: Text("Export")) {
                 if let progress {
@@ -67,6 +77,7 @@ struct ComparisonBoardScenesEditor: View {
                         .accessibilityIdentifier("comparison-board-export-scenes-pdf")
                 }
             }
+            .neutralBorderedButtonStyle()
             .disabled(progress == nil && (draft.scenes.isEmpty || !draft.isValid))
         }
         .accessibilityElement(children: .contain)
@@ -103,6 +114,8 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Image(systemName: "arrow.up")
             }
+            // Inside `.disabled`, so the style sees the button's own state.
+            .neutralBorderlessButtonStyle()
             .disabled(index == 0)
             .help("Move scene earlier")
             .accessibilityLabel("Move scene earlier")
@@ -112,6 +125,7 @@ struct ComparisonBoardScenesEditor: View {
             } label: {
                 Image(systemName: "arrow.down")
             }
+            .neutralBorderlessButtonStyle()
             .disabled(index == draft.scenes.count - 1)
             .help("Move scene later")
             .accessibilityLabel("Move scene later")
@@ -123,6 +137,7 @@ struct ComparisonBoardScenesEditor: View {
             }
             .help("Remove scene")
             .accessibilityLabel("Remove scene")
+            .neutralBorderlessButtonStyle()
             .accessibilityIdentifier("comparison-board-scene-remove-\(index)")
         }
         .buttonStyle(.borderless)

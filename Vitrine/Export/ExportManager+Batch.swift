@@ -33,7 +33,8 @@ extension ExportManager {
     /// named `vitrine-<preset id>.<ext>`, with a numeric suffix when any image or
     /// requested sidecar name is occupied. Returns how many were written and how many
     /// presets failed, so the caller can give precise feedback. Only the
-    /// format/counts are logged, never the chosen folder path.
+    /// format/counts are logged, never the chosen folder path. Raster files carry the
+    /// alternative text as their description.
     @discardableResult
     static func exportPresetSizes(
         _ baseConfig: SnapshotConfig, presets: [ExportPreset], to directory: URL,
@@ -63,6 +64,7 @@ extension ExportManager {
         // for one preset's encode before starting the next. Each writes a distinct
         // `vitrine-<preset id>` file, so the concurrent writes never collide.
         var completed = 0
+        let metadata = ImageFileMetadata(baseConfig)
         await withTaskGroup(of: BatchItemOutcome.self) { group in
             for (preset, output) in zip(presets, outputs) {
                 guard !Task.isCancelled else {
@@ -99,8 +101,8 @@ extension ExportManager {
                 let sidecar = textSidecar ? config.sidecarText : ""
                 group.addTask {
                     await writePreset(
-                        raster: raster, pdf: pdf, format: format, output: output,
-                        sidecarText: sidecar, writeFile: writeFile)
+                        raster: raster, pdf: pdf, format: format, metadata: metadata,
+                        output: output, sidecarText: sidecar, writeFile: writeFile)
                 }
                 // Release the main actor after dispatching each render so the encode/write
                 // tasks get to run and the next render doesn't monopolize the run loop.
@@ -136,12 +138,12 @@ extension ExportManager {
     /// partial publication is reported as failure and keeps any completed image.
     @concurrent nonisolated private static func writePreset(
         raster cgImage: CGImage?, pdf pdfData: Data?, format: ExportFormat,
-        output: BatchOutputFiles.Item, sidecarText: String,
+        metadata: ImageFileMetadata = .none, output: BatchOutputFiles.Item, sidecarText: String,
         writeFile: @Sendable (Data, URL) throws -> Void
     ) async -> BatchItemOutcome {
         let data: Data? =
             if case .pdf = format { pdfData } else {
-                cgImage.flatMap { rasterData(from: $0, format: format) }
+                cgImage.flatMap { rasterData(from: $0, format: format, metadata: metadata) }
             }
         guard let data else {
             Log.export.error("Multi-size export: render/encode returned nil for a preset")
@@ -349,13 +351,14 @@ extension ExportManager {
             let raster = try? renderCGImageChecked(
                 config, scale: scale, fixedSize: fixedSize, profile: profile)
         else { return nil }
-        return await encodedByteCount(raster, format: format)
+        return await encodedByteCount(
+            raster, format: format, metadata: ImageFileMetadata(config))
     }
 
     @concurrent nonisolated private static func encodedByteCount(
-        _ image: CGImage, format: ExportFormat
+        _ image: CGImage, format: ExportFormat, metadata: ImageFileMetadata = .none
     ) async -> Int? {
-        rasterData(from: image, format: format)?.count
+        rasterData(from: image, format: format, metadata: metadata)?.count
     }
 
     /// One finished raster in an image-set export, named without its extension.

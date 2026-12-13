@@ -27,7 +27,7 @@ export. PRO adds specific workflows, not a different rendering engine.
 | Requested webpage URL capture and opt-in logged-in WebKit session | Available after disclosure | Not available: no network-client entitlement |
 | `vgrab`, `vpane`, `vghostty`, and `vitrine run` terminal capture | Free CLI | No bundled CLI |
 | `vitrine render INPUT --edit` | Free **editor handoff only**; does not render, save, or copy | No bundled CLI |
-| General CLI rendering, multi-size, batch, and `vitrine mcp` `render_snippet` / file output | PRO (`list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | No bundled CLI |
+| General CLI rendering, multi-size, batch, steps video, and `vitrine mcp` `render_snippet` / file output | PRO (`list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | No bundled CLI |
 | Shortcuts: Open Code in Editor | Free handoff | Free handoff |
 | Shortcuts: Render Code Image; macOS Service image rendering | PRO | PRO |
 | Brand Kit, carousel, multi-size export, advanced frames, and rendering automation | PRO | PRO where the in-app surface exists |

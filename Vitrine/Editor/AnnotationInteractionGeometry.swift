@@ -48,6 +48,9 @@ struct AnnotationInteractionGeometry {
         return start
     }
 
+    /// The lens of a magnifier placed apart from its box, which has its own handle.
+    var lensRect: CGRect? { annotation.apartLensRect(in: canvasSize) }
+
     var shaftAngle: Double { atan2(end.y - start.y, end.x - start.x) }
 
     /// A curved or elbow arrow's hit area follows its stroke, not the tail-to-head band.

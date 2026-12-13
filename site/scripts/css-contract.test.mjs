@@ -24,3 +24,11 @@ test('Reduce Motion neutralizes every hover and press transform', () => {
 test('CLI examples can shrink below their code width in narrow viewports', () => {
   assert.match(css, /\.cli-example\s*\{[^}]*\bmin-width:\s*0;/);
 });
+
+test('video toggle overrides the global focus ring for contrast over media', () => {
+  const rule = rules(css.slice(0, start)).find(({ selector }) => selector === '.video-toggle:focus-visible');
+  assert.ok(rule, 'Missing .video-toggle:focus-visible rule');
+  assert.match(rule.body, /\boutline:/);
+  assert.match(rule.body, /\bbox-shadow:/);
+  assert.doesNotMatch(rule.body, /var\(--focus-ring\)/);
+});

@@ -182,8 +182,15 @@ by a newer capture. Consent is never persisted.
 `HistoryArchiveRecovery` reads valid records from partially damaged arrays without altering
 original stored bytes or pruning cached previews. Mutations remain blocked until explicit
 recovery or purge. The observable store owns the global history toggle, shared by Settings
-and all gallery windows; disabling retention does not delete data. See [HISTORY.md](HISTORY.md)
-for the user-visible contract and limitations.
+and all gallery windows; disabling retention does not delete data. `RecentsStore.storage`
+reports the capture count and the bytes of the archive and cached previews; it is refreshed
+from the writes and cache scans each mutation already does, so reading it never touches the
+disk. A damaged archive counts its original bytes until recovery. Previews render at the
+capture's natural canvas size, 640 px wide and cropped from the top-leading corner past 1:2
+or 4:1, so the gallery's `MasonryLayout` hangs each capture at its own shape; previews cached
+at an earlier format are pruned as orphans, and the gallery renders any missing preview when it opens. A launch over an isolated
+defaults suite keeps its previews in a temporary directory, so it never prunes the real cache.
+See [HISTORY.md](HISTORY.md) for the user-visible contract and limitations.
 
 ## Clipboard integration
 
@@ -198,7 +205,10 @@ for the user-visible contract and limitations.
 - **Panel summary:** opening the menu-bar panel lists pasteboard types and runs the silent
   URL pattern check, which also matches code containing a URL, so it only hides the line
   when URL capture is on. Under `accessBehavior == .alwaysAllow` it also reads the text
-  on a serial queue and keeps only its language and line count. Text is not read when
+  on a serial queue and keeps its language and line count. Text up to 16 KB is also kept,
+  with terminal RTF upgraded to ANSI as a capture reads it, only while the panel is open:
+  the panel renders it small as a preview of the next capture through the capture's own
+  interpretation and geometry, and drops the text when it closes. Text is not read when
   marked concealed, transient or remote at the time of the read.
 
 ## Color management
@@ -259,6 +269,26 @@ public path that re-emits that glyph layout as SVG `<text>`/`<path>` vectors. So
   PNG wrapped in an `<image>` element — that would be a raster file with a vector
   extension. PDF preserves a transparent background (real alpha, no matte), the
   same guarantee as the PNG path.
+
+## Code steps as video
+
+A capture's code steps export as an MP4, a GIF or one PNG per step, from the editor and from
+`vitrine steps`. Both share one path in `VitrineRendering/Export/`:
+
+- `CodeStepTimeline` (Domain) holds each step's length, the fixed 0.6 s transition the stage
+  also plays, the stage's easing curve, and folds the frames of a hold into one run.
+- `CodeStepFrameRenderer` renders on the main actor through `ImageRenderer`, like every
+  export. Frames share one logical size (the destination's, or the largest step's), so the
+  card sits centered on the background. A transition is the stage's token morph frozen at the
+  frame's eased progress; under Reduce Motion, with line rows or wrapping, or where tokens
+  can't pair, the two held steps cross-fade.
+- `CodeStepVideoEncoder` is an actor: AVAssetWriter H.264 at 30 fps (up to 3840 × 2160), or an
+  ImageIO GIF at 15 fps (up to 960 px), whose holds are single frames with long delays.
+  `CodeStepVideoExporter` hands it one frame at a time, so the renderer keeps at most the two
+  steps a transition joins (a GIF keeps its downscaled frames until it finalizes); cancelling
+  deletes the partial file.
+- A step with a detected secret, fewer than two steps, or a capture that steps refuse
+  (redactions, blur boxes, terminal output, images) is refused before any frame renders.
 
 ## Syntax-highlighting memory and responsiveness
 
@@ -428,6 +458,8 @@ image during a debounced refresh. File encoding belongs to `ComparisonBoardExpor
 which renders once through the draft's captured scale and sends the resulting pixels
 through the shared raster/PDF encoders. Closing the window releases the entire draft and
 preview, and no board state enters `UserDefaults` or restoration.
+`ComparisonBoardPresenterWindowController` shows the scene crops the exporter makes in a
+separate presenter window; it holds those pixels only while open and closes with the board.
 
 ## Command-line renderer
 
@@ -451,7 +483,7 @@ IPC surface and keeps the render in-process where it can reuse the app's exact p
 constrained `terminal-capture` command. It always resolves terminal language, requires
 clipboard copy or editor handoff, and its parser allowlist accepts only capture width,
 secret redaction, and filename/title context. That basic path is free. General `render`,
-`multi-size`, and `batch` remain PRO and verify the signed offline token at the executable
+`multi-size`, `batch`, and `steps` remain PRO and verify the signed offline token at the executable
 boundary before file work. `CLIOptions.Command.requiresPro` uses an exhaustive switch
 so every future command must make an explicit product decision; a new general flag
 remains unavailable to the free command until its allowlist is deliberately changed.
@@ -553,7 +585,7 @@ two flags are mutually exclusive so scripts cannot request JSON and suppress it.
 `--background-blur <0...40>`, `--background-dimming <0...1>`, style controls
 (`--font-size`, `--padding`, `--padding-mode`, `--corner-radius`, `--shadow-radius`,
 `--shadow-mode <off|soft|adaptive>`, `--wrap-columns`, `--line-numbers`, `--no-chrome`, `--shadow`, `--no-shadow`, `--highlight-lines <spec>`,
-`--redact-lines <spec>`, `--redact-secrets`, `--focus-lines`, `--no-focus-lines`,
+`--redact-lines <spec>`, `--redact-secrets`, `--redaction-cover <bar|blur|color>`, `--focus-lines`, `--no-focus-lines`,
 `--other-lines <normal|dim|blur|grey>`,
 `--diff-bands`, `--no-diff-bands`, `--diff-stats`, `--no-diff-stats`,
 `--diff-context <0...5>`, `--diff-view <unified|split>`, `--diff-word-marks`,
@@ -566,7 +598,11 @@ loud instead of silently dropping malformed fragments; `--redact-secrets` reuses
 same deterministic `SecretScanner` as the editor and merges detected rows with any
 manual `--redact-lines` ranges. Redacted rows are replaced with `[redacted]` before
 copyable sidecars are written. Without the flag, `ExportPreflight` reports the same
-matches: the CLI warns on stderr and the app's export actions ask first. The scanner is a conservative line-based heuristic,
+matches plus personal data (`SecretScanner.scan(_:includingPersonalData:)`: email
+addresses, IP addresses, Luhn-valid card numbers): the CLI warns on stderr and the app's
+export actions ask first, and Lines › Scan and `--redact-secrets` redact the same rows.
+History retention, step videos and run headers keep scanning for secrets only. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
+redacted row; every cover draws over the same neutral mask, never the source text. The scanner is a conservative line-based heuristic,
 not a guarantee that all credentials are detected. Provider patterns run independently
 of generic assignment parsing; the latter excludes constructor calls, a type name
 directly followed by `(` such as `passwordField = NSSecureTextField()`, only when no
@@ -611,6 +647,12 @@ encodability is a property of the running host, not of the portable `ExportForma
 Persisted or imported AVIF settings fall back to PNG on a Mac without the writer; the
 CLI grammar remains stable across OS versions and returns an encoding failure rather
 than ever writing mislabeled bytes.
+Every raster encode goes through one ImageIO helper in `ExportManager`, which takes an
+`ImageFileMetadata` (`VitrineRendering/Export/ImageFileMetadata.swift`): the alternative text
+as XMP `dc:description` plus EXIF `ImageDescription` and, for PNG only, the opt-in
+`EmbeddedProject` link in the same XMP packet.
+Saves pass the document's metadata; copies pass it only when `OutputBehavior.copiesAltText`
+is on, or when the CLI was given `--alt-text`.
 `--git-diff <revision-range>` is a bounded local source for `render` and `multi-size`.
 `GitDiffInputLoader` executes `/usr/bin/git` directly with a fixed argument vector,
 disables pagers, external diff drivers, textconv, and color, and puts repeatable
@@ -1025,12 +1067,15 @@ Vitrine/
 │   ├── ComparisonBoardPreview.swift # debounced preview phase and failure state
 │   ├── ComparisonBoardEditorView.swift # preview, layout, captions, export controls
 │   ├── ComparisonBoardDividerHandle.swift # slider divider: pointer, keyboard, VoiceOver
+│   ├── ComparisonBoardPresenter.swift # scene timer: steps, clock, next-in countdown
+│   ├── ComparisonBoardPresenterView.swift # current scene between dimmed neighbours
 │   └── ComparisonBoardPresentation.swift # injected share operation
 ├── Settings/
 │   ├── AppSettings.swift      # UserDefaults-backed settings store (injectable)
 │   ├── SettingsWindow.swift / SettingsRootView.swift # custom preferences window
 │   ├── General/Style/Output/Input/Library/AboutSettingsView.swift
 │   │                         # pane-level settings surfaces
+│   ├── DefaultLookCard.swift  # General’s default look; preview render shared with Style
 │   ├── BrandKitSettingsSection.swift / SettingsSharedControls.swift
 │   ├── LocalizedDomainText.swift # catalog copy for domain values (domain modules have none)
 │   ├── CustomThemeStore.swift # built-in + user theme catalog and persistence
@@ -1058,6 +1103,7 @@ Vitrine/
 │   ├── CLIRecipeCommand.swift # stateless recipe validate/show inspection
 │   ├── CLIOptions.swift       # parsed options → SnapshotConfig (app-matching defaults)
 │   ├── CLIRenderer.swift      # stable render/multi-size/edit/batch operation facade
+│   ├── CLIStepsRenderer.swift # `vitrine steps`: step files → MP4/GIF via CodeStepVideoExporter
 │   ├── CLISourceLines.swift   # --lines slicing and row remap; CLISourceOrigin (work tree, branch)
 │   ├── CLIRunCommand.swift    # `vitrine run`: posix_spawn of script, CLIRunScratch cleanup
 │   ├── CLIRunHeader.swift     # `vitrine run` header: program only, or masked arguments
@@ -1384,6 +1430,7 @@ windows. This avoids AppKit toolbar overflow dropping actions from the accessibi
 ```swift
 enum BackgroundStyle {
     case solid(RGBAColor), gradient(GradientPreset), customGradient(CustomGradient)
+    case mesh(MeshBackground)   // nine colors on an even 3 × 3 grid
     case image(ImageBackground), transparent
 }
 
@@ -1436,7 +1483,7 @@ line's text is kept in memory only.
 | Editor text ingress / Open Code in Editor | Free handoff; no export performed | Direct download and App Store |
 | `render --edit`, `vpane -e`, `vghostty -e` | Free handoff; no image, output file, sidecar, or general clipboard write | Direct-download CLI |
 | `terminal-capture` / `vgrab` / `vpane` / `vghostty` / `vitrine run` | Constrained free terminal copy or handoff | Direct-download CLI |
-| General CLI render/copy/save, multi-size, batch, `vitrine mcp` `render_snippet` & file output | PRO; authorized before input reads (`mcp` `list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | Direct-download CLI |
+| General CLI render/copy/save, multi-size, batch, steps video, `vitrine mcp` `render_snippet` & file output | PRO; authorized before input reads (`mcp` `list_catalog`, `validate_recipe`, and clipboard `render_terminal` stay free) | Direct-download CLI |
 | Render Code Image intent / macOS image Service | PRO automation | Direct download and App Store |
 
 The CLI has no StoreKit bridge. Parser validation rejects handoff/output combinations

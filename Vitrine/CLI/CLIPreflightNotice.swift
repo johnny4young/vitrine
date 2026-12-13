@@ -17,13 +17,15 @@ enum CLIPreflightNotice {
             case .lines(let range):
                 place = "lines \(range.lowerBound + offset)-\(range.upperBound + offset)"
             case .terminalTranscript: place = "terminal transcript"
-            case .label: place = "header or annotation text"
+            case .label: place = "header, annotation or alternative text"
             }
             return "\(place) (\(finding.kind))"
         }
         let subject = source.map { "\($0): " } ?? ""
         let hint = report.redactableLines.isEmpty ? "" : "; --redact-secrets hides these rows"
-        return "vitrine: warning: \(subject)possible secrets at "
+        let what =
+            report.includesPersonalData ? "possible secrets or personal data" : "possible secrets"
+        return "vitrine: warning: \(subject)\(what) at "
             + "\(places.joined(separator: ", ")); output unchanged\(hint)\n"
     }
 

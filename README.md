@@ -16,7 +16,7 @@ pasted HTML, entirely on your Mac.
 [![License: FSL-1.1-MIT](https://img.shields.io/badge/License-FSL--1.1--MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
-[![Version](https://img.shields.io/badge/version-v2.1.0-blue.svg)](#status)
+[![Version](https://img.shields.io/badge/version-v2.2.0-blue.svg)](#status)
 
 | `vgrab htop` | `vgrab lazygit` | `vgrab nvim` |
 | --- | --- | --- |
@@ -165,6 +165,8 @@ light and dark.
 
 <img src="site/public/screenshots/editor.png" alt="The editor: lit-case stage with edge dimensions, live caption, destination miniatures, code pane, and style inspector with Presets on top" width="760">
 
+<img src="site/public/screenshots/code-steps.gif" alt="Code steps exported as a video: a Swift function moves from a completion handler to async/await, with shared tokens gliding between the three steps" width="760">
+
 | First-run quick-start | Settings | Menu-bar panel |
 | --- | --- | --- |
 | <img src="site/public/screenshots/welcome.png" alt="Onboarding quick-start: the welcome header and three numbered steps, with capture triggered from the menu bar" width="250"> | <img src="site/public/screenshots/settings.png" alt="Settings — Style pane with the pinned live preview, sub-tabs, and theme and font chip pickers" width="250"> | <img src="site/public/screenshots/menu-bar.png" alt="The menu-bar panel: gradient capture action, recent captures, theme chips, and explicit command rows" width="250"> |
@@ -234,7 +236,8 @@ you can edit labels and details, reorder or remove items, and choose automatic, 
 column, grid, or (for two captures) slider layout before copying, saving, or sharing the
 finished image. Select one capture and choose **Theme Variants** instead to see it in up
 to four themes on one board. Zoom into part of a board and save it as a **scene** to
-export a folder of PNGs or a PDF with one page per scene. The board
+export a folder of PNGs or a PDF with one page per scene, or step through them on their
+timers in a presenter window. The board
 is session-only and path-free: it stores neither source-file locations nor references
 back into Recents. See [Comparison boards](docs/COMPARISON-BOARDS.md).
 
@@ -261,9 +264,10 @@ changed since a folder recipe applied.
 
 ### Diffs for review
 
-Show a diff unified or **side by side** — split cards drop redundant `diff --git` / `---` / `+++`
-headers when the stats bar is active and strip leading `+`/`−` markers inside cells — mark the
-**words that changed** inside paired lines, fold hunks out of the image, number lines by patch
+Show a diff unified or **side by side** — both drop redundant `diff --git` / `---` / `+++`
+headers when the stats bar is active, and split cards strip leading `+`/`−` markers inside cells —
+mark the **words that changed** inside paired lines, fold hunks out of the image from a checkbox
+on each hunk header in the preview, number lines by patch
 row or by the old or new file, and add a stats header. **Pin a comment** to a diff line with
 ⇧⌘M: it follows the line through edits and travels with share links. A diff handed over by
 `vitrine render --git-diff … --edit` remembers its range so **Copy Command** can render it again.
@@ -273,7 +277,8 @@ row or by the old or new file, and add a stats header. **Pin a comment** to a di
 The stage frames your capture inside a **lit case** with live edge dimensions, a caption with
 secret and alt-text checks, **true-shape destination miniatures**, and an alternative-text
 field beside the code. **Code steps** store versions of the code and animate the preview
-between them: shared tokens glide, removed ones fade out, new ones fade in. **Canvas mode**
+between them: shared tokens glide, removed ones fade out, new ones fade in. Export the steps
+as an **MP4 or GIF**, or one PNG per step, with a length for each step. **Canvas mode**
 (⇧⌘F) hides the code and inspector columns, and clicking any part of the preview opens the
 controls that style it.
 
@@ -285,7 +290,8 @@ rectangles, text callouts, a highlighter, blur boxes (visual only), numbered cou
 **measure** ruler that labels the pixel span between two points. Draw them on the live
 preview, move and resize with handles, undo with ⌘Z; they are baked into the export.
 A selected mark gets a small toolbar beside it for its color, size, shape, a **hand-drawn**
-stroke, and a **magnifier** that turns a box into a lens over the code. Marks snap to code
+stroke, and a **magnifier** that shows the box enlarged in a lens beside it, joined by a
+leader line you can move by dragging the lens. Marks snap to code
 rows, tokens, and the card while you draw; hold ⌘ to place freely.
 **Redact secrets** goes one better: one click scans the capture for API keys, tokens,
 and passwords and blurs those lines for you — image *and* copyable text.
@@ -549,7 +555,7 @@ CLI capability: terminal input can be copied or opened in the editor, with optio
 and context, but it cannot opt into general styling, sidecars, file output, or batch work.
 `vitrine render INPUT --edit` is also free **only as an editor handoff**: it cannot be
 combined with `--out`, `--copy`, or sidecars, and rendering, saving, or copying an image
-is a separate PRO operation. General `render`, `multi-size`, and `batch`
+is a separate PRO operation. General `render`, `multi-size`, `batch`, and `steps`
 automation require an **activated direct-download PRO license** (`vgrab`, `vpane`, and `vitrine run` stay free).
 Inspection commands — `--version`, `list`, and `recipe
 validate/show` — also remain available without PRO. A Debug source build can use
@@ -584,6 +590,7 @@ vitrine render Sources/App.swift --out launch-card.png \
 | Create one image from a file, pipe, Git diff, or local image | `vitrine render` |
 | Export one source at several social/documentation sizes | `vitrine multi-size` |
 | Generate images for a folder or documentation tree | `vitrine batch` |
+| Animate versions of a file into an MP4 or GIF | `vitrine steps` |
 | Validate or inspect a portable style recipe | `vitrine recipe` |
 | Discover valid theme, language, preset, font, frame, or format IDs | `vitrine list` |
 | Verify the installed version and build | `vitrine --version` |
@@ -676,6 +683,16 @@ vitrine multi-size launch.swift --out launch-assets \
 A capture taller than a size is cropped around `--focal-point x,y` (0–1 across and down);
 `--focal-point instagram-story=0.5,0.2` gives one size its own crop.
 
+**Animate a change as a video.** Each file is one step, in order; the `--out` extension
+picks MP4 or GIF. A step holds 1.5 seconds unless `--step-duration` says otherwise (once
+for every step, or once per step), and `--transition fade` cross-fades instead of gliding
+tokens. A step with a detected secret is refused, since a video cannot redact it.
+
+```bash
+vitrine steps before.swift after.swift --out refactor.mp4 \
+  --step-duration 2 --theme dracula
+```
+
 **Make a documentation batch strict enough for CI.** Dry-run first, require at least one
 matching input, fail when anything is skipped, and retain machine-readable evidence.
 
@@ -715,10 +732,16 @@ Manual blur annotations change appearance only: use explicit line redaction or
 `--redact-secrets` when the source must not accompany an export.
 
 **Pre-flight check.** Before a copy, save, share, or export, the app scans the document on
-this Mac. A clean capture is not interrupted; otherwise it names the flagged rows and offers
-redact, continue anyway, or cancel. Quick capture asks before it touches the clipboard. The
-CLI cannot ask, so `render` and `batch` leave the output unchanged and warn on stderr with
-row numbers and kinds, never the matched text. The check reads text, not image pixels.
+this Mac for likely secrets and for personal data: email addresses, IP addresses and card
+numbers (with a valid check digit). Documentation values such as `example.com`, loopback
+and the reserved documentation address ranges are skipped. A clean capture is not
+interrupted; otherwise a sheet shows the capture, lists each flagged row with its own
+switch, and offers redact, continue anyway, or cancel. Redacted rows are covered with a
+bar, a blur or a bar in the background's color (Lines › Cover, or
+`--redaction-cover bar|blur|color`). Quick capture asks before it touches the clipboard.
+The CLI cannot ask, so `render` and `batch` leave the output unchanged and warn on stderr
+with row numbers and kinds, never the matched text; `--redact-secrets` covers the same
+rows. The check reads text, not image pixels.
 
 **Editable project in PNGs (opt-in):** **Settings → Export → Embed editable project in PNG
 files** is off by default. When it is on, the editor's Save Image and quick capture's **Also
@@ -820,7 +843,7 @@ in [`docs/`](docs/):
 ## Status
 
 **Feature descriptions in this README cover current source, including Unreleased changes.**
-**v2.1.0 (build 41) remains the version identifier in source.** Public artifacts are published only
+**v2.2.0 (build 42) remains the version identifier in source.** Public artifacts are published only
 through the vetted release workflow; the [Releases page](https://github.com/johnny4young/vitrine/releases)
 is the source of truth for the newest downloadable version. Everything under
 [Features](#features) is driven by one design-token system
@@ -838,7 +861,7 @@ qualified candidate bytes. The website validates every change on main but deploy
 production only from a published stable tag, so its source-feature descriptions are not
 proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
-not part of the v2.1.0 release line.
+not part of the v2.2.0 release line.
 
 Two explicit product boundaries — no arbitrary screen/window capture and no dependency
 on a hosted web-render service — are documented in

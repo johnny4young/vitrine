@@ -215,6 +215,82 @@ struct BackgroundTests {
         #expect(gradient.stops.count >= 2)
     }
 
+    @Test func meshRoundTripsItsNineColors() throws {
+        let mesh = MeshBackground(gradient: GradientPreset.forest.asCustomGradient)
+        #expect(try Self.encoded(.mesh(mesh)) == .mesh(mesh))
+        #expect(MeshBackground(colors: Array(repeating: .fallbackBlack, count: 8)) == nil)
+        #expect(BackgroundStyle.mesh(mesh).diagnosticsKind == "mesh")
+    }
+
+    @Test func aMeshWithoutNineColorsFailsTheDecode() {
+        let json = #"{"kind":"mesh","mesh":{"colors":[{"red":1,"green":0,"blue":0,"opacity":1}]}}"#
+        #expect(throws: DecodingError.self) {
+            try JSONDecoder().decode(BackgroundStyle.self, from: Data(json.utf8))
+        }
+        // Presets and links stay tolerant: an unreadable mesh falls back to the signature.
+        let style = try? JSONDecoder().decode(
+            StyleSnapshot.self, from: Data(#"{"background":\#(json)}"#.utf8))
+        #expect(style?.background == .gradient(.aurora))
+    }
+
+    @Test func aMeshFromAGradientKeepsItsEndsAndMiddle() throws {
+        let red = try #require(RGBAColor(hex: "#FF0000"))
+        let blue = try #require(RGBAColor(hex: "#0000FF"))
+        let horizontal = CustomGradient(
+            stops: [GradientStop(color: red, location: 0), GradientStop(color: blue, location: 1)],
+            angle: 0)
+        let mesh = MeshBackground(gradient: horizontal)
+        for row in 0..<MeshBackground.rows {
+            #expect(mesh.color(row: row, column: 0) == red)
+            #expect(mesh.color(row: row, column: 2) == blue)
+            let middle = mesh.color(row: row, column: 1)
+            #expect(abs(middle.red - 0.5) < 0.01 && abs(middle.blue - 0.5) < 0.01)
+        }
+        #expect(BackgroundStyle.mesh(mesh).meanColor != nil)
+    }
+
+    @Test func switchingToMeshKeepsTheLookAndBackKeepsItsDiagonal() throws {
+        let store = Self.tempStore()
+        let fromPreset = BackgroundKind.mesh.makeDefault(
+            from: .gradient(.sunset), imageStore: store)
+        #expect(
+            fromPreset == .mesh(MeshBackground(gradient: GradientPreset.sunset.asCustomGradient)))
+        let gray = try #require(RGBAColor(hex: "#808080"))
+        guard
+            case .mesh(let solid) = BackgroundKind.mesh.makeDefault(
+                from: .solid(gray), imageStore: store)
+        else {
+            Issue.record("expected a mesh")
+            return
+        }
+        #expect(solid.colors.allSatisfy { $0 == gray })
+        #expect(
+            BackgroundKind.mesh.makeDefault(from: .transparent, imageStore: store)
+                == .mesh(.default))
+        #expect(BackgroundKind(fromPreset) == .mesh)
+        // The preset runs top-leading to bottom-trailing, and so does its mesh.
+        guard case .mesh(let seeded) = fromPreset else { return }
+        #expect(seeded.color(row: 0, column: 0) == GradientPreset.sunset.stopColors.first)
+        #expect(seeded.color(row: 2, column: 2) == GradientPreset.sunset.stopColors.last)
+
+        guard case .mesh(let mesh) = fromPreset,
+            case .customGradient(let back) = BackgroundKind.customGradient.makeDefault(
+                from: fromPreset, imageStore: store)
+        else {
+            Issue.record("expected a custom gradient from the mesh")
+            return
+        }
+        #expect(back.angle == 45)
+        #expect(back.stops.map(\.color) == (0..<3).map { mesh.color(row: $0, column: $0) })
+    }
+
+    @Test func meshCornerIsFullyOpaque() throws {
+        let config = Self.sampleConfig(background: .mesh(.default))
+        let image = try decodedPNG(config)
+        let corner = try pixel(image, x: 1, y: 1)
+        #expect(corner.a == 255, "a mesh corner must be fully opaque")
+    }
+
     // MARK: - Render dimensions & alpha per kind
 
     private static func sampleConfig(
@@ -239,6 +315,7 @@ struct BackgroundTests {
             .solid(RGBAColor(Color(hex: "#3366CC"))),
             .gradient(.aurora),
             .customGradient(.default),
+            .mesh(.default),
         ]
         for kind in kinds {
             let config = Self.sampleConfig(background: kind)

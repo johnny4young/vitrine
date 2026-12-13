@@ -22,7 +22,12 @@ extension HighlightManager {
     /// near-white on a dark theme, near-black on a light theme. Callers dim it
     /// further so the numbers read as chrome beside the code.
     public func gutterForegroundColor(for theme: VitrineDomain.Theme) -> Color {
-        themeChrome(for: theme).isDark ? .white : .black
+        drawsDarkCard(theme) ? .white : .black
+    }
+
+    /// Whether `theme`'s card background is dark, for chrome drawn over the card.
+    public func drawsDarkCard(_ theme: VitrineDomain.Theme) -> Bool {
+        themeChrome(for: theme).isDark
     }
 
     /// The band color drawn behind a highlighted (selected) code row.
@@ -36,6 +41,12 @@ extension HighlightManager {
         themeChrome(for: theme).isDark
             ? Color.white.opacity(0.10)
             : Color.black.opacity(0.07)
+    }
+
+    /// The card a comment pinned to a diff line is drawn on: light over a dark theme, dark
+    /// over a light one, so it reads as a layer above the code.
+    func commentCardPalette(for theme: VitrineDomain.Theme) -> CommentCardPalette {
+        themeChrome(for: theme).isDark ? .light : .dark
     }
 
     /// The fill color for a metadata badge/chip drawn in the header, tinted so it

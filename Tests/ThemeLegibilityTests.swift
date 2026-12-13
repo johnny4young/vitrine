@@ -8,14 +8,6 @@ import VitrineDomain
 
 private typealias BackgroundStyle = VitrineDomain.BackgroundStyle
 
-private nonisolated final class InvalidationProbe: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value = false
-
-    func mark() { lock.withLock { value = true } }
-    var isMarked: Bool { lock.withLock { value } }
-}
-
 @MainActor
 @Suite("Theme legibility")
 struct ThemeLegibilityTests {
@@ -473,11 +465,16 @@ struct ThemeLegibilityTests {
 
     @Test func measuringChangesNothingInTheRenderedImage() throws {
         let document = config("// only a comment", theme: .oneDark, language: .swift)
-        let before = ExportManager.renderCGImage(document, scale: 1).flatMap(ExportManager.pngData)
+        let before = ExportManager.renderCGImage(document, scale: 1).flatMap {
+            ExportManager.pngData(from: $0)
+        }
         _ = measure(document)
         _ = ThemeLegibility.betterTheme(for: document)
         #expect(
-            before == ExportManager.renderCGImage(document, scale: 1).flatMap(ExportManager.pngData)
+            before
+                == ExportManager.renderCGImage(document, scale: 1).flatMap {
+                    ExportManager.pngData(from: $0)
+                }
         )
     }
 }

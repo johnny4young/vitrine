@@ -38,6 +38,7 @@ enum SettingsCodec {
         static let focusHighlightedLines = "focusHighlightedLines"
         /// Blur or grey; normal and dim live in `focusHighlightedLines` alone.
         static let otherLines = "otherLines"
+        static let redactionCover = "redactionCover"
         static let diffDecorations = "diffDecorations"
         static let showDiffStats = "showDiffStats"
         static let diffContextLines = "diffContextLines"
@@ -61,6 +62,7 @@ enum SettingsCodec {
         static let concealClipboard = "concealClipboard"
         static let embedEditableProject = "embedEditableProject"
         static let askToOpenEmbeddedProjects = "askToOpenEmbeddedProjects"
+        static let copyAltText = "copyAltText"
         static let textSidecar = "textSidecar"
         static let hotkeyAction = "hotkeyAction"
         static let acknowledgedMacOSHotkey = "acknowledgedMacOSHotkey"
@@ -129,14 +131,14 @@ enum SettingsCodec {
             windowTitle,
             showShadow, adaptiveShadow, showLineNumbers, wrapColumns, terminalPalette,
             terminalCursor,
-            highlightedLines, focusHighlightedLines, otherLines,
+            highlightedLines, focusHighlightedLines, otherLines, redactionCover,
             diffDecorations, showDiffStats, diffContextLines, diffView, diffWordMarks,
             diffLineNumbers, annotations, metadata,
             gradientPreset,
             backgroundStyle, autoCopy, alsoSaveToFile, closeAfterCopy, showsCopyPreview,
             exportScale, exportFormat,
             colorProfile, richClipboard, textSidecar, concealClipboard, embedEditableProject,
-            askToOpenEmbeddedProjects, hotkeyAction,
+            askToOpenEmbeddedProjects, copyAltText, hotkeyAction,
             acknowledgedMacOSHotkey, appLanguage,
             treatURLs,
             reindentOnPaste,
@@ -234,6 +236,11 @@ enum SettingsCodec {
             let value = defaults.string(forKey: Keys.otherLines).flatMap(OtherLinesMode.init)
         {
             config.otherLines = value
+        }
+        if let value = defaults.string(forKey: Keys.redactionCover)
+            .flatMap(RedactionCover.init(rawValue:))
+        {
+            config.redactionCover = value
         }
         if let value = defaults.object(forKey: Keys.diffDecorations) as? Bool {
             config.diffDecorations = value
@@ -381,6 +388,7 @@ enum SettingsCodec {
         defaults.set(config.otherLines.focusesHighlighted, forKey: Keys.focusHighlightedLines)
         // Nil removes the key, so normal and dim live in the focus switch alone.
         defaults.set(config.otherLines.beyondFocus?.rawValue, forKey: Keys.otherLines)
+        defaults.set(config.redactionCover.rawValue, forKey: Keys.redactionCover)
         defaults.set(config.diffDecorations, forKey: Keys.diffDecorations)
         defaults.set(config.showDiffStats, forKey: Keys.showDiffStats)
         if let lines = config.diffContextLines {

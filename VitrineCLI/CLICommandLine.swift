@@ -13,7 +13,8 @@ import Foundation
 /// actor through the unchanged `CLIRenderer`/`ExportManager` path, and exits. It never
 /// presents a window and never calls `app.run()`, so there is no UI and no event loop
 /// to get stuck in — the process does its work synchronously and terminates with a
-/// conventional exit code.
+/// conventional exit code. `steps` alone awaits its video encoder, turning the main run
+/// loop until the task exits.
 ///
 /// This keeps CLI output pixel-identical to the GUI (same render pipeline, same
 /// fonts) while needing no network, screen recording, or Accessibility permissions —
@@ -156,33 +157,40 @@ public enum CLICommandLine {
             // terminal-capture and render --edit never read a PRO token,
             // while locked automation exits before AppKit, fonts, or source files are touched.
             try CLIEntitlement.authorize(options)
+            if options.command == .steps { runSteps(options, rawArguments: rawArguments) }
             let summary = try render(options)
             if !options.quiet { print(summary) }
             exit(0)
-        } catch let error as CLIError {
-            // `--help` is not a failure: print subcommand-scoped or global usage and exit 0.
-            if case .helpRequested = error {
-                if let command = rawArguments.first.flatMap(CLIArgumentSchema.command(named:)) {
-                    print(CLIUsage.text(for: command))
-                } else {
-                    print(error.message)
-                }
-                exit(0)
-            }
-            printError("error: " + error.message)
-            if error.isUsageError {
-                printError(CLIUsage.compactErrorHint(for: rawArguments.first))
-            }
-            exit(error.exitCode)
         } catch {
-            printError("error: \(error)")
-            exit(1)
+            fail(error, rawArguments: rawArguments)
         }
     }
 
-    /// Renders authorized options, bringing AppKit up only now so ImageRenderer and
-    /// Highlightr work without a Dock icon, app-switcher entry, or menu bar.
-    private static func render(_ options: CLIOptions) throws -> String {
+    /// Reports a failed run and exits with its status; `--help` prints usage and exits 0.
+    private static func fail(_ error: any Error, rawArguments: [String]) -> Never {
+        guard let error = error as? CLIError else {
+            printError("error: \(error)")
+            exit(1)
+        }
+        // `--help` is not a failure: print subcommand-scoped or global usage and exit 0.
+        if case .helpRequested = error {
+            if let command = rawArguments.first.flatMap(CLIArgumentSchema.command(named:)) {
+                print(CLIUsage.text(for: command))
+            } else {
+                print(error.message)
+            }
+            exit(0)
+        }
+        printError("error: " + error.message)
+        if error.isUsageError {
+            printError(CLIUsage.compactErrorHint(for: rawArguments.first))
+        }
+        exit(error.exitCode)
+    }
+
+    /// Brings AppKit up so ImageRenderer and Highlightr work without a Dock icon,
+    /// app-switcher entry, or menu bar.
+    private static func prepareRendering() {
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
 
@@ -190,6 +198,29 @@ public enum CLICommandLine {
         // default font (JetBrains Mono) and every other bundled family render exactly as
         // in the GUI. Fonts live beside the development binary or in the app Resources.
         CLIFontRegistration.registerBundledFonts(in: CLIEnvironment.bundledFontsDirectory)
+    }
+
+    /// The one command that awaits: the video encoder takes frames off the main actor.
+    /// The task renders on the main actor while the main run loop turns here, and it ends
+    /// the process itself.
+    private static func runSteps(_ options: CLIOptions, rawArguments: [String]) -> Never {
+        prepareRendering()
+        Task {
+            do {
+                let summary = try await CLIRenderer.runSteps(options)
+                if !options.quiet { print(summary) }
+                exit(0)
+            } catch {
+                fail(error, rawArguments: rawArguments)
+            }
+        }
+        // Not `dispatchMain()`: it retires this thread, and SwiftUI renders only on it.
+        while true { RunLoop.main.run(mode: .default, before: .distantFuture) }
+    }
+
+    /// Renders authorized options, bringing AppKit up only now.
+    private static func render(_ options: CLIOptions) throws -> String {
+        prepareRendering()
 
         switch options.command {
         case .terminalCapture, .render:
@@ -199,6 +230,9 @@ public enum CLICommandLine {
                 ? try CLIRenderer.openInEditor(options) : try CLIRenderer.run(options)
         case .multiSize: return try CLIRenderer.runMultiSize(options)
         case .batch: return try CLIRenderer.runBatch(options)
+        // `run()` dispatches `steps` itself; nothing else builds its options.
+        case .steps:
+            throw CLIError.incompatibleOptions("steps runs only as its own command.")
         }
     }
 

@@ -29,7 +29,7 @@ struct StylePresetCodableTests {
     @Test func everyBackgroundKindRoundTrips() throws {
         let backgrounds: [VitrineDomain.BackgroundStyle] = [
             .solid(RGBAColor(.black)), .gradient(.night), .transparent,
-            .customGradient(.default),
+            .customGradient(.default), .mesh(.default),
         ]
         for background in backgrounds {
             let snapshot = StyleSnapshot(themeID: Theme.oneDark.id, background: background)

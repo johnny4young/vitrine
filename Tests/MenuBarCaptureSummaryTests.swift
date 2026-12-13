@@ -55,6 +55,22 @@ struct MenuBarCaptureSummaryTests {
         #expect(line == "Swift · 12 lines · Aurora · \(Self.twitterLabel)")
     }
 
+    @Test func leadAndLookSplitTheLineIntoTwoEnds() throws {
+        let english = try Self.bundle("en")
+        let code = try #require(Self.summary(Self.facts(), bundle: english))
+        #expect(code.lead == "Swift · 12 lines")
+        #expect(code.look == "Aurora · \(Self.twitterLabel)")
+        #expect(code.lookWithoutTheme == Self.twitterLabel)
+
+        let image = try #require(Self.summary(.image, bundle: english))
+        #expect(image.lead == "Image")
+        #expect(image.look.isEmpty)
+
+        let unread = try #require(Self.summary(.text(nil), bundle: english))
+        #expect(unread.lead.isEmpty)
+        #expect(unread.look == "Aurora · \(Self.twitterLabel)")
+    }
+
     @Test func linesPluralizeInEnglishAndSpanish() throws {
         let english = try Self.bundle("en")
         let spanish = try Self.bundle("es")
@@ -120,14 +136,14 @@ struct MenuBarCaptureSummaryTests {
         let size = ExportPreset.openGraph.sizing.fixedSize ?? .zero
         let pixels = "\(Int(size.width))×\(Int(size.height))"
         #expect(ExportPreset.openGraph.displayName.contains(pixels))
-        let label = MenuBarCaptureSummary.destinationLabel(for: .openGraph)
+        let label = ExportOutputLabel.destination(.openGraph)
         #expect(!label.contains(pixels))
         #expect(label.hasSuffix("\(Int(size.width)) × \(Int(size.height))"))
 
         let hugging = ExportPreset(
             id: "hug", displayName: "Hug", summary: "",
             sizing: .aspect(width: 16, height: 9), scale: 2, background: nil, padding: 0)
-        #expect(MenuBarCaptureSummary.destinationLabel(for: hugging) == "Hug")
+        #expect(ExportOutputLabel.destination(hugging) == "Hug")
     }
 
     @Test func accessibilityLabelUsesCommasAndSpokenDimensions() throws {

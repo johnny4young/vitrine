@@ -102,6 +102,7 @@ struct EditorWindowStateTests {
         config.showLineNumbers = true
         config.highlightedLineRanges = [1...1, 3...5]
         config.redactedLineRanges = [2...2]
+        config.redactionCover = .color
         config.background = .gradient(.sunset)
         config.metadata = SnapshotMetadata(
             filename: "main.py", title: "Demo", caption: "A caption", showLanguageBadge: true)
@@ -132,6 +133,7 @@ struct EditorWindowStateTests {
         config.imageFrameAppearance = .dark
         config.codeSteps = ["let answer = 41", "let answer = 42\nprint(answer)"]
         config.activeCodeStep = 0
+        config.codeStepDurations = [1.2, 2]
         config.carouselBreaks = [2]
         // Not carried by the bridge. They hold non-default values so `expectedAfterRestore`
         // actually asserts the omission instead of comparing two type defaults.
@@ -140,6 +142,7 @@ struct EditorWindowStateTests {
         config.firstLineNumber = 9
         config.slideCue = SlideCue(pageLabel: "2 / 4")
         config.shadowBackdrop = .gradient(.forest)
+        config.picksDiffHunksInPlace = true
         config.focalPoint = CGPoint(x: 0.25, y: 0.75)
         config.presetFocalPoints = ["linkedin": CGPoint(x: 0.5, y: 0.1)]
         return config
@@ -155,6 +158,7 @@ struct EditorWindowStateTests {
         expected.firstLineNumber = 1  // derived per carousel slide at export
         expected.slideCue = nil  // derived per carousel slide at export
         expected.shadowBackdrop = nil  // set where a size or slide renders transparent
+        expected.picksDiffHunksInPlace = false  // set only on the editor stage's canvas
         expected.focalPoint = nil  // chosen on the multi-size board for its export
         expected.presetFocalPoints = [:]  // likewise, a size's own crop
         return expected
@@ -178,6 +182,7 @@ struct EditorWindowStateTests {
         #expect(restored.showLineNumbers == original.showLineNumbers)
         #expect(restored.highlightedLineRanges == original.highlightedLineRanges)
         #expect(restored.redactedLineRanges == original.redactedLineRanges)
+        #expect(restored.redactionCover == .color)
         #expect(restored.background == original.background)
         #expect(restored.metadata == original.metadata)
         #expect(restored.windowTitle == original.windowTitle)
@@ -193,6 +198,7 @@ struct EditorWindowStateTests {
         #expect(restored.annotations == original.annotations)
         #expect(restored.codeSteps == original.codeSteps)
         #expect(restored.activeCodeStep == original.activeCodeStep)
+        #expect(restored.codeStepDurations == original.codeStepDurations)
         #expect(restored.carouselBreaks == original.carouselBreaks)
     }
 

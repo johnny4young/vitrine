@@ -3,9 +3,10 @@ import ImageIO
 import SwiftUI
 import VitrineDomain
 
-/// Background gradients derived from the capture: the syntax colors its text uses, or the
-/// dominant colors of a beautified image. The same input always gives the same gradients, and a
-/// result is an ordinary custom gradient, so presets, recipes and share links carry it unchanged.
+/// Backgrounds derived from the capture: the syntax colors its text uses, or the dominant colors
+/// of a beautified image. The same input always gives the same results: linear gradients, then
+/// one mesh from the same colors. Each is an ordinary background, so presets, recipes and share
+/// links carry it unchanged.
 public enum MagicBackground {
     /// One color of the capture and the share of it drawn in that color.
     nonisolated public struct Swatch: Equatable, Sendable {
@@ -46,24 +47,41 @@ public enum MagicBackground {
             samples: ThemeLegibility.samples(ThemeLegibility.Input(config)))
     }
 
-    /// Gradients for a code capture, from the colors its visible text is drawn in.
-    public static func gradients(for config: SnapshotConfig) async -> [CustomGradient] {
+    /// Backgrounds for a code capture, from the colors its visible text is drawn in.
+    public static func backgrounds(
+        for config: SnapshotConfig
+    ) async -> [VitrineDomain.BackgroundStyle] {
         guard let source = codeSource(for: config) else { return [] }
-        return await gradients(from: source)
+        return await backgrounds(from: source)
     }
 
-    @concurrent public static func gradients(from source: CodeSource) async -> [CustomGradient] {
+    @concurrent public static func backgrounds(
+        from source: CodeSource
+    ) async -> [VitrineDomain.BackgroundStyle] {
         let rule = StopRule(
             card: source.card, seenThrough: source.isTranslucent ? source.samples : nil)
         let swatches = source.samples.map(swatches(of:)) ?? []
-        return variants(of: palette(from: swatches, rule: rule), rule: rule)
+        return backgrounds(of: palette(from: swatches, rule: rule), rule: rule)
     }
 
-    /// Gradients for a beautified image, from a small fixed-size sample of its pixels. ImageIO
-    /// may resample differently across OS versions; a result is saved as a gradient anyway.
-    @concurrent public static func gradients(forImageAt url: URL) async -> [CustomGradient] {
+    /// Backgrounds for a beautified image, from a small fixed-size sample of its pixels. ImageIO
+    /// may resample differently across OS versions; a result is saved by value anyway.
+    @concurrent public static func backgrounds(
+        forImageAt url: URL
+    ) async -> [VitrineDomain.BackgroundStyle] {
         let rule = StopRule(card: nil, seenThrough: nil)
-        return variants(of: palette(from: swatches(ofImageAt: url), rule: rule), rule: rule)
+        return backgrounds(of: palette(from: swatches(ofImageAt: url), rule: rule), rule: rule)
+    }
+
+    /// The gradient variants, then the mesh.
+    nonisolated static func backgrounds(
+        of palette: [RGBAColor], rule: StopRule
+    )
+        -> [VitrineDomain.BackgroundStyle]
+    {
+        guard let mesh = mesh(of: palette, rule: rule) else { return [] }
+        return variants(of: palette, rule: rule).map(VitrineDomain.BackgroundStyle.customGradient)
+            + [.mesh(mesh)]
     }
 
     /// The glyph share of each ink color.
@@ -173,15 +191,28 @@ public enum MagicBackground {
         ]
         var gradients: [CustomGradient] = []
         for (colors, angle) in layouts {
-            let last = Double(colors.count - 1)
-            let gradient = CustomGradient(
-                stops: colors.enumerated().map {
-                    GradientStop(color: $0.element, location: Double($0.offset) / last)
-                },
-                angle: angle)
+            let gradient = CustomGradient(evenlySpaced: colors, angle: angle)
             if !gradients.contains(gradient) { gradients.append(gradient) }
         }
         return gradients
+    }
+
+    /// The palette spread over a 3 × 3 grid: its colors on three corners, a deeper tone of the
+    /// first on the fourth, blends between neighbors on the edges and a lighter center.
+    nonisolated static func mesh(of palette: [RGBAColor], rule: StopRule) -> MeshBackground? {
+        guard let first = palette.first else { return nil }
+        let second = palette.count > 1 ? palette[1] : first
+        let third = palette.count > 2 ? palette[2] : backdrop(HSL(first).shifted(0.16), rule: rule)
+        let fourth = backdrop(HSL(first).shifted(-0.14), rule: rule)
+        func blend(_ a: RGBAColor, _ b: RGBAColor) -> RGBAColor {
+            backdrop(HSL(a.mixed(with: b, by: 0.5)), rule: rule)
+        }
+        return MeshBackground(colors: [
+            first, blend(first, second), second,
+            blend(first, third), backdrop(HSL(second).shifted(0.12), rule: rule),
+            blend(second, fourth),
+            third, blend(third, fourth), fourth,
+        ])
     }
 
     /// A hue tamed into a backdrop, then the nearest lightness, either way out to black and

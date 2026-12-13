@@ -122,6 +122,8 @@ struct EditorWindowState: Codable, Equatable {
     var showLineNumbers: Bool
     var highlightedLines: String
     var redactedLines: String
+    /// `nil` for the default blur, so a blob that never chose a cover is unchanged.
+    var redactionCover: RedactionCover?
     var background: BackgroundStyle
     var metadata: SnapshotMetadata
     var altText: SnapshotAltText?
@@ -148,6 +150,7 @@ struct EditorWindowState: Codable, Equatable {
     var annotations: [Annotation]
     var codeSteps: [String]
     var activeCodeStep: Int?
+    var codeStepDurations: [Double]?
     /// Absent when nothing is pinned, and in older archives.
     var carouselBreaks: [Int]?
     /// The window's destination and per-capture output, absent in older archives.
@@ -176,6 +179,7 @@ struct EditorWindowState: Codable, Equatable {
         showLineNumbers = config.showLineNumbers
         highlightedLines = LineHighlight.describe(config.highlightedLineRanges)
         redactedLines = LineHighlight.describe(config.redactedLineRanges)
+        redactionCover = config.redactionCover == .default ? nil : config.redactionCover
         background = config.background
         metadata = config.metadata
         altText = config.altText
@@ -200,6 +204,7 @@ struct EditorWindowState: Codable, Equatable {
         annotations = config.annotations
         codeSteps = config.codeSteps
         activeCodeStep = config.activeCodeStep
+        codeStepDurations = config.codeStepDurations.isEmpty ? nil : config.codeStepDurations
         carouselBreaks = config.carouselBreaks.isEmpty ? nil : config.carouselBreaks
     }
 
@@ -252,6 +257,7 @@ struct EditorWindowState: Codable, Equatable {
         config.showLineNumbers = showLineNumbers
         config.highlightedLineRanges = LineHighlight.parse(highlightedLines)
         config.redactedLineRanges = LineHighlight.parse(redactedLines)
+        config.redactionCover = redactionCover ?? .default
         config.background = background
         config.metadata = metadata
         config.altText = altText
@@ -280,6 +286,7 @@ struct EditorWindowState: Codable, Equatable {
         config.activeCodeStep =
             activeCodeStep.flatMap { codeSteps.indices.contains($0) ? $0 : nil }
             ?? codeSteps.firstIndex(of: code) ?? codeSteps.indices.last
+        config.codeStepDurations = Array((codeStepDurations ?? []).prefix(codeSteps.count))
         config.carouselBreaks = PinnedBreaks.normalized(carouselBreaks ?? [], in: code)
         return config
     }
@@ -288,11 +295,12 @@ struct EditorWindowState: Codable, Equatable {
         case code, languageID, themeID, fontName, fontSize, fontLigatures
         case padding, paddingMode, cornerRadius, shadowRadius, showChrome, showShadow
         case adaptiveShadow
-        case showLineNumbers, highlightedLines, redactedLines, background, metadata, altText
+        case showLineNumbers, highlightedLines, redactedLines, redactionCover, background
+        case metadata, altText
         case foregroundImageFileName, imageFrameID, imageFrameAppearanceID
         case windowTitle, wrapColumns, focusHighlightedLines, otherLines, diffDecorations
         case annotations
-        case codeSteps, activeCodeStep, carouselBreaks
+        case codeSteps, activeCodeStep, codeStepDurations, carouselBreaks
         case showDiffStats, diffContextLines, diffView, diffWordMarks, diffHunks, diffLineNumbers
         case diffSource
         case terminalPalette, terminalCursor, terminalCrop
@@ -331,6 +339,8 @@ struct EditorWindowState: Codable, Equatable {
         redactedLines =
             (try? container.decode(String.self, forKey: .redactedLines))
             ?? LineHighlight.describe(fallback.redactedLineRanges)
+        redactionCover = try? container.decodeIfPresent(
+            RedactionCover.self, forKey: .redactionCover)
         background =
             (try? container.decode(BackgroundStyle.self, forKey: .background))
             ?? fallback.background
@@ -374,6 +384,8 @@ struct EditorWindowState: Codable, Equatable {
             .compactMap(\.value).cappingMagnifiers() ?? fallback.annotations
         codeSteps = (try? container.decode([String].self, forKey: .codeSteps)) ?? fallback.codeSteps
         activeCodeStep = try? container.decodeIfPresent(Int.self, forKey: .activeCodeStep)
+        codeStepDurations = try? container.decodeIfPresent(
+            [Double].self, forKey: .codeStepDurations)
         carouselBreaks = try? container.decodeIfPresent([Int].self, forKey: .carouselBreaks)
         destinationID = try? container.decodeIfPresent(String.self, forKey: .destinationID)
         exportScale = try? container.decodeIfPresent(Int.self, forKey: .exportScale)

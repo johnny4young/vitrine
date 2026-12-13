@@ -86,6 +86,10 @@ or credentials. Filename metadata is reduced to its final path component during
 encoding and decoding. Image backgrounds are not portable and continue to fall back
 to Vitrine's signature gradient when a style is captured.
 
+A mesh background is stored as `{"kind": "mesh", "mesh": {"colors": [...]}}` with exactly
+nine colors, read row by row from the top-leading corner. Builds without mesh backgrounds
+reject a recipe that uses one.
+
 ## Precedence
 
 Settings are applied from lowest to highest precedence:

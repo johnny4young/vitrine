@@ -52,6 +52,22 @@ import VitrineRendering
             defaults.set(true, forKey: "historyRecoveryFixtureSeeded")
         }
 
+        private static func seedScenes(in draft: ComparisonBoardDraft) {
+            let scenes: [(String, Int, ComparisonBoardViewport)] = [
+                ("Before", 3, ComparisonBoardViewport(zoom: 2, center: CGPoint(x: 0.25, y: 0.5))),
+                ("After", 3, ComparisonBoardViewport(zoom: 2, center: CGPoint(x: 0.75, y: 0.5))),
+                ("Side by side", 5, .whole),
+            ]
+            for (name, seconds, viewport) in scenes {
+                draft.camera = viewport
+                draft.addSceneFromView()
+                guard let id = draft.scenes.last?.id else { continue }
+                draft.renameScene(id: id, to: name)
+                draft.setSeconds(seconds, forScene: id)
+            }
+            draft.camera = .whole
+        }
+
         /// Two saved presets, an opened Presets section, and the docs recipe as the folder
         /// recipe of the open document.
         private func seedPresetStripDemo() {
@@ -78,18 +94,22 @@ import VitrineRendering
         /// `--demo-large-document` preloads a source just above the interactive-highlighting ceiling;
         /// `--demo-html-format` preloads compact markup for the Format Code smoke test;
         /// `--demo-sql-format` does the same for a compact query;
-        /// `--demo-secret` preloads a synthetic token for the export pre-flight smoke test;
+        /// `--demo-secret` preloads a synthetic token, email and IP address for the pre-flight;
         /// `--demo-terminal` preloads a colored capture with a project and command header;
         /// `--demo-snap-guide` (Debug) draws a box snapped to the code rows with its guides up;
         /// `--brand-accent` (Debug) keeps the brand accent whatever the macOS accent is;
         /// `--demo-recent` seeds one local capture; `--demo-recents` seeds a varied set;
+        /// `--demo-recents-wall` adds a diff, a terminal run and a longer file to that set;
         /// `--open-editor` / `--open-settings` / `--open-recents` open a window;
         /// `--open-card-url <link>` fills the social card from a `vitrine://card` link;
         /// `--open-menu-panel` opens the real panel at a deterministic automation anchor;
+        /// `--demo-clipboard` points the panel at a private pasteboard holding sample code,
+        /// read as under Always Allow, so its preview shows without the user's clipboard;
         /// `--copy-preview-stays` keeps the copy preview until it is dismissed, and
         /// `--demo-copy-preview` shows one of the current document without copying;
         /// `--demo-stage-preview` previews the Sunset preset on the stage as a hover would;
         /// `--demo-presets` saves two presets and gives the open document a folder recipe;
+        /// `--demo-destination` makes X / Twitter the default destination, in an isolated suite;
         /// `--show-help` / `--show-welcome` force those windows open past their gates;
         /// `--seen-old-version` seeds an older last-seen version and then presents What's
         /// New through its real version gate; `--skip-onboarding` just marks the
@@ -189,7 +209,12 @@ import VitrineRendering
             }
             if arguments.contains("--demo-secret") {
                 var demo = settings.config
-                demo.code = "let token = \"gh" + "p_" + String(repeating: "x", count: 36) + "\""
+                // Assembled here so no secret- or address-shaped literal sits in the source.
+                demo.code = [
+                    "let token = \"gh" + "p_" + String(repeating: "x", count: 36) + "\"",
+                    "let support = \"ana" + "@" + "studio.dev\"",
+                    "let host = \"10.0.12.7\"",
+                ].joined(separator: "\n")
                 demo.language = .swift
                 settings.config = demo
             }
@@ -234,6 +259,11 @@ import VitrineRendering
                 for capture in captures { environment.recents.add(capture) }
                 environment.recents.updatePinned(id: captures[0].id, isPinned: true)
             }
+            if arguments.contains("--demo-recents-wall") {
+                for capture in DemoRecents.wall(before: Date().addingTimeInterval(-600)) {
+                    environment.recents.add(capture)
+                }
+            }
             // A richer demo that exercises the window title, diff bands, and line numbers
             // at once — for screenshots / visual QA of the editor's newer styling.
             if arguments.contains("--demo-showcase") {
@@ -251,10 +281,12 @@ import VitrineRendering
                 demo.diffDecorations = true
                 demo.showDiffStats = true
                 if arguments.contains("--demo-diff-split") { demo.diffView = .split }
+                if arguments.contains("--demo-diff-light") { demo.theme = .github }
                 if arguments.contains("--demo-diff-word-marks") { demo.diffWordMarks = true }
                 if arguments.contains("--demo-diff-hunks") {
                     demo.code +=
                         "\n@@ -20,3 +21,3 @@\n struct Greeter {\n-    let name = \"World\"\n+    let name = \"Vitrine\"\n }"
+                    if arguments.contains("--demo-diff-hunk-left-out") { demo.diffHunks = [1] }
                 }
                 if arguments.contains("--demo-diff-source") {
                     demo.diffSource = DiffSource(
@@ -280,6 +312,11 @@ import VitrineRendering
                 EditorWindowController.shared.show()
                 didOpenWindow = true
             }
+            if arguments.contains("--demo-marks") {
+                settings.config = Self.marksDemo(settings.config)
+                EditorWindowController.shared.show()
+                didOpenWindow = true
+            }
             if arguments.contains("--demo-brand-kit-free") {
                 let store = environment.brandKit
                 store.isEnabled = true
@@ -298,6 +335,11 @@ import VitrineRendering
                 editor.session(for: .primary).stagePreview.present(
                     StagePreviewLook(
                         preset: .sunset, themes: environment.customThemes, keeping: nil))
+            }
+            if arguments.contains("--demo-destination"),
+                ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false
+            {
+                settings.selectPreset(.twitter)
             }
             if arguments.contains("--demo-presets"),
                 ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false
@@ -358,6 +400,25 @@ import VitrineRendering
                 RecentsGalleryWindowController.shared.show()
                 didOpenWindow = true
             }
+            // Needs `--demo-recents`: a board of the two newest captures with three scenes;
+            // `--demo-presenter` also opens them in the presenter.
+            if arguments.contains("--demo-comparison-scenes"),
+                case let captures = Array(environment.recents.captures.prefix(2)),
+                captures.count == 2
+            {
+                let controller = ComparisonBoardWindowController.shared
+                if let draft = try? controller.makeDraft(captures: captures) {
+                    Self.seedScenes(in: draft)
+                    controller.show(draft: draft)
+                    if arguments.contains("--demo-presenter"),
+                        let slides = try? ComparisonBoardPresenter.slides(
+                            for: draft, profile: settings.export.colorProfile)
+                    {
+                        ComparisonBoardPresenterWindowController.shared.show(slides: slides)
+                    }
+                    didOpenWindow = true
+                }
+            }
             if arguments.contains("--history-consent-demo"),
                 ProcessInfo.processInfo.environment["VITRINE_USER_DEFAULTS_SUITE"]?.isEmpty == false
             {
@@ -387,6 +448,21 @@ import VitrineRendering
             if arguments.contains("--open-web-snapshot") {
                 WebSnapshotWindowController.shared.show()
                 didOpenWindow = true
+            }
+            if arguments.contains("--demo-clipboard") {
+                let pasteboard = MenuBarPanelState.demoPasteboard
+                pasteboard.clearContents()
+                pasteboard.setString(
+                    """
+                    export function useDebounce<T>(value: T, delay = 400): T {
+                      const [debounced, set] = useState(value);
+                      useEffect(() => {
+                        const id = setTimeout(() => set(value), delay);
+                        return () => clearTimeout(id);
+                      }, [value, delay]);
+                      return debounced;
+                    }
+                    """, forType: .string)
             }
             if arguments.contains("--open-menu-panel") {
                 showMenuBarPanel()
@@ -768,6 +844,98 @@ import VitrineRendering
             graphics.flushGraphics()
             NSGraphicsContext.restoreGraphicsState()
             return canvas.representation(using: .png, properties: [:])
+        }
+
+        /// The `--demo-marks` capture: a magnifier, an elbow arrow and a curved arrow over
+        /// sample code, for screenshots of the expressive marks.
+        static func marksDemo(_ base: SnapshotConfig) -> SnapshotConfig {
+            var demo = base
+            demo.code = """
+                import Foundation
+
+                struct WeatherService {
+                    let client: HTTPClient
+
+                    func current(in city: City) async throws -> Reading {
+                        let request = Request(path: "/now/\\(city.id)")
+                        let data = try await client.send(request)
+                        return try JSONDecoder().decode(Reading.self, from: data)
+                    }
+                }
+                """
+            demo.language = .swift
+            demo.windowTitle = "WeatherService.swift"
+            demo.showLineNumbers = true
+            demo.cornerRadius = 16
+            var lens = Annotation(
+                kind: .rectangle, start: CGPoint(x: 0.352, y: 0.55),
+                end: CGPoint(x: 0.482, y: 0.76),
+                color: RGBAColor(red: 1, green: 1, blue: 1, opacity: 1), thickness: 3)
+            lens.isMagnifier = true
+            lens.lens = CGPoint(x: 0.86, y: 0.79)
+            var elbow = Annotation(
+                kind: .arrow, start: CGPoint(x: 0.035, y: 0.9), end: CGPoint(x: 0.3, y: 0.52))
+            elbow.arrowStyle = .elbow
+            let curved = Annotation(
+                kind: .curvedArrow, start: CGPoint(x: 0.9, y: 0.2), end: CGPoint(x: 0.7, y: 0.4),
+                color: RGBAColor(hex: "#FFD166") ?? .fallbackBlack)
+            demo.annotations = [lens, elbow, curved]
+            return demo
+        }
+    }
+
+    /// Captures of every shape Recents hangs: a diff, a terminal run and a longer file.
+    private enum DemoRecents {
+        static func wall(before date: Date) -> [Capture] {
+            [
+                Capture(
+                    code: """
+                        @@ -1,4 +1,5 @@
+                         func greet(_ name: String) -> String {
+                        -    "Hello, " + name
+                        +    let trimmed = name.trimmingCharacters(in: .whitespaces)
+                        +    return "Hello, \\(trimmed)!"
+                         }
+                        """,
+                    languageID: Language.diff.rawValue, themeID: Theme.oneDark.id, date: date),
+                Capture(
+                    code: """
+                        \u{1B}[1;32m$\u{1B}[0m swift test
+                        Test Suite 'ForecastClientTests' started
+                        \u{1B}[32m✓\u{1B}[0m hourly decodes 24 hours (0.012s)
+                        \u{1B}[32m✓\u{1B}[0m today returns the first hour (0.004s)
+                        Executed 42 tests, with 0 failures in 1.831s
+                        """,
+                    languageID: Language.terminal.rawValue, themeID: Theme.tokyoNight.id,
+                    date: date.addingTimeInterval(-3_600)),
+                Capture(
+                    code: """
+                        import Foundation
+
+                        struct ForecastClient {
+                            let session: URLSession
+                            let endpoint: URL
+
+                            func hourly(for city: City) async throws -> [Hour] {
+                                let url = endpoint.appending(path: city.id)
+                                let (data, _) = try await session.data(from: url)
+                                return try decoder.decode([Hour].self, from: data)
+                            }
+
+                            func today(for city: City) async throws -> Hour? {
+                                try await hourly(for: city).first
+                            }
+
+                            private var decoder: JSONDecoder {
+                                let decoder = JSONDecoder()
+                                decoder.dateDecodingStrategy = .iso8601
+                                return decoder
+                            }
+                        }
+                        """,
+                    languageID: Language.swift.rawValue, themeID: Theme.oneDark.id,
+                    date: date.addingTimeInterval(-7_200)),
+            ]
         }
     }
 

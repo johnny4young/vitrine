@@ -18,6 +18,7 @@ nonisolated enum CLIUsage {
           vitrine render (<input-file> | --stdin | --git-diff <range> | --git-staged) --edit [options]
           vitrine multi-size (<input-file> | --stdin | --git-diff <range> | --git-staged) --out <output-folder> [--presets <ids>] [options]
           vitrine batch <input-folder> --out <output-folder> [options]
+          vitrine steps <step-file> <step-file> [<step-file>…] --out <video.mp4|video.gif> [--step-duration <seconds>]... [--transition morph|fade] [options]
           vitrine recipe <validate|show> <path> [--json]
           vitrine list <all|themes|languages|presets|style-presets|fonts|backgrounds|background-fits|frames|frame-appearances|watermark-positions|formats|profiles> [--json]
           vitrine --version [--json]
@@ -27,7 +28,7 @@ nonisolated enum CLIUsage {
 
         ACCESS:
           `vgrab`, `vpane`, and `vitrine run` use the constrained terminal-capture command
-          and are free. General render, multi-size, and batch image output require PRO.
+          and are free. General render, multi-size, batch, and steps output require PRO.
           `render --edit` is a free editor handoff, with no output.
 
         OPTIONS:
@@ -65,7 +66,7 @@ nonisolated enum CLIUsage {
                 """
         }
         return """
-            Usage: vitrine <run|render|multi-size|batch|terminal-capture|recipe|list|shell-init|mcp|version> [options]
+            Usage: vitrine <run|render|multi-size|batch|steps|terminal-capture|recipe|list|shell-init|mcp|version> [options]
             Run `vitrine --help` for full usage.
             """
     }
@@ -75,6 +76,7 @@ nonisolated enum CLIUsage {
         case .render: "render code, terminal output, Git diffs, or images to a shareable image."
         case .multiSize: "render one source to multiple destination sizes into a folder."
         case .batch: "render every text source in a folder into an output folder."
+        case .steps: "animate two or more versions of a file into an MP4 or GIF video."
         case .terminalCapture: "free terminal-output capture used by vgrab, vpane, and vitrine run."
         }
     }
@@ -87,6 +89,8 @@ nonisolated enum CLIUsage {
             "vitrine multi-size (<input-file> | --stdin | --git-diff <range> | --git-staged) --out <output-folder> [--presets <ids>] [options]"
         case .batch:
             "vitrine batch <input-folder> --out <output-folder> [options]"
+        case .steps:
+            "vitrine steps <step-file> <step-file> [<step-file>…] --out <video.mp4|video.gif> [--step-duration <seconds>]... [--transition morph|fade] [options]"
         case .terminalCapture:
             "vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy | --edit) [--terminal-width <n>] [--redact-secrets]"
         }
@@ -107,6 +111,8 @@ nonisolated enum CLIUsage {
             "  " + primaryUsageLine(for: .multiSize)
         case .batch:
             "  " + primaryUsageLine(for: .batch)
+        case .steps:
+            "  " + primaryUsageLine(for: .steps)
         case .terminalCapture:
             "  vitrine terminal-capture (<capture-file> | --clipboard-path) (--copy [--conceal-clipboard] [--filename <text>] [--title <text>] | --edit) [--terminal-width <n>] [--redact-secrets]"
         }

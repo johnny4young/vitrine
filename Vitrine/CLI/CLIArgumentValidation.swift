@@ -1,5 +1,6 @@
 import Foundation
 import VitrineDomain
+import VitrineRendering
 
 extension CLIArgumentParser {
     /// Validates option combinations and materializes the immutable command contract.
@@ -18,6 +19,9 @@ extension CLIArgumentParser {
         }
         try CLIArgumentSchema.validateAvailability(
             command: mode, seen: seenOptionIDs, group: .terminalCaptureOnly)
+        try CLIArgumentSchema.validateAvailability(
+            command: mode, seen: seenOptionIDs, group: .stepsOnly)
+        if mode == .steps { try validateSteps() }
         if clipboardPath, let inputPath {
             throw CLIError.incompatibleOptions(
                 "Cannot combine --clipboard-path with input file \"\(inputPath)\".")
@@ -149,6 +153,14 @@ extension CLIArgumentParser {
                     "--background-dimming requires --background-image.")
             }
         }
+        if mesh != nil,
+            transparent || background != nil || customGradientColors != nil
+                || backgroundImagePath != nil
+        {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine --background-mesh with another background option.")
+        }
+        if let mesh { background = .mesh(mesh) }
         if let customGradientColors {
             background = .customGradient(
                 makeCustomGradient(colors: customGradientColors, angle: customGradientAngle))
@@ -246,7 +258,8 @@ extension CLIArgumentParser {
             || showLineNumbers != nil || showChrome != nil || showShadow != nil
             || shadowMode != nil
             || highlightedLineRanges != nil || redactedLineRanges != nil
-            || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+            || redactSecrets || redactionCover != nil || focusHighlightedLines != nil
+            || otherLines != nil
             || diffDecorations != nil
             || showDiffStats != nil || diffContextLines != nil || diffView != nil
             || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
@@ -268,7 +281,8 @@ extension CLIArgumentParser {
                 || metadataFilename != nil || metadataTitle != nil
                 || metadataCaption != nil || showLanguageBadge != nil || showLineNumbers != nil
                 || showChrome != nil || highlightedLineRanges != nil || redactedLineRanges != nil
-                || redactSecrets || focusHighlightedLines != nil || otherLines != nil
+                || redactSecrets || redactionCover != nil || focusHighlightedLines != nil
+                || otherLines != nil
                 || diffDecorations != nil
                 || showDiffStats != nil || diffContextLines != nil || diffView != nil
                 || diffWordMarks != nil || diffHunks != nil || diffLineNumbers != nil
@@ -352,11 +366,6 @@ extension CLIArgumentParser {
             throw CLIError.incompatibleOptions(
                 "--text-sidecar needs an --out path to write beside.")
         }
-        if seenOptionIDs.contains(.altText), !markdownSidecar, !htmlSidecar {
-            throw CLIError.incompatibleOptions(
-                "--alt-text requires --markdown-sidecar or --html-sidecar; it is not drawn on the image."
-            )
-        }
         if markdownSidecar, outputPath == nil {
             throw CLIError.incompatibleOptions(
                 "--markdown-sidecar needs an --out path to write beside.")
@@ -365,6 +374,40 @@ extension CLIArgumentParser {
             throw CLIError.incompatibleOptions(
                 "--html-sidecar needs an --out path to write beside.")
         }
+    }
+
+    /// `steps` takes two or more code files and writes one video, so every other source,
+    /// output and one-state cover is refused before any file is read.
+    private mutating func validateSteps() throws {
+        try CLIArgumentSchema.validateStepsOptions(seen: seenOptionIDs)
+        let limit = CodeStepTimeline.stepLimit
+        guard stepInputPaths.count >= 2 else {
+            throw CLIError.incompatibleOptions(
+                "steps needs at least two step files, one per step in order.")
+        }
+        guard stepInputPaths.count <= limit else {
+            throw CLIError.incompatibleOptions(
+                "steps takes at most \(limit) step files; got \(stepInputPaths.count).")
+        }
+        if languageID == Language.terminal.rawValue {
+            throw CLIError.incompatibleOptions("steps does not animate terminal output.")
+        }
+        if let outputPath, stepVideoFormat(forOutput: outputPath) == nil {
+            throw CLIError.incompatibleOptions(
+                "steps writes a video: --out must end in .mp4 or .gif.")
+        }
+        // One value holds every step alike; otherwise each step needs its own.
+        if stepDurations.count == 1 {
+            stepDurations = Array(repeating: stepDurations[0], count: stepInputPaths.count)
+        } else if !stepDurations.isEmpty, stepDurations.count != stepInputPaths.count {
+            throw CLIError.incompatibleOptions(
+                "--step-duration was given \(stepDurations.count) times for "
+                    + "\(stepInputPaths.count) steps; give it once, or once per step.")
+        }
+    }
+
+    private func stepVideoFormat(forOutput path: String) -> CodeStepVideoFormat? {
+        CodeStepVideoFormat(rawValue: URL(fileURLWithPath: path).pathExtension.lowercased())
     }
 
     /// Resolves recipe fallbacks and constructs the value returned to the renderer.
@@ -396,7 +439,8 @@ extension CLIArgumentParser {
         } else {
             guard let outputPath else {
                 throw CLIError.missingRequired(
-                    mode == .render ? "--out output path" : "--out output folder")
+                    mode == .render || mode == .steps
+                        ? "--out output path" : "--out output folder")
             }
             resolvedOutput = outputPath
         }
@@ -417,6 +461,22 @@ extension CLIArgumentParser {
         let resolvedFormat = try resolveFormat(
             explicitFormat, fallback: recipe?.output.format, command: mode,
             outputPath: resolvedOutput)
+        // Raster files and copies carry it as their description; a PDF needs a sidecar, and a
+        // batch keeps it in sidecars so unrelated files don't share one description.
+        if seenOptionIDs.contains(.altText), !markdownSidecar, !htmlSidecar {
+            if mode == .batch {
+                throw CLIError.incompatibleOptions(
+                    "--alt-text with batch requires --markdown-sidecar or --html-sidecar; one description cannot describe every file."
+                )
+            }
+            if resolvedFormat == .pdf, !copyToClipboard {
+                throw CLIError.incompatibleOptions(
+                    mode == .render
+                        ? "--alt-text with PDF output requires --copy, --markdown-sidecar or --html-sidecar; it is not drawn on the image."
+                        : "--alt-text with PDF output requires --markdown-sidecar or --html-sidecar; it is not drawn on the image."
+                )
+            }
+        }
         let watermarkFreePosition: CGPoint? =
             if let watermarkX, let watermarkY {
                 CGPoint(x: watermarkX, y: watermarkY)
@@ -524,6 +584,7 @@ extension CLIArgumentParser {
             highlightedLineRanges: highlightedLineRanges,
             redactedLineRanges: redactedLineRanges,
             redactSecrets: redactSecrets,
+            redactionCover: redactionCover,
             otherLines: otherLines
                 ?? focusHighlightedLines.map(OtherLinesMode.init(focusesHighlighted:)),
             diffDecorations: diffDecorations,
@@ -551,7 +612,11 @@ extension CLIArgumentParser {
             openInEditor: openInEditor,
             textSidecar: textSidecar,
             markdownSidecar: markdownSidecar,
-            htmlSidecar: htmlSidecar
+            htmlSidecar: htmlSidecar,
+            stepInputPaths: stepInputPaths,
+            stepDurations: stepDurations,
+            stepTransition: stepTransition ?? .morph,
+            stepVideoFormat: stepVideoFormat(forOutput: resolvedOutput) ?? .mp4
         )
     }
 }

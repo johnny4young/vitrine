@@ -6,8 +6,10 @@ output requested by the user: a history warning does not silently change that ex
 
 ## New captures
 
-- Settings → Export → History can disable new history writes. Existing captures and
-  previews remain until explicitly deleted. Pinning existing captures remains available.
+- Settings → General → History → Keep recent captures can disable new history writes.
+  Existing captures and previews remain until explicitly deleted. Pinning existing
+  captures remains available. The row and the Recents footer show how many captures
+  Recents keeps and the bytes of the archive plus cached previews.
 - Explicitly redacted rows are removed before a record or thumbnail can be created. The
   retained terminal representation uses the same resolved rows as private exports; it
   never falls back to a pre-redaction ANSI transcript. Blur annotations are visual effects,

@@ -27,16 +27,10 @@ extension DiffDocument {
     /// Lays `rows` out side by side. Context shows on both sides, each run of removals pairs
     /// with the additions after it, and headers, notes and folds span both sides. Line
     /// numbers come from the hunk headers; text without one counts from `firstLineNumber`.
-    /// When `omitFileHeaders` is true for a single-file diff, unredacted `diff --git` /
-    /// `index` / `---` / `+++` header rows are omitted because the stats header already names
-    /// the file.
     public func splitRows(
         _ rows: [DiffDisplayRow], firstLineNumber: Int = 1,
-        redacting redactions: [ClosedRange<Int>] = [],
-        omitFileHeaders: Bool = false
+        redacting redactions: [ClosedRange<Int>] = []
     ) -> [DiffSplitRow] {
-        let omittedHeaderRows: ClosedRange<Int>? =
-            omitFileHeaders && files.count == 1 && hasHunks ? files[0].headerRows : nil
         let numbers = sideLineNumbers(firstLineNumber: firstLineNumber, redacting: redactions)
         var result: [DiffSplitRow] = []
         var removed: [DiffSplitCell] = []
@@ -60,12 +54,6 @@ extension DiffDocument {
             }
             let side = numbers[line - 1]
             let kind = rowKinds[line - 1]
-            if kind == .outside, let omittedHeaderRows, omittedHeaderRows.contains(line),
-                boilerplateHeaderRows.contains(line),
-                !LineHighlight.contains(redactions, line: line)
-            {
-                continue
-            }
             defer { previous = kind }
             switch kind {
             case .deletion:
@@ -91,6 +79,35 @@ extension DiffDocument {
         }
         flush()
         return result
+    }
+
+    /// The file line each anchor names: the old file's for a removal, the new file's for an
+    /// addition, and the anchored side's for context. Rows with no line are left out.
+    public func fileLines(
+        of anchors: some Sequence<DiffLineAnchor>, firstLineNumber: Int = 1,
+        redacting redactions: [ClosedRange<Int>] = []
+    ) -> [DiffLineAnchor: Int] {
+        let numbers = sideLineNumbers(firstLineNumber: firstLineNumber, redacting: redactions)
+        var lines: [DiffLineAnchor: Int] = [:]
+        for anchor in anchors where numbers.indices.contains(anchor.row - 1) {
+            let sides = Self.sideNumbers(
+                of: rowKinds[anchor.row - 1], at: numbers[anchor.row - 1])
+            let preferred = anchor.side == .old ? sides.old : sides.new
+            lines[anchor] = preferred ?? sides.old ?? sides.new
+        }
+        return lines
+    }
+
+    /// The numbers a row shows on each side: both for context, one for a change, none for a
+    /// header, note or text outside a hunk.
+    static func sideNumbers(of kind: RowKind, at pair: DiffLinePair?) -> (old: Int?, new: Int?) {
+        guard let pair else { return (nil, nil) }
+        switch kind {
+        case .context: return (pair.old, pair.new)
+        case .deletion: return (pair.old, nil)
+        case .addition: return (nil, pair.new)
+        case .outside, .hunkHeader, .note: return (nil, nil)
+        }
     }
 
     /// Each row's line in the old and new file. A hunk whose header is redacted or names no

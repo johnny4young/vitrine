@@ -102,6 +102,7 @@ struct WorkspaceRecipeDocumentTests {
         ("background", #"{"kind":"gradiant","preset":"Ocean"}"#, "contains an invalid value."),
         ("background", #"{"kind":"gradient","preset":"Ocen"}"#, "contains an invalid value."),
         ("otherLines", #""sepia""#, "contains an invalid value."),
+        ("background", #"{"kind":"mesh","mesh":{"colors":[]}}"#, "contains an invalid value."),
     ])
     func rejectsMistypedStyleValues(_ key: String, _ json: String, _ problem: String) throws {
         let value = try JSONSerialization.jsonObject(
@@ -129,6 +130,39 @@ struct WorkspaceRecipeDocumentTests {
         recipe.style.otherLines = .blur
         let data = try WorkspaceRecipeDocument(recipe: recipe).jsonData()
         #expect(try WorkspaceRecipeDocument.recipe(from: data).style.otherLines == .blur)
+    }
+
+    @Test func aRecipeCarriesItsMeshByValue() throws {
+        var recipe = sampleRecipe()
+        recipe.style.background = .mesh(
+            MeshBackground(gradient: GradientPreset.sunset.asCustomGradient))
+        #expect(try parse(recipe).style.background == recipe.style.background)
+    }
+
+    @Test func rejectsAnUnknownFieldInsideAMesh() throws {
+        var recipe = sampleRecipe()
+        recipe.style.background = .mesh(.default)
+        let data = try WorkspaceRecipeDocument(recipe: recipe).jsonData()
+        var root = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+        var body = try #require(root["recipe"] as? [String: Any])
+        var style = try #require(body["style"] as? [String: Any])
+        var background = try #require(style["background"] as? [String: Any])
+        var mesh = try #require(background["mesh"] as? [String: Any])
+        var colors = try #require(mesh["colors"] as? [[String: Any]])
+        colors[4]["alpha"] = 1
+        mesh["colors"] = colors
+        background["mesh"] = mesh
+        style["background"] = background
+        body["style"] = style
+        root["recipe"] = body
+
+        #expect(
+            throws: WorkspaceRecipeDocument.ImportError.unknownField(
+                "recipe.style.background.mesh.colors[4].alpha")
+        ) {
+            try WorkspaceRecipeDocument.recipe(
+                from: JSONSerialization.data(withJSONObject: root))
+        }
     }
 
     /// Presets and preferences keep the tolerant decoder.

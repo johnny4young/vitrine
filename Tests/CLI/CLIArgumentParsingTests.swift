@@ -346,6 +346,24 @@ struct CLIArgumentParsingTests: CLITestSupport {
         }
     }
 
+    @Test func redactionCoverTakesAStyleAndRefusesOthers() throws {
+        for cover in RedactionCover.allCases {
+            let options = try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--redaction-cover",
+                cover.rawValue.uppercased(),
+            ])
+            #expect(options.redactionCover == cover)
+            #expect(options.makeConfig(code: "", language: .swift).redactionCover == cover)
+        }
+        let unset = try CLIArguments.parse(["render", "snippet.swift", "-o", "o.png"])
+        #expect(unset.makeConfig(code: "", language: .swift).redactionCover == .blur)
+        #expect(throws: CLIError.self) {
+            try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--redaction-cover", "sticker",
+            ])
+        }
+    }
+
     @Test func terminalWidthDefaultsToNilAndFlowsIntoTheConfig() throws {
         // Absent flag → infer (nil); present → carried onto the rendered SnapshotConfig
         // so the canvas and the text sidecar reconstruct at exactly that width.
@@ -461,6 +479,40 @@ struct CLIArgumentParsingTests: CLITestSupport {
             return
         }
         #expect(defaultGradient.angle == CustomGradient.default.angle)
+    }
+
+    @Test func backgroundMeshReadsNineColorsRowByRow() throws {
+        let hexes = (1...9).map { "#\($0)\($0)0000" }
+        let options = try CLIArguments.parse([
+            "render", "snippet.swift", "-o", "o.png",
+            "--background-mesh", hexes.joined(separator: ", "),
+        ])
+        let mesh = try #require(MeshBackground(colors: hexes.compactMap(RGBAColor.init(hex:))))
+        #expect(options.background == .mesh(mesh))
+        #expect(
+            options.makeConfig(code: "print(\"ship\")", language: .swift).background
+                == .mesh(mesh))
+    }
+
+    @Test func backgroundMeshRejectsAWrongCountOrAnotherBackground() {
+        let eight = Array(repeating: "#000000", count: 8).joined(separator: ",")
+        #expect(throws: CLIError.invalidValue(flag: "--background-mesh", value: eight)) {
+            try CLIArguments.parse([
+                "render", "snippet.swift", "-o", "o.png", "--background-mesh", eight,
+            ])
+        }
+        let nine = eight + ",#FFFFFF"
+        for other in [
+            ["--transparent"], ["--background", "night"], ["--background-color", "#000"],
+        ] {
+            #expect(
+                throws: CLIError.incompatibleOptions(
+                    "Cannot combine --background-mesh with another background option.")
+            ) {
+                try CLIArguments.parse(
+                    ["render", "snippet.swift", "-o", "o.png", "--background-mesh", nine] + other)
+            }
+        }
     }
 
     @Test func customBackgroundGradientRejectsMalformedOrConflictingOptions() {

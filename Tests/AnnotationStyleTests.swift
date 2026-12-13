@@ -101,17 +101,29 @@ struct AnnotationStyleTests {
         return points
     }
 
-    @Test func anElbowArrowCrossesAtTheMidpointAlongTheLongerAxis() {
-        let path = ElbowArrowShape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 210, y: 90))
+    /// One bend: up or down from the tail, then sideways into the target, head level.
+    @Test func anElbowArrowBendsOnceAndEntersTheTargetFromTheSide() {
+        let wide = ElbowArrowShape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 210, y: 90))
             .path(in: .zero)
         #expect(
-            Array(points(path).prefix(4)) == [
-                CGPoint(x: 10, y: 10), CGPoint(x: 110, y: 10), CGPoint(x: 110, y: 90),
-                CGPoint(x: 210, y: 90),
+            Array(points(wide).prefix(3)) == [
+                CGPoint(x: 10, y: 10), CGPoint(x: 10, y: 90), CGPoint(x: 210, y: 90),
             ])
-        let tall = ElbowArrowShape(from: CGPoint(x: 10, y: 10), to: CGPoint(x: 50, y: 210))
+        let tall = ElbowArrowShape(from: CGPoint(x: 20, y: 300), to: CGPoint(x: 120, y: 40))
             .path(in: .zero)
-        #expect(points(tall)[1] == CGPoint(x: 10, y: 110))
+        let shaft = Array(points(tall).prefix(3))
+        #expect(shaft == [CGPoint(x: 20, y: 300), CGPoint(x: 20, y: 40), CGPoint(x: 120, y: 40)])
+        // The head's barbs sit behind the tip on the horizontal leg, one above and one below.
+        let barbs = Array(points(tall).dropFirst(3))
+        #expect(barbs.count == 3 && barbs[1] == CGPoint(x: 120, y: 40))
+        #expect(barbs[0].x < 120 && barbs[2].x < 120 && (barbs[0].y - 40) * (barbs[2].y - 40) < 0)
+    }
+
+    /// A target almost straight above leaves no room for a head sideways, so the bend turns.
+    @Test func anElbowArrowWithLittleSidewaysRoomEntersVertically() {
+        let path = ElbowArrowShape(from: CGPoint(x: 10, y: 200), to: CGPoint(x: 20, y: 10))
+            .path(in: .zero)
+        #expect(points(path)[1] == CGPoint(x: 20, y: 200))
     }
 
     @Test func aHandDrawnStrokeRepeatsForTheSameMarkAndKeepsItsEnds() {
@@ -172,9 +184,10 @@ struct AnnotationStyleTests {
         elbow.arrowStyle = .elbow
         let elbowHit = try #require(
             AnnotationInteractionGeometry(annotation: elbow, canvasSize: size).bentHitPath)
-        #expect(elbowHit.contains(CGPoint(x: 120, y: 30)), "the first leg")
-        #expect(elbowHit.contains(CGPoint(x: 200, y: 150)), "the crossing leg")
+        #expect(elbowHit.contains(CGPoint(x: 40, y: 150)), "the first leg")
+        #expect(elbowHit.contains(CGPoint(x: 200, y: 270)), "the leg into the target")
         #expect(!elbowHit.contains(CGPoint(x: 120, y: 90)), "the empty diagonal")
+        #expect(!elbowHit.contains(CGPoint(x: 200, y: 150)), "no crossing leg mid-way")
 
         elbow.arrowStyle = .curved
         let curveHit = try #require(

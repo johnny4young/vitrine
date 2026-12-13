@@ -12,6 +12,89 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-12
+
+### Added
+
+- Present a comparison board's scenes: **Present** in Scenes opens a presenter window with the
+  scene on show between its dimmed neighbours, a clock, the scene count and a countdown to the
+  next scene. Play advances each scene after its duration; the arrow keys step, Space pauses
+  and Escape closes.
+- The check before copy, save, share and export also finds email addresses, IP addresses and
+  card numbers (a valid check digit and a known issuer), skipping documentation values such as
+  `example.com` and loopback. It now opens as a sheet that shows the capture, lists each
+  flagged row with its own switch, so a sample address can stay, and picks how redacted rows
+  are covered: a bar, a blur or a bar in the background's color. The cover is also in Lines
+  once a row is redacted, is remembered for new captures, and `vitrine render
+  --redaction-cover bar|blur|color` sets it from the command line. The stage caption counts
+  personal data as "things look private", and Lines › Scan and `--redact-secrets` cover
+  personal data along with secrets.
+- Export code steps as a video: the film button beside Steps opens a sheet with each step as a
+  thumbnail and a timeline where you drag a step's edge, or press up and down, to set how long it
+  shows. It writes an MP4 (30 fps), a GIF (15 fps, up to 960 px) or one PNG per step, with the
+  same token animation as the preview, or cross-fades when Reduce Motion is on. A step holding a
+  detected secret is refused, and step lengths are saved with the document.
+
+  ![A Swift function moving from a completion handler to async/await in three code steps](https://raw.githubusercontent.com/johnny4young/vitrine/v2.2.0/site/public/screenshots/code-steps.gif)
+
+- `vitrine steps <step-file> <step-file>… --out demo.mp4` (or `.gif`) writes the same video from
+  the command line, one file per step, with `--step-duration` and `--transition morph|fade`
+  (PRO).
+- Mesh backgrounds: nine colors on a 3 × 3 grid blended smoothly. Magic now shows its results as
+  tiles under the swatches, four gradients and a mesh derived from the capture's colors, and
+  Shuffle steps through all five. Mesh is also a background kind with a color well per grid
+  point, and `vitrine render --background-mesh <nine hex colors>` renders one from the command
+  line. Presets, recipes, share links and the reproduction command carry a mesh by value; builds
+  without it open such a preset or link on the signature gradient.
+- The menu-bar panel shows the next capture rendered small above New Capture from Clipboard
+  when macOS lets Vitrine read the clipboard without asking, with the summary line under it.
+  It follows the theme you pick in the panel and renders terminal colors as the capture does.
+  Images, URLs that open Web Snapshot, several code blocks and text over 16 KB show a symbol
+  instead. Recent rows in the panel can be dragged out: the drop carries the same image as
+  Copy Image, or a PNG file in Finder.
+- Pick a diff's hunks on the preview: each hunk header carries a checkbox, the same one as the
+  Hunks list in Lines. A hunk you leave out stays in the preview, faded, while the export still
+  folds it to its counts. The checkboxes hide when the card is scaled too small to click a row.
+- Settings › General opens on the default look: new captures rendered small on the lit wall,
+  named by background and theme, with the font, padding, destination and format beside them
+  and Edit in Style to change it.
+- The alternative text is written into saved PNG, HEIC and AVIF files as their description, so
+  it survives a download: Save Image, Also save to a file, multi-size exports and documentation
+  packages carry it, beside an embedded project when that is on, and Spotlight lists it as the
+  file's description. Copies carry it only with Settings › Export › Alternative text in copied
+  images, which is off. The check before saving now also reads the alternative text.
+  `vitrine render --alt-text` and `multi-size --alt-text` write it into the image (and `--copy`),
+  so they no longer need a Markdown or HTML sidecar; a PDF output and `batch` still do.
+
+### Changed
+
+- The comparison board's Board size picker and its Scenes buttons use the neutral chrome of the
+  rest of the app instead of the system accent color.
+- Recents hangs each capture at its own shape in columns: a one-liner wide, a long file tall,
+  up to 1:2 and 4:1, past which the preview keeps its top-left corner. Each piece is captioned
+  with its first line, its time, and its kind: language and theme, or a diff's line counts.
+  The footer shows how many captures Recents keeps and their size on disk, and the history
+  switch moved to Settings › General as Keep recent captures, with the same line under it.
+  Previews saved by earlier versions render again at their shape the first time Recents opens while history is on.
+- Switching a gradient preset to the Custom kind keeps its direction instead of mirroring it left
+  to right.
+- Unified diff cards drop a single file's `diff --git` / `index` / `---` / `+++` rows when the
+  stats header is on, as split cards already did, since the header names the file.
+- A magnifier shows its lens beside the box it enlarges, joined by a leader line, so the code
+  around the box stays readable. Drag the lens to move it; the box still picks what it shows.
+  VoiceOver offers actions to move the lens. The lens has a heavier ring and a drop shadow.
+  Magnifiers saved by earlier builds still enlarge in place, as does a box with no room for a
+  lens beside it when it becomes a magnifier.
+- The elbow arrow bends once: up or down from its tail, then sideways into the target, so the
+  head meets a line of code from the side.
+- A comment pinned to a diff line is drawn as a card with its file line ("Line 12") under the
+  text, and sits after the line's code instead of over it. When the code fills the row, the card
+  moves below the line at its column's trailing edge. The card is white on dark themes and dark
+  on light ones.
+- Word marks pair each changed line with its most similar partner when a block removes and adds
+  a different number of lines, so a line replaced by two now marks the words that changed in the
+  line it became. Marks no longer include the spaces at their edges.
+
 ## [2.1.0] - 2026-12-01
 
 ### Added
@@ -2076,7 +2159,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.2.0...HEAD
+[2.2.0]: https://github.com/johnny4young/vitrine/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnny4young/vitrine/compare/v1.3.0...v2.0.0
 [1.3.0]: https://github.com/johnny4young/vitrine/compare/v1.2.3...v1.3.0

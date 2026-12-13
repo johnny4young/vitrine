@@ -64,6 +64,10 @@ final class ComparisonBoardWindowController: NSObject, NSWindowDelegate {
         present { try makeVariantDraft(of: capture) }
     }
 
+    func show(draft: ComparisonBoardDraft) {
+        present { draft }
+    }
+
     private func present(_ makeDraft: () throws -> ComparisonBoardDraft) {
         let draft: ComparisonBoardDraft
         do {
@@ -101,6 +105,8 @@ final class ComparisonBoardWindowController: NSObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         guard notification.object as? NSWindow === window else { return }
+        // The presenter shows this board's scenes; it has nothing to show once it closes.
+        ComparisonBoardPresenterWindowController.shared.close()
         window = nil
     }
 }

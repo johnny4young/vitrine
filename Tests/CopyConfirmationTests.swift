@@ -187,7 +187,7 @@ struct EditorSessionCopyTests {
         let spy = FeedbackSpy()
         let cancelling = EditorPresentation(
             presentPin: { _ in }, presentShare: { _, _ in }, batchExport: .noOp,
-            resolvePreflight: { _, _ in .cancel })
+            resolvePreflight: { _, _, _ in .cancel })
         let session = makeSession(
             code: "let a = \"gh" + "p_" + String(repeating: "x", count: 36) + "\"",
             feedback: spy.display, presentation: cancelling)

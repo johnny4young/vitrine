@@ -14,7 +14,7 @@ struct EditorPresentation {
         presentPin: @escaping (NSImage) -> Void,
         presentShare: @escaping (NSImage, NSView) -> Void,
         batchExport: BatchExportPresentation,
-        resolvePreflight: @escaping ExportPreflightPrompt.Resolver = { _, _ in .proceed }
+        resolvePreflight: @escaping ExportPreflightPrompt.Resolver = { _, _, _ in .proceed }
     ) {
         self.presentPin = presentPin
         self.presentShare = presentShare
@@ -37,20 +37,27 @@ struct EditorPresentation {
         of settings: AppSettings, for action: ExportPreflight.Action,
         delivering payload: ExportPreflight.Payload
     ) -> Bool {
+        var report = ExportPreflight(settings.config, payload: payload)
         while true {
-            let report = ExportPreflight(settings.config, payload: payload)
             guard !report.isClean else { return true }
             let acknowledgement = report.acknowledgement(for: action)
             guard !settings.acknowledgedPreflights.contains(acknowledgement) else { return true }
-            let choice = resolvePreflight(report, action)
+            let choice = resolvePreflight(report, action, settings.config)
             if choice == .cancel { return false }
             // A format finishing behind the dialog can move rows, and the answer only covers
             // what was shown, so a changed document is asked about again.
             let current = ExportPreflight(settings.config, payload: payload)
-            guard current.acknowledgement(for: action) == acknowledgement else { continue }
-            if choice == .redact {
-                settings.style.redactedLineRanges = report.redactions(
-                    adding: settings.style.redactedLineRanges)
+            guard current.acknowledgement(for: action) == acknowledgement else {
+                report = current
+                continue
+            }
+            if case .redact(let lines, let cover) = choice {
+                report.redact(&settings.style, lines: lines, cover: cover)
+                // Rows switched off were reviewed, so the redacted document is not asked again.
+                let rest = ExportPreflight(settings.config, payload: payload)
+                if !rest.isClean {
+                    settings.acknowledgedPreflights.insert(rest.acknowledgement(for: action))
+                }
             } else {
                 settings.acknowledgedPreflights.insert(acknowledgement)
             }
@@ -60,13 +67,14 @@ struct EditorPresentation {
 
     /// A file or pasteboard item with text riders exposes more than its pixels.
     static func copyPayload(of settings: AppSettings) -> ExportPreflight.Payload {
-        settings.export.richClipboard || settings.export.textSidecar ? .text : .image
+        settings.export.richClipboard || settings.export.textSidecar
+            || (settings.outputBehavior.copiesAltText && settings.style.altText != nil)
+            ? .text : .image
     }
 
-    /// A PDF keeps its text selectable; bitmap formats hold pixels only. An embedded
-    /// project is scanned separately by `EmbeddedProject.plan`, which withholds it.
+    /// An embedded project is scanned separately by `EmbeddedProject.plan`, which withholds it.
     static func savePayload(of settings: AppSettings) -> ExportPreflight.Payload {
-        settings.export.format == .pdf ? .text : .image
+        .file(format: settings.export.format, altText: settings.style.altText)
     }
 
     static let live = EditorPresentation(
@@ -77,7 +85,7 @@ struct EditorPresentation {
                 concealed: AppEnvironment.shared.appSettings.outputBehavior.concealClipboard)
         },
         batchExport: .live,
-        resolvePreflight: { ExportPreflightPrompt.resolve($0, action: $1) })
+        resolvePreflight: { ExportPreflightPrompt.resolve($0, action: $1, config: $2) })
 
     static let noOp = EditorPresentation(
         presentPin: { _ in },

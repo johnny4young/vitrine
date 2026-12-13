@@ -25,19 +25,11 @@ enum FileExchangePanel {
         _ data: Data, contentType: UTType, suggestedFilename: String, copy: Copy,
         logLabel: String
     ) -> SaveOutcome {
-        let panel = NSSavePanel()
-        panel.allowedContentTypes = [contentType]
-        panel.nameFieldStringValue = suggestedFilename
-        // Modern macOS largely ignores `title`, so the orienting wording lives in
-        // `message`, which always shows.
-        panel.title = copy.title
-        panel.nameFieldLabel = copy.nameFieldLabel
-        panel.message = copy.message
-        panel.prompt = copy.prompt
-        guard panel.runModal() == .OK, let url = panel.url else {
-            Log.export.info("\(logLabel, privacy: .public) save cancelled")
-            return .cancelled
-        }
+        guard
+            let url = chooseDestination(
+                contentType: contentType, suggestedFilename: suggestedFilename, copy: copy,
+                logLabel: logLabel)
+        else { return .cancelled }
         do {
             try write(data, to: url)
             Log.export.notice(
@@ -50,6 +42,26 @@ enum FileExchangePanel {
             )
             return .failed
         }
+    }
+
+    /// Asks where a file goes; `nil` when the user cancels.
+    static func chooseDestination(
+        contentType: UTType, suggestedFilename: String, copy: Copy, logLabel: String
+    ) -> URL? {
+        let panel = NSSavePanel()
+        panel.allowedContentTypes = [contentType]
+        panel.nameFieldStringValue = suggestedFilename
+        // Modern macOS largely ignores `title`, so the orienting wording lives in
+        // `message`, which always shows.
+        panel.title = copy.title
+        panel.nameFieldLabel = copy.nameFieldLabel
+        panel.message = copy.message
+        panel.prompt = copy.prompt
+        guard panel.runModal() == .OK, let url = panel.url else {
+            Log.export.info("\(logLabel, privacy: .public) save cancelled")
+            return nil
+        }
+        return url
     }
 
     /// Writes atomically so a failed write never leaves a truncated file. The sandbox

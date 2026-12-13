@@ -24,6 +24,11 @@ successful copy places the image on your clipboard; paste it into a document,
 chat, or pull request. If copying fails, Vitrine reports the
 failure instead of claiming success.
 
+When macOS lets Vitrine read the clipboard without asking (**Always Allow** in
+Privacy & Security ▸ Paste from Other Apps), the panel shows the next capture rendered
+small above the button. Drag any row in **Recents** out of the panel to drop that image
+into another app or a Finder folder.
+
 ## The editor
 
 Open the editor (**File ▸ Open Editor**, or `⌘E`) to paste or type code, pick a
@@ -55,13 +60,20 @@ webpage loads on this Mac, but the website still receives a request. See the
 [capability reference](CAPABILITIES.md) and [permissions](PERMISSIONS.md) for
 retention, consent, and channel details. Review web capture's network use in **Settings ▸ Input**.
 
-**Embed editable project in PNG files** (**Settings ▸ Output**, off by default) puts the
+**Embed editable project in PNG files** (**Settings ▸ Export**, off by default) puts the
 source code, style, header, annotations and alt text inside saved PNGs. Anyone with the file
 can extract that source code. Only the editor's Save Image and quick capture's **Also save to
 a file** embed it; clipboard copies, multi-size and carousel exports, comparison boards,
 Recents, Services, App Intents and the CLI never do. Redacted lines, blur boxes, terminal
 captures and anything the secret check flags keep the project out of the file. Dropping such
 a PNG on the editor asks whether to open it as a project or use it as an image.
+
+**Alternative text** travels inside the image. Save Image, **Also save to a file**,
+multi-size exports, documentation packages and `vitrine render --alt-text` write it as the
+PNG, HEIC or AVIF description, beside an embedded project when that is on; Finder and
+Spotlight show it as the file's description. Copy Image carries it only with **Alternative
+text in copied images** (**Settings ▸ Export**, off by default). PDF, Copy as Data URI,
+carousel slides, step exports and comparison boards leave it out.
 
 ## What's New
 
@@ -72,27 +84,23 @@ the first-run quick-start owns that — and is skippable. See
 [`docs/RELEASING.md`](RELEASING.md) for how release notes are authored as part of
 the release checklist.
 
-### Version 2.1.0
+### Version 2.2.0
 
-The current source bundle's newest note is **Sharper stage, Ghostty engine, richer presets**:
+The current source bundle's newest note is **Code steps as video, safer sharing, scene presenter**:
 
-- the editor frames your capture inside a lit case with edge dimensions, a live caption with
-  secret and alt-text checks, and true-shape destination miniatures;
-- terminal captures run on `libghostty-vt` for full TUI fidelity, with one-shortcut Ghostty
-  capture via `vghostty`, `--clipboard-path`, and direct `.vt`/`.ansi` file opening;
-- Other lines under a highlight can stay Normal, Dim, Blur out of focus, or turn Grey without
-  syntax colors;
-- Shadow can tint itself from the background color, gradient, or photo with Adaptive mode;
-- Presets sit at the top of the inspector with saved looks, folder recipes, live hover preview
-  on the stage, and a recipe bar showing each changed field;
-- split diff cards drop redundant file headers and leading `+`/`-` markers inside cells while
-  keeping tinting and word-level change marks;
-- carousel filmstrip handles pin slide breaks with short-slide warnings, and Option-dragging a
-  single platform card in Export Sizes gives it its own focal point;
-- Ghostty, iTerm2, and VS Code themes can be imported in Settings, any installed monospaced
-  font can be picked, and bundled fonts ship real Bold and Italic faces; and
-- `vitrine mcp` runs a local stdio MCP server for AI coding agents, terminal RTF colors stay
-  intact on clipboard capture, and the menu-bar helper is event-driven with zero idle polling.
+- code steps export as an MP4, a GIF, or one PNG per step, with a timeline that sets how long
+  each step shows;
+- the check before copy, save, share, and export also flags email addresses, IP addresses, and
+  card numbers, and covers them with a bar, a blur, or the background's color;
+- a presenter window steps through a comparison board's scenes with a clock, a scene count, and
+  a countdown to the next one;
+- mesh backgrounds blend nine colors on a grid, and Magic shows its five results as tiles;
+- diff hunks can be picked on the preview, pinned comments sit as cards beside the code, and
+  word marks land on the lines that really changed;
+- the magnifier's lens sits beside the box it enlarges and can be dragged;
+- Recents hangs each capture at its own proportions and shows how many it keeps and their size;
+- the menu-bar panel can preview the next capture, and recent captures drag into other apps; and
+- saved PNG, HEIC, and AVIF files carry the alternative text as their description.
 
 The Releases page remains the authority for what is publicly downloadable; preparing these
-bundled notes in source does not publish or deploy version 2.1.0.
+bundled notes in source does not publish or deploy version 2.2.0.

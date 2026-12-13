@@ -75,6 +75,16 @@ export const cliCommands: CLICommandDoc[] = [
     ),
   },
   {
+    id: 'steps',
+    name: 'steps',
+    syntax: 'vitrine steps <step-file> <step-file> [<step-file>…] --out <video.mp4|video.gif> [--step-duration <seconds>] [--transition morph|fade]',
+    summary: both('Code steps as a short video', 'Pasos de código como video corto'),
+    detail: both(
+      'Each file is one version of the code. Shared tokens glide between steps, as in the editor, or the steps cross-fade with --transition fade. A step holding a detected secret is refused.',
+      'Cada archivo es una versión del código. Los tokens compartidos se deslizan entre pasos, como en el editor, o los pasos se funden con --transition fade. Un paso que contiene un secreto detectado se rechaza.',
+    ),
+  },
+  {
     id: 'batch',
     name: 'batch',
     syntax: 'vitrine batch <input-folder> --out <output-folder> [options]',
@@ -321,6 +331,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--background-color', value: '<hex>', description: both('Solid RGB or RGBA color.', 'Color sólido RGB o RGBA.') },
       { flags: '--background-gradient', value: '<hex,hex,...>', description: both('Custom gradient with at least two colors.', 'Degradado personalizado con al menos dos colores.') },
       { flags: '--background-angle', value: '<0...360>', description: both('Direction for a custom gradient; default 135.', 'Dirección de un degradado personalizado; valor predeterminado 135.') },
+      { flags: '--background-mesh', value: '<hex,...>', description: both('Mesh gradient from nine colors, a 3 × 3 grid read row by row.', 'Degradado de malla con nueve colores, una cuadrícula de 3 × 3 leída fila por fila.') },
       { flags: '--background-image', value: '<path>', description: both('Use one local image as the canvas background.', 'Usa una imagen local como fondo del lienzo.') },
       { flags: '--background-fit', value: '<fill|fit>', description: both('Crop edge-to-edge or keep the whole background image.', 'Recorta para llenar o conserva la imagen completa.') },
       { flags: '--background-blur', value: '<0...40>', description: both('Blur a background image locally.', 'Desenfoca localmente una imagen de fondo.') },
@@ -344,7 +355,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--window-title', value: '<text>', description: both('Title in rendered window or browser chrome.', 'Título en el marco de ventana o navegador.') },
       { flags: '--filename', value: '<text>', description: both('Filename chip in the metadata header.', 'Etiqueta de archivo en la cabecera.') },
       { flags: '--title', value: '<text>', description: both('Primary metadata title.', 'Título principal de metadatos.') },
-      { flags: '--alt-text', value: '<text>', description: both('Alternative text for the Markdown/HTML sidecars, at most 1024 characters. Requires --markdown-sidecar or --html-sidecar; not drawn on the image and not accepted with --edit.', 'Texto alternativo para los archivos complementarios Markdown/HTML, hasta 1024 caracteres. Requiere --markdown-sidecar o --html-sidecar; no se dibuja en la imagen y no se admite con --edit.') },
+      { flags: '--alt-text', value: '<text>', description: both('Alternative text written into PNG, HEIC and AVIF files and copies as their description, and into the Markdown/HTML sidecars, at most 1024 characters. A PDF output (with render, --copy also works) and batch need a Markdown/HTML sidecar; not drawn on the image and not accepted with --edit.', 'Texto alternativo que se escribe como descripción en los archivos PNG, HEIC y AVIF y en las copias, y en los archivos complementarios Markdown/HTML, hasta 1024 caracteres. Una salida PDF (con render, también sirve --copy) y batch necesitan un archivo complementario Markdown/HTML; no se dibuja en la imagen y no se admite con --edit.') },
       { flags: '--caption', value: '<text>', description: both('Supporting caption below the title.', 'Texto de apoyo bajo el título.') },
       { flags: '--language-badge, --no-language-badge', description: both('Show or hide the detected language badge.', 'Muestra u oculta la etiqueta del lenguaje.') },
     ],

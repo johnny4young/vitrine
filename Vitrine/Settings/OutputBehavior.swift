@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import VitrineRendering
 
 /// App-wide clipboard and save behavior (Output). Unlike ``ExportSettings`` it is never
 /// seeded into an editor session: the app-wide `AppSettings` creates the one instance and
@@ -46,6 +47,11 @@ final class OutputBehavior {
         }
     }
 
+    /// Write the alternative text into copied PNGs too. Saved files always carry it.
+    var copiesAltText: Bool {
+        didSet { defaults.set(copiesAltText, forKey: Keys.copyAltText) }
+    }
+
     private let defaults: UserDefaults
 
     /// A missing or garbage value falls back to the documented default.
@@ -60,6 +66,7 @@ final class OutputBehavior {
             defaults.object(forKey: Keys.embedEditableProject) as? Bool ?? false
         asksToOpenEmbeddedProjects =
             defaults.object(forKey: Keys.askToOpenEmbeddedProjects) as? Bool ?? true
+        copiesAltText = defaults.object(forKey: Keys.copyAltText) as? Bool ?? false
     }
 
     /// Resets the live state; `AppSettings.resetToDefaults()` clears the persisted keys.
@@ -71,5 +78,11 @@ final class OutputBehavior {
         concealClipboard = false
         embedsEditableProject = false
         asksToOpenEmbeddedProjects = true
+        copiesAltText = false
+    }
+
+    /// What a copied PNG of `config` carries beside its pixels.
+    func copiedMetadata(for config: SnapshotConfig) -> ImageFileMetadata {
+        copiesAltText ? ImageFileMetadata(config) : .none
     }
 }

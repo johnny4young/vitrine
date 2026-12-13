@@ -539,6 +539,10 @@ final class VitrineUITests: XCTestCase {
         let ask = element("ask-embedded-project-toggle", in: settings)
         assertExists(ask, in: settings)
         XCTAssertEqual(ask.value as? Int, 1, "A dropped project asks by default")
+        let copiesAltText = element("copy-alt-text-toggle", in: settings)
+        assertExists(copiesAltText, in: settings)
+        XCTAssertEqual(
+            copiesAltText.value as? Int, 0, "Copies carry the alternative text only when chosen")
         settings.terminate()
 
         try skipUnlessADisplayFitsTheEditor()
@@ -623,6 +627,35 @@ final class VitrineUITests: XCTestCase {
         element("code-step-remove", in: app).click()
         XCTAssertTrue(element("code-step-2", in: app).waitForNonExistence(timeout: 3))
         assertExists(element("code-step-1", in: app), in: app)
+    }
+
+    @MainActor
+    func testCodeStepsExportSheetShowsTimelineAndOutputs() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(arguments: VitrineLaunchArguments.editor)
+        defer { app.terminate() }
+        let editor = EditorRobot(testCase: self, app: app)
+        assertExists(editor.codeTextView, in: app, timeout: 8)
+
+        assertHittable("code-step-add", in: app, "Add Step is not reachable")
+        element("code-step-add", in: app).click()
+        assertExists(element("code-steps", in: app), in: app, timeout: 3)
+        XCTAssertFalse(element("code-steps-export", in: app).isEnabled)
+        element("code-step-add", in: app).click()
+        assertHittable("code-steps-export", in: app, "Export Steps is not reachable")
+        element("code-steps-export", in: app).click()
+
+        assertExists(element("steps-video-sheet", in: app), in: app, timeout: 5)
+        assertExists(element("steps-video-step-2", in: app), in: app)
+        assertExists(element("steps-video-summary", in: app), in: app, timeout: 8)
+        assertExists(element("steps-video-export", in: app), in: app)
+        assertHittable("steps-video-format-gif", in: app, "The GIF output is not reachable")
+        element("steps-video-format-gif", in: app).click()
+        assertExists(element("steps-video-duration", in: app), in: app)
+
+        element("steps-video-cancel", in: app).click()
+        XCTAssertTrue(element("steps-video-sheet", in: app).waitForNonExistence(timeout: 3))
     }
 
     @MainActor
@@ -717,6 +750,49 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testStageCheckboxPicksAHunkAndTheInspectorMirrorsIt() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(
+            arguments: VitrineLaunchArguments.editor + ["--demo-showcase", "--demo-diff-hunks"])
+        defer { app.terminate() }
+
+        let stageFirst = element("diff-hunk-stage-toggle-1", in: app)
+        let stageSecond = element("diff-hunk-stage-toggle-2", in: app)
+        assertExists(stageSecond, in: app, timeout: 8)
+        XCTAssertTrue(stageFirst.isEnabled)
+        stageSecond.click()
+        XCTAssertTrue(waitForCheckbox(stageSecond, toBe: 0))
+        // The first hunk is now the only one shown, so neither list can uncheck it.
+        XCTAssertTrue(stageFirst.wait(for: \.isEnabled, toEqual: false, timeout: 3))
+
+        let inspector = element("editor-inspector", in: app)
+        for _ in 0..<5
+        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        element("inspector-disclosure-lines", in: app).click()
+        for _ in 0..<5 where !waitForHittableElement("diff-hunk-toggle-2", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        let inspectorSecond = element("diff-hunk-toggle-2", in: app)
+        assertExists(inspectorSecond, in: app)
+        XCTAssertEqual(inspectorSecond.value as? Int, 0)
+        XCTAssertFalse(element("diff-hunk-toggle-1", in: app).isEnabled)
+
+        inspectorSecond.click()
+        XCTAssertTrue(waitForCheckbox(stageSecond, toBe: 1))
+        XCTAssertTrue(stageFirst.wait(for: \.isEnabled, toEqual: true, timeout: 3))
+    }
+
+    @MainActor
+    private func waitForCheckbox(_ checkbox: XCUIElement, toBe value: Int) -> Bool {
+        let checked = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "value == %d", value), object: checkbox)
+        return XCTWaiter.wait(for: [checked], timeout: 3) == .completed
+    }
+
+    @MainActor
     func testDiffCommentOpensATextFieldForTheCaretLine() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()
@@ -753,6 +829,18 @@ final class VitrineUITests: XCTestCase {
         ).firstMatch
     }
 
+    /// A pinned comment sits beside or just below its row and never covers the row's text.
+    @MainActor
+    private func assertComment(
+        _ comment: XCUIElement, isPinnedTo row: XCUIElement, file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let reach = row.frame.height * 3
+        XCTAssertFalse(comment.frame.intersects(row.frame), file: file, line: line)
+        XCTAssertLessThan(comment.frame.minY, row.frame.maxY + reach, file: file, line: line)
+        XCTAssertGreaterThan(comment.frame.maxY, row.frame.minY - reach, file: file, line: line)
+    }
+
     @MainActor
     func testShiftCommandMPinsACommentToTheCaretRow() throws {
         continueAfterFailure = false
@@ -775,7 +863,7 @@ final class VitrineUITests: XCTestCase {
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 3)
         assertExists(comment, in: app, timeout: 3)
-        XCTAssertLessThan(abs(comment.frame.midY - row.frame.midY), row.frame.height)
+        assertComment(comment, isPinnedTo: row)
     }
 
     @MainActor
@@ -793,7 +881,7 @@ final class VitrineUITests: XCTestCase {
         let comment = stageText("Trim first", in: app)
         assertExists(row, in: app, timeout: 8)
         assertExists(comment, in: app, timeout: 3)
-        XCTAssertLessThan(abs(comment.frame.midY - row.frame.midY), row.frame.height)
+        assertComment(comment, isPinnedTo: row)
         // The added line sits in the new column, so the comment does too.
         XCTAssertGreaterThanOrEqual(comment.frame.minX, row.frame.minX)
     }
@@ -1279,6 +1367,30 @@ final class VitrineUITests: XCTestCase {
         }
     }
 
+    @MainActor
+    func testMagnifierLensMovesApartFromItsBox() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-marks"])
+        defer { app.terminate() }
+
+        let lens = element("annotation-lens", in: app)
+        assertExists(lens, in: app, timeout: 8)
+        let before = lens.frame
+        let middle = lens.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(
+            forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -40)),
+            withVelocity: XCUIGestureVelocity(rawValue: 40), thenHoldForDuration: 0.15)
+        XCTAssertTrue(lens.wait(for: \.isSelected, toEqual: true, timeout: 3))
+        XCTAssertLessThan(lens.frame.midY, before.midY - 10, "The lens follows the drag")
+        // Accessibility frames are scaled doubles, so a moved frame can differ in the last bits.
+        XCTAssertEqual(
+            lens.frame.width, before.width, accuracy: 0.5, "Moving the lens keeps its size")
+        XCTAssertEqual(
+            lens.frame.height, before.height, accuracy: 0.5, "Moving the lens keeps its size")
+        assertExists(element("annotation-mark-toolbar", in: app), in: app, timeout: 3)
+    }
+
     /// With keyboard navigation on, Tab reaches a selected mark's style pickers and the
     /// arrow keys pick a segment, without moving the mark.
     @MainActor
@@ -1427,6 +1539,15 @@ final class VitrineUITests: XCTestCase {
         let changed = NSPredicate(format: "value != %@", before ?? "")
         wait(for: [expectation(for: changed, evaluatedWith: angle)], timeout: 3)
         assertExists(shuffle, in: app)
+
+        // The panel ends with the mesh; picking it swaps the gradient editor for the mesh one.
+        assertExists(element("inspector-background-magic-variant-0", in: app), in: app)
+        assertHittable(
+            "inspector-background-magic-mesh", in: app, "The mesh tile must be reachable")
+        element("inspector-background-magic-mesh", in: app).click()
+        assertExists(element("inspector-background-mesh-editor", in: app), in: app, timeout: 3)
+        XCTAssertTrue(angle.waitForNonExistence(timeout: 3))
+        assertExists(shuffle, in: app)
     }
 
     @MainActor
@@ -1498,6 +1619,23 @@ final class VitrineUITests: XCTestCase {
         let applied = NSPredicate(format: "value == %@", "Dracula")
         wait(for: [expectation(for: applied, evaluatedWith: theme)], timeout: 3)
         XCTAssertTrue(preview.waitForNonExistence(timeout: 3), "A click applies the preview")
+    }
+
+    @MainActor
+    func testGeneralPaneOpensOnTheDefaultLook() {
+        continueAfterFailure = false
+        let app = launch(arguments: ["--demo-destination"] + VitrineLaunchArguments.settings)
+        defer { app.terminate() }
+        let settings = SettingsRobot(testCase: self, app: app)
+        assertExists(settings.generalPane, in: app, timeout: 8)
+        let summary = element("settings-default-look-summary", in: app)
+        assertExists(summary, in: app, timeout: 3)
+        let spoken = [summary.label, summary.value as? String ?? ""].joined(separator: " ")
+        XCTAssertTrue(
+            spoken.contains("New captures start as Aurora, One Dark"), "Got: \(spoken)")
+        XCTAssertTrue(spoken.contains("X / Twitter") && spoken.contains("by 900"), "Got: \(spoken)")
+        element("settings-default-look-edit-button", in: app).click()
+        assertExists(element("settings-style-pane", in: app), in: app, timeout: 3)
     }
 
     @MainActor
@@ -2439,6 +2577,35 @@ final class VitrineUITests: XCTestCase {
         XCTAssertTrue(
             scenePDF.wait(for: \.isEnabled, toEqual: true, timeout: 3),
             "A saved scene can be exported")
+
+        // The presenter steps through the saved scenes and Escape closes it.
+        hittableElement("comparison-board-present-button", in: app).click()
+        let presenter = element("comparison-presenter-window", in: app)
+        assertExists(presenter, in: app, timeout: 5)
+        for control in [
+            "comparison-presenter-scene", "comparison-presenter-clock",
+            "comparison-presenter-play", "comparison-presenter-previous",
+        ] {
+            assertExists(element(control, in: app), in: app)
+        }
+        let status = element("comparison-presenter-status", in: app)
+        func statusReads(_ text: String) -> Bool {
+            XCTWaiter.wait(
+                for: [
+                    XCTNSPredicateExpectation(
+                        predicate: NSPredicate(format: "value == %@", text), object: status)
+                ],
+                timeout: 3) == .completed
+        }
+        XCTAssertTrue(
+            statusReads("Scene 1 of 2 · Paused"), "The presenter opens paused on the first scene")
+        hittableElement("comparison-presenter-next", in: app).click()
+        XCTAssertTrue(
+            statusReads("Scene 2 of 2"), "Next shows the last scene, which has no countdown")
+        XCTAssertFalse(element("comparison-presenter-next", in: app).isEnabled)
+        presenter.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(presenter.waitForNonExistence(timeout: 3), "Escape closes the presenter")
+
         hittableElement("comparison-board-scene-remove-1", in: app).click()
         XCTAssertTrue(secondScene.waitForNonExistence(timeout: 3))
 
@@ -2641,6 +2808,22 @@ final class VitrineUITests: XCTestCase {
         let summary = element("menu-capture-summary", in: app)
         XCTAssertTrue(summary.waitForExistence(timeout: 3), "A copied image should be summarized")
         XCTAssertEqual(summary.label, "Image")
+    }
+
+    /// The demo pasteboard is read as under Always Allow, so the panel renders the next capture
+    /// without the user's clipboard.
+    @MainActor
+    func testMenuBarPreviewsTheNextCapture() throws {
+        continueAfterFailure = false
+        let app = launch(arguments: VitrineLaunchArguments.menuBar + ["--demo-clipboard"])
+        defer { app.terminate() }
+        openMenuBarPanel(in: app)
+
+        assertExists(element("menu-capture-preview", in: app), in: app, timeout: 3)
+        let image = element("menu-capture-preview-image", in: app)
+        assertExists(image, in: app, timeout: 5)
+        XCTAssertEqual(image.label, "Preview of the next capture")
+        XCTAssertTrue(element("menu-capture-summary", in: app).label.contains("8 lines"))
     }
 
     /// UI tests run with the app at the default clipboard access, so the contents stay
@@ -2983,7 +3166,7 @@ final class VitrineUITests: XCTestCase {
     func testExportPreflightAsksBeforeCopyingAndCanCancelOrRedact() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()
-        let app = launch(arguments: ["--demo-secret", "--open-editor"])
+        let app = launch(arguments: ["--demo-secret", "--open-editor", "--copy-preview-stays"])
         defer { app.terminate() }
         assertExists(element("code-editor-text-view", in: app), in: app, timeout: 8)
         assertHittable("copy-button", in: app, "Copy image is not reachable")
@@ -3000,8 +3183,30 @@ final class VitrineUITests: XCTestCase {
 
         element("copy-button", in: app).click()
         assertExists(redact, in: app, timeout: 5)
+        // Each flagged row has its own switch, and the cover is picked in the sheet.
+        for row in 0..<3 {
+            assertExists(element("export-preflight-row-\(row)", in: app), in: app)
+        }
+        let bar = element("export-preflight-cover-bar", in: app)
+        assertExists(bar, in: app)
+        bar.click()
         redact.click()
         XCTAssertTrue(redact.waitForNonExistence(timeout: 5), "Redact must dismiss the check")
+
+        // The copy closed the editor, so its preview brings it back to read the cover.
+        let preview = element("copy-preview-image", in: app)
+        assertExists(preview, in: app, timeout: 5)
+        preview.click()
+        let inspector = element("editor-inspector", in: app)
+        assertExists(inspector, in: app, timeout: 8)
+        for _ in 0..<5
+        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
+            inspector.swipeUp()
+        }
+        element("inspector-disclosure-lines", in: app).click()
+        let cover = element("redaction-cover-bar", in: app)
+        assertExists(cover, in: app, timeout: 3)
+        XCTAssertTrue(cover.wait(for: \.isSelected, toEqual: true, timeout: 3))
     }
 
     @MainActor
@@ -3053,9 +3258,16 @@ final class VitrineUITests: XCTestCase {
         let app = launch(arguments: VitrineLaunchArguments.settings, locale: .accentedPseudo)
         defer { app.terminate() }
 
-        assertExists(element("settings-general-pane", in: app), in: app, timeout: 8)
-        XCTAssertTrue(
-            element("reset-all-settings-button", in: app).isHittable,
+        let generalPane = element("settings-general-pane", in: app)
+        assertExists(generalPane, in: app, timeout: 8)
+        assertHittable(
+            "settings-default-look-edit-button", in: app,
+            "The default look opens the General pane under en-XA")
+        // Reset sits below the default-look card, so scrolling to it is expected;
+        // clipping is not.
+        if !element("reset-all-settings-button", in: app).isHittable { generalPane.swipeUp() }
+        assertHittable(
+            "reset-all-settings-button", in: app,
             "General pane control is clipped or unreachable under en-XA")
 
         // The sidebar row titles pseudo-localize too, so rows are selected by their

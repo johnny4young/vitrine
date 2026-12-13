@@ -52,6 +52,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case backgroundColor
     case backgroundGradient
     case backgroundAngle
+    case backgroundMesh
     case backgroundImage
     case backgroundFit
     case backgroundBlur
@@ -101,6 +102,7 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case highlightLines
     case redactLines
     case redactSecrets
+    case redactionCover
     case focusLines
     case otherLines
     case diffBands
@@ -122,6 +124,8 @@ nonisolated enum CLIOptionID: String, CaseIterable, Hashable, Sendable {
     case markdownSidecar
     case htmlSidecar
     case sidecars
+    case stepDuration
+    case transition
     case help
 }
 
@@ -136,6 +140,7 @@ nonisolated struct CLIOptionDefinition: Sendable {
         case terminalCaptureOnly
         case multiSizeOnly
         case batchOnly
+        case stepsOnly
     }
 
     let id: CLIOptionID
@@ -167,13 +172,14 @@ nonisolated enum CLIArgumentSchema {
     static let options: [CLIOptionDefinition] = [
         definition(
             .out, ["--out", "-o"], .value("path"), synopsis: "-o, --out <path>",
-            description: "Output image path, or folder for multi-size/batch."),
+            description: "Output image path, folder for multi-size/batch, or video for steps."),
         definition(
             .quiet, ["--quiet", "-q"], .flag, synopsis: "-q, --quiet",
             description: "Suppress success output; errors still print."),
         definition(
             .json, ["--json"], .flag, synopsis: "--json",
-            description: "Print render/multi-size/batch success output as JSON (not with --quiet)."),
+            description:
+                "Print render/multi-size/batch/steps success output as JSON (not with --quiet)."),
         definition(
             .concealClipboard, ["--conceal-clipboard"], .flag, synopsis: "--conceal-clipboard",
             description:
@@ -364,6 +370,12 @@ nonisolated enum CLIArgumentSchema {
                 "Custom gradient angle from 0 through 360; requires --background-gradient (defaults to 135)."
         ),
         definition(
+            .backgroundMesh, ["--background-mesh"], .value("9 hex colors"),
+            synopsis: "--background-mesh <hex,...>",
+            description:
+                "Mesh gradient from nine RGB/RGBA colors, a 3 × 3 grid read row by row from the top left."
+        ),
+        definition(
             .backgroundImage, ["--background-image"], .value("path"),
             synopsis: "--background-image <path>",
             description: "Local image used as the canvas background."),
@@ -498,7 +510,7 @@ nonisolated enum CLIArgumentSchema {
         definition(
             .altText, ["--alt-text"], .value("text"), synopsis: "--alt-text <text>",
             description:
-                "Alternative text for the Markdown/HTML sidecars (requires one); at most 1024 characters, not drawn on the image."
+                "Alternative text written into PNG, HEIC and AVIF files and copies, and into the Markdown/HTML sidecars (batch needs one); at most 1024 characters, not drawn on the image."
         ),
         definition(
             .caption, ["--caption"], .value("text"), synopsis: "--caption <text>",
@@ -536,8 +548,12 @@ nonisolated enum CLIArgumentSchema {
             description: "Redact 1-based lines/ranges; sidecars replace them with [redacted]."),
         definition(
             .redactSecrets, ["--redact-secrets"], .flag, synopsis: "--redact-secrets",
-            description: "Scan for likely secrets and redact matching rows.",
+            description: "Scan for likely secrets and personal data and redact matching rows.",
             terminalCaptureAllowed: true),
+        definition(
+            .redactionCover, ["--redaction-cover"], .value("bar|blur|color"),
+            synopsis: "--redaction-cover <bar|blur|color>",
+            description: "Cover redacted rows with a solid bar, a blur or the background's color."),
         definition(
             .focusLines, ["--focus-lines", "--no-focus-lines"], .flag,
             synopsis: "--focus-lines / --no-focus-lines",
@@ -626,6 +642,18 @@ nonisolated enum CLIArgumentSchema {
             .sidecars, ["--sidecars"], .value("list"), synopsis: "--sidecars <list>",
             description: "Enable sidecars by comma-separated list: text, markdown, html, or all."),
         definition(
+            .stepDuration, ["--step-duration"], .value("seconds"),
+            synopsis: "--step-duration <seconds>",
+            description:
+                "Steps only: how long a step holds, 0.5-10 seconds in tenths (defaults to 1.5). Give one value for every step, or repeat it once per step in order.",
+            validationGroup: .stepsOnly),
+        definition(
+            .transition, ["--transition"], .value("morph|fade"),
+            synopsis: "--transition <morph|fade>",
+            description:
+                "Steps only: glide shared tokens between steps (the default) or cross-fade the whole frame.",
+            validationGroup: .stepsOnly),
+        definition(
             .help, ["--help", "-h"], .flag, synopsis: "-h, --help", description: "Show this help.",
             terminalCaptureAllowed: true),
     ]
@@ -679,9 +707,16 @@ nonisolated enum CLIArgumentSchema {
             return definition.terminalCaptureAllowed || definition.id == .help
         case .render:
             return definition.validationGroup == .general
+        case .steps:
+            guard
+                definition.validationGroup == .general
+                    || definition.validationGroup == .stepsOnly
+            else { return false }
+            return !stepsExcluded.contains(definition.id)
         case .multiSize:
             guard definition.validationGroup != .batchOnly,
-                definition.validationGroup != .terminalCaptureOnly
+                definition.validationGroup != .terminalCaptureOnly,
+                definition.validationGroup != .stepsOnly
             else { return false }
             let excluded: Set<CLIOptionID> = [
                 .preset, .canvasSize, .scale, .image, .frame, .frameAppearance,
@@ -690,13 +725,34 @@ nonisolated enum CLIArgumentSchema {
             return !excluded.contains(definition.id)
         case .batch:
             guard definition.validationGroup != .multiSizeOnly,
-                definition.validationGroup != .terminalCaptureOnly
+                definition.validationGroup != .terminalCaptureOnly,
+                definition.validationGroup != .stepsOnly
             else { return false }
             let excluded: Set<CLIOptionID> = [
                 .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath, .gitContext,
                 .image, .frame, .frameAppearance, .copy, .concealClipboard, .edit, .lines,
             ]
             return !excluded.contains(definition.id)
+        }
+    }
+
+    /// General options a video of steps has no use for: other sources and outputs, and
+    /// whatever covers or reshapes one state of the code, which another step would undo.
+    private static let stepsExcluded: Set<CLIOptionID> = [
+        .copy, .concealClipboard, .edit, .stdin, .stdinName, .gitDiff, .gitStaged, .gitPath,
+        .gitContext, .image, .frame, .frameAppearance, .format, .transparent, .lines,
+        .redactLines, .redactSecrets, .redactionCover, .blurBox, .terminalWidth, .terminalPalette,
+        .terminalCursor, .terminalCropRows, .terminalCropColumns, .diffBands, .diffStats,
+        .diffContext, .diffView, .diffWordMarks, .diffHunks, .diffLineNumbers, .textSidecar,
+        .markdownSidecar, .htmlSidecar, .sidecars, .altText,
+    ]
+
+    /// The first option `steps` saw that it does not take, in schema order.
+    static func validateStepsOptions(seen: Set<CLIOptionID>) throws {
+        for definition in options
+        where seen.contains(definition.id) && !isSupported(definition, in: .steps) {
+            throw CLIError.incompatibleOptions(
+                "Cannot combine steps with \(definition.canonicalFlag).")
         }
     }
 
@@ -766,6 +822,7 @@ nonisolated enum CLIArgumentSchema {
                 case .terminalCaptureOnly: command == .terminalCapture
                 case .multiSizeOnly: command == .multiSize
                 case .batchOnly: command == .batch
+                case .stepsOnly: command == .steps
                 }
             guard isAllowed else {
                 throw CLIError.incompatibleOptions(

@@ -77,42 +77,37 @@ enum QuickCapture {
         preflight: ExportPreflightPrompt.Resolver? = nil,
         urlCaptureEnabled: Bool = NetworkCapability.isURLCaptureEnabled
     ) -> Result {
-        guard let text = clipboard(),
-            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-        else {
+        let content: SnapshotConfig
+        let blockCount: Int
+        switch interpret(
+            clipboard(), style: settings.config,
+            capturesURLs: settings.treatURLsAsScreenshot && urlCaptureEnabled)
+        {
+        case .empty:
             Log.capture.info("Quick capture: clipboard empty")
             return .nonProducing(.empty)
-        }
-
-        // A URL branches off only when the user opted in and this build can capture
-        // it; otherwise it renders as text. `perform()` opens Web Snapshot for `.url`.
-        if settings.treatURLsAsScreenshot, urlCaptureEnabled, classifyURL(text) != nil {
+        case .url(let text):
             // Never log the URL itself; record only that the branch was taken.
             Log.capture.info("Quick capture: URL detected")
             return .nonProducing(.url(text))
+        case .content(let config, let blocks):
+            content = config
+            blockCount = blocks
         }
 
-        // Understand common clipboard formats — Markdown fences and file paths —
-        // before falling back to raw content scoring. A single fenced
-        // block is unwrapped to its inner code; a lone file path names its
-        // language by extension; plain text is returned unchanged.
-        let interpreted = LanguageDetector.interpret(text)
-
-        var config = settings.config.replacingContent(
-            with: interpreted.code, language: interpreted.language)
         var plan = renderPlan(
-            for: config, settings: settings, destinationPreset: destinationPreset)
-        config = plan.config
+            for: content, settings: settings, destinationPreset: destinationPreset)
+        var config = plan.config
 
         // Several fenced blocks are ambiguous to render inline: hand the combined
         // source to the editor and defer the choice to the user, recording nothing,
         // copying nothing, and leaving the app-wide default untouched.
-        if interpreted.hasMultipleBlocks {
+        if blockCount > 1 {
             settings.noteLanguageUsed(config.language)
             Log.capture.info(
-                "Quick capture: \(interpreted.blockCount, privacy: .public) code blocks → editor"
+                "Quick capture: \(blockCount, privacy: .public) code blocks → editor"
             )
-            var result = Result.nonProducing(.deferredToEditor(blocks: interpreted.blockCount))
+            var result = Result.nonProducing(.deferredToEditor(blocks: blockCount))
             result.editorDocument = config
             return result
         }
@@ -137,11 +132,12 @@ enum QuickCapture {
             if !report.isClean {
                 let action: ExportPreflight.Action =
                     behavior.autoCopy ? (behavior.alsoSaveToFile ? .copyAndSave : .copy) : .save
-                switch preflight(report, action) {
+                switch preflight(report, action, config) {
                 case .cancel:
                     return .nonProducing(.cancelled)
-                case .redact:
-                    config.redactedLineRanges = report.redactions(adding: config.redactedLineRanges)
+                case .redact(let lines, let cover):
+                    report.redact(&config, lines: lines, cover: cover)
+                    settings.style.redactionCover = cover
                 case .proceed:
                     break
                 }
@@ -179,6 +175,30 @@ enum QuickCapture {
             copiedPNG: copiedPNG,
             savedToRecents: retention == .saved,
             withheldProject: didSave ? withheldProject : nil)
+    }
+
+    /// What a capture makes of clipboard text, before any side effect.
+    enum Interpretation: Equatable {
+        case empty
+        /// A URL the user asked to open in Web Snapshot.
+        case url(String)
+        /// `style` carrying the interpreted code; more than one block defers to the editor.
+        case content(SnapshotConfig, blockCount: Int)
+    }
+
+    /// Shared by the capture and the panel preview, so the preview shows what the capture
+    /// makes. Markdown fences and file paths are understood before raw content scoring.
+    static func interpret(
+        _ text: String?, style: SnapshotConfig, capturesURLs: Bool
+    ) -> Interpretation {
+        guard let text, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+            return .empty
+        }
+        if capturesURLs, classifyURL(text) != nil { return .url(text) }
+        let interpreted = LanguageDetector.interpret(text)
+        return .content(
+            style.replacingContent(with: interpreted.code, language: interpreted.language),
+            blockCount: interpreted.blockCount)
     }
 
     /// Renders `config` once and applies the requested clipboard copy and file save from
@@ -230,11 +250,12 @@ enum QuickCapture {
         // `autoCopy` implies `needsRaster`, so the binding always succeeds here;
         // it simply keeps the optional handling explicit.
         if settings.outputBehavior.autoCopy, let cgImage {
+            let copiedMetadata = settings.outputBehavior.copiedMetadata(for: plan.config)
             if settings.export.richClipboard || settings.export.textSidecar {
                 switch RichPasteboard.copyOutcome(
                     cgImage: cgImage, config: plan.config,
                     includeRichText: settings.export.richClipboard,
-                    includePlainText: settings.export.textSidecar,
+                    includePlainText: settings.export.textSidecar, metadata: copiedMetadata,
                     concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
                     onCopied: { copiedPNG = $0 })
                 {
@@ -247,7 +268,8 @@ enum QuickCapture {
                 }
             } else {
                 switch ExportManager.copyPNGToPasteboardOutcome(
-                    cgImage, concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
+                    cgImage, metadata: copiedMetadata,
+                    concealed: settings.outputBehavior.concealClipboard, to: pasteboard,
                     onCopied: { copiedPNG = $0 })
                 {
                 case .copied:
@@ -275,7 +297,7 @@ enum QuickCapture {
                 let outcome = ExportManager.saveToFile(
                     cgImage: cgImage, format: settings.export.format,
                     suggestedName: SuggestedFilename.basename(for: plan.config),
-                    embeddedProject: projectPlan.link)
+                    metadata: ImageFileMetadata(plan.config, projectLink: projectPlan.link))
                 didSave = outcome == .saved
                 if case .renderFailed(let error) = outcome {
                     deferredRenderFailure = deferredRenderFailure ?? error
@@ -320,7 +342,8 @@ enum QuickCapture {
 
     /// Reads plain text from `pasteboard`, upgrading to ANSI SGR when a multi-color RTF
     /// payload (e.g. copied from Ghostty, iTerm2, or Terminal) matches the same text.
-    static func readClipboardText(from pasteboard: NSPasteboard = .general) -> String? {
+    /// Also called off the main thread by the menu-bar panel's clipboard reader.
+    nonisolated static func readClipboardText(from pasteboard: NSPasteboard = .general) -> String? {
         guard let plain = pasteboard.string(forType: .string) else { return nil }
         return RichClipboardANSI.extractANSI(from: pasteboard, matching: plain) ?? plain
     }
@@ -453,8 +476,10 @@ enum QuickCapture {
             historyConsent: { decision in
                 focus.asking { HistoryConsentPrompt.resolve(decision) }
             },
-            preflight: { report, action in
-                focus.asking { ExportPreflightPrompt.resolve(report, action: action) }
+            preflight: { report, action, config in
+                focus.asking {
+                    ExportPreflightPrompt.resolve(report, action: action, config: config)
+                }
             })
         focus.finish()
         switch result.outcome {

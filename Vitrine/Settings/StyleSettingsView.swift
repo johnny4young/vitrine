@@ -58,9 +58,8 @@ struct StyleSettingsView: View {
         // short quiet window instead of rasterizing the canvas on every frame. Runs once
         // on appear for the initial thumbnail.
         .task(id: previewInputs) {
-            try? await Task.sleep(for: .milliseconds(120))
-            guard !Task.isCancelled else { return }
-            previewImage = renderCurrentPreview()
+            previewImage = await DefaultLookPreview.image(
+                for: previewInputs, replacing: previewImage)
         }
     }
 
@@ -109,7 +108,7 @@ struct StyleSettingsView: View {
                     .accessibilityIdentifier("settings-style-preview")
                 // Free-placement: drag the brand mark over the preview. The handle maps
                 // the drag to the image's letterboxed content rect, not the frame.
-                if previewConfig.watermark?.placement == .free {
+                if watermark?.placement == .free {
                     GeometryReader { geo in
                         FreeWatermarkDragHandle(
                             position: $brandKit.brandKit.freePosition,
@@ -333,63 +332,12 @@ struct StyleSettingsView: View {
         }
     }
 
-    /// Config used for the preview — falls back to a sample snippet when the editor
-    /// has no code yet, so the preview is always meaningful.
-    private var previewConfig: SnapshotConfig {
-        var config = settings.config
-        if config.code.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            config.code = "func greet(_ name: String) {\n    print(\"Hello, \\(name)!\")\n}"
-        }
-        // The Style preview is a *style* thumbnail, so drop the editor's free-form
-        // annotations (arrows / text callouts / blur). They are content drawn on a
-        // specific capture in the editor — not a Style-pane control — and a leftover
-        // blur or "Note" callout only muddies the preview of the theme/background/font.
-        // Header text, highlighted lines, and line numbers stay: those *are* set in
-        // this pane, so the preview should reflect them.
-        config.annotations = []
-        // Show the brand watermark live while configuring the kit.
-        config.watermark = brandKit.resolvedWatermark(isPro: entitlements.isPro)
-        return config
-    }
+    /// Shown live on the preview while the Brand Kit is configured.
+    private var watermark: Watermark? { brandKit.resolvedWatermark(isPro: entitlements.isPro) }
 
-    /// Renders the preview thumbnail. Called only from the debounced `.task(id:)`, never
-    /// inside `body`. Reflects a fixed-size preset's exact framing (e.g. Keynote
-    /// 1920×1080) — the renderer lays out at the preset's logical size, but previews use
-    /// a fractional thumbnail scale capped below; real Copy/Save/Share paths keep
-    /// `effectiveExportScale` and exact output dimensions.
-    private func renderCurrentPreview() -> NSImage? {
-        ExportManager.renderNSImage(
-            previewConfig, scale: previewRenderScale, fixedSize: settings.effectiveFixedSize,
-            profile: settings.export.colorProfile, budget: .preview)
+    private var previewInputs: DefaultLookPreview.Inputs {
+        DefaultLookPreview.inputs(settings, watermark: watermark)
     }
-
-    /// The inputs the preview render depends on, so `.task(id:)` re-renders exactly when
-    /// one changes (and coalesces a rapid drag into a single trailing render).
-    private var previewInputs: PreviewInputs {
-        PreviewInputs(
-            config: previewConfig, fixedSize: settings.effectiveFixedSize,
-            profile: settings.export.colorProfile)
-    }
-
-    private struct PreviewInputs: Equatable {
-        var config: SnapshotConfig
-        var fixedSize: CGSize?
-        var profile: ColorProfile
-    }
-
-    private var previewRenderScale: CGFloat {
-        // The on-screen preview is a small thumbnail (≤150 pt), so scale 1 is ample and
-        // halves the per-render pixel work versus the old 2× path. Fixed-size presets
-        // still cap the scale below 1 so a 1920×1080 preset doesn't rasterize full size.
-        guard let fixedSize = settings.effectiveFixedSize else { return 1 }
-        let longestSide = max(fixedSize.width, fixedSize.height)
-        guard longestSide > 0 else { return 1 }
-        return max(0.1, min(1, Self.maximumPreviewPixels / longestSide))
-    }
-
-    /// Largest raster side for the Settings thumbnail. The on-screen preview is capped
-    /// at 300 pt tall, so rendering more pixels only burns main-thread time.
-    private static let maximumPreviewPixels: CGFloat = 600
 
     /// Shown when a render is not available yet (e.g. a font is still loading or
     /// the renderer returns nil) so the Preview section degrades to a labeled

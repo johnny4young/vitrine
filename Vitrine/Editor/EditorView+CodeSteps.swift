@@ -6,14 +6,9 @@ import VitrineRendering
 /// What a capture's code steps may hold. The editor edits the active step: a step change
 /// saves the text back into it before loading the next one.
 enum CodeStepRules {
-    static let limit = 20
+    static let limit = CodeStepTimeline.stepLimit
 
-    /// Redactions and blur boxes cover one state of the code, so a step could show what
-    /// they hide elsewhere. Captures that have them keep a single state.
-    static func isAvailable(for style: SnapshotConfig) -> Bool {
-        !style.usesImageContent && style.language != .terminal
-            && style.redactedLineRanges.isEmpty && !style.annotations.contains { $0.kind == .blur }
-    }
+    static func isAvailable(for style: SnapshotConfig) -> Bool { style.allowsCodeSteps }
 
     /// A pasted document drops marks placed over the old content, but pasting the next
     /// version is how steps are built, so they stay.
@@ -22,6 +17,7 @@ enum CodeStepRules {
         pasted.resetForNewContent()
         pasted.codeSteps = style.codeSteps
         pasted.activeCodeStep = style.activeCodeStep
+        pasted.codeStepDurations = style.codeStepDurations
         pasted.language = language
         return pasted
     }
@@ -55,6 +51,9 @@ enum CodeStepRules {
             style.codeSteps.indices.contains(index)
         else { return nil }
         style.codeSteps.remove(at: index)
+        if style.codeStepDurations.indices.contains(index) {
+            style.codeStepDurations.remove(at: index)
+        }
         guard isAvailable(for: style), !style.codeSteps.isEmpty else {
             style.activeCodeStep = nil
             return nil
@@ -97,6 +96,7 @@ struct CodeStepEditor {
         var next = settings.style
         next.codeSteps = style.codeSteps
         next.activeCodeStep = style.activeCodeStep
+        next.codeStepDurations = style.codeStepDurations
         settings.style = next
     }
 }
@@ -150,6 +150,26 @@ extension EditorView {
             .accessibilityLabel("Code Steps")
             .accessibilityIdentifier("code-steps")
             .disabled(!codeStepsAvailable)
+            Button {
+                exportSheet = .stepsVideo
+            } label: {
+                Image(systemName: "film")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(VitrineTokens.Text.secondary)
+                    .frame(width: 22, height: 22)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(
+                !codeStepsAvailable
+                    ? Text(verbatim: StepsVideoExportView.message(for: .unavailable))
+                    : settings.style.codeSteps.count < 2
+                        ? Text("Add another step to export the steps as a video.")
+                        : Text("Export the steps as a video or one image per step.")
+            )
+            .accessibilityLabel("Export Steps")
+            .accessibilityIdentifier("code-steps-export")
+            .disabled(!codeStepsAvailable || settings.style.codeSteps.count < 2)
             Button(action: removeCodeStep) {
                 Image(systemName: "minus")
                     .font(.system(size: 11, weight: .medium))
@@ -163,6 +183,17 @@ extension EditorView {
             .accessibilityIdentifier("code-step-remove")
             Spacer(minLength: 0)
         }
+    }
+
+    /// Stores the steps' hold lengths as one undoable edit.
+    static func setCodeStepDurations(
+        _ durations: [Double], in settings: AppSettings, undoManager: UndoManager?
+    ) {
+        guard durations != settings.style.codeStepDurations else { return }
+        var style = settings.style
+        style.codeStepDurations = durations
+        CodeStepEditor(settings: settings, textView: nil, undoManager: undoManager)
+            .commit(style, text: nil, actionName: String(localized: "Change Step Length"))
     }
 
     func addCodeStep() {

@@ -146,19 +146,75 @@ struct DiffCommentTests {
         #expect(config.diffCommentSlots.isEmpty)
     }
 
-    private func placed(_ text: String, row: CGRect) throws -> DiffCommentLayout.Placement {
+    private func placed(
+        _ text: String, row: CGRect, textExtent: CGRect? = nil, line: Int? = 2
+    ) throws -> DiffCommentLayout.Placement {
         let note = comment(row: 1, text: text)
-        return try #require(DiffCommentLayout.place([(note, row)])[note.id])
+        let pin = DiffCommentLayout.Pin(annotation: note, row: row, text: textExtent, line: line)
+        return try #require(DiffCommentLayout.place([pin])[note.id])
     }
 
-    @Test func placementUsesTheRowAndTheCommentTextOnly() throws {
-        let row = CGRect(x: 20, y: 100, width: 400, height: 22)
-        let short = try placed("ok", row: row)
-        let long = try placed("a longer note", row: row)
+    private func textExtent(of row: CGRect, width: CGFloat) -> CGRect {
+        CGRect(x: row.minX + 40, y: row.minY + 2, width: width, height: row.height - 4)
+    }
+
+    @Test func aCommentSitsAfterItsRowsText() throws {
+        let row = CGRect(x: 20, y: 100, width: 600, height: 22)
+        let text = textExtent(of: row, width: 180)
+        let short = try placed("ok", row: row, textExtent: text)
+        let long = try placed("a longer note", row: row, textExtent: text)
         #expect(short.center.y == row.midY)
-        #expect(short.frame.maxX == long.frame.maxX)
-        #expect(short.frame.minX > long.frame.minX)
-        #expect(short.frame.maxX <= row.maxX)
+        #expect(short.frame.minX == text.maxX + DiffCommentLayout.textGap)
+        #expect(short.frame.minX == long.frame.minX)
+        #expect(long.frame.width > short.frame.width)
+        #expect(long.frame.maxX <= row.maxX - DiffCommentLayout.trailingInset)
+    }
+
+    @Test func aCommentGoesBelowWhenTheTextFillsItsRow() throws {
+        let row = CGRect(x: 20, y: 100, width: 400, height: 22)
+        let text = textExtent(of: row, width: 340)
+        let below = try placed("Trim first", row: row, textExtent: text)
+        #expect(below.frame.minY >= row.maxY)
+        #expect(below.frame.maxX == row.maxX - DiffCommentLayout.trailingInset)
+        #expect(!below.frame.intersects(text))
+        // At the canvas bottom it goes above the row instead.
+        let note = comment(row: 1, text: "Trim first")
+        let pin = DiffCommentLayout.Pin(annotation: note, row: row, text: text, line: 2)
+        let bounds = CGRect(x: 0, y: 0, width: 500, height: row.maxY + 10)
+        let above = try #require(DiffCommentLayout.place([pin], in: bounds)[note.id])
+        #expect(above.frame.maxY <= row.minY)
+    }
+
+    @Test func cardsFlippedAboveTheLastRowsStayOffTheirOwnText() {
+        let rows = (0..<2).map { CGRect(x: 20, y: 100 + CGFloat($0) * 18, width: 400, height: 18) }
+        let texts = rows.map { textExtent(of: $0, width: 340) }
+        let notes = [comment(row: 7, text: "first note"), comment(row: 8, text: "second note")]
+        let bounds = CGRect(x: 0, y: 0, width: 440, height: rows[1].maxY + 6)
+        let placed = DiffCommentLayout.place(
+            zip(notes, zip(rows, texts)).map { note, geometry in
+                .init(annotation: note, row: geometry.0, text: geometry.1, line: 1)
+            }, in: bounds)
+        for (note, text) in zip(notes, texts) {
+            #expect(placed[note.id].map { !$0.frame.intersects(text) } == true)
+        }
+    }
+
+    @Test(arguments: [0, 60, 200, 330, 380, 400])
+    func aCommentNeverCoversItsRowsText(_ textWidth: CGFloat) throws {
+        let row = CGRect(x: 20, y: 100, width: 420, height: 22)
+        let text = textExtent(of: row, width: textWidth)
+        for note in [
+            "ok", "Trim first", String(repeating: "a long comment that goes on ", count: 5),
+        ] {
+            let placement = try placed(note, row: row, textExtent: text)
+            #expect(!placement.frame.intersects(text), "\(note) at text width \(textWidth)")
+            #expect(placement.frame.minX >= row.minX)
+        }
+    }
+
+    @Test func aRowWithoutATextExtentPutsItsCommentBelow() throws {
+        let row = CGRect(x: 20, y: 100, width: 600, height: 22)
+        #expect(try placed("ok", row: row).frame.minY >= row.maxY)
     }
 
     @Test func aLongCommentWrapsInsideItsRow() throws {
@@ -174,22 +230,171 @@ struct DiffCommentTests {
         #expect(try placed("wide note", row: narrow).frame.minX == narrow.minX)
     }
 
+    @Test func theMetaLineNamesTheLineAndAddsItsHeight() throws {
+        let row = CGRect(x: 20, y: 100, width: 600, height: 22)
+        let withLine = try placed("why", row: row, line: 12)
+        let withoutLine = try placed("why", row: row, line: nil)
+        #expect(withLine.frame.height > withoutLine.frame.height)
+        #expect(CommentCardMetrics.meta(line: 12)?.contains("12") == true)
+        #expect(CommentCardMetrics.meta(line: nil) == nil)
+    }
+
     @Test func commentsOnNeighboringLinesDoNotOverlap() {
         let first = comment(row: 4, text: "first comment")
         let second = comment(row: 5, text: "second comment")
         let third = comment(row: 6, text: "third")
         let rows = (0..<3).map { CGRect(x: 20, y: 100 + CGFloat($0) * 18, width: 600, height: 18) }
+        let texts = rows.map { textExtent(of: $0, width: 120) }
         let placed = DiffCommentLayout.place([
-            (second, rows[1]), (first, rows[0]), (third, rows[2]),
+            .init(annotation: second, row: rows[1], text: texts[1], line: 5),
+            .init(annotation: first, row: rows[0], text: texts[0], line: 4),
+            .init(annotation: third, row: rows[2], text: texts[2], line: 6),
         ])
         let frames = [first, second, third].compactMap { placed[$0.id]?.frame }
         #expect(frames.count == 3)
         for (index, frame) in frames.enumerated() {
             #expect(frame.minX >= rows[index].minX)
+            #expect(!frame.intersects(texts[index]))
             for other in frames[(index + 1)...] { #expect(!frame.intersects(other)) }
         }
-        // The first on the card keeps its spot at the trailing edge.
-        #expect(frames[0].maxX == rows[0].maxX - DiffCommentLayout.trailingInset)
+        // The first on the card keeps its spot right after its text.
+        #expect(frames[0].minX == texts[0].maxX + DiffCommentLayout.textGap)
+    }
+
+    private final class GeometryBox {
+        var rows: [DiffLineSlot: (row: CGRect, text: CGRect)] = [:]
+    }
+
+    /// The drawn rows and text extents the canvas reports for its pinned comments.
+    private func rowGeometry(
+        _ config: SnapshotConfig
+    ) async throws
+        -> [DiffLineSlot: (row: CGRect, text: CGRect)]
+    {
+        let box = GeometryBox()
+        let host = NSHostingView(
+            rootView: SnapshotCanvas(config: config)
+                .overlayPreferenceValue(DiffLineFrameKey.self) { anchors in
+                    GeometryReader { proxy in
+                        let resolved = anchors.compactMapValues { geometry in
+                            geometry.row.flatMap { row in
+                                geometry.text.map { (row: proxy[row], text: proxy[$0]) }
+                            }
+                        }
+                        Color.clear.onAppear { box.rows = resolved }
+                    }
+                })
+        host.frame = CGRect(origin: .zero, size: host.fittingSize)
+        host.layoutSubtreeIfNeeded()
+        for _ in 0..<40 where box.rows.isEmpty {
+            try await Task.sleep(for: .milliseconds(25))
+            host.layoutSubtreeIfNeeded()
+        }
+        return box.rows
+    }
+
+    @Test(arguments: [DiffViewMode.unified, .split])
+    func drawnCommentsStayOffTheirRowsText(_ view: DiffViewMode) async throws {
+        var config = diffConfig()
+        config.diffView = view
+        let notes = [
+            comment(row: 3, side: .old, text: "rotated"),
+            comment(row: 4, text: "the token now reads from the keychain"),
+            comment(row: 8, text: "Trim first"),
+        ]
+        config.annotations = notes
+        let geometry = try await rowGeometry(config)
+        #expect(geometry.count == notes.count)
+        let pins = notes.compactMap { note -> DiffCommentLayout.Pin? in
+            guard let anchor = note.lineAnchor,
+                let rows = geometry[DiffLineSlot(row: anchor.row, side: anchor.side)]
+            else { return nil }
+            #expect(rows.text.width > 0)
+            #expect(rows.row.contains(CGPoint(x: rows.text.midX, y: rows.text.midY)))
+            return .init(annotation: note, row: rows.row, text: rows.text)
+        }
+        let placed = DiffCommentLayout.place(pins)
+        for pin in pins {
+            let frame = try #require(placed[pin.annotation.id]?.frame)
+            #expect(!frame.intersects(try #require(pin.text)))
+        }
+    }
+
+    @Test func aLargeDiffMeasuresTabsAndWideCharactersAsTheFullRow() async throws {
+        let body = (1...240).map { " context line \($0)" }.joined(separator: "\n")
+        var config = SnapshotConfig(
+            code: "@@ -1,242 +1,242 @@\n+\tindented\n+plain\n" + body, language: .diff)
+        config.diffDecorations = true
+        config.showLineNumbers = true
+        let tabbed = comment(row: 2)
+        let plain = comment(row: 3)
+        config.annotations = [tabbed, plain]
+        let geometry = try await rowGeometry(config)
+        let tab = try #require(geometry[DiffLineSlot(row: 2, side: .new)])
+        let ascii = try #require(geometry[DiffLineSlot(row: 3, side: .new)])
+        #expect(ascii.text.maxX < ascii.row.maxX - 40)
+        #expect(tab.text.maxX >= tab.row.maxX - 40)
+    }
+
+    @Test func theCommentNamesItsFileLine() {
+        var config = diffConfig()
+        config.annotations = [
+            comment(row: 3, side: .old), comment(row: 4), comment(row: 2), comment(row: 1),
+        ]
+        let lines = config.diffCommentLines
+        #expect(lines[DiffLineSlot(row: 3, side: .old)] == 11)
+        #expect(lines[DiffLineSlot(row: 4, side: .new)] == 11)
+        #expect(lines[DiffLineSlot(row: 2, side: .new)] == 10)
+        // A hunk header names no line.
+        #expect(lines[DiffLineSlot(row: 1, side: .new)] == nil)
+    }
+
+    // MARK: - Card
+
+    @Test(arguments: [true, false])
+    func theCardTextIsReadable(overDarkTheme: Bool) {
+        let palette: CommentCardPalette = overDarkTheme ? .light : .dark
+        #expect(Brand.Contrast.ratio(palette.text, on: palette.surface) >= Brand.Contrast.aaNormal)
+        #expect(Brand.Contrast.ratio(palette.meta, on: palette.surface) >= Brand.Contrast.aaNormal)
+    }
+
+    /// The share of pixels near a pinned comment's center that match `surface`.
+    private func cardCoverage(_ config: SnapshotConfig, surface: Color) async throws -> Double {
+        let note = try #require(config.annotations.first)
+        let center = try #require(try await positions(config)[note.id])
+        let image = try render(config)
+        let rep = NSBitmapImageRep(cgImage: image)
+        let target = try #require(NSColor(surface).usingColorSpace(.sRGB))
+        let cx = Int(center.x * CGFloat(image.width))
+        let cy = Int(center.y * CGFloat(image.height))
+        var matching = 0
+        var total = 0
+        for x in (cx - 12)...(cx + 12) {
+            for y in (cy - 8)...(cy + 8) {
+                total += 1
+                // The render's components are sRGB values; converting its calibrated tag
+                // would shift them.
+                guard let pixel = rep.colorAt(x: x, y: y) else { continue }
+                let distance =
+                    abs(pixel.redComponent - target.redComponent)
+                    + abs(pixel.greenComponent - target.greenComponent)
+                    + abs(pixel.blueComponent - target.blueComponent)
+                if distance < 0.06 { matching += 1 }
+            }
+        }
+        return Double(matching) / Double(total)
+    }
+
+    @Test func theCardTakesTheOppositeLightnessOfTheTheme() async throws {
+        var dark = diffConfig()
+        dark.theme = .oneDark
+        dark.annotations = [comment(row: 8, text: "why")]
+        var light = dark
+        light.theme = .github
+        #expect(HighlightManager.shared.commentCardPalette(for: .oneDark) == .light)
+        #expect(HighlightManager.shared.commentCardPalette(for: .github) == .dark)
+        #expect(try await cardCoverage(dark, surface: CommentCardPalette.light.surface) > 0.3)
+        #expect(try await cardCoverage(light, surface: CommentCardPalette.dark.surface) > 0.3)
     }
 
     @Test func onlyShownDiffRowsTakeComments() {

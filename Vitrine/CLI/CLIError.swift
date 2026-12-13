@@ -90,6 +90,10 @@ nonisolated enum CLIError: Error, Equatable {
     case editorHandoffFailed
     /// `--edit` read an empty source; the editor would discard it, so report it instead.
     case editorHandoffEmpty
+    /// A `steps` file (1-based `step`) holds a likely secret, which a video cannot redact.
+    case stepHasSecret(step: Int, path: String)
+    /// The frames rendered but the movie or GIF writer failed.
+    case videoEncodingFailed
     /// `--lines` starts after the source's last line.
     case sourceLinesOutOfRange(first: Int, lineCount: Int)
     /// `vitrine run` found no executable by that name, so nothing ran.
@@ -104,7 +108,7 @@ nonisolated enum CLIError: Error, Equatable {
         case .helpRequested:
             CLIUsage.text
         case .unknownCommand(let command):
-            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"recipe\", \"list\", \"shell-init\", \"mcp\", and \"version\"."
+            "Unknown command \"\(command)\". The commands are \"run\", \"terminal-capture\", \"render\", \"multi-size\", \"batch\", \"steps\", \"recipe\", \"list\", \"shell-init\", \"mcp\", and \"version\"."
         case .unknownFlag(let flag):
             "Unknown option \"\(flag)\"."
         case .unexpectedArgument(let argument):
@@ -178,6 +182,10 @@ nonisolated enum CLIError: Error, Equatable {
             "Could not prepare the local Vitrine editor handoff."
         case .editorHandoffEmpty:
             "The source is empty, so there is nothing to open in the editor."
+        case .stepHasSecret(let step, let path):
+            "Step \(step) (\"\(path)\") contains a likely secret, and a video cannot redact it. Remove it from the step file; no video was written."
+        case .videoEncodingFailed:
+            "Vitrine rendered the steps but could not encode the video."
         case .sourceLinesOutOfRange(let first, let lineCount):
             "--lines starts at line \(first), but the source has \(lineCount) line\(lineCount == 1 ? "" : "s")."
         case .commandNotFound(let command):
@@ -185,7 +193,7 @@ nonisolated enum CLIError: Error, Equatable {
         case .proRequired:
             "Vitrine PRO is required for advanced command-line automation. "
                 + "vgrab, vpane, vitrine run, and render --edit are free; activate PRO in the Vitrine app "
-                + "to unlock image-output automation with render, multi-size, and batch."
+                + "to unlock image-output automation with render, multi-size, batch, and steps."
         }
     }
 

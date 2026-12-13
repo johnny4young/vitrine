@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineRendering
 
 /// Where the card, its floor and its caption sit on the stage, shared by the lighting and
 /// the caption so the two never disagree.
@@ -251,5 +252,65 @@ nonisolated struct ConeShape: Shape {
             path.addLine(to: CGPoint(x: rect.midX - baseWidth / 2, y: rect.maxY))
             path.closeSubpath()
         }
+    }
+}
+
+/// The stage's wall under one light from the top, or the flat stage where the editor's stage
+/// is flat too. The size wall hangs its sizes on it; the menu-bar panel its preview.
+struct WallBackdrop: View {
+    let isLit: Bool
+    /// The cone's share of the stage light; the size wall keeps it faint behind many sizes.
+    var coneStrength = 0.35
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let light = VitrineTokens.StageLight.resolved(for: colorScheme)
+        if isLit {
+            light.wall
+                .overlay {
+                    GeometryReader { proxy in
+                        ConeShape(lampWidth: proxy.size.width * 0.2, baseWidth: proxy.size.width)
+                            .fill(
+                                LinearGradient(
+                                    colors: [
+                                        light.light.opacity(light.coneOpacity * coneStrength),
+                                        .clear,
+                                    ],
+                                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.8)))
+                    }
+                }
+                .accessibilityHidden(true)
+        } else {
+            VitrineTokens.Surface.stage
+        }
+    }
+}
+
+/// A card on the stage's wall, flat wherever the editor's stage is flat, in a hairline.
+private struct LitWallCard: ViewModifier {
+    let radius: CGFloat
+    let coneStrength: Double
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                WallBackdrop(
+                    isLit: StageLighting.isLit(
+                        reduceTransparency: reduceTransparency,
+                        increasedContrast: contrast == .increased),
+                    coneStrength: coneStrength)
+            }
+            .clipShape(shape)
+            .overlay(
+                shape.strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
+    }
+}
+
+extension View {
+    func litWallCard(radius: CGFloat, coneStrength: Double) -> some View {
+        modifier(LitWallCard(radius: radius, coneStrength: coneStrength))
     }
 }

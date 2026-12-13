@@ -74,7 +74,7 @@ struct MultiSizeExportView: View {
 
     @State private var estimator = PresetSizeEstimator()
     @State private var estimateRestarts = 0
-    @State private var secrets: Int?
+    @State private var secrets: StageCaptionText.SecretScan?
     @State private var dropsLegendAtSomeSize = false
 
     @State private var board = EverySizeBoardModel(renderer: .sized(longestSide: 440))
@@ -654,7 +654,7 @@ struct MultiSizeExportView: View {
             progress: progress,
             isExporting: isExporting,
             onChooseFolder: chooseFolder,
-            onExport: exportSelected,
+            onExport: { ExportPreflightPrompt.afterAction(exportSelected) },
             onCancel: { dismiss() })
     }
 
@@ -663,7 +663,7 @@ struct MultiSizeExportView: View {
         if let secrets {
             facts.append(
                 .init(
-                    kind: secrets == 0 ? .passed : .warning,
+                    kind: secrets.count == 0 ? .passed : .warning,
                     text: StageCaptionText.secrets(secrets), id: "multi-size-fact-secrets"))
         }
         facts.append(
@@ -704,7 +704,8 @@ struct MultiSizeExportView: View {
 
     private var scanRequest: ScanRequest {
         ScanRequest(
-            config: baseConfig, payload: textSidecar || format == .pdf ? .text : .image)
+            config: baseConfig,
+            payload: .file(format: format, altText: baseConfig.altText, sidecar: textSidecar))
     }
 
     /// Runs on the main actor, so a large document is left to the check before the sheet.
@@ -715,7 +716,7 @@ struct MultiSizeExportView: View {
         }
         try? await Task.sleep(for: .milliseconds(150))
         guard !Task.isCancelled else { return }
-        secrets = ExportPreflight(request.config, payload: request.payload).findings.count
+        secrets = .init(ExportPreflight(request.config, payload: request.payload))
     }
 
     // MARK: - Export
@@ -779,34 +780,6 @@ struct MultiSizeExportView: View {
                 failureNote = completion.failureNote
                 estimateRestarts += 1
             }
-        }
-    }
-}
-
-/// The wall the sizes hang on: the stage's wall under one light from the top, or the flat
-/// stage where the editor's stage is flat too.
-private struct WallBackdrop: View {
-    let isLit: Bool
-    @Environment(\.colorScheme) private var colorScheme
-
-    var body: some View {
-        let light = VitrineTokens.StageLight.resolved(for: colorScheme)
-        if isLit {
-            light.wall
-                .overlay {
-                    GeometryReader { proxy in
-                        ConeShape(lampWidth: proxy.size.width * 0.2, baseWidth: proxy.size.width)
-                            .fill(
-                                LinearGradient(
-                                    colors: [
-                                        light.light.opacity(light.coneOpacity * 0.35), .clear,
-                                    ],
-                                    startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.8)))
-                    }
-                }
-                .accessibilityHidden(true)
-        } else {
-            VitrineTokens.Surface.stage
         }
     }
 }

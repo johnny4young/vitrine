@@ -137,7 +137,7 @@ struct DiffSplitLayoutTests {
         #expect(split("+a", rows: [.line(9), .fold]) == [.spanning(.line(9)), .spanning(.fold)])
     }
 
-    @Test func omitFileHeadersDropsSingleFileGitHeaderRowsUnlessRedactedOrMultiFile() {
+    @Test func singleFileGitHeadersAreOmittableUnlessRedactedOrMultiFile() {
         let singleFile = """
             diff --git a/App.swift b/App.swift
             index 111..222 100644
@@ -148,15 +148,9 @@ struct DiffSplitLayoutTests {
             +let a = 2
             """
         let doc = DiffDocument(source: singleFile)
-        let all = doc.rowKinds.indices.map { DiffDisplayRow.line($0 + 1) }
-
-        let omitted = doc.splitRows(all, omitFileHeaders: true)
-        #expect(omitted.first == .spanning(.line(5)))
-        #expect(omitted.count == 2)
-
-        // A redacted header row stays visible (masked) instead of disappearing.
-        let redacted = doc.splitRows(all, redacting: [3...3], omitFileHeaders: true)
-        #expect(redacted.first == .spanning(.line(3)))
+        #expect(doc.omittedFileHeaderRows(redacting: []) == [1, 2, 3, 4])
+        // A redacted header keeps every header, so the masked row still shows.
+        #expect(doc.omittedFileHeaderRows(redacting: [3...3]).isEmpty)
 
         // Multi-file diffs keep file headers so each hunk stays attributed.
         let multiFile = """
@@ -173,10 +167,7 @@ struct DiffSplitLayoutTests {
             -b
             +B
             """
-        let multiDoc = DiffDocument(source: multiFile)
-        let multiRows = multiDoc.splitRows(
-            multiDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
-        #expect(multiRows.first == .spanning(.line(1)))
+        #expect(DiffDocument(source: multiFile).omittedFileHeaderRows(redacting: []).isEmpty)
 
         // Semantic headers (rename/mode) and hunkless diffs must never disappear.
         let renameOnly = """
@@ -185,10 +176,7 @@ struct DiffSplitLayoutTests {
             rename from Old.swift
             rename to New.swift
             """
-        let renameDoc = DiffDocument(source: renameOnly)
-        let renameRows = renameDoc.splitRows(
-            renameDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
-        #expect(renameRows.count == 4)
+        #expect(DiffDocument(source: renameOnly).omittedFileHeaderRows(redacting: []).isEmpty)
 
         let modeAndHunk = """
             diff --git a/Run.sh b/Run.sh
@@ -201,9 +189,7 @@ struct DiffSplitLayoutTests {
             -echo a
             +echo b
             """
-        let modeDoc = DiffDocument(source: modeAndHunk)
-        let modeRows = modeDoc.splitRows(
-            modeDoc.rowKinds.indices.map { .line($0 + 1) }, omitFileHeaders: true)
-        #expect(modeRows.first == .spanning(.line(2)))
+        #expect(
+            DiffDocument(source: modeAndHunk).omittedFileHeaderRows(redacting: []) == [1, 4, 5, 6])
     }
 }

@@ -60,10 +60,13 @@ struct CodeLinesView: View {
     var firstLineNumber = 1
     /// Normalized 1-based inclusive ranges to highlight.
     let highlightedRanges: [ClosedRange<Int>]
-    /// Normalized 1-based inclusive ranges to redact: the code on these lines is blurred
-    /// (the same softening as a blur annotation) so a shared snapshot never exposes a
-    /// secret. The gutter number stays sharp so it's clear which line was hidden.
+    /// Normalized 1-based inclusive ranges to redact: the code on these lines is covered
+    /// so a shared snapshot never exposes a secret. The gutter number stays sharp so it's
+    /// clear which line was hidden.
     var redactedRanges: [ClosedRange<Int>] = []
+    /// How a redacted row is covered, and the background a colored cover takes its color from.
+    var redactionCover: RedactionCover = .default
+    var coverBackdrop: VitrineDomain.BackgroundStyle?
     /// The resolved code font, used for gutter sizing and the number glyphs.
     let font: NSFont
     /// The per-line vertical gap, matching the canvas's `lineSpacing` so the
@@ -90,21 +93,30 @@ struct CodeLinesView: View {
     var gutterColumns: Int?
     /// The rows pinned comments are placed against.
     var commentSlots: Set<DiffLineSlot> = []
+    /// Rows of hunks the pick leaves out, drawn faded while the editor keeps them in view.
+    var fadedRows = IndexSet()
+    /// Hunk positions by their header's 1-based row, reported for the editor's checkboxes.
+    var hunkHeaders: [Int: Int] = [:]
     /// Pre-joined text for the compact large-document path (`rows.count > compactRowThreshold`).
     var joinedText: AttributedString? = nil
 
     static let compactRowThreshold = 200
+    /// How strongly a left-out hunk shows in the editor.
+    static let fadedRowOpacity = 0.35
 
-    private var usesCompactLargeLayout: Bool {
+    /// The leading rows the single-`Text` layout leaves out when it applies, or `nil` when
+    /// the rows are laid out one by one.
+    private var compactLayoutSkippedRows: Int? {
         guard rows.count > Self.compactRowThreshold,
             let joinedText,
-            displayRows == nil,
+            let skipped = Self.leadingSkippedRows(displayRows, rowCount: rows.count),
+            fadedRows.isEmpty,
             codeColumnWidth == nil,
             gutterLabels == nil,
             redactedRanges.isEmpty,
             otherLines == .normal,
             wordMarks.isEmpty
-        else { return false }
+        else { return nil }
         let scalars = joinedText.characters
         var newlineCount = 0
         for character in scalars {
@@ -113,29 +125,45 @@ struct CodeLinesView: View {
             } else if character == "\r" || character == "\r\n" || character == "\u{2028}"
                 || character == "\u{2029}"
             {
-                return false
+                return nil
             }
         }
-        return newlineCount + 1 == rows.count
+        return newlineCount + 1 == rows.count ? skipped : nil
+    }
+
+    /// How many leading rows the single-`Text` layout skips: 0 without display rows, the file
+    /// headers a stats header replaces when every later row follows in order, else `nil`.
+    static func leadingSkippedRows(_ displayRows: [DiffDisplayRow]?, rowCount: Int) -> Int? {
+        guard let displayRows else { return 0 }
+        guard case .line(let first) = displayRows.first,
+            displayRows.count == rowCount - first + 1
+        else { return nil }
+        for (offset, row) in displayRows.enumerated() where row != .line(first + offset) {
+            return nil
+        }
+        return first - 1
     }
 
     var body: some View {
         let metrics =
             gutterColumns.map { GutterMetrics(font: font, digitColumns: $0) }
             ?? GutterMetrics(font: font, lineCount: rows.count + firstLineNumber - 1)
-        if usesCompactLargeLayout, let joinedText {
-            compactLargeBody(joinedText: joinedText, metrics: metrics)
+        if let skipped = compactLayoutSkippedRows, let joinedText {
+            compactLargeBody(joinedText: joinedText, metrics: metrics, skipping: skipped)
         } else {
             VStack(alignment: .leading, spacing: lineSpacing) {
                 let shown = displayRows ?? rows.indices.map { .line($0 + 1) }
                 ForEach(Array(shown.enumerated()), id: \.offset) { _, shownRow in
                     switch shownRow {
                     case .line(let number) where rows.indices.contains(number - 1):
+                        // A header's number gives way to the editor's include checkbox.
                         row(
                             rows[number - 1], lineNumber: number, metrics: metrics,
-                            gutterLabel: gutterLabels.flatMap {
-                                $0.indices.contains(number - 1) ? $0[number - 1] : nil
-                            })
+                            gutterLabel: hunkHeaders[number] != nil
+                                ? ""
+                                : gutterLabels.flatMap {
+                                    $0.indices.contains(number - 1) ? $0[number - 1] : nil
+                                })
                     case .line:
                         EmptyView()
                     case .fold:
@@ -152,17 +180,18 @@ struct CodeLinesView: View {
     /// Renders multi-hundred-line unwrapped documents with one `Text` + one `Canvas` band layer
     /// instead of thousands of per-row SwiftUI `HStack`s, keeping keystroke layout passes fast.
     private func compactLargeBody(
-        joinedText: AttributedString, metrics: GutterMetrics
+        joinedText: AttributedString, metrics: GutterMetrics, skipping skipped: Int
     ) -> some View {
-        let rowCount = rows.count
-        let bands = compactRowBands
-        let activeComments = commentSlots.filter { rows.indices.contains($0.row - 1) }
+        let rowCount = rows.count - skipped
+        let bands = compactRowBands(skipping: skipped)
+        let textLeading = Brand.Spacing.xs + gutterWidth(metrics)
+        let activeComments = commentSlots.filter { $0.row > skipped && $0.row <= rows.count }
             .sorted { lhs, rhs in
                 lhs.row != rhs.row ? lhs.row < rhs.row : lhs.side.rawValue < rhs.side.rawValue
             }
         return HStack(alignment: .top, spacing: 0) {
             if showLineNumbers {
-                Text(verbatim: compactGutterText)
+                Text(verbatim: compactGutterText(skipping: skipped))
                     .font(Font(font))
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
@@ -173,7 +202,7 @@ struct CodeLinesView: View {
                     .padding(.trailing, GutterMetrics.trailingGap)
                     .accessibilityHidden(true)
             }
-            Text(compactDisplayText(joinedText))
+            Text(compactDisplayText(joinedText, skipping: skipped))
                 .font(Font(font))
                 .foregroundStyle(textColor)
                 .multilineTextAlignment(.leading)
@@ -200,7 +229,7 @@ struct CodeLinesView: View {
             }
         }
         .overlay {
-            if !activeComments.isEmpty {
+            if !activeComments.isEmpty || !hunkHeaders.isEmpty {
                 GeometryReader { proxy in
                     let step =
                         rowCount > 0
@@ -209,11 +238,35 @@ struct CodeLinesView: View {
                     ZStack(alignment: .topLeading) {
                         ForEach(activeComments, id: \.self) { slot in
                             Color.clear
-                                .frame(width: proxy.size.width, height: bandHeight)
+                                .frame(
+                                    width: compactTextWidth(
+                                        row: slot.row,
+                                        available: proxy.size.width - textLeading),
+                                    height: bandHeight
+                                )
+                                .reportingDiffLine(
+                                    \.text, row: slot.row, sides: [slot.side],
+                                    wanted: commentSlots
+                                )
+                                .padding(.leading, textLeading)
+                                .frame(width: proxy.size.width, alignment: .leading)
                                 .reportingDiffLine(
                                     row: slot.row, sides: [slot.side], wanted: commentSlots
                                 )
-                                .offset(y: CGFloat(slot.row - 1) * step)
+                                .offset(y: CGFloat(slot.row - 1 - skipped) * step)
+                        }
+                        ForEach(compactHunkHeaderRows(skipping: skipped), id: \.self) { row in
+                            Color.clear
+                                .frame(
+                                    width: compactTextWidth(
+                                        row: row, available: proxy.size.width - textLeading),
+                                    height: bandHeight
+                                )
+                                .reportingHunkHeader(\.text, row: row, headers: hunkHeaders)
+                                .padding(.leading, textLeading)
+                                .frame(width: proxy.size.width, alignment: .leading)
+                                .reportingHunkHeader(row: row, headers: hunkHeaders)
+                                .offset(y: CGFloat(row - 1 - skipped) * step)
                         }
                     }
                 }
@@ -224,30 +277,66 @@ struct CodeLinesView: View {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    /// Keeps a trailing empty line from collapsing so `size.height` matches `rows.count`.
-    private func compactDisplayText(_ joinedText: AttributedString) -> AttributedString {
-        guard rows.last?.characters.isEmpty == true else { return joinedText }
-        var padded = joinedText
+    /// The space the line numbers and their gap take before the code.
+    func gutterWidth(_ metrics: GutterMetrics) -> CGFloat {
+        showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0
+    }
+
+    /// The width of one row's text in the single-`Text` layout, from the cell advance (no text
+    /// layout); a proportional font, or a tab or non-ASCII character whose cell width is not
+    /// one advance, reports the full row so its comment goes below it.
+    private func compactTextWidth(row: Int, available: CGFloat) -> CGFloat {
+        guard font.isFixedPitch, rows.indices.contains(row - 1) else { return available }
+        let characters = rows[row - 1].characters
+        guard characters.allSatisfy({ $0.isASCII && $0 != "\t" }) else { return available }
+        return ceil(CGFloat(characters.count) * CodeFont.advance(of: "0", in: font))
+    }
+
+    private func compactHunkHeaderRows(skipping skipped: Int) -> [Int] {
+        hunkHeaders.keys.filter { $0 > skipped && $0 <= rows.count }.sorted()
+    }
+
+    /// Drops the `skipped` leading rows and keeps a trailing empty line from collapsing, so
+    /// `size.height` matches the rows drawn.
+    private func compactDisplayText(
+        _ joinedText: AttributedString, skipping skipped: Int
+    ) -> AttributedString {
+        var text = joinedText
+        if skipped > 0 {
+            var newlines = 0
+            var start = text.startIndex
+            for index in text.characters.indices where text.characters[index] == "\n" {
+                newlines += 1
+                if newlines == skipped {
+                    start = text.characters.index(after: index)
+                    break
+                }
+            }
+            text = AttributedString(text[start...])
+        }
+        guard rows.last?.characters.isEmpty == true else { return text }
+        var padded = text
         var placeholder = AttributedString("\u{200B}")
         placeholder.font = Font(font)
         padded.append(placeholder)
         return padded
     }
 
-    private var compactGutterText: String {
-        (0..<rows.count).map { index in
-            "\(index + firstLineNumber)"
+    private func compactGutterText(skipping skipped: Int) -> String {
+        // A header's number gives way to the editor's include checkbox, as in the row layout.
+        (skipped..<rows.count).map { index in
+            hunkHeaders[index + 1] != nil ? " " : "\(index + firstLineNumber)"
         }.joined(separator: "\n")
     }
 
-    private var compactRowBands: [(index: Int, color: Color)] {
+    private func compactRowBands(skipping skipped: Int) -> [(index: Int, color: Color)] {
         var result: [(Int, Color)] = []
-        for (index, line) in rows.enumerated() {
+        for (index, line) in rows.enumerated().dropFirst(skipped) {
             let lineNumber = index + 1
             if diffDecorations, let diff = Self.diffBand(firstCharacter: line.characters.first) {
-                result.append((index, diff))
+                result.append((index - skipped, diff))
             } else if LineHighlight.contains(highlightedRanges, line: lineNumber) {
-                result.append((index, highlightColor))
+                result.append((index - skipped, highlightColor))
             }
         }
         return result
@@ -261,7 +350,7 @@ struct CodeLinesView: View {
             .foregroundStyle(textColor.opacity(0.4))
             .padding(
                 .leading,
-                showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0
+                gutterWidth(metrics)
             )
             .padding(.vertical, lineSpacing / 2)
             .accessibilityHidden(true)
@@ -276,7 +365,7 @@ struct CodeLinesView: View {
         }
         .font(Font(font))
         .monospacedDigit()
-        .padding(.leading, showLineNumbers ? metrics.numberWidth + GutterMetrics.trailingGap : 0)
+        .padding(.leading, gutterWidth(metrics))
         .padding(.vertical, lineSpacing / 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(localized: "Added: \(additions), removed: \(deletions)"))
@@ -314,7 +403,7 @@ struct CodeLinesView: View {
             // rendered text is a neutral placeholder — not the original source blurred —
             // so accessibility, text selection, and rich clipboard paths cannot recover
             // the secret the image is meant to hide.
-            lineText(displayLine, isRedacted: isRedacted)
+            lineText(displayLine, isRedacted: isRedacted, row: lineNumber, sides: sides)
             Spacer(minLength: 0)
         }
         // A full-bleed band so the highlight reads as a selected row across the
@@ -330,26 +419,34 @@ struct CodeLinesView: View {
             OtherLineTreatment(
                 mode: isHighlighted ? .normal : otherLines, pointSize: font.pointSize)
         )
+        .opacity(fadedRows.contains(lineNumber) ? Self.fadedRowOpacity : 1)
         .reportingDiffLine(row: lineNumber, sides: sides, wanted: commentSlots)
+        .reportingHunkHeader(row: lineNumber, headers: hunkHeaders)
     }
 
     /// One code line as text, preserving its syntax colors. An empty line still
     /// occupies a full row (a zero-width space placeholder) so blank lines keep
     /// the gutter numbering and vertical rhythm intact rather than collapsing.
     @ViewBuilder
-    private func lineText(_ line: AttributedString, isRedacted: Bool) -> some View {
+    private func lineText(
+        _ line: AttributedString, isRedacted: Bool, row: Int, sides: [DiffLineAnchor.Side]
+    ) -> some View {
         Group {
             if isRedacted {
-                redactedText(for: line)
-                    .foregroundStyle(textColor.opacity(0.55))
-                    .blur(radius: max(6, font.pointSize * 0.45))
-                    .textSelection(.disabled)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(Text("Redacted line"))
+                RedactionMask(
+                    text: redactedText(for: line), cover: redactionCover, font: font,
+                    textColor: textColor, backdrop: coverBackdrop
+                )
+                .textSelection(.disabled)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(Text("Redacted line"))
             } else {
                 textForLine(line)
             }
         }
+        // Before the column frame, so a pinned comment sees where the text ends.
+        .reportingDiffLine(\.text, row: row, sides: sides, wanted: commentSlots)
+        .reportingHunkHeader(\.text, row: row, headers: hunkHeaders)
         .frame(width: codeColumnWidth, alignment: .leading)
     }
 

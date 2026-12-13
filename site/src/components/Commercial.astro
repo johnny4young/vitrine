@@ -5,7 +5,7 @@ import { currentVersion } from '~/lib/project';
 interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
 
-const releaseVersion = '2.1.0';
+const releaseVersion = '2.2.0';
 const rawPolarCheckout = (import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO ?? '').trim();
 const polarCheckoutUrl = rawPolarCheckout.startsWith('https://') ? rawPolarCheckout : '';
 

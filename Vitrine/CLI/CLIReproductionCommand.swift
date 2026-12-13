@@ -215,7 +215,10 @@ struct CLIReproductionCommand {
         label("--highlight-lines", lineSpec(style.highlightedLineRanges), "")
         label("--redact-lines", lineSpec(style.redactedLineRanges), "")
         // Line numbers fail open on a different file, so the scan runs as well.
-        if !style.redactedLineRanges.isEmpty { flags.append("--redact-secrets") }
+        if !style.redactedLineRanges.isEmpty {
+            flags.append("--redact-secrets")
+            label("--redaction-cover", style.redactionCover.rawValue, base.redactionCover.rawValue)
+        }
         label("--other-lines", style.otherLines.rawValue, base.otherLines.rawValue)
         toggle("--diff-bands", "--no-diff-bands", style.diffDecorations, false)
         if style.diffOptionsApply {
@@ -252,14 +255,12 @@ struct CLIReproductionCommand {
         case .gradient(let preset): return ["--background", preset.rawValue.lowercased()]
         case .transparent: return ["--transparent"]
         case .image: return []
+        case .mesh(let mesh):
+            return ["--background-mesh", mesh.colors.map(\.hexString).joined(separator: ",")]
         case .customGradient(let gradient):
-            let lastIndex = Double(gradient.stops.count - 1)
-            let evenStops = gradient.stops.enumerated().map { index, stop in
-                GradientStop(color: stop.color, location: Double(index) / lastIndex)
-            }
-            guard CustomGradient(stops: evenStops, angle: gradient.angle) == gradient else {
-                return nil
-            }
+            let evenlySpaced = CustomGradient(
+                evenlySpaced: gradient.stops.map(\.color), angle: gradient.angle)
+            guard evenlySpaced == gradient else { return nil }
             let colors = gradient.stops.map(\.color.hexString).joined(separator: ",")
             return ["--background-gradient", colors, "--background-angle", text(gradient.angle)]
         }

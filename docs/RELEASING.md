@@ -15,6 +15,134 @@ release candidates do **not** degrade: missing signing, notarization, Sparkle, o
 credentials fail before packaging. See
 [Signing, notarization & Gatekeeper](#signing-notarization--gatekeeper).
 
+## Routine release, step by step
+
+Every release from v1.2.2 through v2.1.0 followed this path: a preparation pull request,
+an annotated tag on its merge commit, the tag-built private candidate, then a manual
+promotion. Nothing is signed or notarized on a laptop: the `candidate` job signs and
+notarizes on a GitHub-hosted runner with repository secrets. An agent can follow this
+section top to bottom; the sections below hold the detail behind each step.
+
+1. **Agree the version and build.** The last release is
+   `git tag --list 'v*' --sort=-v:refname | head -1`; the current values are
+   `scripts/project-version.sh` and `CURRENT_PROJECT_VERSION` in `project.yml`. Use stable
+   SemVer: patch when `[Unreleased]` only fixes, minor when it adds, major for a breaking
+   change (2.0.0 raised the floor to macOS 26). The build is the current build plus one
+   (2.1.0 shipped as build 41 after 2.0.0's 40). The author confirms both before anything
+   changes.
+2. **Open the preparation pull request** from a worktree on `origin/main`, on a
+   `release/vX.Y.Z` branch, titled `chore(release): prepare Vitrine vX.Y.Z (build N)`.
+   Past titles: `chore(release): prepare Vitrine v2.1.0 (build 41)`,
+   `chore(release): prepare 2.0.0`, `chore(release): prepare v1.3.0`. It contains:
+   - `make bump VERSION=X.Y.Z BUILD=N`, which rewrites `project.yml`, `CLIVersion.swift`,
+     the cask template, `Commercial.astro`, `docs/APP-STORE.md` and the README version
+     sites, then prints the prose left to write.
+   - `CHANGELOG.md`: `[Unreleased]` becomes `## [X.Y.Z] - YYYY-MM-DD` under a fresh empty
+     `## [Unreleased]`, with the `[Unreleased]` and new `[X.Y.Z]` compare links. That
+     section becomes the GitHub release body verbatim and must hold at least one `### `
+     heading.
+   - The What's New entry in `Vitrine/Help/ReleaseNotes.swift` and its Spanish strings in
+     `Vitrine/Resources/Localizable.xcstrings` (see *Release notes* below).
+   - The website highlights: `cl.headline` and `cl.h1`–`cl.h4` in both language blocks of
+     `site/src/i18n/content.ts`, plus the first highlight that
+     `site/scripts/validate-build.mjs` pins in English and Spanish.
+   - Docs that compare current source with the previous download (the `git grep` under
+     *Promote a vetted candidate*), and `docs/HELP.md` when Help changed.
+
+   Before pushing, run `make lint`, `make changelog-check`, `make test` and
+   `cd site && npm test`; when a visual change landed, also `make gallery` and review the
+   diff. Squash-merge it once CI is green and the author approves. **Its squash commit on
+   `main` is the release commit.**
+3. **Prove the release commit.** It changes `project.yml`, so its push run executes every
+   gate. The tag run requires these four checks to have succeeded on that exact commit:
+
+   ```bash
+   gh api "repos/johnny4young/vitrine/commits/${RELEASE_COMMIT}/check-runs?per_page=100" \
+     --jq '.check_runs[] | "\(.name)  \(.conclusion)"'
+   # Static checks (Linux), Build & test · Tahoe 26, UI tests · Tahoe 26, Visual tour · Tahoe 26
+   ```
+
+   If a macOS check reports `skipped`, run `gh workflow run ci.yml --ref main` (the
+   workflow has no dispatch inputs) and wait for it to pass on that commit.
+4. **Check the prerequisites.** `gh secret list --repo johnny4young/vitrine` must list the
+   names in *Credentials (repository secrets)*: `MACOS_CERTIFICATE_P12`,
+   `MACOS_CERTIFICATE_PASSWORD`, `MACOS_CODE_SIGN_IDENTITY`, `MACOS_NOTARY_TEAM_ID`, the
+   App Store Connect key trio `MACOS_NOTARY_KEY_ID` / `MACOS_NOTARY_KEY_ISSUER_ID` /
+   `MACOS_NOTARY_KEY_P8` (the configured notarization style), `SPARKLE_EDDSA_PRIVATE_KEY`
+   and `VITRINE_LICENSE_SIGNING_KEY` for the candidate, and `TAP_DEPLOY_KEY`,
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for promotion. Never read or print
+   their values. `gh auth status` must have write access to this repository. Where the
+   original Developer ID `.p12` and App Store Connect key are kept, and when the
+   certificate expires: ask the author.
+5. **Tag the release commit** once the author agrees. Tag it explicitly, because `main`
+   may have moved, and never from the author's own checkout:
+
+   ```bash
+   git fetch origin --tags
+   git tag -a "vX.Y.Z" "${RELEASE_COMMIT}" -m "Vitrine vX.Y.Z"
+   git push origin "vX.Y.Z"
+   ```
+
+   The push builds only the private candidate; nothing reaches users yet.
+6. **Watch the candidate.** `gh run list --workflow release.yml --event push --limit 1`
+   gives its run ID; `gh run watch <run-id>` follows it. `verify`, `candidate` and
+   `candidate-qa` must succeed (about 15 minutes for v2.1.0). The run summary records the
+   candidate run ID and the DMG SHA-256.
+7. **Verify the artifacts.** Download them as in *Promote a vetted candidate* step 1, then:
+
+   ```bash
+   ls release-candidate   # DMG, .dmg.sha256, .spdx.json, vitrine-cask-update.txt,
+                          # appcast.xml, release-notes.md, -qa-handoff.zip
+   python3 scripts/check-appcast-requirements.py --minimum-system-version 26.0 \
+     release-candidate/appcast.xml
+   gh attestation verify release-candidate/Vitrine-X.Y.Z.dmg --repo johnny4young/vitrine
+   scripts/qa-release.sh release-candidate/Vitrine-X.Y.Z.dmg
+   ```
+
+   The clean-Mac half — extracting the QA handoff ZIP on a Tahoe Mac that never built
+   Vitrine and walking the manual checklist in *Release artifact QA* — needs a person.
+   Which machine is used, and how much of the manual list a routine release requires:
+   ask the author.
+8. **Stop and ask.** Show the author the tag and release commit, the candidate run ID, the
+   DMG size and SHA-256, `release-notes.md`, and the automated QA result, and wait for an
+   explicit OK plus their confirmation that clean-Mac QA passed. Promotion is public and
+   irreversible: the release is immutable. An agent never types `CLEAN-MAC-QA-PASSED` on
+   its own judgment.
+9. **Promote** on that OK. These are the four inputs of `release.yml`'s
+   `workflow_dispatch`:
+
+   ```bash
+   gh workflow run release.yml \
+     -f tag="vX.Y.Z" \
+     -f candidate_run_id="<candidate run ID>" \
+     -f expected_sha256="<DMG SHA-256>" \
+     -f qa_confirmation=CLEAN-MAC-QA-PASSED
+   ```
+
+   The release title is the bare tag (`v2.1.0`, `v2.0.0`, `v1.3.0`), and its body is the
+   CHANGELOG section, starting at its first `### ` heading. Neither is typed by hand.
+10. **Verify it is live.** `publish`, `published-qa`, `distribute` and the
+    `deploy-site` call must succeed (`gh run list --workflow release.yml --event
+    workflow_dispatch --limit 1`). Then:
+
+    ```bash
+    gh release view vX.Y.Z --json name,isImmutable,assets --jq '.name, .isImmutable, .assets[].name'
+    curl -fsSL https://johnny4young.github.io/vitrine/appcast.xml | grep 'shortVersionString'
+    gh api repos/johnny4young/homebrew-tap/contents/Casks/vitrine.rb --jq .content \
+      | base64 -d | grep -E '^ +(version|sha256) '
+    curl -fsSL https://vitrineframe.app/ | grep -o 'data-release-version="[^"]*"'
+    ```
+
+    Each must name X.Y.Z, and the cask's `sha256` must equal the approved SHA-256. The
+    final distribution audit is the N to N+1 Sparkle install in *Testing an update from N
+    to N+1*.
+11. **Symbols.** The release pipeline does not keep the Release build's dSYM: the
+    `candidate` runner discards `build/`, and only the App Store workflow uploads symbols.
+    Whether to retain it for the direct-download channel: ask the author.
+12. **Clean up.** Delete the local `release-candidate/` and `dist/` folders and remove the
+    preparation worktree; the merged branch is deleted on GitHub automatically. Open a
+    follow-up pull request for any doc the post-release `git grep` still finds.
+
 ## One command, locally
 
 ```bash
@@ -22,15 +150,18 @@ VERSION=0.1.0 ./scripts/build-dmg.sh
 # → dist/Vitrine-0.1.0.dmg  (+ prints the SHA-256)
 ```
 
+`VERSION` only names the DMG file; the app's version and build always come from
+`project.yml`.
+
 ## Tagged release candidate (CI)
 
 Pushing a tag triggers the private candidate half of `.github/workflows/release.yml`:
 
 ```bash
 VERSION=0.1.0
-git switch main
-git pull --ff-only
-git tag -a "v${VERSION}" -m "Vitrine v${VERSION}"
+RELEASE_COMMIT=<squash commit of the preparation pull request>
+git fetch origin --tags
+git tag -a "v${VERSION}" "${RELEASE_COMMIT}" -m "Vitrine v${VERSION}"
 git push origin "v${VERSION}"
 ```
 
@@ -673,9 +804,11 @@ VERSION=0.1.0 ./scripts/build-dmg.sh
 The script runs these automatically; you can re-run them on any built artifact:
 
 ```bash
-codesign --verify --deep --strict --verbose=2 dist/Vitrine.app
-spctl -a -vv dist/Vitrine-0.1.0.dmg   # "accepted … Notarized Developer ID"
-xcrun stapler validate Vitrine.app
+APP=build/Build/Products/Release/Vitrine.app   # build-dmg.sh leaves the app here
+codesign --verify --deep --strict --verbose=2 "$APP"
+spctl -a -vv "$APP"                            # "accepted … Notarized Developer ID"
+spctl -a -vv -t open --context context:primary-signature dist/Vitrine-0.1.0.dmg
+xcrun stapler validate "$APP"
 ```
 
 ## Homebrew cask
@@ -1193,12 +1326,14 @@ license again.
       matches `MARKETING_VERSION`), and `docs/HELP.md` updated if Help content changed
 - [ ] The new headline and highlights added to `Vitrine/Resources/Localizable.xcstrings`
       with Spanish translations, keyed by their exact English text
-- [ ] Website release highlights updated in `site/` (English and Spanish); `cd site &&
-      npm test` confirms their version matches `MARKETING_VERSION`
+- [ ] Website release highlights updated in `site/src/i18n/content.ts` (English and
+      Spanish), with the pinned first highlight in `site/scripts/validate-build.mjs`; `cd
+      site && npm test` confirms their version matches `MARKETING_VERSION`
 - [ ] **Visual review against the launch gallery** done (re-run `make gallery` if a
       visual change landed; review the `Tests/Fixtures/Samples/` diff) — see DESIGN-QA.md
 - [ ] `UI tests` CI job green on the release commit (or `make test-ui` run locally)
-- [ ] Tag pushed **after the bump pull request merges**, never on the pre-bump commit:
+- [ ] Annotated tag pushed on the squash commit, **after the bump pull request merges**,
+      never on the pre-bump commit:
       the release workflow compares the tag against `MARKETING_VERSION` and aborts when
       they disagree, leaving the DMG job skipped
 - [ ] Tag pushed; the tag run's `verify`, `candidate`, and `candidate-qa` jobs green

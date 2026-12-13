@@ -72,7 +72,8 @@ struct SettingsRootView: View {
                 presets: environment.presets,
                 themes: environment.customThemes,
                 brandKit: environment.brandKit,
-                workspaceRecipes: environment.workspaceRecipes
+                workspaceRecipes: environment.workspaceRecipes,
+                recents: environment.recents
             )
         case .style:
             StyleSettingsView(
@@ -94,7 +95,7 @@ struct SettingsRootView: View {
                 workspaceRecipes: environment.workspaceRecipes
             )
         case .output:
-            OutputSettingsView(settings: environment.appSettings, recents: environment.recents)
+            OutputSettingsView(settings: environment.appSettings)
         case .input:
             InputSettingsView(settings: environment.appSettings)
         case .about:

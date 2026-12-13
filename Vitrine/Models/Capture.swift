@@ -81,11 +81,30 @@ struct Capture: Codable, Identifiable, Equatable {
             query, in: [code, language.displayName, theme(resolvedBy: lookup).displayName])
     }
 
+    /// The first non-empty line, trimmed: what names the capture in Recents. Terminal
+    /// output reads as shown, without its escape sequences.
+    var firstLine: String {
+        // A prefix is enough for a caption and keeps a long transcript or a minified file cheap.
+        let head = String(code.prefix(4_096))
+        let text = language == .terminal ? ANSIRenderer.plainText(head) : head
+        return text.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+            .first { !$0.isEmpty } ?? ""
+    }
+
     /// A short, single-line label for the Recents submenu.
     var menuTitle: String {
-        let firstLine = code.split(whereSeparator: \.isNewline).first.map(String.init) ?? code
-        let trimmed = firstLine.trimmingCharacters(in: .whitespaces)
-        return trimmed.count <= 40 ? trimmed : String(trimmed.prefix(39)) + "…"
+        let line = firstLine
+        return line.count <= 40 ? line : String(line.prefix(39)) + "…"
+    }
+
+    /// The capture's kind and one detail, as the gallery captions it: Swift and One Dark,
+    /// Terminal and its theme, or Diff and its line counts, "+2 −1".
+    func kind(themeName: String) -> (name: String, detail: String) {
+        guard language == .diff else { return (language.displayName, themeName) }
+        let diff = DiffDocument(source: code)
+        guard diff.additions + diff.deletions > 0 else { return (language.displayName, themeName) }
+        return (language.displayName, "+\(diff.additions) \u{2212}\(diff.deletions)")
     }
 }
 
@@ -138,6 +157,20 @@ enum RecentsSortOrder: String, CaseIterable, Identifiable {
 }
 
 extension Capture {
+    /// "2 minutes ago" and "2 min. ago": named, so a capture made this second reads "now",
+    /// not "in 0 s".
+    static let fullDateFormatter = relativeFormatter(.full)
+    static let shortDateFormatter = relativeFormatter(.abbreviated)
+
+    private static func relativeFormatter(
+        _ style: RelativeDateTimeFormatter.UnitsStyle
+    ) -> RelativeDateTimeFormatter {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.unitsStyle = style
+        formatter.dateTimeStyle = .named
+        return formatter
+    }
+
     /// "2 min ago"-style text. A capture stamped a moment after `now` (clock skew, or
     /// one taken while the list renders) reads as just made, never as a future time.
     func relativeDateText(

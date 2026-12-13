@@ -69,24 +69,6 @@ public enum EmbeddedProject {
         return (text as NSString).lastPathComponent
     }
 
-    /// PNG-encodes `cgImage` with `link` in its XMP. Pixels match `ExportManager.pngData`.
-    nonisolated public static func pngData(from cgImage: CGImage, embedding link: String) -> Data? {
-        let metadata = CGImageMetadataCreateMutable()
-        guard
-            CGImageMetadataRegisterNamespaceForPrefix(
-                metadata, namespace as CFString, prefix as CFString, nil),
-            CGImageMetadataSetValueWithPath(metadata, nil, path as CFString, link as CFString)
-        else { return nil }
-        let data = NSMutableData()
-        guard
-            let destination = CGImageDestinationCreateWithData(
-                data, UTType.png.identifier as CFString, 1, nil)
-        else { return nil }
-        CGImageDestinationAddImageAndMetadata(destination, cgImage, metadata, nil)
-        guard CGImageDestinationFinalize(destination) else { return nil }
-        return data as Data
-    }
-
     /// The project embedded in the PNG at `url`, or `nil` for any other file. Any other
     /// format costs one 8-byte read; a PNG is parsed off the main actor without decoding pixels.
     public static func snapshot(inPNGAt url: URL) async -> SharedSnapshot? {

@@ -94,6 +94,14 @@ public struct RGBAColor: Equatable, Hashable, Codable, Sendable {
         }
     }
 
+    /// This color moved `fraction` of the way to `other`, channel by channel.
+    public func mixed(with other: RGBAColor, by fraction: Double) -> RGBAColor {
+        func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * fraction }
+        return RGBAColor(
+            red: mix(red, other.red), green: mix(green, other.green), blue: mix(blue, other.blue),
+            opacity: mix(opacity, other.opacity))
+    }
+
     /// The canonical `#RRGGBBAA` hex string for these components.
     public var hexString: String {
         String(

@@ -217,6 +217,17 @@
         }
       }
     },
+    "Show this hunk in the image" : {
+      "comment" : "Editor stage: tooltip of the checkbox over a diff hunk's header; unchecked, the export folds the hunk to its counts.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mostrar este bloque en la imagen"
+          }
+        }
+      }
+    },
     "Hunks" : {
       "comment" : "Editor lines: list of a diff's hunks, each with a checkbox that shows or folds it.",
       "localizations" : {
@@ -551,6 +562,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Editar tema"
+          }
+        }
+      }
+    },
+    "Edit in Style" : {
+      "comment" : "Settings › General: opens the Style pane, where the default look of new captures is edited.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Editar en Estilo"
+          }
+        }
+      }
+    },
+    "New captures start as" : {
+      "comment" : "Settings › General: label above the name of the default look, as in New captures start as Aurora, One Dark.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las capturas nuevas empiezan como"
           }
         }
       }
@@ -940,6 +973,127 @@
         }
       }
     },
+    "Presenter" : {
+      "comment" : "Window that steps through a comparison board's scenes, and its label.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentador"
+          }
+        }
+      }
+    },
+    "Present" : {
+      "comment" : "Comparison board button that opens the scenes in the presenter window.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presentar"
+          }
+        }
+      }
+    },
+    "Step through the scenes on their timers" : {
+      "comment" : "Tooltip of the comparison board Present button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorre las escenas con sus tiempos"
+          }
+        }
+      }
+    },
+    "Play" : {
+      "comment" : "Presenter button that starts stepping through the scenes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reproducir"
+          }
+        }
+      }
+    },
+    "Pause" : {
+      "comment" : "Presenter button that stops the scene timer.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        }
+      }
+    },
+    "Previous scene" : {
+      "comment" : "Presenter button that shows the scene before the current one.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena anterior"
+          }
+        }
+      }
+    },
+    "Next scene" : {
+      "comment" : "Presenter button that shows the scene after the current one.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena siguiente"
+          }
+        }
+      }
+    },
+    "Elapsed time" : {
+      "comment" : "VoiceOver label of the presenter clock.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tiempo transcurrido"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld" : {
+      "comment" : "Presenter status: the scene on show and the scene count.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld · next in %lld s" : {
+      "comment" : "Presenter status while playing: the scene on show, the scene count and seconds until the next scene.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld · siguiente en %3$lld s"
+          }
+        }
+      }
+    },
+    "Scene %lld of %lld · Paused" : {
+      "comment" : "Presenter status while the scene timer is stopped.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escena %1$lld de %2$lld · En pausa"
+          }
+        }
+      }
+    },
     "Move scene earlier" : {
       "comment" : "Comparison board button that moves a scene up the list.",
       "localizations" : {
@@ -1125,7 +1279,7 @@
       }
     },
     "Line %lld" : {
-      "comment" : "Gutter menu header naming one line",
+      "comment" : "Gutter menu header naming one line; also the meta line under a comment pinned to a diff line",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1224,7 +1378,7 @@
       }
     },
     "Magic" : {
-      "comment" : "Background swatch and inspector row for a gradient derived from the capture's own colors.",
+      "comment" : "Background swatch for backgrounds derived from the capture's own colors.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
@@ -1235,12 +1389,111 @@
       }
     },
     "Shuffle" : {
-      "comment" : "Button that switches the derived background to its next gradient variant.",
+      "comment" : "Button that switches the derived background to its next variant, gradients then the mesh.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Otra variante"
+          }
+        }
+      }
+    },
+    "Mesh" : {
+      "comment" : "Background kind and Magic tile: a mesh gradient, nine colors on a 3 × 3 grid.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malla"
+          }
+        }
+      }
+    },
+    "a mesh gradient" : {
+      "comment" : "Stage caption: the background after 'One Dark on', as in One Dark on a mesh gradient.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "un degradado de malla"
+          }
+        }
+      }
+    },
+    "Magic, from this code’s colors" : {
+      "comment" : "Title of the Magic panel when the backgrounds come from the code's syntax colors.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mágico, con los colores del código"
+          }
+        }
+      }
+    },
+    "Magic, from this image’s colors" : {
+      "comment" : "Title of the Magic panel when the backgrounds come from a beautified image.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mágico, con los colores de la imagen"
+          }
+        }
+      }
+    },
+    "Magic gradient %lld" : {
+      "comment" : "VoiceOver label and tooltip of one derived gradient tile in the Magic panel; the number is its position.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Degradado mágico %lld"
+          }
+        }
+      }
+    },
+    "Magic mesh" : {
+      "comment" : "VoiceOver label and tooltip of the derived mesh tile in the Magic panel.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Malla mágica"
+          }
+        }
+      }
+    },
+    "Magic backgrounds" : {
+      "comment" : "VoiceOver name of the Magic panel that holds the derived background tiles.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondos mágicos"
+          }
+        }
+      }
+    },
+    "Mesh color, row %lld, column %lld" : {
+      "comment" : "VoiceOver label and tooltip of one color well in the mesh editor, named by its place in the 3 × 3 grid.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de malla, fila %lld, columna %lld"
+          }
+        }
+      }
+    },
+    "Mesh colors" : {
+      "comment" : "VoiceOver name of the group of color wells in the mesh editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colores de la malla"
           }
         }
       }
@@ -1637,6 +1890,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lupa"
+          }
+        }
+      }
+    },
+    "Move Lens Down" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente abajo"
+          }
+        }
+      }
+    },
+    "Move Lens Left" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente a la izquierda"
+          }
+        }
+      }
+    },
+    "Move Lens Right" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente a la derecha"
+          }
+        }
+      }
+    },
+    "Move Lens Up" : {
+      "comment" : "VoiceOver action that moves a magnifier's lens one step without changing what it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mover la lente arriba"
+          }
+        }
+      }
+    },
+    "Lens" : {
+      "comment" : "Accessibility label for a magnifier's lens, which can be dragged apart from the box it enlarges.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lente"
           }
         }
       }
@@ -3093,17 +3401,6 @@
         }
       }
     },
-    "Full terminal transcript: %@" : {
-      "comment" : "Export pre-flight finding in the raw terminal transcript a share link keeps.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Transcripción completa de la terminal: %@"
-          }
-        }
-      }
-    },
     "Redact %lld, copy and save" : {
       "comment" : "Export pre-flight button: redact the flagged lines, then copy and save.",
       "localizations" : {
@@ -3122,61 +3419,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar y guardar de todos modos"
-          }
-        }
-      }
-    },
-    "This capture may contain secrets" : {
-      "comment" : "Export pre-flight dialog title.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta captura podría contener secretos"
-          }
-        }
-      }
-    },
-    "And %lld more" : {
-      "comment" : "Export pre-flight dialog: findings beyond the listed rows.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Y %lld más"
-          }
-        }
-      }
-    },
-    "Line %lld: %@" : {
-      "comment" : "Export pre-flight finding: a line number and the kind of secret.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Línea %lld: %@"
-          }
-        }
-      }
-    },
-    "Lines %lld–%lld: %@" : {
-      "comment" : "Export pre-flight finding: a line range and the kind of secret.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Líneas %lld–%lld: %@"
-          }
-        }
-      }
-    },
-    "Header or annotation text, can't be redacted: %@" : {
-      "comment" : "Export pre-flight finding in header, annotation or alternative text.",
-      "localizations" : {
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Texto de encabezado o anotación, no se puede ocultar: %@"
           }
         }
       }
@@ -3298,6 +3540,248 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Posible secreto"
+          }
+        }
+      }
+    },
+    "Before this leaves your Mac" : {
+      "comment" : "Export pre-flight sheet title.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de que salga de tu Mac"
+          }
+        }
+      }
+    },
+    "%lld things look private." : {
+      "comment" : "Export pre-flight sheet: how many findings the check listed.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thing looks private."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld things look private."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dato parece privado."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld datos parecen privados."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld things look private" : {
+      "comment" : "Stage caption check line: findings that include personal data such as an email address.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld thing looks private"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld things look private"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld dato parece privado"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld datos parecen privados"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Checked on this Mac; nothing was sent anywhere." : {
+      "comment" : "Export pre-flight sheet: the check ran locally.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisado en este Mac; no se envió nada a ningún lado."
+          }
+        }
+      }
+    },
+    "Transcript" : {
+      "comment" : "Export pre-flight sheet: a finding in the raw terminal transcript a share link keeps.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transcripción"
+          }
+        }
+      }
+    },
+    "Can't be redacted" : {
+      "comment" : "Export pre-flight sheet: a header or transcript finding that has no row to cover.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede ocultar"
+          }
+        }
+      }
+    },
+    "Redact %@: %@" : {
+      "comment" : "Export pre-flight sheet: VoiceOver label of a row's switch, place then kind.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ocultar %1$@: %2$@"
+          }
+        }
+      }
+    },
+    "Email address" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correo electrónico"
+          }
+        }
+      }
+    },
+    "IP address" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dirección IP"
+          }
+        }
+      }
+    },
+    "Card number" : {
+      "comment" : "Kind of personal data found by the export pre-flight check.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Número de tarjeta"
+          }
+        }
+      }
+    },
+    "redaction.cover" : {
+      "comment" : "Label of the control that picks how redacted rows are covered.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cover"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cubrir con"
+          }
+        }
+      }
+    },
+    "redaction.cover.bar" : {
+      "comment" : "Redaction cover: a solid bar.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Barra"
+          }
+        }
+      }
+    },
+    "redaction.cover.blur" : {
+      "comment" : "Redaction cover: the row blurred.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blur"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desenfoque"
+          }
+        }
+      }
+    },
+    "redaction.cover.color" : {
+      "comment" : "Redaction cover: a bar in the background's color.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color"
           }
         }
       }
@@ -4086,6 +4570,17 @@
         }
       }
     },
+    "Images" : {
+      "comment" : "Accessibility label for the number of images a steps export writes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes"
+          }
+        }
+      }
+    },
     "Images exported. Some legend entries didn't fit." : {
       "comment" : "Confirmation after a multi-size export where a fixed frame left out legend entries.",
       "localizations" : {
@@ -4208,12 +4703,42 @@
       }
     },
     "%lld captures" : {
-      "comment" : "Comparison board toolbar: number of captures on the board",
+      "comment" : "Number of captures: on a comparison board, or kept in Recents",
       "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld capture"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld captures"
+                }
+              }
+            }
+          }
+        },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld capturas"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld captura"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld capturas"
+                }
+              }
+            }
           }
         }
       }
@@ -4525,12 +5050,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "El historial está desactivado" } }
       }
     },
-    "Turn on Save capture history in Settings ▸ Export." : {
-      "comment" : "Menu-bar link to the Export pane when capture history is off.",
+    "Turn on Keep recent captures in Settings ▸ General." : {
+      "comment" : "Menu-bar link to the General pane when capture history is off.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on Save capture history in Settings ▸ Export." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activa Guardar historial de capturas en Ajustes ▸ Exportación." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Turn on Keep recent captures in Settings ▸ General." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Activa Conservar capturas recientes en Ajustes ▸ General." } }
       }
     },
     "View All →" : {
@@ -4541,12 +5066,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Ver todo →" } }
       }
     },
-    "New captures aren't saved. Turn on Save capture history in Settings ▸ Export to keep them here." : {
+    "New captures aren't saved. Turn on Keep recent captures in Settings ▸ General to keep them here." : {
       "comment" : "Recents window empty state when capture history is turned off.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "New captures aren't saved. Turn on Save capture history in Settings ▸ Export to keep them here." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las capturas nuevas no se guardan. Activa Guardar historial de capturas en Ajustes ▸ Exportación para conservarlas aquí." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "New captures aren't saved. Turn on Keep recent captures in Settings ▸ General to keep them here." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Las capturas nuevas no se guardan. Activa Conservar capturas recientes en Ajustes ▸ General para conservarlas aquí." } }
       }
     },
     "There is no code to render. Provide some text first." : {
@@ -5021,12 +5546,12 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Elige una imagen para usarla como fondo." } }
       }
     },
-    "Solid color, custom gradient, or image" : {
+    "Solid color, custom gradient, mesh, or image" : {
       "comment" : "Tooltip for the swatch that switches to a custom background kind.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "Solid color, custom gradient, or image" } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color sólido, gradiente personalizado o imagen" } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Solid color, custom gradient, mesh, or image" } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Color sólido, gradiente personalizado, malla o imagen" } }
       }
     },
     "Style section" : {
@@ -5399,19 +5924,19 @@
         }
       }
     },
-    "Describes this image in Markdown and HTML; not drawn on the image." : {
+    "Describes this image in Markdown, HTML and saved files; not drawn on the image." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describes this image in Markdown and HTML; not drawn on the image."
+            "value" : "Describes this image in Markdown, HTML and saved files; not drawn on the image."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe esta imagen en Markdown y HTML; no se dibuja en la imagen."
+            "value" : "Describe esta imagen en Markdown, HTML y los archivos guardados; no se dibuja en la imagen."
           }
         }
       }
@@ -5972,12 +6497,35 @@
         }
       }
     },
-    "Save capture history" : {
+    "Keep recent captures" : {
+      "comment" : "Settings › General › History: switch that keeps new captures in Recents.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardar historial de capturas"
+            "value" : "Conservar capturas recientes"
+          }
+        }
+      }
+    },
+    "%@, on this Mac only" : {
+      "comment" : "Settings › General › History caption: what Recents keeps (count · size), and that it stays local.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, solo en este Mac"
+          }
+        }
+      }
+    },
+    "On this Mac only" : {
+      "comment" : "Settings › General › History caption when Recents keeps nothing.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solo en este Mac"
           }
         }
       }
@@ -10210,6 +10758,23 @@
         }
       }
     },
+    "Alternative text in copied images" : {
+      "comment" : "Output pane: row label for writing the alternative text into copied PNGs.",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alternative text in copied images"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Texto alternativo en las imágenes copiadas"
+          }
+        }
+      }
+    },
     "Copyable text with images" : {
       "comment" : "Output pane: copyable-text-sidecar row label.",
       "localizations" : {
@@ -12121,6 +12686,270 @@
         }
       }
     },
+    "Step %lld" : {
+      "comment" : "Name of one code step in the steps export sheet and its timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paso %lld"
+          }
+        }
+      }
+    },
+    "PNG per step" : {
+      "comment" : "Steps export output choice: one PNG image for each code step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PNG por paso"
+          }
+        }
+      }
+    },
+    "%lld images" : {
+      "comment" : "Steps export sheet: how many images the PNG-per-step output writes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld imágenes"
+          }
+        }
+      }
+    },
+    "%lld fps" : {
+      "comment" : "Frame rate of an exported video, in frames per second.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fps"
+          }
+        }
+      }
+    },
+    "Export progress" : {
+      "comment" : "VoiceOver label for the steps export progress bar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Progreso de la exportación"
+          }
+        }
+      }
+    },
+    "Export images" : {
+      "comment" : "Steps export button when writing one PNG per step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar imágenes"
+          }
+        }
+      }
+    },
+    "Export video" : {
+      "comment" : "Steps export button when writing an MP4 or GIF.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar video"
+          }
+        }
+      }
+    },
+    "Step %lld holds a detected secret." : {
+      "comment" : "Steps export: a step contains a detected secret, so it can't be exported.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El paso %lld contiene un secreto detectado."
+          }
+        }
+      }
+    },
+    "No secrets found · cross-fades for Reduce Motion" : {
+      "comment" : "Steps export status when Reduce Motion is on: the video cross-fades instead of moving tokens.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se encontraron secretos · fundidos por Reducir movimiento"
+          }
+        }
+      }
+    },
+    "Video exported" : {
+      "comment" : "Confirmation after the code steps were saved as a video.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video exportado"
+          }
+        }
+      }
+    },
+    "Step images exported" : {
+      "comment" : "Confirmation after each code step was saved as a PNG.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Imágenes de los pasos exportadas"
+          }
+        }
+      }
+    },
+    "The video couldn't be written." : {
+      "comment" : "Steps export failure when the video file couldn't be saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo guardar el video."
+          }
+        }
+      }
+    },
+    "The step images couldn't be written." : {
+      "comment" : "Steps export failure when the PNG files couldn't be saved.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron guardar las imágenes de los pasos."
+          }
+        }
+      }
+    },
+    "Choose a folder for the step images." : {
+      "comment" : "Folder panel message for the PNG-per-step export.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una carpeta para las imágenes de los pasos."
+          }
+        }
+      }
+    },
+    "Add at least two steps to export them." : {
+      "comment" : "Steps export failure with fewer than two steps.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega al menos dos pasos para exportarlos."
+          }
+        }
+      }
+    },
+    "The steps are too large to render." : {
+      "comment" : "Steps export failure when a frame exceeds the render budget.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los pasos son demasiado grandes para renderizarlos."
+          }
+        }
+      }
+    },
+    "Timeline" : {
+      "comment" : "VoiceOver label for the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Línea de tiempo"
+          }
+        }
+      }
+    },
+    "Transition, %@ s" : {
+      "comment" : "Tooltip on the striped transition between two steps, with its length in seconds.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Transición, %@ s"
+          }
+        }
+      }
+    },
+    "Drag the edge to change how long this step shows." : {
+      "comment" : "Tooltip on a step in the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrastra el borde para cambiar cuánto dura este paso."
+          }
+        }
+      }
+    },
+    "%@ seconds" : {
+      "comment" : "VoiceOver value of a step's length in the steps export timeline.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ segundos"
+          }
+        }
+      }
+    },
+    "Add another step to export the steps as a video." : {
+      "comment" : "Tooltip on the disabled steps export button with only one step.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Agrega otro paso para exportar los pasos como video."
+          }
+        }
+      }
+    },
+    "Export the steps as a video or one image per step." : {
+      "comment" : "Tooltip on the steps export button.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporta los pasos como video o una imagen por paso."
+          }
+        }
+      }
+    },
+    "Export Steps" : {
+      "comment" : "VoiceOver label for the button that opens the steps export sheet.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar pasos"
+          }
+        }
+      }
+    },
+    "Change Step Length" : {
+      "comment" : "Undo action name after changing how long a code step shows.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambiar duración del paso"
+          }
+        }
+      }
+    },
     "Scan for secrets" : {
       "comment" : "VoiceOver label for the inspector button that scans the code for secrets.",
       "localizations" : {
@@ -12586,6 +13415,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vista previa"
+          }
+        }
+      }
+    },
+    "Preview of the next capture" : {
+      "comment" : "VoiceOver label of the menu-bar panel's rendered miniature of what New Capture from Clipboard will produce",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa de la próxima captura"
           }
         }
       }
@@ -18442,6 +19282,234 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Resultados: %1$lld. %2$@"
+          }
+        }
+      }
+    },
+    "Code steps as video, safer sharing, scene presenter" : {
+      "comment" : "What's New headline for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasos de código en video, compartir más seguro y presentador de escenas"
+          }
+        }
+      }
+    },
+    "Export steps as video." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporta pasos como video."
+          }
+        }
+      }
+    },
+    "Turn code steps into an MP4, a GIF, or one PNG per step, and drag each step's edge on the timeline to set how long it shows." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte los pasos de código en un MP4, un GIF o un PNG por paso, y arrastra el borde de cada paso en la línea de tiempo para ajustar cuánto dura."
+          }
+        }
+      }
+    },
+    "Personal data check." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisión de datos personales."
+          }
+        }
+      }
+    },
+    "Before you copy, save, share, or export, Vitrine also flags email addresses, IP addresses, and card numbers, and lets you cover them with a bar, a blur, or the background's color." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Antes de copiar, guardar, compartir o exportar, Vitrine también marca correos, direcciones IP y números de tarjeta, y te deja cubrirlos con una barra, un desenfoque o el color del fondo."
+          }
+        }
+      }
+    },
+    "Present your scenes." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Presenta tus escenas."
+          }
+        }
+      }
+    },
+    "Step through a comparison board's scenes in a presenter window with a clock, a scene count, and a countdown to the next one." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recorre las escenas de un tablero de comparación en una ventana de presentador con reloj, conteo de escenas y cuenta regresiva a la siguiente."
+          }
+        }
+      }
+    },
+    "Mesh backgrounds." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondos de malla."
+          }
+        }
+      }
+    },
+    "Blend nine colors on a grid, or pick one of the five backgrounds Magic derives from your capture." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mezcla nueve colores en una cuadrícula o elige uno de los cinco fondos que Mágico deriva de tu captura."
+          }
+        }
+      }
+    },
+    "Sharper diff reviews." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revisiones de diffs más claras."
+          }
+        }
+      }
+    },
+    "Pick hunks right on the preview, read pinned comments as cards beside the code, and see word marks on the lines that really changed." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige bloques directo en la vista previa, lee los comentarios fijados como tarjetas junto al código y ve las marcas de palabras en las líneas que de verdad cambiaron."
+          }
+        }
+      }
+    },
+    "Magnifier beside the code." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lupa junto al código."
+          }
+        }
+      }
+    },
+    "The lens now sits next to the box it enlarges, so the code around it stays readable, and you can drag it anywhere." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lente ahora queda al lado del recuadro que amplía, así el código alrededor se sigue leyendo, y puedes arrastrarla a donde quieras."
+          }
+        }
+      }
+    },
+    "Recents at true shape." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recientes en su forma real."
+          }
+        }
+      }
+    },
+    "Recents hangs each capture at its own proportions and shows how many it keeps and how much space they use." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recientes cuelga cada captura en sus proporciones y muestra cuántas guarda y cuánto espacio ocupan."
+          }
+        }
+      }
+    },
+    "Preview from the menu bar." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa desde la barra."
+          }
+        }
+      }
+    },
+    "The menu-bar panel can show the next capture before you open it, and recent captures drag straight into other apps." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El panel de la barra de menús puede mostrar la próxima captura antes de abrirla, y las capturas recientes se arrastran directo a otras apps."
+          }
+        }
+      }
+    },
+    "Alt text travels along." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto alternativo viaja."
+          }
+        }
+      }
+    },
+    "Saved PNG, HEIC, and AVIF files carry the alternative text as their description, and Settings can add it to copied images too." : {
+      "comment" : "What's New highlight for version 2.2.0.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los archivos PNG, HEIC y AVIF guardados llevan el texto alternativo como descripción, y en Ajustes puedes agregarlo también a las imágenes copiadas."
           }
         }
       }

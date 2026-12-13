@@ -235,6 +235,27 @@ struct AnnotationSnappingTests {
         #expect(AnnotationSnapTargets(layout: folded).rows.isEmpty)
     }
 
+    /// Rows the diff layout leaves out or rearranges no longer match the source lines.
+    @Test func aDiffThatDropsOrRearrangesRowsReportsNoRows() throws {
+        let diff =
+            "diff --git a/A.swift b/A.swift\n--- a/A.swift\n+++ b/A.swift\n"
+            + "@@ -1,2 +1,2 @@\n a\n-b\n+B\n@@ -9,2 +9,2 @@\n i\n-j\n+J"
+        let plain = try report(diff) { $0.language = .diff }
+        #expect(plain.text?.metrics().source != nil)
+        let changes: [(inout SnapshotConfig) -> Void] = [
+            { $0.showDiffStats = true },
+            { $0.diffHunks = [2] },
+            { $0.diffView = .split },
+        ]
+        for change in changes {
+            let layout = try report(diff) {
+                $0.language = .diff
+                change(&$0)
+            }
+            #expect(layout.text?.metrics().source == nil)
+        }
+    }
+
     @Test func emojiOrFallbackTextReportsNoRows() throws {
         let layout = try report("let a = 1\nlet party = \"🎉\"")
         #expect(layout.text?.metrics().source == nil)

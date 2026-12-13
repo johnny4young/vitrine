@@ -140,7 +140,7 @@ or replaces the user's startup file.
 
 (Install the CLI itself from Vitrine ▸ Settings ▸ General ▸ Command-line tool ▸
 Install…. `vgrab`, `vpane`, and `vitrine run` are free. General `vitrine render`, `multi-size`,
-and `batch` automation remain PRO.)
+`batch`, and `steps` automation remain PRO.)
 
 Then, in a new shell:
 

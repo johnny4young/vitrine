@@ -1,5 +1,6 @@
 import Foundation
 import VitrineDomain
+import VitrineRendering
 
 /// Mutable state for one CLI invocation. It owns token consumption and records
 /// syntactically valid flag values; semantic compatibility is resolved separately.
@@ -49,6 +50,7 @@ struct CLIArgumentParser {
     var solidBackgroundRequested = false
     var customGradientColors: [RGBAColor]?
     var customGradientAngle: Double?
+    var mesh: MeshBackground?
     var watermarkText: String?
     var watermarkLogoPath: String?
     var watermarkColor: RGBAColor?
@@ -73,6 +75,7 @@ struct CLIArgumentParser {
     var highlightedLineRanges: [ClosedRange<Int>]?
     var redactedLineRanges: [ClosedRange<Int>]?
     var redactSecrets = false
+    var redactionCover: RedactionCover?
     var focusHighlightedLines: Bool?
     var otherLines: OtherLinesMode?
     var diffDecorations: Bool?
@@ -101,6 +104,9 @@ struct CLIArgumentParser {
     var textSidecar = false
     var markdownSidecar = false
     var htmlSidecar = false
+    var stepInputPaths: [String] = []
+    var stepDurations: [Double] = []
+    var stepTransition: CodeStepTransitionStyle?
     var seenOptionIDs: Set<CLIOptionID> = []
 
     init(_ arguments: [String]) throws {
@@ -142,6 +148,10 @@ struct CLIArgumentParser {
                 let rawValue = try parsedValue(for: definition, token: token)
                 seenOptionIDs.insert(definition.id)
                 try apply(definition.id, rawValue: rawValue, token: token)
+            } else if mode == .steps {
+                // Every positional is one step, in playing order.
+                stepInputPaths.append(token)
+                inputPath = inputPath ?? token
             } else {
                 // The first non-flag token is the input path; a second positional is
                 // unexpected and rejected so a stray argument is not silently ignored.
@@ -254,6 +264,8 @@ struct CLIArgumentParser {
             customGradientColors = try resolveCustomGradientColors(value)
         case .backgroundAngle:
             customGradientAngle = try resolveBackgroundAngle(value)
+        case .backgroundMesh:
+            mesh = try resolveMesh(value)
         case .backgroundImage:
             backgroundImagePath = value
         case .backgroundFit:
@@ -361,6 +373,8 @@ struct CLIArgumentParser {
             redactedLineRanges = try resolveLineRanges(value, flag: token)
         case .redactSecrets:
             redactSecrets = true
+        case .redactionCover:
+            redactionCover = try resolveRedactionCover(value, flag: token)
         case .focusLines:
             focusHighlightedLines = token == "--focus-lines"
         case .diffBands:
@@ -435,6 +449,13 @@ struct CLIArgumentParser {
             markdownSidecar = true
         case .htmlSidecar:
             htmlSidecar = true
+        case .stepDuration:
+            stepDurations.append(try resolveStepDuration(value, flag: token))
+        case .transition:
+            guard let style = CodeStepTransitionStyle(rawValue: value.lowercased()) else {
+                throw CLIError.invalidValue(flag: token, value: value)
+            }
+            stepTransition = style
         case .sidecars:
             let sidecars = try resolveSidecars(value, flag: token)
             textSidecar = textSidecar || sidecars.text

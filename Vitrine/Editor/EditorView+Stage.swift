@@ -498,10 +498,11 @@ extension EditorView {
                 // the card below that coordinate space.
                 let destination = settings.effectiveFixedSize
                 let document = settings.documentGeneration
+                let canvasConfig = stageCanvasConfig
                 ZStack(alignment: .top) {
                     ThemeFadingCanvas(
                         canvas: SnapshotCanvas(
-                            config: previewConfig, fixedSize: destination,
+                            config: canvasConfig, fixedSize: destination,
                             codeStepAnimation: codeStepAnimation),
                         // Both only grow, so the sum changes whenever either does.
                         fadeGeneration: codeStepFade + session.stagePreview.generation
@@ -572,6 +573,16 @@ extension EditorView {
                         }
                     }
                     .accessibilityHidden(true)
+                }
+                .overlayPreferenceValue(DiffHunkHeaderFramesKey.self) { headers in
+                    if !headers.isEmpty {
+                        DiffHunkStageToggles(
+                            settings: settings, headers: headers, code: canvasConfig.code,
+                            cardIsDark: HighlightManager.shared.drawsDarkCard(
+                                canvasConfig.theme),
+                            geometry: cardGeometry, stageSize: proxy.size,
+                            isInteractive: activeTool == .select)
+                    }
                 }
                 // Route arrow keys to a selected mark without competing with code-editor
                 // navigation when the annotation canvas has no selection.
@@ -695,7 +706,7 @@ extension EditorView {
                             magnifier: selectedMarkStyle({
                                 $0.kind == .rectangle && canMagnify($0) ? $0.isMagnifier : nil
                             }) {
-                                $0.variant = $1 ? .magnifier : .standard
+                                $0.isMagnifier = $1
                             },
                             stroke: selectedMarkStyle({ $0.supportsStrokeStyle ? $0.stroke : nil })
                             {
@@ -729,7 +740,8 @@ extension EditorView {
     }
 
     /// The two colors the stage catches from the current background: the gradient's end
-    /// stops, a solid's own color twice, or none for an image or transparent background.
+    /// stops, a mesh's opposite corners, a solid's own color twice, or none for an image or
+    /// transparent background.
     var stageTint: StageTint? {
         switch stageBackground {
         case .gradient(let preset):
@@ -740,6 +752,9 @@ extension EditorView {
             let stops = gradient.sortedStops
             guard let first = stops.first?.color, let last = stops.last?.color else { return nil }
             return StageTint(leading: first, trailing: last)
+        case .mesh(let mesh):
+            guard let first = mesh.colors.first, let last = mesh.colors.last else { return nil }
+            return StageTint(leading: first.color, trailing: last.color)
         case .solid(let color):
             return StageTint(leading: color.color, trailing: color.color)
         case .image, .transparent:
@@ -780,6 +795,14 @@ extension EditorView {
     /// over the code column still invites pasting, but the user immediately sees
     /// what a finished image looks like with the current presets. The substitution is preview-only and never
     /// mutates the live document (see ``EditorPreview``).
+    /// The preview as the stage draws it: a hunk the pick leaves out stays in view, faded,
+    /// under its include checkbox.
+    var stageCanvasConfig: SnapshotConfig {
+        var config = previewConfig
+        config.picksDiffHunksInPlace = true
+        return config
+    }
+
     var previewConfig: SnapshotConfig {
         // Before the synchronizer's first immediate handoff, fall back to the live
         // document so opening an existing draft never flashes the empty-state sample.

@@ -32,7 +32,7 @@ extension Array where Element == Annotation {
             seen += 1
             guard seen > Annotation.maxMagnifiers else { return mark }
             var box = mark
-            box.variant = .standard
+            box.isMagnifier = false
             return box
         }
     }
@@ -122,6 +122,9 @@ public struct Annotation: Identifiable, Equatable, Codable, Sendable {
     /// The source line a text callout is pinned to; the canvas then places it from that
     /// line's row and ignores `start`.
     public var lineAnchor: DiffLineAnchor?
+    /// The normalized centre of a magnifier's lens, placed apart from the box it enlarges.
+    /// Without one the box enlarges in place, as marks saved by earlier builds do.
+    public var lens: CGPoint?
 
     public enum Variant: String, Codable, Sendable { case standard, elbow, magnifier }
     public enum Stroke: String, Codable, Sendable { case clean, handDrawn }
@@ -145,6 +148,7 @@ public struct Annotation: Identifiable, Equatable, Codable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case id, kind, start, end, text, color, thickness, number, variant, stroke, lineAnchor
+        case lens
     }
 
     /// Decodes tolerantly: the fields added after the first version (`thickness`,
@@ -167,6 +171,10 @@ public struct Annotation: Identifiable, Equatable, Codable, Sendable {
         lineAnchor =
             kind == .text
             ? try? container.decodeIfPresent(DiffLineAnchor.self, forKey: .lineAnchor) : nil
+        lens =
+            variant == .magnifier && kind == .rectangle
+            ? (try? container.decodeIfPresent(CGPoint.self, forKey: .lens)).map(
+                Annotation.clampNormalized) : nil
     }
 
     /// Writes the style fields only when set, so existing marks keep their exact encoding.
@@ -183,6 +191,7 @@ public struct Annotation: Identifiable, Equatable, Codable, Sendable {
         if variant != .standard { try container.encode(variant, forKey: .variant) }
         if stroke != .clean { try container.encode(stroke, forKey: .stroke) }
         try container.encodeIfPresent(lineAnchor, forKey: .lineAnchor)
+        try container.encodeIfPresent(lens, forKey: .lens)
     }
 }
 
@@ -207,11 +216,75 @@ extension Annotation {
         }
     }
 
-    /// Whether this box enlarges the content under it instead of outlining it.
-    public var isMagnifier: Bool { kind == .rectangle && variant == .magnifier }
+    /// Whether this box enlarges the content under it instead of outlining it. Turning a box
+    /// into a magnifier places its lens beside the box when the canvas has room.
+    public var isMagnifier: Bool {
+        get { kind == .rectangle && variant == .magnifier }
+        set {
+            guard kind == .rectangle, newValue != isMagnifier else { return }
+            variant = newValue ? .magnifier : .standard
+            lens = newValue ? besideLensCenter : nil
+        }
+    }
 
     /// The most magnifiers one capture draws; each one adds compositing work.
     public static let maxMagnifiers = 4
+
+    /// How much a magnifier enlarges the content under it.
+    public static let magnification: CGFloat = 2
+
+    /// The lens's normalized half size: the box enlarged by the magnification.
+    private var lensHalfSize: CGSize {
+        let box = normalizedRect
+        return CGSize(
+            width: box.width * Self.magnification / 2, height: box.height * Self.magnification / 2)
+    }
+
+    private var normalizedRect: CGRect { rect(in: CGSize(width: 1, height: 1)) }
+
+    /// Keeps a lens centre where the whole lens stays on the canvas; a lens larger than the
+    /// canvas is centred on it.
+    public func clampedLensCenter(_ center: CGPoint) -> CGPoint {
+        let half = lensHalfSize
+        func clamp(_ value: CGFloat, _ half: CGFloat) -> CGFloat {
+            half >= 0.5 ? 0.5 : min(max(value, half), 1 - half)
+        }
+        return CGPoint(x: clamp(center.x, half.width), y: clamp(center.y, half.height))
+    }
+
+    /// Where the lens is drawn in a canvas of `size`, or `nil` when the mark is no magnifier.
+    /// A lens in place keeps the box's own outline.
+    public func lensRect(in size: CGSize) -> CGRect? {
+        apartLensRect(in: size) ?? (isMagnifier ? rect(in: size) : nil)
+    }
+
+    /// The lens of a magnifier placed apart from its box: the box enlarged around `lens`.
+    public func apartLensRect(in size: CGSize) -> CGRect? {
+        guard isMagnifier, let lens else { return nil }
+        let center = Self.denormalize(clampedLensCenter(lens), in: size)
+        let half = lensHalfSize
+        return CGRect(
+            x: center.x - half.width * size.width, y: center.y - half.height * size.height,
+            width: half.width * 2 * size.width, height: half.height * 2 * size.height)
+    }
+
+    /// The first spot to the right, left, below or above the box that holds the whole lens,
+    /// or `nil` when none does and the box enlarges in place.
+    private var besideLensCenter: CGPoint? {
+        let half = lensHalfSize
+        let gap: CGFloat = 0.03
+        let box = normalizedRect
+        let candidates = [
+            CGPoint(x: box.maxX + gap + half.width, y: box.midY),
+            CGPoint(x: box.minX - gap - half.width, y: box.midY),
+            CGPoint(x: box.midX, y: box.maxY + gap + half.height),
+            CGPoint(x: box.midX, y: box.minY - gap - half.height),
+        ]
+        return candidates.lazy.map(clampedLensCenter).first { center in
+            abs(center.x - box.midX) >= box.width / 2 + gap + half.width - 1e-9
+                || abs(center.y - box.midY) >= box.height / 2 + gap + half.height - 1e-9
+        }
+    }
 
     /// Whether the mark is a stroke the hand-drawn style can apply to.
     public var supportsStrokeStyle: Bool {
@@ -283,6 +356,12 @@ extension Annotation {
         if copy.start == start, copy.end == end {
             copy.nudge(by: CGSize(width: -offset.width, height: -offset.height), in: canvasSize)
         }
+        // The copy's lens follows the copy, so the two lenses do not stack.
+        if let lens, canvasSize.width > 0, canvasSize.height > 0 {
+            copy.lens = copy.clampedLensCenter(
+                CGPoint(
+                    x: lens.x + (copy.start.x - start.x), y: lens.y + (copy.start.y - start.y)))
+        }
         return copy
     }
 
@@ -312,6 +391,7 @@ extension Annotation {
         // Only a styled mark adds fields, so existing fingerprints stay unchanged.
         if variant != .standard { fields.append(variant.rawValue) }
         if stroke != .clean { fields.append(stroke.rawValue) }
+        if let lens { fields.append("lens" + f(lens)) }
         return fields.joined(separator: "|") + (lineAnchor.map(Self.fingerprint(of:)) ?? "")
     }
 
