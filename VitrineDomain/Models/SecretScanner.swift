@@ -24,13 +24,29 @@ public enum SecretScanner {
     /// constructor argument must still be detected even when the call is benign.
     /// Minimum-length runs use `{n}` + `*`, equivalent to `{n,}` but avoiding
     /// ICU's counted-loop stack exhaustion on very long token values.
+    ///
+    /// Rule catalog reviewed 2026-12-13 against published provider token formats
+    /// (AWS, GitHub, GitLab, Hugging Face, npm, Slack, PyPI, SendGrid, DigitalOcean,
+    /// 1Password, Google, Stripe, OpenAI, JWT, PEM/PGP, RFC 6750 Bearer, URLs, and
+    /// incoming webhook URLs).
     private static let rules: [Rule] = [
         ("aws-access-key", #"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#),
         (
             "github-token",
             #"\b(?:gh[pousr]_[A-Za-z0-9]{36}[A-Za-z0-9]*|github_pat_[A-Za-z0-9_]{40}[A-Za-z0-9_]*)\b"#
         ),
+        ("gitlab-token", #"\bglpat-[A-Za-z0-9_\-]{20}[A-Za-z0-9_\-]*(?![A-Za-z0-9_\-])"#),
+        ("huggingface-token", #"\bhf_[A-Za-z0-9]{34}[A-Za-z0-9]*\b"#),
+        ("npm-token", #"\bnpm_[A-Za-z0-9]{36}[A-Za-z0-9]*\b"#),
         ("slack-token", #"\bxox[baprs]-[A-Za-z0-9-]{10}[A-Za-z0-9-]*\b"#),
+        ("slack-app-token", #"\bxapp-\d-[A-Z0-9]+-\d+-[a-f0-9]{32}[a-f0-9]*\b"#),
+        ("pypi-token", #"\bpypi-AgE[A-Za-z0-9_\-]{50}[A-Za-z0-9_\-]*(?![A-Za-z0-9_\-])"#),
+        ("sendgrid-key", #"\bSG\.[A-Za-z0-9_\-]{22}\.[A-Za-z0-9_\-]{43}(?![A-Za-z0-9_\-])"#),
+        ("digitalocean-token", #"\bdo[por]_v1_[a-f0-9]{64}\b"#),
+        (
+            "onepassword-token",
+            #"\bops_eyJ[A-Za-z0-9+/_\-]{20}[A-Za-z0-9+/_\-]*=*(?![A-Za-z0-9+/_\-=])"#
+        ),
         ("google-api-key", #"\bAIza[0-9A-Za-z_\-]{35}\b"#),
         ("stripe-key", #"\b(?:sk|rk|pk)_(?:live|test)_[0-9A-Za-z]{16}[0-9A-Za-z]*\b"#),
         ("openai-key", #"\bsk-[A-Za-z0-9_\-]{20}[A-Za-z0-9_\-]*\b"#),
@@ -43,9 +59,17 @@ public enum SecretScanner {
             "url-credentials",
             #"(?i)(?<![a-z0-9+.-])[a-z][a-z0-9+.-]{0,31}://[^/\s:@]+:[^@\s/]{6}[^@\s/]*@"#
         ),
+        (
+            "webhook-url",
+            #"(?i)(?<![a-z0-9+.-])https://(?:hooks\.slack\.com/services/T[A-Z0-9]{8}[A-Z0-9]*/B[A-Z0-9]{8}[A-Z0-9]*/[A-Za-z0-9]{20}[A-Za-z0-9]*|(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d{1,2}/)?webhooks/\d{16}\d*/[A-Za-z0-9_\-]{32}[A-Za-z0-9_\-]*|[a-z0-9-]+\.webhook\.office\.com/webhookb2/[A-Za-z0-9_\-@]{32}[A-Za-z0-9_\-@]*(?:/[A-Za-z0-9_\-@]+){0,6}|(?!hooks\.slack\.com/)(?:hooks|webhooks?)\.[a-z0-9.-]+(?::\d{1,5})?/(?:[A-Za-z0-9_.\-]+/){0,6}(?-i:(?=[A-Za-z0-9_\-]*[A-Z0-9])[A-Za-z0-9_\-]{24}[A-Za-z0-9_\-]*))"#
+        ),
     ].map { kind, pattern in
         Rule(kind: kind, regex: expression(pattern))
     }
+
+    /// All built-in provider and URL rule kinds, exposed so corpus tests verify every rule
+    /// remains exercised.
+    public static var builtInRuleKinds: [String] { rules.map(\.kind) }
 
     /// Tokenize an assignment before inspecting its name. The boundary and
     /// whole identifier prevent retries at every suffix of a long name; keyword

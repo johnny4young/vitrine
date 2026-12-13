@@ -130,6 +130,145 @@ struct SecretScannerCorpusTests {
         #expect(SecretScanner.scan(line).isEmpty)
         #expect(start.duration(to: .now) < .seconds(3))
     }
+
+    @Test func everyBuiltInRuleHasPositiveCorpusCoverage() {
+        let syntheticCorpus: [(kind: String, sample: String)] = [
+            ("aws-access-key", "AK" + "IA" + String(repeating: "A", count: 16)),
+            ("github-token", "gh" + "p_" + String(repeating: "a", count: 36)),
+            ("gitlab-token", "gl" + "pat-" + String(repeating: "a", count: 20)),
+            ("huggingface-token", "hf" + "_" + String(repeating: "a", count: 34)),
+            ("npm-token", "npm" + "_" + String(repeating: "a", count: 36)),
+            ("slack-token", "xox" + "b-" + String(repeating: "a", count: 12)),
+            (
+                "slack-app-token",
+                "xapp" + "-1-A0123456789-1234567890123-" + String(repeating: "a", count: 32)
+            ),
+            ("pypi-token", "pypi" + "-AgE" + String(repeating: "a", count: 50)),
+            (
+                "sendgrid-key",
+                "SG" + "." + String(repeating: "a", count: 22) + "."
+                    + String(repeating: "b", count: 43)
+            ),
+            ("digitalocean-token", "dop" + "_v1_" + String(repeating: "a", count: 64)),
+            ("onepassword-token", "ops" + "_eyJ" + String(repeating: "a", count: 20)),
+            ("google-api-key", "AI" + "za" + String(repeating: "a", count: 35)),
+            ("stripe-key", "sk" + "_live_" + String(repeating: "a", count: 24)),
+            ("openai-key", "sk" + "-" + String(repeating: "a", count: 24)),
+            (
+                "jwt",
+                "ey" + "JhbGciOiJIUzI1NiJ9." + "ey" + "JzdWIiOiIxMjM0NTY3ODkwIn0."
+                    + "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+            ),
+            ("private-key", "-----BEGIN " + "PRIVATE KEY-----"),
+            ("bearer-token", "Bearer " + Self.value),
+            ("url-credentials", "postgres" + "://admin:" + Self.value + "@db/app"),
+            (
+                "webhook-url",
+                "https://" + "hooks.slack.com/services/T00000000/B00000000/"
+                    + String(repeating: "A", count: 24)
+            ),
+        ]
+
+        let coveredKinds = Set(syntheticCorpus.map(\.kind))
+        for kind in SecretScanner.builtInRuleKinds {
+            #expect(coveredKinds.contains(kind), "Built-in rule \(kind) is missing a corpus sample")
+        }
+
+        for (kind, sample) in syntheticCorpus {
+            #expect(
+                SecretScanner.scan(sample).contains { $0.kind == kind && $0.line == 1 },
+                "Standalone sample did not match \(kind)")
+            #expect(
+                SecretScanner.scan("let value = \"\(sample)\"").contains {
+                    $0.kind == kind && $0.line == 1
+                },
+                "Neutral assignment sample did not match \(kind)")
+        }
+    }
+
+    @Test func detectsIncomingWebhookURLsAcrossProvidersAndGenericWebhookHosts() {
+        // 20-char Slack secret exercises the Slack branch directly (too short for the 24-char generic rule).
+        let slackHook =
+            "https://" + "hooks.slack.com/services/T12345678/B12345678/"
+            + String(repeating: "Z", count: 20)
+        let discordHook =
+            "https://" + "discord.com/api/webhooks/123456789012345678/"
+            + String(repeating: "x", count: 36)
+        let discordVersioned =
+            "https://" + "ptb.discord.com/api/v10/webhooks/123456789012345678/"
+            + String(repeating: "y", count: 36)
+        let teamsHook =
+            "https://" + "contoso.webhook.office.com/webhookb2/"
+            + String(repeating: "a", count: 32) + "@tenant/IncomingWebhook/abc/def"
+        let genericHook =
+            "https://" + "webhooks.example.com:8443/v1.0/incoming/A1"
+            + String(repeating: "k", count: 26)
+
+        for hook in [slackHook, discordHook, discordVersioned, teamsHook, genericHook] {
+            #expect(SecretScanner.scan(hook).contains { $0.kind == "webhook-url" }, "\(hook)")
+        }
+
+        // Plain docs and long lowercase kebab-case slugs must not trigger.
+        for benign in [
+            "https://hooks.example.com/docs/getting-started",
+            "https://webhooks.example.com/docs/getting-started-with-webhooks",
+            "https://hooks.slack.com/docs/configuring-incoming-webhooks",
+            "https://example.com/articles/AbCdEfGhIjKlMnOpQrStUvWx012345",
+            "https://discord.com/developers/docs/resources/webhook",
+        ] {
+            #expect(SecretScanner.scan(benign).isEmpty, "\(benign)")
+        }
+    }
+
+    @Test func detectsTrailingHyphenTokensStandardBase64AndDigitalOceanVariants() {
+        let gitlabTrailingHyphen = "gl" + "pat-" + String(repeating: "a", count: 19) + "-"
+        #expect(
+            SecretScanner.scan("\"\(gitlabTrailingHyphen)\"").contains {
+                $0.kind == "gitlab-token"
+            })
+
+        let sendgridTrailingHyphen =
+            "SG" + "." + String(repeating: "a", count: 22) + "."
+            + String(repeating: "b", count: 42) + "-"
+        #expect(
+            SecretScanner.scan("\"\(sendgridTrailingHyphen)\"").contains {
+                $0.kind == "sendgrid-key"
+            })
+        // Overlong SendGrid-like string must not match.
+        let sendgridOverlong = sendgridTrailingHyphen + "-extra"
+        #expect(SecretScanner.scan(sendgridOverlong).isEmpty)
+
+        let onePasswordBase64 =
+            "ops" + "_eyJ" + "ab+cd/ef" + String(repeating: "g", count: 16) + "=="
+        #expect(
+            SecretScanner.scan(onePasswordBase64).contains { $0.kind == "onepassword-token" })
+
+        for prefix in ["dop_v1_", "doo_v1_", "dor_v1_"] {
+            let token = prefix + String(repeating: "a", count: 64)
+            #expect(SecretScanner.scan(token).contains { $0.kind == "digitalocean-token" })
+        }
+    }
+
+    @Test(arguments: [
+        "npm_config_cache=/tmp/npm",
+        "npm_package_version=1.2.3",
+        "hf_hub_download(repo_id='org/model')",
+        "let label = \"SG.short.example\"",
+        "let badGitLab = \"glpat-short\"",
+        "let badPypi = \"pypi-AgEshort\"",
+        "let badDO = \"dop_v1_nothex123\"",
+        "let badOps = \"ops_eyJshort\"",
+    ])
+    func similarIdentifiersAndShortPrefixesAreNotFlagged(_ source: String) {
+        #expect(SecretScanner.scan(source).isEmpty, "Unexpected match for \(source)")
+    }
+
+    @Test func longWebhookPathStaysFastWithoutBacktracking() {
+        let line = "https://hooks.example.com" + String(repeating: "/ab", count: 100_000)
+        let start = ContinuousClock.now
+        #expect(SecretScanner.scan(line).isEmpty)
+        #expect(start.duration(to: .now) < .seconds(3))
+    }
 }
 
 /// Generous wall-clock ceiling catches pathological regex growth, not microsecond

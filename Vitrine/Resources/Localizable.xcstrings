@@ -19741,6 +19741,159 @@
           }
         }
       }
+    },
+    "GitLab token" : {
+      "comment" : "Preflight secret kind label for a GitLab access token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "GitLab token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de GitLab"
+          }
+        }
+      }
+    },
+    "Hugging Face token" : {
+      "comment" : "Preflight secret kind label for a Hugging Face access token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hugging Face token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de Hugging Face"
+          }
+        }
+      }
+    },
+    "npm token" : {
+      "comment" : "Preflight secret kind label for an npm access token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "npm token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de npm"
+          }
+        }
+      }
+    },
+    "Slack app token" : {
+      "comment" : "Preflight secret kind label for a Slack app-level token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Slack app token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de aplicación de Slack"
+          }
+        }
+      }
+    },
+    "PyPI token" : {
+      "comment" : "Preflight secret kind label for a PyPI API token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PyPI token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de PyPI"
+          }
+        }
+      }
+    },
+    "SendGrid API key" : {
+      "comment" : "Preflight secret kind label for a SendGrid API key",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "SendGrid API key"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clave de API de SendGrid"
+          }
+        }
+      }
+    },
+    "DigitalOcean token" : {
+      "comment" : "Preflight secret kind label for a DigitalOcean personal access token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "DigitalOcean token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de DigitalOcean"
+          }
+        }
+      }
+    },
+    "1Password token" : {
+      "comment" : "Preflight secret kind label for a 1Password service token",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1Password token"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Token de 1Password"
+          }
+        }
+      }
+    },
+    "Webhook URL" : {
+      "comment" : "Preflight secret kind label for an incoming webhook URL with embedded secret path",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Webhook URL"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL de webhook"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
