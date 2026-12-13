@@ -11,8 +11,13 @@ import VitrineRendering
 /// terminate the windowless app when its item was hidden; an in-process `NSStatusItem`
 /// kept the process alive but could still remain unpainted. Production now gives the
 /// painted item a fresh helper-process identity while the main app retains the panel.
+/// Serialized because several tests install an `NSStatusItem` under the shared
+/// `StatusItemController.autosaveName`, mutate `UserDefaults.standard` visibility keys,
+/// or swap `MenuBarHelperLauncher.launchedProcess`. Running them concurrently across
+/// `await` points lets one test's `detach()` or `isVisible = false` tear down Control
+/// Center's hosted scene underneath another test.
 @MainActor
-@Suite("Menu-bar status item")
+@Suite("Menu-bar status item", .serialized)
 struct MenuBarStatusItemTests {
     /// A store of its own, so the assertions never depend on — or disturb — the defaults
     /// of the app hosting these tests.
@@ -64,6 +69,7 @@ struct MenuBarStatusItemTests {
         #expect(!controller.isAttached)
 
         controller.attach()
+        defer { controller.detach() }
         #expect(controller.isAttached)
         let item = try #require(controller.statusItem)
         #expect(item.autosaveName == StatusItemController.autosaveName)
@@ -98,6 +104,7 @@ struct MenuBarStatusItemTests {
             navigation: .noOp,
             visibilityRepairDelays: [.milliseconds(10)])
         controller.attach()
+        defer { controller.detach() }
         let item = try #require(controller.statusItem)
         item.isVisible = false
 
@@ -110,7 +117,6 @@ struct MenuBarStatusItemTests {
         #expect(
             UserDefaults.standard.bool(
                 forKey: "NSStatusItem VisibleCC \(StatusItemController.autosaveName)"))
-        controller.detach()
     }
 
     @Test func productionUsesTheHelperWithoutLeakingItIntoTests() {
@@ -297,6 +303,10 @@ struct MenuBarStatusItemTests {
     /// The fallback assumes a hosted item is taller than the legacy 22 pt bar on every
     /// supported macOS release; CI runs this suite on each of them.
     @Test func anAttachedItemIsHostedTallerThanTheLegacyBar() async throws {
+        // Earlier serialized tests in this suite remove a status item with the same
+        // autosaveName; let Control Center finish disconnecting that scene before the
+        // single asserted attach so this test catches any real first-attach regression.
+        try await Task.sleep(for: .milliseconds(250))
         let controller = StatusItemController(
             environment: AppEnvironment(defaults: isolatedDefaults()),
             feedback: CaptureFeedbackPresenter(),
