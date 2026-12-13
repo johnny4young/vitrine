@@ -659,6 +659,36 @@ final class VitrineUITests: XCTestCase {
     }
 
     @MainActor
+    func testCodeStepsExportAsksAboutPersonalDataBeforeOpening() throws {
+        continueAfterFailure = false
+        try skipUnlessADisplayFitsTheEditor()
+        let app = launch(arguments: VitrineLaunchArguments.editor)
+        defer { app.terminate() }
+        let editor = EditorRobot(testCase: self, app: app)
+        assertExists(editor.codeTextView, in: app, timeout: 8)
+
+        assertHittable("code-step-add", in: app, "Add Step is not reachable")
+        element("code-step-add", in: app).click()
+        assertExists(element("code-steps", in: app), in: app, timeout: 3)
+        element("code-step-add", in: app).click()
+        assertHittable("code-step-2", in: app, "The second step is not reachable")
+        editor.codeTextView.click()
+        editor.codeTextView.typeKey("a", modifierFlags: .command)
+        editor.codeTextView.typeText("// ana" + "@" + "studio.dev")
+
+        assertHittable("code-steps-export", in: app, "Export Steps is not reachable")
+        element("code-steps-export", in: app).click()
+        let anyway = element("export-preflight-anyway", in: app)
+        assertExists(anyway, in: app, timeout: 5)
+        XCTAssertFalse(element("export-preflight-redact", in: app).exists)
+        XCTAssertFalse(element("steps-video-sheet", in: app).exists)
+        anyway.click()
+        assertExists(element("steps-video-sheet", in: app), in: app, timeout: 5)
+        element("steps-video-cancel", in: app).click()
+        XCTAssertTrue(element("steps-video-sheet", in: app).waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
     func testInspectorOffersDiffViewControlsForDiffContent() throws {
         continueAfterFailure = false
         try skipUnlessADisplayFitsTheEditor()

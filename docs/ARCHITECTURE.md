@@ -289,6 +289,9 @@ A capture's code steps export as an MP4, a GIF or one PNG per step, from the edi
   deletes the partial file.
 - A step with a detected secret, fewer than two steps, or a capture that steps refuse
   (redactions, blur boxes, terminal output, images) is refused before any frame renders.
+  `ExportPreflight(steps:of:payload:)` checks everything else, personal data in any step and
+  secrets in the header or annotation text: the editor asks before the sheet opens, without
+  offering a redaction, and the CLI warns once per flagged step and once for the shared text.
 
 ## Syntax-highlighting memory and responsiveness
 
@@ -601,7 +604,8 @@ copyable sidecars are written. Without the flag, `ExportPreflight` reports the s
 matches plus personal data (`SecretScanner.scan(_:includingPersonalData:)`: email
 addresses, IP addresses, Luhn-valid card numbers): the CLI warns on stderr and the app's
 export actions ask first, and Lines › Scan and `--redact-secrets` redact the same rows.
-History retention, step videos and run headers keep scanning for secrets only. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
+History retention and run headers keep scanning for secrets only, and a step video refuses only
+secrets. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
 redacted row; every cover draws over the same neutral mask, never the source text. The scanner is a conservative line-based heuristic,
 not a guarantee that all credentials are detected. Provider patterns run independently
 of generic assignment parsing; the latter excludes constructor calls, a type name

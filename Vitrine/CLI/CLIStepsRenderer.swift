@@ -26,7 +26,8 @@ extension CLIRenderer {
     @discardableResult
     static func runSteps(
         _ options: CLIOptions,
-        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
+        warn: @MainActor (String) -> Void = CLIPreflightNotice.write
     ) async throws -> String {
         let background = try CLIRenderResources.prepareBackground(options)
         defer { background.removeTemporaryFiles() }
@@ -68,8 +69,10 @@ extension CLIRenderer {
         } catch {
             throw stepsFailure(error, options: options)
         }
-        // The steps are clean by now, so this only names header or annotation text.
-        CLIPreflightNotice.report(config)
+        // No step holds a credential by now, but each may hold personal data.
+        CLIPreflightNotice.messages(
+            forSteps: steps, at: options.stepInputPaths, of: config
+        ).forEach(warn)
 
         let video: Data
         do {
