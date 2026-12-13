@@ -164,7 +164,9 @@ The direct-download UI can deactivate the current Mac because new activations re
 provider's `instanceID` and credential in a separate device-only Keychain record. Deactivation is
 online and fail-closed: network/refusal leaves PRO untouched, provider success (or a conclusive
 already-absent instance) clears the app token and CLI mirror, and a response from an older
-suspended request cannot clear a newer activation.
+suspended request cannot clear a newer activation. Polar sends the same `ResourceNotFound` 404
+for a removed activation and a deleted key; both count as already absent because neither holds a
+seat. Any other 404 is treated as a network failure.
 
 Valid tokens minted before this record existed remain PRO after upgrade, but the app cannot
 reconstruct their provider instance id. Settings reports that boundary instead of fabricating a

@@ -91,7 +91,7 @@ import os
     enum LicenseDeactivationError: Error, Equatable, Sendable {
         /// This build has no valid deactivation endpoint or Polar pins, so the seat stays active.
         case notConfigured
-        /// The specific activation is already absent, so local cleanup is safe and idempotent.
+        /// The activation or its key no longer exists, so local cleanup is safe and idempotent.
         case alreadyInactive
         /// The request never reached a provider verdict.
         case network(String)
@@ -291,8 +291,9 @@ import os
                 status: licenseKey.status)
         }
 
-        /// Maps a Polar deactivation response. Polar returns `204 No Content` on success;
-        /// only structured responses naming an absent activation trigger local cleanup.
+        /// Maps a Polar deactivation response. Polar returns `204 No Content` on success and
+        /// the same `ResourceNotFound` body for a removed activation and a deleted key. Either
+        /// way no seat is held, so only that structured 404 counts as already inactive.
         nonisolated static func parseDeactivation(status: Int, data: Data) throws {
             if (200...299).contains(status) {
                 return
@@ -300,15 +301,16 @@ import os
             if isRetryable(status) {
                 throw LicenseDeactivationError.network("License service error (HTTP \(status)).")
             }
-            let message = extractErrorMessage(from: data)
-            if let message, isAlreadyInactiveMessage(message) {
+            if status == 404 {
+                let response = try? JSONDecoder().decode(PolarErrorResponse.self, from: data)
+                guard response?.error == "ResourceNotFound" else {
+                    throw LicenseDeactivationError.network(
+                        "Unexpected license service response (HTTP 404).")
+                }
                 throw LicenseDeactivationError.alreadyInactive
             }
-            if status == 404, message == nil {
-                throw LicenseDeactivationError.network(
-                    "Unexpected license service response (HTTP 404).")
-            }
-            throw LicenseDeactivationError.refused(message ?? "Deactivation was refused.")
+            throw LicenseDeactivationError.refused(
+                extractErrorMessage(from: data) ?? "Deactivation was refused.")
         }
 
         private nonisolated static func sortedJSONEncoder() -> JSONEncoder {
@@ -334,17 +336,6 @@ import os
         private nonisolated static func isLimitMessage(_ message: String) -> Bool {
             let normalized = message.lowercased()
             return normalized.contains("limit") || normalized.contains("maximum")
-        }
-
-        private nonisolated static func isAlreadyInactiveMessage(_ message: String) -> Bool {
-            let normalized = message.lowercased()
-            let namesSeat =
-                normalized.contains("activation") || normalized.contains("instance")
-            let saysAbsent =
-                normalized.contains("not found")
-                || normalized.contains("inactive")
-                || normalized.contains("already deactivated")
-            return namesSeat && saysAbsent
         }
 
         private nonisolated static func extractErrorMessage(from data: Data) -> String? {

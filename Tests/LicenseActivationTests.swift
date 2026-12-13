@@ -331,25 +331,23 @@ import VitrineDomain
             try PolarValidator.parseDeactivation(status: 204, data: Data())
         }
 
-        @Test func parseDeactivationRecognizesMissingActivationAsAlreadyInactive() {
-            let missingActivation = Data(
-                #"{"error":"ResourceNotFound","detail":"Activation not found."}"#.utf8)
+        /// Polar answers a removed activation and a deleted key with this same body.
+        @Test func parseDeactivationTreatsPolarNotFoundAsAlreadyInactive() {
+            let notFound = Data(#"{"error":"ResourceNotFound","detail":"Not found"}"#.utf8)
             #expect(throws: LicenseDeactivationError.alreadyInactive) {
-                try PolarValidator.parseDeactivation(status: 404, data: missingActivation)
+                try PolarValidator.parseDeactivation(status: 404, data: notFound)
             }
+        }
 
-            let emptyNotFound = Data()
-            #expect(
-                throws: LicenseDeactivationError.network(
-                    "Unexpected license service response (HTTP 404).")
-            ) {
-                try PolarValidator.parseDeactivation(status: 404, data: emptyNotFound)
-            }
-
-            let missingKey = Data(
-                #"{"error":"ResourceNotFound","detail":"License key not found."}"#.utf8)
-            #expect(throws: LicenseDeactivationError.refused("License key not found.")) {
-                try PolarValidator.parseDeactivation(status: 404, data: missingKey)
+        @Test func parseDeactivationKeepsTheSeatWhenPolarGaveNoVerdict() {
+            // An unknown route, a proxy page, and an empty body say nothing about the seat.
+            for body in [#"{"detail":"Not Found"}"#, "<html>Not found</html>", ""] {
+                #expect(
+                    throws: LicenseDeactivationError.network(
+                        "Unexpected license service response (HTTP 404).")
+                ) {
+                    try PolarValidator.parseDeactivation(status: 404, data: Data(body.utf8))
+                }
             }
 
             let fastAPI422 = Data(
