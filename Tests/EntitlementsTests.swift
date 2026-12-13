@@ -1,3 +1,4 @@
+import AppKit
 import CryptoKit
 import Foundation
 import SwiftUI
@@ -1286,6 +1287,78 @@ struct LicenseKeyTests {
             #expect(provider.setActivation(signedToken: token, record: record))
             #expect(provider.cachedIsPro)
             #expect(FileManager.default.fileExists(atPath: cliURL.path))
+        }
+
+        @Test func migratedRecoverySheetAndErrorPathsStayCovered() async throws {
+            let oldMac = try activeFixture(licenseID: "MIG-COV")
+            let newMacProvider = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: oldMac.key.publicKey),
+                cliTokenFile: CLITokenFile(url: oldMac.cliTokenURL))
+            let activationService = LicenseActivationService(
+                validator: RecordingValidator(
+                    result: .success(
+                        LicenseActivation(
+                            licenseID: "MIG-COV", instanceID: "inst-new", status: "granted"))),
+                signingKey: oldMac.key)
+            let entitlements = Entitlements(
+                provider: newMacProvider,
+                licenseActivationService: activationService,
+                licenseDeactivationService: LicenseDeactivationService(
+                    deactivator: StubDeactivator(result: .failure(.network("offline")))))
+
+            // Convenience overload exercises injected services and deactivation failure branches.
+            #expect(await entitlements.reactivateMigratedLicense(licenseKey: "KEY-COV") == .network)
+            #expect(
+                await entitlements.reactivateMigratedLicense(
+                    licenseKey: "KEY-COV",
+                    deactivationService: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .failure(.refused("rejected")))),
+                    activationService: activationService) == .invalidKey)
+            #expect(
+                await entitlements.reactivateMigratedLicense(
+                    licenseKey: "   ",
+                    deactivationService: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .success(()))),
+                    activationService: activationService) == .invalidKey)
+
+            // Invalid/empty seat reference JSON fails decoding cleanly.
+            let invalidJSON = Data(#"{"licenseID":"","instanceID":"abc"}"#.utf8)
+            #expect(throws: DecodingError.self) {
+                _ = try JSONDecoder().decode(LicenseSeatReference.self, from: invalidJSON)
+            }
+
+            // Every deactivation outcome maps to a non-empty recovery error message.
+            for outcome: LicenseDeactivationOutcome in [
+                .network, .localCleanupFailed, .notActivated, .superseded, .refused,
+            ] {
+                #expect(!MigratedLicenseRecoverySheet.failureMessage(for: outcome).isEmpty)
+            }
+
+            let failedReactivation = await MigratedLicenseRecoverySheet.runReactivation(
+                licenseKey: "KEY-COV", entitlements: entitlements)
+            #expect(!failedReactivation.succeeded)
+            #expect(failedReactivation.failureMessage != nil)
+
+            let failedRelease = await MigratedLicenseRecoverySheet.runRelease(
+                licenseKey: "KEY-COV", entitlements: entitlements)
+            #expect(failedRelease.outcome == .network)
+            #expect(failedRelease.failureMessage != nil)
+
+            // Host the recovery sheet so its SwiftUI hierarchy lays out cleanly.
+            let sheet = MigratedLicenseRecoverySheet(entitlements: entitlements)
+            let hosting = NSHostingView(rootView: sheet)
+            hosting.frame = NSRect(x: 0, y: 0, width: 380, height: 340)
+            let window = NSWindow(
+                contentRect: hosting.frame,
+                styleMask: [.titled],
+                backing: .buffered,
+                defer: false)
+            window.contentView = hosting
+            hosting.layoutSubtreeIfNeeded()
+            #expect(hosting.fittingSize.width > 0)
+            window.close()
         }
 
         private actor RecordingDeactivator: LicenseKeyDeactivator {

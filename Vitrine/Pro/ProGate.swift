@@ -348,12 +348,13 @@ struct PaywallSheet: View {
                     isWorking = true
                     failureMessage = nil
                     Task {
-                        let result = await entitlements.reactivateMigratedLicense(licenseKey: key)
+                        let outcome = await Self.runReactivation(
+                            licenseKey: key, entitlements: entitlements)
                         isWorking = false
-                        if result.succeeded {
+                        if outcome.succeeded {
                             dismiss()
                         } else {
-                            failureMessage = result.message
+                            failureMessage = outcome.failureMessage
                         }
                     }
                 } label: {
@@ -406,40 +407,14 @@ struct PaywallSheet: View {
                     isWorking = true
                     failureMessage = nil
                     Task {
-                        let outcome = await entitlements.deactivateMigratedLicense(licenseKey: key)
+                        let result = await Self.runRelease(
+                            licenseKey: key, entitlements: entitlements)
                         isWorking = false
-                        if outcome == .deactivated {
-                            onDeactivationOutcome(outcome)
+                        if result.outcome == .deactivated {
+                            onDeactivationOutcome(result.outcome)
                             dismiss()
                         } else {
-                            failureMessage =
-                                switch outcome {
-                                case .network:
-                                    String(
-                                        localized:
-                                            "Vitrine PRO remains active because the license service could not be reached. Try again."
-                                    )
-                                case .localCleanupFailed:
-                                    String(
-                                        localized:
-                                            "The seat was released, but local license cleanup did not finish. Try again."
-                                    )
-                                case .notActivated:
-                                    String(
-                                        localized:
-                                            "There is no recorded license seat to deactivate."
-                                    )
-                                case .superseded:
-                                    String(
-                                        localized:
-                                            "The license changed while deactivation was in progress. The newer activation was kept."
-                                    )
-                                default:
-                                    String(
-                                        localized:
-                                            "Vitrine PRO remains active because the provider did not confirm deactivation."
-                                    )
-                                }
+                            failureMessage = result.failureMessage
                         }
                     }
                 }
@@ -455,6 +430,49 @@ struct PaywallSheet: View {
 
         private var trimmedKey: String {
             licenseKey.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        static func runReactivation(
+            licenseKey: String,
+            entitlements: Entitlements
+        ) async -> (succeeded: Bool, failureMessage: String?) {
+            let result = await entitlements.reactivateMigratedLicense(licenseKey: licenseKey)
+            return (result.succeeded, result.succeeded ? nil : result.message)
+        }
+
+        static func runRelease(
+            licenseKey: String,
+            entitlements: Entitlements
+        ) async -> (outcome: LicenseDeactivationOutcome, failureMessage: String?) {
+            let outcome = await entitlements.deactivateMigratedLicense(licenseKey: licenseKey)
+            return (outcome, outcome == .deactivated ? nil : failureMessage(for: outcome))
+        }
+
+        static func failureMessage(for outcome: LicenseDeactivationOutcome) -> String {
+            switch outcome {
+            case .network:
+                String(
+                    localized:
+                        "Vitrine PRO remains active because the license service could not be reached. Try again."
+                )
+            case .localCleanupFailed:
+                String(
+                    localized:
+                        "The seat was released, but local license cleanup did not finish. Try again."
+                )
+            case .notActivated:
+                String(localized: "There is no recorded license seat to deactivate.")
+            case .superseded:
+                String(
+                    localized:
+                        "The license changed while deactivation was in progress. The newer activation was kept."
+                )
+            default:
+                String(
+                    localized:
+                        "Vitrine PRO remains active because the provider did not confirm deactivation."
+                )
+            }
         }
     }
 #endif
