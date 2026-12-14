@@ -13,7 +13,7 @@ output and unlocks *new* surfaces.
 | Entitlement state | `Vitrine/Pro/Entitlements.swift` — `Entitlements` (`@MainActor @Observable`, `isPro`), `ProFeature`, `EntitlementProvider`, `FreeProvider`, `#if DEBUG DebugUnlockProvider`; `Vitrine/App/AppEnvironment.swift` owns the app-wide instance |
 | App Store provider | `Vitrine/Pro/StoreKitProvider.swift` — non-consumable IAP `com.johnny4young.vitrine.pro` |
 | Signed license token | `VitrineDomain/Licensing/LicenseToken.swift` — Ed25519 `LicenseToken`/`LicenseVerifier`/`LicenseSigner`, shared by the app and CLI |
-| Direct-download provider | `Vitrine/Pro/LicenseKey.swift` — device-only `LicenseActivationRecord`, `#if VITRINE_DIRECT_DOWNLOAD LicenseKeyProvider` |
+| Direct-download provider | `Vitrine/Pro/LicenseKey.swift` — Keychain-stored `LicenseActivationRecord`, `#if VITRINE_DIRECT_DOWNLOAD LicenseKeyProvider` |
 | CLI entitlement (out-of-process) | `Vitrine/CLI/CLIEntitlement.swift` — offline token verify + Debug bypass |
 | Gating UI | `Vitrine/Pro/ProGate.swift` — `View.proGated(_:entitlements:action:)`, `ProBadge`, `PaywallSheet` |
 | Feature: Brand Kit | `Vitrine/Pro/BrandKit.swift` (`BrandKit`, `@MainActor BrandKitStore`), `VitrineRendering/Models/SnapshotConfig.swift` (`Watermark`), `VitrineRendering/Canvas/WatermarkBadge.swift` |
@@ -83,7 +83,7 @@ Only one activation request can run at a time, and a recoverable record blocks a
 See [ACTIVATION.md](ACTIVATION.md#concurrency-and-partial-persistence) for partial-write recovery.
 
 New activations also store the validated raw key, license id, and Polar activation id in a
-separate device-only Keychain `LicenseActivationRecord`. That record never enters defaults, the
+separate local Keychain `LicenseActivationRecord`. That record never enters defaults, the
 CLI token mirror, diagnostics, logs, or screenshots. Settings uses it only after an explicit
 confirmation to release the exact provider seat. Remote refusal or network failure preserves
 PRO; only a conclusive provider result permits matching-record cleanup, and successful cleanup
@@ -214,9 +214,10 @@ journey must be certified before that channel is distributed.
 current builds because activation retains the exact Polar activation identity. Tokens
 minted before activation records existed remain valid offline, but the app cannot reconstruct
 their provider instance; those users must release the seat through the purchase portal or
-support. Moving to a clean Mac still requires activating again. Automatic cross-device Restore,
-periodic refund revocation, and background provider validation are not implemented and must not
-be claimed as supported.
+support. Moving to a clean Mac still requires activating again. A Migration Assistant transfer is
+untested: the Keychain items are [not bound to one Mac](ACTIVATION.md#security-notes), so they may
+move with the user. Automatic cross-device Restore, periodic refund revocation, and
+background provider validation are not implemented and must not be claimed as supported.
 
 ## Invariants to preserve
 
