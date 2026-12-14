@@ -10428,6 +10428,40 @@
         }
       }
     },
+    "Drafting…" : {
+      "comment" : "Status label while the on-device system model drafts alternative text",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drafting…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactando…"
+          }
+        }
+      }
+    },
+    "Cancel drafting alternative text" : {
+      "comment" : "VoiceOver label for cancelling on-device alternative text generation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel drafting alternative text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la redacción del texto alternativo"
+          }
+        }
+      }
+    },
     "Close" : {
       "comment" : "File menu: standard close-window command.",
       "extractionState" : "stale",
@@ -19738,40 +19772,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ejecuta vitrine mcp sobre stdio para agentes locales de código, conserva los colores RTF al pegar desde tu terminal y usa un asistente de barra de menús por eventos sin sondeo en reposo."
-          }
-        }
-      }
-    },
-    "Drafting…" : {
-      "comment" : "Status label while the on-device system model drafts alternative text",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Drafting…"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Redactando…"
-          }
-        }
-      }
-    },
-    "Cancel drafting alternative text" : {
-      "comment" : "VoiceOver label for cancelling on-device alternative text generation",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancel drafting alternative text"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cancelar la redacción del texto alternativo"
           }
         }
       }
