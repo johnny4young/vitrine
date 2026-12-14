@@ -385,11 +385,20 @@ public struct SnapshotConfig: Equatable {
         return replacingRedactedLines(in: code)
     }
 
-    /// `sidecarText` before any crop, numbered the way redactions are, for secret scans.
+    /// `sidecarText` before any crop or redaction, numbered the way redactions are, for
+    /// secret scans. A hidden PEM banner must not hide the key body below it.
     public var uncroppedSidecarText: String {
         var screen = self
         screen.terminalCrop = TerminalCrop()
+        screen.redactedLineRanges = []
         return screen.sidecarText
+    }
+
+    /// Covers every row the secret scan flags, personal data included, on top of the
+    /// existing redactions.
+    public mutating func redactSecretRows() {
+        let rows = SecretScanner.secretLines(in: uncroppedSidecarText, includingPersonalData: true)
+        redactedLineRanges = LineHighlight.normalize(redactedLineRanges + rows.map { $0...$0 })
     }
 
     /// Source for portable text and share links. Unredacted terminal captures retain

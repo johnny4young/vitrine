@@ -465,6 +465,66 @@ struct CLIMCPAndGhosttyTests {
             ((try decode(snippetDenied))["result"] as? [String: Any])?["isError"] as? Bool == true)
     }
 
+    @Test func mcpRenderToolsSurfacePreflightWarningsAndClearThemWhenRedacted() throws {
+        let awsKey = "AKIA" + "IOSFODNN7EXAMPLE"
+
+        let unredactedRaw = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":80,"method":"tools/call","params":{"name":"render_snippet","arguments":{"code":"let key = \""#
+                    + awsKey + #"\"","language":"swift","copy":true}}}"#,
+                authorize: { _ in },
+                render: { _ in "Copied the image to the clipboard" }))
+        let unredactedResult = try #require(
+            (try decode(unredactedRaw))["result"] as? [String: Any])
+        #expect(unredactedResult["isError"] as? Bool == false)
+        let unredactedText = try #require(
+            (unredactedResult["content"] as? [[String: Any]])?.first?["text"] as? String)
+        #expect(unredactedText.contains("Copied the image to the clipboard"))
+        #expect(unredactedText.contains("vitrine: warning:"))
+        #expect(unredactedText.contains("line 1"))
+        #expect(unredactedText.contains("redact_secrets: true"))
+        #expect(!unredactedText.contains(awsKey))
+
+        let redactedRaw = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":81,"method":"tools/call","params":{"name":"render_snippet","arguments":{"code":"let key = \""#
+                    + awsKey + #"\"","language":"swift","copy":true,"redact_secrets":true}}}"#,
+                authorize: { _ in },
+                render: { _ in "Copied the image to the clipboard" }))
+        let redactedResult = try #require((try decode(redactedRaw))["result"] as? [String: Any])
+        #expect(redactedResult["isError"] as? Bool == false)
+        let redactedText = try #require(
+            (redactedResult["content"] as? [[String: Any]])?.first?["text"] as? String)
+        #expect(redactedText == "Copied the image to the clipboard")
+
+        let terminalWarningRaw = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":82,"method":"tools/call","params":{"name":"render_terminal","arguments":{"ansi":"\u001b[32m"#
+                    + awsKey + #"\u001b[0m"}}}"#,
+                authorize: { _ in },
+                render: { _ in "Copied PNG" }))
+        let terminalWarningText = try #require(
+            (((try decode(terminalWarningRaw))["result"] as? [String: Any])?["content"]
+                as? [[String: Any]])?.first?["text"] as? String)
+        #expect(terminalWarningText.contains("vitrine: warning:"))
+        #expect(!terminalWarningText.contains(awsKey))
+
+        let terminalRedactedRaw = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":83,"method":"tools/call","params":{"name":"render_terminal","arguments":{"ansi":"\u001b[32m"#
+                    + awsKey + #"\u001b[0m","redact_secrets":true}}}"#,
+                authorize: { _ in },
+                render: { _ in "Copied PNG" }))
+        let terminalRedactedText = try #require(
+            (((try decode(terminalRedactedRaw))["result"] as? [String: Any])?["content"]
+                as? [[String: Any]])?.first?["text"] as? String)
+        #expect(terminalRedactedText == "Copied PNG")
+    }
+
     private func decode(_ json: String) throws -> [String: Any] {
         let data = Data(json.utf8)
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])

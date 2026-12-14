@@ -570,15 +570,7 @@ struct CLIOptions: Equatable {
         if let redactedLineRanges {
             config.redactedLineRanges = CLISourceLines.rows(redactedLineRanges, in: sourceLines)
         }
-        if redactSecrets {
-            let secretRanges = SecretScanner.secretLines(
-                in: config.uncroppedSidecarText, includingPersonalData: true
-            ).map {
-                $0...$0
-            }
-            config.redactedLineRanges = LineHighlight.normalize(
-                config.redactedLineRanges + secretRanges)
-        }
+        if redactSecrets { config.redactSecretRows() }
         if let redactionCover { config.redactionCover = redactionCover }
         if let otherLines { config.otherLines = otherLines }
         if let diffDecorations { config.diffDecorations = diffDecorations }

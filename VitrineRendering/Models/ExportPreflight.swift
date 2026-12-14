@@ -53,12 +53,9 @@ public struct ExportPreflight: Equatable, Sendable {
     public var includesPersonalData: Bool { findings.contains(where: \.isPersonalData) }
 
     public init(_ config: SnapshotConfig, payload: Payload) {
-        var unredacted = config
-        unredacted.redactedLineRanges = []
-        // Scan past existing redactions so a hand-redacted PEM banner cannot hide the key
-        // body below it, then report only rows that are still visible.
+        // Scan past existing redactions, then report only rows that are still visible.
         // Rows are numbered on the whole screen, like redactions; a cropped-out row ships nowhere.
-        let rows = unredacted.uncroppedSidecarText
+        let rows = config.uncroppedSidecarText
         let redactions = LineHighlight.normalize(config.redactedLineRanges)
         let kept = config.activeTerminalCrop.rows ?? 1...Int.max
         let visible = SecretScanner.scan(rows, includingPersonalData: true).filter {
