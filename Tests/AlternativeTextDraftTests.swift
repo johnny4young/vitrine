@@ -248,7 +248,8 @@ struct AlternativeTextModelDrafterTests {
                 }
             }
 
-            func finish(with text: String) {
+            func finish(with text: String) async {
+                while continuation == nil { await Task.yield() }
                 continuation?.resume(returning: text)
                 continuation = nil
             }
@@ -293,8 +294,8 @@ struct AlternativeTextModelDrafterTests {
                 }
             }
 
-            func resolveFirst(with text: String) {
-                guard !continuations.isEmpty else { return }
+            func resolveFirst(with text: String) async {
+                while continuations.isEmpty { await Task.yield() }
                 continuations.removeFirst().resume(returning: text)
             }
         }
@@ -340,5 +341,67 @@ struct AlternativeTextModelDrafterTests {
         #expect(undoManager.canUndo)
         undoManager.undo()
         #expect(settings.style.altText == nil)
+    }
+
+    @Test func longCapturesSendTheirStartAndEndAndFoldedDiffsSendNothing() throws {
+        var config = SnapshotConfig()
+        config.language = .terminal
+        config.code = "first\n" + String(repeating: "noise\n", count: 2_000) + "last"
+        let prompt = try #require(AlternativeTextModelDrafter.promptInput(for: config)).prompt
+        #expect(prompt.contains("first"))
+        #expect(prompt.contains("2002 lines"))
+        #expect(prompt.hasSuffix("last"))
+
+        config.language = .diff
+        config.code = "@@ -1 +1 @@\n-a\n+b\n"
+        #expect(AlternativeTextModelDrafter.promptInput(for: config) != nil)
+        config.diffHunks = [1]
+        #expect(AlternativeTextModelDrafter.promptInput(for: config) == nil)
+        config.diffHunks = nil
+        config.diffContextLines = 0
+        #expect(AlternativeTextModelDrafter.promptInput(for: config) == nil)
+    }
+
+    private func settingsWithModelDraft(_ text: String) async -> AppSettings {
+        let settings = AppSettings(defaults: testDefaults())
+        settings.config.language = .terminal
+        settings.config.code = "deploy acme\nok"
+        settings.style.metadata.title = "deploy --customer acme"
+        let operation = AlternativeTextDraftOperation()
+        operation.start(
+            settings: settings, initialInput: "", isRejected: { false }, currentInput: { "" },
+            undoManager: nil,
+            generator: MockGenerator(isAvailable: true, result: .success(text)))
+        await operation.waitUntilIdle()
+        return settings
+    }
+
+    @Test func hidingMoreClearsAModelDraftButNotOtherText() async throws {
+        let text = "A deployment for the customer Acme."
+        let blur = Annotation(
+            kind: .blur, start: CGPoint(x: 0.1, y: 0.1), end: CGPoint(x: 0.5, y: 0.5),
+            text: "", color: Annotation.defaultColor, thickness: Annotation.defaultThickness)
+        let hidings: [(String, (inout SnapshotConfig) -> Void)] = [
+            ("redaction", { $0.redactedLineRanges = [1...1] }),
+            ("blur", { $0.annotations.append(blur) }),
+            ("crop", { $0.terminalCrop = TerminalCrop(rows: 2...2) }),
+            ("title", { $0.metadata.title = "deploy" }),
+        ]
+        for (name, hide) in hidings {
+            let settings = await settingsWithModelDraft(text)
+            #expect(settings.style.altText?.text == text)
+            hide(&settings.style)
+            #expect(settings.style.altText == nil, "\(name) keeps the model's description")
+        }
+
+        let settings = await settingsWithModelDraft(text)
+        settings.style.padding += 1
+        settings.style.metadata.caption = "Friday"
+        #expect(settings.style.altText?.text == text)
+
+        let typed = try SnapshotAltText.normalized("Typed by hand")
+        settings.style.altText = typed
+        settings.style.redactedLineRanges = [1...1]
+        #expect(settings.style.altText == typed)
     }
 }

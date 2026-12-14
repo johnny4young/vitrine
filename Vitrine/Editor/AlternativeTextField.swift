@@ -146,7 +146,7 @@ struct AlternativeTextField: View {
             .help(
                 redrafts
                     ? "Replace the text with a new draft from the code."
-                    : "Describe the code from its language, length and header."
+                    : "Describe the code. Everything stays on this Mac."
             )
             .accessibilityLabel(
                 redrafts ? Text("Redraft Alternative Text") : Text("Draft Alternative Text")
@@ -157,14 +157,16 @@ struct AlternativeTextField: View {
 
     private func startDraft() {
         // Ending the edit first keeps the field's typing undo off the replaced text.
-        if isFocused { NSApp.keyWindow?.makeFirstResponder(nil) }
+        // A draft can arrive after another window becomes key.
+        let window = NSApp.keyWindow
+        if isFocused { window?.makeFirstResponder(nil) }
         draftOperation.start(
             settings: settings,
             initialInput: draft.input,
             isRejected: { draft.rejected },
             currentInput: { draft.input },
             beforeApply: {
-                if isFocused { NSApp.keyWindow?.makeFirstResponder(nil) }
+                if isFocused { window?.makeFirstResponder(nil) }
             },
             undoManager: undoManager)
     }

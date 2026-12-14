@@ -14,6 +14,8 @@ rejected with feedback, not silently truncated. **Draft** uses macOS's on-device
 language model when available — running entirely locally on already-redacted text (never raw
 code, never content under blur boxes, and discarding any output flagged by `SecretScanner`) —
 and falls back silently to describing the language, line count and header otherwise.
+Hiding more of the capture afterwards (a redaction, blur box, crop, folded diff or removed
+header) clears a description the model wrote, because it may mention what is now hidden.
 **Redraft** replaces the text with a new draft as one undoable edit. It is not an automatic
 secret filter.
 

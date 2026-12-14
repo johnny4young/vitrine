@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import VitrineDomain
 import VitrineRendering
 
@@ -25,7 +26,8 @@ nonisolated struct FoundationModelsAlternativeTextGenerator: AlternativeTextMode
     var isAvailable: Bool {
         #if canImport(FoundationModels)
             let env = ProcessInfo.processInfo.environment
-            if env["VITRINE_UI_TEST_EDITOR_VIEWPORT"] != nil
+            // Tests get the heuristic; every UI test launches with its own defaults suite.
+            if env["VITRINE_USER_DEFAULTS_SUITE"] != nil
                 || env["XCTestConfigurationFilePath"] != nil
             {
                 return false
@@ -58,6 +60,9 @@ enum AlternativeTextModelDrafter {
     /// Bound the prompt body so huge captures stay well inside the on-device context window.
     nonisolated static let maximumPromptBodyCharacters = 4_000
 
+    /// The scan runs on the main actor, so a larger document gets the heuristic draft.
+    private static let maximumScannedBytes = 128 * 1024
+
     /// Structured payload passed to the on-device model. `nil` when the capture should skip
     /// model generation (images, empty documents, or captures with blur boxes).
     struct PromptInput: Equatable, Sendable {
@@ -73,6 +78,12 @@ enum AlternativeTextModelDrafter {
         // Blur boxes cover canvas regions visually without editing source rows; fall back
         // to the metadata heuristic rather than risking blurred text reaching the model.
         guard !config.annotations.contains(where: { $0.kind == .blur }) else { return nil }
+        // The text of a folded diff still carries the hunks and context the image leaves out.
+        guard
+            !config.diffOptionsApply
+                || (config.diffHunks == nil && config.diffContextLines == nil)
+        else { return nil }
+        guard config.code.utf8.count <= maximumScannedBytes else { return nil }
 
         // Screen past existing redactions (mirroring ExportPreflight) so unredacted secrets,
         // personal data, and key bodies under a hand-redacted PEM banner are masked before
@@ -87,8 +98,7 @@ enum AlternativeTextModelDrafter {
                 config.redactedLineRanges + flaggedLines.map { $0...$0 })
         }
 
-        let body = String(sanitized.sidecarText.prefix(maximumPromptBodyCharacters))
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let body = excerpt(of: sanitized.sidecarText)
         guard !body.isEmpty else { return nil }
 
         let safe = { (value: String?) -> String? in
@@ -120,6 +130,16 @@ enum AlternativeTextModelDrafter {
             """
 
         return PromptInput(instructions: instructions, prompt: lines.joined(separator: "\n"))
+    }
+
+    /// The whole text, or its start and end when it is too long: a terminal log's outcome is
+    /// at the end.
+    private static func excerpt(of text: String) -> String {
+        let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.count > maximumPromptBodyCharacters else { return text }
+        let half = maximumPromptBodyCharacters / 2
+        let lines = text.components(separatedBy: "\n").count
+        return "\(text.prefix(half))\n[middle of \(lines) lines omitted]\n\(text.suffix(half))"
     }
 
     /// Generates an alternative text draft on device when the system model is available,
@@ -185,6 +205,27 @@ enum AlternativeTextModelDrafter {
     }
 }
 
+/// A description the model wrote from the document's text, and the style it was written from.
+/// It may mention anything that was visible then, so hiding more retires it.
+struct ModelAlternativeText {
+    let text: SnapshotAltText
+    let source: SnapshotConfig
+
+    /// Whether `style` hides nothing that `source` showed.
+    func hidesNothingMore(in style: SnapshotConfig) -> Bool {
+        let redactions = LineHighlight.normalize(source.redactedLineRanges)
+        let blurs = { (config: SnapshotConfig) in config.annotations.filter { $0.kind == .blur } }
+        let removed = { (old: String?, new: String?) in old != nil && old != new }
+        return LineHighlight.normalize(redactions + style.redactedLineRanges) == redactions
+            && blurs(style).allSatisfy(blurs(source).contains)
+            && style.terminalCrop == source.terminalCrop
+            && style.diffHunks == source.diffHunks
+            && style.diffContextLines == source.diffContextLines
+            && !removed(source.metadata.filename, style.metadata.filename)
+            && !removed(source.metadata.title, style.metadata.title)
+    }
+}
+
 /// Manages an in-flight asynchronous alt-text draft with per-run identity tokens so
 /// cancellation, rapid cancel-and-restart, or document/redaction edits never publish stale
 /// results over newer state.
@@ -230,17 +271,20 @@ final class AlternativeTextDraftOperation {
                 !now.code.isEmpty,
                 now.code == snapshot.code,
                 now.language == snapshot.language,
-                now.metadata == snapshot.metadata,
-                now.redactedLineRanges == snapshot.redactedLineRanges,
-                now.terminalCrop == snapshot.terminalCrop,
-                now.annotations == snapshot.annotations,
                 settings.style.altText == initialAltText,
                 !isRejected(),
                 currentInput() == initialInput,
                 let next
             else { return }
+            let drafted = ModelAlternativeText(text: next, source: snapshot)
+            guard drafted.hidesNothingMore(in: now) else { return }
             beforeApply()
+            // The heuristic never reads the source, so its draft can stay.
+            if next != AlternativeTextDrafter.draft(for: snapshot) {
+                settings.modelAlternativeText = drafted
+            }
             AlternativeTextDrafter.applyDraft(next, in: settings, undoManager: undoManager)
+            AccessibilityNotification.Announcement(next.text).post()
         }
     }
 

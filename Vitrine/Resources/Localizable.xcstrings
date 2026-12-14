@@ -3973,13 +3973,13 @@
         }
       }
     },
-    "Describe the code from its language, length and header." : {
+    "Describe the code. Everything stays on this Mac." : {
       "comment" : "Help for the Draft button of the alternative text field.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe el código a partir de su lenguaje, su longitud y su encabezado."
+            "value" : "Describe el código. Todo se queda en este Mac."
           }
         }
       }

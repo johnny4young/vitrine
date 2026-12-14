@@ -85,6 +85,11 @@ final class AppSettings {
     private(set) var renderConfiguration: SnapshotConfig {
         didSet {
             guard renderConfiguration != oldValue else { return }
+            if let drafted = modelAlternativeText, renderConfiguration.altText == drafted.text,
+                !drafted.hidesNothingMore(in: renderConfiguration)
+            {
+                renderConfiguration.altText = nil
+            }
             // In-memory state still updates so a late task cannot corrupt what is on
             // screen; only the write-back is suppressed once the session's store is gone
             // (see `isDiscarded`).
@@ -93,6 +98,9 @@ final class AppSettings {
             dropPresetIfStyleDiverged()
         }
     }
+
+    /// The last description the on-device model wrote, so hiding content clears it.
+    @ObservationIgnored var modelAlternativeText: ModelAlternativeText?
 
     /// The complete render configuration used by exporters and compatibility call
     /// sites. Reads merge the independently observed document text with the stable
