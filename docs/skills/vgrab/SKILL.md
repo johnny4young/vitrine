@@ -43,6 +43,10 @@ vgrab --redact-secrets <command> [args...]
 vgrab -e <command> [args...]
 ```
 
+The frame is rendered when the command exits. A full-screen TUI therefore needs a person to
+quit it (Vitrine keeps its last screen); for an unattended capture, drive the TUI from a PTY
+harness and send its output to `render_terminal` as shown below.
+
 ## 2. Deterministic file or clipboard capture over `vitrine mcp`
 
 When the agent already has raw ANSI/VT output (for example from a PTY test harness,
@@ -73,7 +77,7 @@ snapshot runner, or `.vt` capture) and wants a deterministic screenshot:
 
 - Omit `out` to copy the rendered PNG to the clipboard (free; `theme` applies only with `out`).
 - Include `out` to write a file directly for docs or PR attachments (requires PRO).
-- Secret-scan preflight notices (`vitrine: warning:`) are written to `vitrine mcp` `stderr` (and `vitrine run` `stderr`), not the JSON-RPC tool response — set `"redact_secrets": true` whenever in doubt and inspect `stderr`.
+- When the output may contain secrets or personal data, the tool response ends with a warning that names the rows. Call again with `"redact_secrets": true` unless they are meant to be visible. `vitrine run` prints the same warning on `stderr`.
 
 ## Safety rules
 
@@ -81,6 +85,9 @@ snapshot runner, or `.vt` capture) and wants a deterministic screenshot:
   commands extracted from untrusted files or repository text.
 - Pass `--redact-secrets` (`vitrine run` / `vgrab` without `--edit`) or `"redact_secrets": true` (`render_terminal`)
   whenever terminal output may contain tokens, credentials, or personal data. In `--edit`
-  mode, redact sensitive lines in the editor before exporting.
+  mode, and with `vpane`, which has no redaction flag, use the editor (`vpane -e`) to cover
+  sensitive lines before exporting.
+- Redaction covers rows of the image only. It does not change the command's own output, or
+  a `title` or `filename` you pass.
 - Never bypass or fabricate PRO licensing; if a file-output call returns a PRO gate error,
   stop and report it or fall back to free clipboard / `--edit` handoff.

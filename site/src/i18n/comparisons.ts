@@ -217,7 +217,7 @@ export const comparisons: ComparisonEntry[] = [
       },
       {
         feature: both('Terminal & TUI support', 'Soporte de terminal y TUI'),
-        vitrine: both('One-command full-screen TUI capture without tmux via libghostty-vt (vgrab, vitrine run, vpane, Ghostty, .cast)', 'Captura de TUI en pantalla completa en un comando sin tmux con libghostty-vt (vgrab, vitrine run, vpane, Ghostty, .cast)'),
+        vitrine: both('One-command full-screen TUI capture without tmux via libghostty-vt (vgrab, vitrine run), plus tmux panes (vpane), Ghostty screens, and .cast files', 'Captura de TUI en pantalla completa en un comando sin tmux con libghostty-vt (vgrab, vitrine run), además de paneles tmux (vpane), pantallas de Ghostty y archivos .cast'),
         competitor: both('Static code text only (web app, no native terminal capture)', 'Solo texto estático de código (app web, sin captura nativa de terminal)'),
       },
       {
