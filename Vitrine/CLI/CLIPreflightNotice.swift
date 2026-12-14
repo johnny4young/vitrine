@@ -4,13 +4,16 @@ import VitrineRendering
 /// The CLI cannot ask, so it exports what was requested and warns on stderr. The note
 /// names rows and rule kinds, never the matched text, and does not change the exit status.
 enum CLIPreflightNotice {
-    static func message(for config: SnapshotConfig, source: String? = nil) -> String? {
+    static func message(
+        for config: SnapshotConfig, source: String? = nil,
+        redactionOption: String = "--redact-secrets"
+    ) -> String? {
         let report = ExportPreflight(config, payload: .text)
         guard !report.isClean else { return nil }
         return text(
             report.findings, of: config, source: source,
             label: "header, annotation or alternative text",
-            hint: report.redactableLines.isEmpty ? "" : "; --redact-secrets hides these rows")
+            hint: report.redactableLines.isEmpty ? "" : "; \(redactionOption) hides these rows")
     }
 
     /// One note per flagged step, then one for the header and annotation text they share.

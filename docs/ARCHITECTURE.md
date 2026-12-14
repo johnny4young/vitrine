@@ -602,8 +602,12 @@ same deterministic `SecretScanner` as the editor and merges detected rows with a
 manual `--redact-lines` ranges. Redacted rows are replaced with `[redacted]` before
 copyable sidecars are written. Without the flag, `ExportPreflight` reports the same
 matches plus personal data (`SecretScanner.scan(_:includingPersonalData:)`: email
-addresses, IP addresses, Luhn-valid card numbers): the CLI warns on stderr and the app's
-export actions ask first, and Lines › Scan and `--redact-secrets` redact the same rows.
+addresses, IP addresses, Luhn-valid card numbers) in the app, CLI, MCP and Shortcuts: the CLI
+warns on stderr, the MCP server appends the same preflight warning to its tool response
+for code and terminal renders whenever findings are unredacted, the app's export actions
+ask first, and the Shortcuts `RenderCodeImageIntent` fails with an actionable error unless
+`redactSecrets` covers every flagged row or `allowSensitiveExport` opts in explicitly;
+Lines › Scan and `--redact-secrets` redact the same rows.
 History retention and run headers keep scanning for secrets only, and a step video refuses only
 secrets. `RedactionCover` (bar, blur, color) decides how `CodeLinesView` covers a
 redacted row; every cover draws over the same neutral mask, never the source text. The scanner is a conservative line-based heuristic,
@@ -876,7 +880,8 @@ share one pure value type and one render shell, both in `Vitrine/AppIntents/`:
 
 **App Intents.** `RenderCodeImageIntent` ("Render Code to Image") is the headline
 Shortcuts action: it takes code text plus task-named parameters (Language, Theme,
-Destination, Format, Transparent Background, Resolution) and returns the rendered
+Destination, Format, Transparent Background, Resolution, Redact Secrets, Allow
+Sensitive Export) and returns the rendered
 image as an `IntentFile` the next Shortcut step can save, share, or copy. The picker
 parameters are `AppEnum`s (`SnapshotLanguageAppEnum`, `…ThemeAppEnum`, `…PresetAppEnum`,
 `…FormatAppEnum`) that mirror the model catalogs one-to-one, with sentinel cases

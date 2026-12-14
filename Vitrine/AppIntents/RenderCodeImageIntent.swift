@@ -3,6 +3,7 @@ import Foundation
 import OSLog
 import UniformTypeIdentifiers
 import VitrineDomain
+import VitrineRendering
 
 /// A Shortcuts action that renders code text to an image.
 ///
@@ -15,7 +16,8 @@ import VitrineDomain
 /// by the action itself (the file lives in the Shortcuts-managed transfer location).
 ///
 /// Parameter names are deliberately plain and task-oriented ("Code", "Language",
-/// "Theme", "Destination", "Format", "Transparent Background", "Resolution") so the
+/// "Theme", "Destination", "Format", "Transparent Background", "Resolution",
+/// "Redact Secrets", "Allow Sensitive Export") so the
 /// action reads as a sentence in the Shortcuts editor and returns useful output
 /// (contract "clear parameter names and return useful output").
 struct RenderCodeImageIntent: AppIntent {
@@ -80,6 +82,18 @@ struct RenderCodeImageIntent: AppIntent {
         inclusiveRange: (1, 3))
     var resolution: Int?
 
+    @Parameter(
+        title: "Redact Secrets",
+        description: "Cover lines with detected secrets or personal data before rendering.",
+        default: false)
+    var redactSecrets: Bool
+
+    @Parameter(
+        title: "Allow Sensitive Export",
+        description: "Render even when detected secrets or personal data are not redacted.",
+        default: false)
+    var allowSensitiveExport: Bool
+
     static var parameterSummary: some ParameterSummary {
         Summary("Render \(\.$code) as a \(\.$format) image") {
             \.$language
@@ -87,6 +101,8 @@ struct RenderCodeImageIntent: AppIntent {
             \.$destination
             \.$transparentBackground
             \.$resolution
+            \.$redactSecrets
+            \.$allowSensitiveExport
         }
     }
 
@@ -96,7 +112,12 @@ struct RenderCodeImageIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         // App Intents are instantiated by the system, so this framework adapter binds
         // once to the app-wide graph and keeps every dependency for the operation on it.
-        let environment = AppEnvironment.shared
+        let file = try execute(in: AppEnvironment.shared)
+        return .result(value: file)
+    }
+
+    @MainActor
+    func execute(in environment: AppEnvironment) throws -> IntentFile {
         // Automation requires PRO: fail with a clear Shortcuts message before
         // building or rendering anything.
         guard environment.entitlements.isUnlocked(.automation) else {
@@ -113,16 +134,28 @@ struct RenderCodeImageIntent: AppIntent {
             // advanced P3 profile stays an in-app choice.
             profile: .sRGB,
             transparent: transparentBackground,
+            redactSecrets: redactSecrets,
             // Start from the user's live style so the action honors their saved look
             // unless a parameter overrides it — and from `exportConfig`, so a PRO user's
             // enabled Brand Kit watermark marks the Shortcuts output too, exactly
             // as it does an editor or quick-capture export. Free/disabled → no watermark.
             baseStyle: environment.appSettings.exportConfig)
 
+        guard request.hasRenderableCode else {
+            throw IntentRenderError(message: "\(SnapshotRenderService.RenderError.emptyCode)")
+        }
+
+        let themeResolver = environment.customThemes.theme(withID:)
+        let config = request.makeConfig(themeResolver: themeResolver)
+        let preflight = ExportPreflight(
+            config, payload: .file(format: request.format, altText: config.altText))
+        if !preflight.isClean, !allowSensitiveExport {
+            throw IntentRenderError(message: Self.preflightErrorMessage(for: preflight))
+        }
+
         let data: Data
         do {
-            data = try SnapshotRenderService.renderData(
-                request, themeResolver: environment.customThemes.theme(withID:))
+            data = try SnapshotRenderService.renderData(request, themeResolver: themeResolver)
         } catch let error as SnapshotRenderService.RenderError {
             // Surface a clear, user-facing reason in the Shortcuts error sheet.
             throw IntentRenderError(message: "\(error)")
@@ -134,7 +167,41 @@ struct RenderCodeImageIntent: AppIntent {
             type: format.format == .pdf ? .pdf : .png)
         Log.export.notice(
             "Render Code to Image intent produced a \(format.format.rawValue, privacy: .public)")
-        return .result(value: file)
+        return file
+    }
+
+    /// Names flagged locations and rule kinds without ever echoing the matched text.
+    @MainActor
+    static func preflightErrorMessage(for report: ExportPreflight) -> String {
+        let rows = ExportPreflightPrompt.rows(for: report)
+        let maxListed = 5
+        var parts = rows.prefix(maxListed).map { "\($0.place) (\($0.kind))" }
+        if rows.count > maxListed {
+            let remaining = rows.count - maxListed
+            parts.append(String(format: String(localized: "+%lld more"), Int64(remaining)))
+        }
+        let summary = parts.joined(separator: ", ")
+        let allRedactable = rows.allSatisfy(\.isRedactable)
+
+        let detected =
+            report.includesPersonalData
+            ? String(localized: "Possible secrets or personal data detected (%@).")
+            : String(localized: "Possible secrets detected (%@).")
+        let advice =
+            if allRedactable {
+                String(
+                    localized:
+                        "Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
+                )
+            } else if report.redactableLines.isEmpty {
+                String(localized: "Enable Allow Sensitive Export to render anyway.")
+            } else {
+                String(
+                    localized:
+                        "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest."
+                )
+            }
+        return String(format: detected, summary) + " " + advice
     }
 }
 
