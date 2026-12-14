@@ -5,7 +5,7 @@ import VitrineDomain
 
 public enum CastVideoError: Error, Equatable {
     case emptyRecording
-    /// Manual line redactions or blur boxes cover one static frame and cannot track scrolling output.
+    /// The style has marks or a crop, which fit one static screen and can't follow the output.
     case unavailable
     case render(RenderBudgetError)
 }
@@ -16,6 +16,8 @@ public struct CastVideoFrameRenderer {
     public let timeline: CastPlayback.Timeline
     public let frameSize: CGSize
     public let scale: CGFloat
+    /// The widest frame's card width, which every frame uses.
+    public let cardMinimumWidth: CGFloat
     private let config: SnapshotConfig
     private let profile: ColorProfile
     private let backgroundImageStore: BackgroundImageStore
@@ -30,10 +32,22 @@ public struct CastVideoFrameRenderer {
         }
     }
 
-    public static func validate(config: SnapshotConfig) throws(CastVideoError) {
-        guard config.redactedLineRanges.isEmpty,
-            !config.annotations.contains(where: { $0.kind == .blur })
-        else { throw .unavailable }
+    /// Whether `config` has nothing the video would drop: a hidden row would show again.
+    public static func canRender(_ config: SnapshotConfig) -> Bool {
+        config.redactedLineRanges.isEmpty && config.highlightedLineRanges.isEmpty
+            && config.annotations.isEmpty && config.terminalCrop.isEmpty
+    }
+
+    /// Kinds of sensitive text in the header, which every frame shows unchanged.
+    public static func headerFindingKinds(in config: SnapshotConfig) -> [String] {
+        var header = config
+        header.code = ""
+        var kinds: [String] = []
+        for finding in ExportPreflight(header, payload: .image).findings
+        where finding.location == .label && !kinds.contains(finding.kind) {
+            kinds.append(finding.kind)
+        }
+        return kinds
     }
 
     public init(
@@ -46,7 +60,7 @@ public struct CastVideoFrameRenderer {
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer
     ) throws(CastVideoError) {
-        try Self.validate(config: config)
+        guard Self.canRender(config) else { throw .unavailable }
         let timeline = CastPlayback.replay(recording, options: options)
         try self.init(
             config: config,
@@ -69,7 +83,7 @@ public struct CastVideoFrameRenderer {
         backgroundImageStore: BackgroundImageStore = .container,
         foregroundImageStore: BackgroundImageStore = .foregroundContainer
     ) throws(CastVideoError) {
-        try Self.validate(config: config)
+        guard Self.canRender(config) else { throw .unavailable }
         guard !timeline.frames.isEmpty else { throw .emptyRecording }
 
         var base = config.unfocused
@@ -90,15 +104,22 @@ public struct CastVideoFrameRenderer {
         self.backgroundImageStore = backgroundImageStore
         self.foregroundImageStore = foregroundImageStore
 
-        if let fixedSize {
-            self.frameSize = fixedSize
-        } else {
-            self.frameSize = Self.measureFrameSize(
-                timeline: timeline,
-                base: base,
-                backgroundImageStore: backgroundImageStore,
-                foregroundImageStore: foregroundImageStore)
-        }
+        let natural = Self.measureFrameSize(
+            timeline: timeline,
+            base: base,
+            backgroundImageStore: backgroundImageStore,
+            foregroundImageStore: foregroundImageStore)
+        // What surrounds the card is the rest of the canvas once the card's width is known.
+        let probeWidth: CGFloat = 10_000
+        var blank = base
+        blank.code = " "
+        let surroundings =
+            ExportManager.naturalCanvasSize(
+                blank, backgroundImageStore: backgroundImageStore,
+                foregroundImageStore: foregroundImageStore, cardMinimumWidth: probeWidth
+            ).width - probeWidth
+        self.cardMinimumWidth = max(360, natural.width - surroundings)
+        self.frameSize = fixedSize ?? natural
         self.scale = scale(self.frameSize)
     }
 
@@ -115,7 +136,10 @@ public struct CastVideoFrameRenderer {
         // A blank cleared screen must not fall back to the empty-editor placeholder.
         step.code = styled.isEmpty ? " " : styled
         step.redactedLineRanges = frame.redactedLineRanges
-        let canvas = SnapshotCanvas(config: step, fixedSize: frameSize)
+        var pinned = SnapshotCanvas(config: step, fixedSize: frameSize)
+        pinned.cardMinimumWidth = cardMinimumWidth
+        let canvas =
+            pinned
             .environment(\.backgroundImageStore, backgroundImageStore)
             .environment(\.foregroundImageStore, foregroundImageStore)
         do {

@@ -20,6 +20,10 @@ public struct SnapshotCanvas: View, Equatable {
     /// The stage's step change in flight, drawn in place of the plain code text.
     public var codeStepAnimation: CodeStepAnimation?
 
+    /// The narrowest the code card is drawn. A video raises it to its widest frame, so the
+    /// card keeps one width while the code grows.
+    public var cardMinimumWidth: CGFloat = 360
+
     public init(
         config: SnapshotConfig, fixedSize: CGSize? = nil,
         codeStepAnimation: CodeStepAnimation? = nil
@@ -419,7 +423,7 @@ public struct SnapshotCanvas: View, Equatable {
         }
         .padding(.horizontal, Self.cardHorizontalInset)
         .padding(.vertical, Self.cardVerticalInset)
-        .frame(minWidth: 360, alignment: .leading)
+        .frame(minWidth: cardMinimumWidth, alignment: .leading)
         // Pinned here so the card keeps hugging its code: a Spacer in the footer row
         // would stretch a fixed-size card to the whole slide.
         .overlay(alignment: .bottomTrailing) {

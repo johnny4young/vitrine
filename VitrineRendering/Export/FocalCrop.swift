@@ -93,11 +93,15 @@ extension ExportManager {
     public static func naturalCanvasSize(
         _ config: SnapshotConfig,
         backgroundImageStore: BackgroundImageStore = .container,
-        foregroundImageStore: BackgroundImageStore = .foregroundContainer
+        foregroundImageStore: BackgroundImageStore = .foregroundContainer,
+        cardMinimumWidth: CGFloat = 360
     ) -> CGSize {
         var natural = CGSize.zero
+        var canvas = SnapshotCanvas(config: FocalCroppedCanvas.content(of: config))
+        canvas.cardMinimumWidth = cardMinimumWidth
         ImageRenderer(
-            content: SnapshotCanvas(config: FocalCroppedCanvas.content(of: config))
+            content:
+                canvas
                 .environment(\.backgroundImageStore, backgroundImageStore)
                 .environment(\.foregroundImageStore, foregroundImageStore)
         ).render { size, _ in natural = size }

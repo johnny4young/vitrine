@@ -208,22 +208,11 @@ enum GhosttyTerminalEngine {
             hasCapturedAltFrame: hasCapturedAlt)
     }
 
-    /// Stable per-row identity reported by `libghostty-vt` across viewport updates and scrolling.
-    struct RowIdentity: Hashable, Sendable {
-        let lo: UInt64
-        let hi: UInt64
-
-        static let invalid = RowIdentity(lo: 0, hi: 0)
-        var isValid: Bool { lo != 0 || hi != 0 }
-    }
-
     /// A single timed frame captured while replaying a `.cast` recording through `libghostty-vt`.
     struct TimedSnapshot: Equatable, Sendable {
         var rows: [[TerminalCell]]
         /// Whether row `i` soft-wrapped onto row `i + 1` in the terminal grid.
         var rowWraps: [Bool]
-        /// Stable per-row identity across scrolling (`libghostty-vt` row IDs).
-        var rowIDs: [RowIdentity]
         var cursorRow: Int
         var cursorCol: Int
         var cursorVisible: Bool
@@ -234,8 +223,14 @@ enum GhosttyTerminalEngine {
 
     struct TimedReplayResult: Equatable, Sendable {
         var snapshots: [TimedSnapshot]
+        /// Screens just past the duration cap. They are never shown, only scanned, so a secret
+        /// still being typed at the cap is recognized.
+        var overflow: [TimedSnapshot] = []
         var isTruncated: Bool
     }
+
+    /// How far past the cap the replay continues for `overflow`.
+    private static let overflowSeconds = 30.0
 
     /// Replays `recording` chronologically through one `GhosttyTerminal`, handling `"o"`
     /// output bytes and `"r"` resizes, capping idle gaps (`idleLimit`), coalescing bursts
@@ -310,10 +305,8 @@ enum GhosttyTerminalEngine {
             let gap =
                 if let idleLimit, idleLimit > 0 { min(rawGap, idleLimit) } else { rawGap }
             timelineTime += gap
-            if timelineTime > cappedDuration {
-                isTruncated = true
-                break
-            }
+            if timelineTime > cappedDuration { isTruncated = true }
+            if timelineTime > cappedDuration + overflowSeconds { break }
             adjusted.append(AdjustedEvent(time: timelineTime, kind: event.kind))
         }
         guard !adjusted.isEmpty else {
@@ -341,7 +334,7 @@ enum GhosttyTerminalEngine {
         }
 
         func capture(duration: Double) -> TimedSnapshot {
-            let (rows, wraps, ids) = readTimedFrame(
+            let (rows, wraps) = readTimedFrame(
                 terminal: terminal,
                 renderState: renderState,
                 rowIterator: rowIterator,
@@ -354,7 +347,6 @@ enum GhosttyTerminalEngine {
             return TimedSnapshot(
                 rows: rows,
                 rowWraps: wraps,
-                rowIDs: ids,
                 cursorRow: cursorRow,
                 cursorCol: cursorCol,
                 cursorVisible: visible,
@@ -364,27 +356,48 @@ enum GhosttyTerminalEngine {
         }
 
         var frames: [TimedSnapshot] = []
+        var overflow: [TimedSnapshot] = []
+        var previousRows: [[TerminalCell]] = []
         var index = 0
         while index < adjusted.count {
+            guard !Task.isCancelled else { break }
             let bucketStart = adjusted[index].time
+            let isVisible = bucketStart <= cappedDuration
             applyEvent(adjusted[index].kind)
             index += 1
             // Coalesce rapid bursts inside one frame interval so high-throughput dumps do
             // not create thousands of redundant snapshots.
-            while index < adjusted.count, adjusted[index].time - bucketStart < minStep {
+            while index < adjusted.count, adjusted[index].time - bucketStart < minStep,
+                (adjusted[index].time <= cappedDuration) == isVisible
+            {
                 applyEvent(adjusted[index].kind)
                 index += 1
             }
 
             let duration: Double
-            if index < adjusted.count {
+            if index < adjusted.count, adjusted[index].time <= cappedDuration {
                 duration = max(minStep, adjusted[index].time - bucketStart)
             } else {
                 let remaining = max(0.0, cappedDuration - bucketStart)
                 duration = min(effectiveFinalHold, max(minStep, remaining))
             }
 
-            let snapshot = capture(duration: duration)
+            var snapshot = capture(duration: duration)
+            // Rows that stayed or scrolled share storage, so a long recording of a busy
+            // screen does not keep a full grid per frame.
+            for row in snapshot.rows.indices where !snapshot.rows[row].isEmpty {
+                let cells = snapshot.rows[row]
+                if row < previousRows.count, previousRows[row] == cells {
+                    snapshot.rows[row] = previousRows[row]
+                } else if let shared = previousRows.first(where: { $0 == cells }) {
+                    snapshot.rows[row] = shared
+                }
+            }
+            previousRows = snapshot.rows
+            guard isVisible else {
+                overflow.append(snapshot)
+                continue
+            }
             if let last = frames.last,
                 last.rows == snapshot.rows,
                 last.rowWraps == snapshot.rowWraps,
@@ -400,7 +413,8 @@ enum GhosttyTerminalEngine {
             }
         }
 
-        return TimedReplayResult(snapshots: frames, isTruncated: isTruncated)
+        return TimedReplayResult(
+            snapshots: frames, overflow: overflow, isTruncated: isTruncated)
     }
 
     private static func readTimedFrame(
@@ -410,12 +424,11 @@ enum GhosttyTerminalEngine {
         rowCells: GhosttyRenderStateRowCells,
         rowCount: Int,
         graphemeBuf: inout [UInt8]
-    ) -> (rows: [[TerminalCell]], wraps: [Bool], ids: [RowIdentity]) {
+    ) -> (rows: [[TerminalCell]], wraps: [Bool]) {
         guard ghostty_render_state_update(renderState, terminal) == GHOSTTY_SUCCESS else {
             return (
                 Array(repeating: [], count: rowCount),
-                Array(repeating: false, count: rowCount),
-                Array(repeating: .invalid, count: rowCount)
+                Array(repeating: false, count: rowCount)
             )
         }
         var iteratorRef: GhosttyRenderStateRowIterator? = rowIterator
@@ -426,17 +439,14 @@ enum GhosttyTerminalEngine {
         else {
             return (
                 Array(repeating: [], count: rowCount),
-                Array(repeating: false, count: rowCount),
-                Array(repeating: .invalid, count: rowCount)
+                Array(repeating: false, count: rowCount)
             )
         }
 
         var rows: [[TerminalCell]] = []
         var wraps: [Bool] = []
-        var ids: [RowIdentity] = []
         rows.reserveCapacity(rowCount)
         wraps.reserveCapacity(rowCount)
-        ids.reserveCapacity(rowCount)
         var rowIndex: UInt32 = 0
 
         while ghostty_render_state_row_iterator_next(rowIterator) {
@@ -448,11 +458,6 @@ enum GhosttyTerminalEngine {
                 _ = ghostty_row_get(rawRow, GHOSTTY_ROW_DATA_WRAP, &wrapped)
             }
 
-            var rawID = GhosttyRenderStateRowId(bits: (0, 0))
-            _ = ghostty_render_state_row_get(
-                rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_ID, &rawID)
-            let identity = RowIdentity(lo: rawID.bits.0, hi: rawID.bits.1)
-
             var cellsRef: GhosttyRenderStateRowCells? = rowCells
             guard
                 ghostty_render_state_row_get(
@@ -460,7 +465,6 @@ enum GhosttyTerminalEngine {
             else {
                 rows.append([])
                 wraps.append(wrapped)
-                ids.append(identity)
                 rowIndex += 1
                 continue
             }
@@ -497,16 +501,14 @@ enum GhosttyTerminalEngine {
             while let last = row.last, last.isBlank { row.removeLast() }
             rows.append(row)
             wraps.append(wrapped)
-            ids.append(identity)
             rowIndex += 1
         }
 
         while rows.count < rowCount {
             rows.append([])
             wraps.append(false)
-            ids.append(.invalid)
         }
-        return (rows, wraps, ids)
+        return (rows, wraps)
     }
 
     /// Replays `text` and flattens the final frame into styled runs using the same

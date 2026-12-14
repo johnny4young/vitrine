@@ -100,6 +100,8 @@ final class LivingSnapshotSession {
     var isActive: Bool { status != .inactive }
     /// Called with the replaced generation after the watched file refreshes the document.
     var onRefresh: ((_ previousGeneration: Int) -> Void)?
+    /// The file behind the latest refresh, set before `onRefresh` runs.
+    @ObservationIgnored private(set) var refreshedFile: FileInputLoader.LoadedFile?
 
     private let settings: AppSettings
     private let client: FileClient
@@ -369,6 +371,7 @@ final class LivingSnapshotSession {
         let previousGeneration = settings.documentGeneration
         loaded.apply(to: &settings.config, replacing: true)
         settings.noteDocumentReplaced()
+        refreshedFile = loaded
         onRefresh?(previousGeneration)
         lastLoadedText = loaded.text
         status = .watching

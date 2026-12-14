@@ -19895,6 +19895,28 @@
         }
       }
     },
+    "Visible in the video: %@" : {
+      "comment" : "Recording export status: a list of kinds of sensitive text that stay readable.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visible en el video: %@"
+          }
+        }
+      }
+    },
+    "The video plays the original recording, without your edits." : {
+      "comment" : "Recording export note when the recording text was edited in the editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El video reproduce la grabación original, sin tus ediciones."
+          }
+        }
+      }
+    },
     "Secrets automatically redacted" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19907,24 +19929,24 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Secretos redactados automáticamente"
+            "value" : "Secretos ocultados automáticamente"
           }
         }
       }
     },
-    "Remove manual line redactions and blur boxes before exporting a recording video. Secrets are redacted automatically per frame." : {
+    "Remove line marks, annotations and the crop to export the recording. They can’t follow scrolling output." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Remove manual line redactions and blur boxes before exporting a recording video. Secrets are redacted automatically per frame."
+            "value" : "Remove line marks, annotations and the crop to export the recording. They can’t follow scrolling output."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Quita las líneas redactadas manualmente y los cuadros de desenfoque antes de exportar un video de grabación. Los secretos se redactan automáticamente en cada fotograma."
+            "value" : "Quita las marcas de líneas, las anotaciones y el recorte para exportar la grabación. No pueden seguir la salida que se desplaza."
           }
         }
       }

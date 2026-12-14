@@ -10,6 +10,7 @@ struct CastVideoExportView: View {
     let baseConfig: SnapshotConfig
     let recording: AsciinemaCast.Recording
     let sourceFilename: String
+    let hasEdits: Bool
     let fixedSize: CGSize?
     let exportScale: Int
     let profile: ColorProfile
@@ -60,11 +61,11 @@ struct CastVideoExportView: View {
         baseConfig: SnapshotConfig,
         recording: AsciinemaCast.Recording,
         sourceFilename: String,
+        hasEdits: Bool,
         fixedSize: CGSize?,
         exportScale: Int,
         profile: ColorProfile,
         feedback: FeedbackDisplay,
-        initialTimeline: CastPlayback.Timeline? = nil,
         chooseFile: @escaping @MainActor (String, UTType) -> URL? = {
             FileExchangePanel.chooseDestination(
                 contentType: $1, suggestedFilename: $0,
@@ -77,17 +78,30 @@ struct CastVideoExportView: View {
         self.baseConfig = baseConfig
         self.recording = recording
         self.sourceFilename = sourceFilename
+        self.hasEdits = hasEdits
         self.fixedSize = fixedSize
         self.exportScale = exportScale
         self.profile = profile
         self.feedback = feedback
         self.chooseFile = chooseFile
-        _timeline = State(initialValue: initialTimeline)
     }
 
     private var isUnavailable: Bool {
-        !baseConfig.redactedLineRanges.isEmpty
-            || baseConfig.annotations.contains(where: { $0.kind == .blur })
+        !CastVideoFrameRenderer.canRender(baseConfig)
+    }
+
+    private func status(
+        of timeline: CastPlayback.Timeline
+    ) -> (kind: CheckGlyph.Kind, text: String) {
+        let header = CastVideoFrameRenderer.headerFindingKinds(in: baseConfig)
+        let names = (timeline.visibleFindingKinds + header).map(ExportPreflightPrompt.kindName)
+        if !names.isEmpty {
+            let list = Set(names).sorted().formatted(.list(type: .and))
+            return (.warning, String(localized: "Visible in the video: \(list)"))
+        }
+        return timeline.redactedFrameCount > 0
+            ? (.passed, String(localized: "Secrets automatically redacted"))
+            : (.passed, String(localized: "No secrets found"))
     }
 
     private var replayKey: ReplayKey {
@@ -128,7 +142,7 @@ struct CastVideoExportView: View {
                 HStack(alignment: .top, spacing: 8) {
                     CheckGlyph(kind: .warning)
                     Text(
-                        "Remove manual line redactions and blur boxes before exporting a recording video. Secrets are redacted automatically per frame."
+                        "Remove line marks, annotations and the crop to export the recording. They can’t follow scrolling output."
                     )
                     .font(.system(size: VitrineTokens.FontSize.subhead))
                     .foregroundStyle(VitrineTokens.Text.secondary)
@@ -184,16 +198,23 @@ struct CastVideoExportView: View {
 
                     if let timeline {
                         HStack(spacing: 8) {
-                            CheckGlyph(
-                                kind: timeline.redactedFrameCount > 0 ? .warning : .passed)
-                            Text(
-                                timeline.redactedFrameCount > 0
-                                    ? String(localized: "Secrets automatically redacted")
-                                    : String(localized: "No secrets found")
-                            )
-                            .font(.system(size: VitrineTokens.FontSize.caption))
-                            .foregroundStyle(VitrineTokens.Text.secondary)
-                            .accessibilityIdentifier("cast-video-redaction-status")
+                            let status = status(of: timeline)
+                            CheckGlyph(kind: status.kind)
+                            Text(verbatim: status.text)
+                                .font(.system(size: VitrineTokens.FontSize.caption))
+                                .foregroundStyle(VitrineTokens.Text.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("cast-video-redaction-status")
+                        }
+                        if hasEdits {
+                            HStack(spacing: 8) {
+                                CheckGlyph(kind: .warning)
+                                Text("The video plays the original recording, without your edits.")
+                                    .font(.system(size: VitrineTokens.FontSize.caption))
+                                    .foregroundStyle(VitrineTokens.Text.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier("cast-video-edits-note")
+                            }
                         }
 
                         if timeline.isTruncated {
@@ -210,6 +231,8 @@ struct CastVideoExportView: View {
         }
         .task(id: replayKey) {
             guard !isUnavailable else { return }
+            // The previous timeline has the other format's cap and pacing.
+            timeline = nil
             let computed = await Self.replayTimeline(recording, options: playbackOptions)
             guard !Task.isCancelled else { return }
             timeline = computed

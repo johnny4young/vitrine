@@ -168,30 +168,17 @@ extension CLIRenderer {
                     + "\(Int(playbackOptions.maximumDuration))s\n")
         }
 
-        // Deduplicate personal-data / metadata findings across frames so a persistent email
-        // or IP emits one warning instead of one per frame.
-        var remainingKinds: [String] = []
-        var seenKinds = Set<String>()
-        for frame in renderer.timeline.frames {
-            let text = frame.plainLines.joined(separator: "\n")
-            for match in SecretScanner.scan(text, includingPersonalData: true)
-            where seenKinds.insert(match.kind).inserted {
-                remainingKinds.append(match.kind)
-            }
-        }
+        let remainingKinds = renderer.timeline.visibleFindingKinds
         if !remainingKinds.isEmpty {
             warn(
                 "vitrine: warning: \(castPath): possible secrets or personal data "
                     + "(\(remainingKinds.joined(separator: ", "))); output unchanged\n")
         }
-        let headerKinds = ExportPreflight(config, payload: .image).findings
-            .filter { $0.location == .label }
-            .map(\.kind)
-        let uniqueHeaderKinds = Array(NSOrderedSet(array: headerKinds)) as? [String] ?? []
-        if !uniqueHeaderKinds.isEmpty {
+        let headerKinds = CastVideoFrameRenderer.headerFindingKinds(in: config)
+        if !headerKinds.isEmpty {
             warn(
-                "vitrine: warning: possible secrets at header or annotation text "
-                    + "(\(uniqueHeaderKinds.joined(separator: ", "))); output unchanged\n")
+                "vitrine: warning: possible secrets at header text "
+                    + "(\(headerKinds.joined(separator: ", "))); output unchanged\n")
         }
 
         let video: Data
@@ -230,7 +217,7 @@ extension CLIRenderer {
             .incompatibleOptions("steps --cast requires a recording with at least one event.")
         case .unavailable:
             .incompatibleOptions(
-                "steps --cast cannot render a style with manual redacted lines or blur boxes.")
+                "steps --cast cannot render a style with line marks, annotations or a crop.")
         case .render(let failure):
             .renderFailure(failure)
         }

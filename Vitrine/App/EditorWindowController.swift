@@ -14,7 +14,9 @@ struct FolderRecipeLink: Equatable {
 struct LoadedCastRecording: Equatable {
     let recording: AsciinemaCast.Recording
     let filename: String
-    var documentGeneration: Int
+    /// The text the editor showed for it, to tell whether the document was edited since.
+    let text: String
+    let documentGeneration: Int
 }
 
 /// One editor window's per-window state: a stable identity, an independent
@@ -96,6 +98,9 @@ final class EditorSession {
         livingSnapshot.onRefresh = { [weak self] previous in
             guard let self else { return }
             carryAppliedRecipe(from: previous)
+            if let file = livingSnapshot.refreshedFile {
+                linkCastRecording(file.castRecording, filename: file.filename)
+            }
             carouselSplit.carryCaptions(from: previous, to: self.settings.documentGeneration)
         }
     }
@@ -119,7 +124,8 @@ final class EditorSession {
     func linkCastRecording(_ recording: AsciinemaCast.Recording?, filename: String) {
         loadedCastRecording = recording.map {
             LoadedCastRecording(
-                recording: $0, filename: filename, documentGeneration: settings.documentGeneration)
+                recording: $0, filename: filename, text: settings.documentCode,
+                documentGeneration: settings.documentGeneration)
         }
     }
 

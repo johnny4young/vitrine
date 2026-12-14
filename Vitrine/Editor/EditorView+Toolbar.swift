@@ -207,6 +207,7 @@ extension EditorView {
 
             if session.activeCastRecording != nil {
                 Button {
+                    castVideoSource = session.activeCastRecording
                     exportSheet = .castVideo
                 } label: {
                     Label("Export Recording as Video…", systemImage: "film")
@@ -494,11 +495,13 @@ extension EditorView {
                     Self.setCodeStepDurations($0, in: settings, undoManager: undoManager)
                 })
         case .castVideo:
-            if let loadedCast = session.activeCastRecording {
+            // Held since the button press: the document can be replaced behind the sheet.
+            if let loadedCast = castVideoSource {
                 CastVideoExportView(
                     baseConfig: settings.exportConfig,
                     recording: loadedCast.recording,
                     sourceFilename: loadedCast.filename,
+                    hasEdits: settings.documentCode != loadedCast.text,
                     fixedSize: settings.effectiveFixedSize,
                     exportScale: settings.effectiveExportScale,
                     profile: settings.export.colorProfile,

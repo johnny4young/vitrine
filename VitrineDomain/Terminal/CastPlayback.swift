@@ -3,10 +3,9 @@ import Foundation
 /// Timed `.cast` playback with frame deduplication and retroactive per-row secret redaction.
 ///
 /// Replays an `AsciinemaCast.Recording` through `GhosttyTerminalEngine`, snapshots each
-/// changed screen up to `maxFramesPerSecond`, scans logical (soft-wrap-joined) lines, cell
-/// hyperlinks, and full-stream private-key blocks with `SecretScanner`, and tracks flagged
-/// rows by `libghostty-vt` row identity so secrets stay redacted both backward (while typed
-/// character by character) and as they scroll.
+/// changed screen up to `maxFramesPerSecond`, and covers every row that shows a secret or a
+/// piece of one. ``CastSecretIndex`` finds the secrets in the whole recording first, so a row
+/// is covered while the secret is typed, after its start scrolled away, and in any app.
 public enum CastPlayback {
     public struct Options: Equatable, Sendable {
         /// Optional maximum gap in seconds between consecutive events. `nil` preserves raw
@@ -84,12 +83,18 @@ public enum CastPlayback {
         public let frames: [Frame]
         /// Number of frames that have at least one secret-redacted row.
         public let redactedFrameCount: Int
+        /// Kinds of secrets and personal data that stay readable, in order of appearance.
+        public let visibleFindingKinds: [String]
         /// True when the recording exceeded `maximumDuration` and trailing events were cut.
         public let isTruncated: Bool
 
-        public init(frames: [Frame], redactedFrameCount: Int, isTruncated: Bool = false) {
+        public init(
+            frames: [Frame], redactedFrameCount: Int, visibleFindingKinds: [String] = [],
+            isTruncated: Bool = false
+        ) {
             self.frames = frames
             self.redactedFrameCount = redactedFrameCount
+            self.visibleFindingKinds = visibleFindingKinds
             self.isTruncated = isTruncated
         }
 
@@ -134,127 +139,58 @@ public enum CastPlayback {
             return Timeline(frames: [], redactedFrameCount: 0, isTruncated: replay.isTruncated)
         }
 
-        let unredactedPlainLines: [[String]] = rawSnapshots.map { plainLines(of: $0.rows) }
+        let logicalLines = rawSnapshots.map(logicalLines(of:))
         var redactedRowsByFrame: [Set<Int>] = Array(repeating: [], count: rawSnapshots.count)
-
         if options.redactSecrets {
-            // 1. Scan the full concatenated output stream so PEM/PGP private-key bodies remain
-            //    covered even if `-----BEGIN … PRIVATE KEY-----` scrolled off the viewport before
-            //    a frame was captured.
-            let fullStreamKeyLines = streamPrivateKeyLines(of: recording)
-
-            var flaggedRowIDs = Set<GhosttyTerminalEngine.RowIdentity>()
-            var fallbackDetected: [(frameIndex: Int, row: Int)] = []
-
-            for (frameIndex, snapshot) in rawSnapshots.enumerated() {
-                let lines = unredactedPlainLines[frameIndex]
-                guard !lines.isEmpty else { continue }
-
-                // Join soft-wrapped screen rows into logical lines before SecretScanner so
-                // tokens wider than the terminal width (such as JWTs) cannot slip through.
-                var logicalLines: [(text: String, rowIndices: [Int])] = []
-                var currentText = ""
-                var currentRows: [Int] = []
-                for rowIndex in lines.indices {
-                    if currentRows.isEmpty {
-                        currentText = lines[rowIndex]
-                        currentRows = [rowIndex]
-                    } else {
-                        currentText += lines[rowIndex]
-                        currentRows.append(rowIndex)
-                    }
-                    let wrapsToNext =
-                        rowIndex < snapshot.rowWraps.count && snapshot.rowWraps[rowIndex]
-                        && rowIndex + 1 < lines.count
-                    if !wrapsToNext {
-                        logicalLines.append((currentText, currentRows))
-                        currentText = ""
-                        currentRows = []
-                    }
+            var index = CastSecretIndex(stream: plainStream(of: recording))
+            for (frame, snapshot) in rawSnapshots.enumerated() {
+                let lines = logicalLines[frame]
+                for line in index.addSecrets(in: lines.map(\.text)) {
+                    redactedRowsByFrame[frame].formUnion(lines[line].rows)
                 }
-                if !currentRows.isEmpty {
-                    logicalLines.append((currentText, currentRows))
-                }
-
-                let joined = logicalLines.map(\.text).joined(separator: "\n")
-                let secretLogicalLines = SecretScanner.secretLines(
-                    in: joined, includingPersonalData: false)
-
-                var flaggedInFrame = Set<Int>()
-                for oneBased in secretLogicalLines {
-                    let logicalIndex = oneBased - 1
-                    guard logicalLines.indices.contains(logicalIndex) else { continue }
-                    for rowIndex in logicalLines[logicalIndex].rowIndices {
-                        flaggedInFrame.insert(rowIndex)
-                    }
-                }
-
-                // Also flag any row matching a streamed PEM/PGP private-key line or carrying a
-                // secret inside an OSC 8 hyperlink target.
-                for rowIndex in lines.indices {
-                    let trimmed = lines[rowIndex].trimmingCharacters(in: .whitespaces)
-                    if !trimmed.isEmpty, fullStreamKeyLines.contains(trimmed) {
-                        flaggedInFrame.insert(rowIndex)
-                        continue
-                    }
-                    if rowIndex < snapshot.rows.count,
-                        rowHasSecretHyperlink(snapshot.rows[rowIndex])
-                    {
-                        flaggedInFrame.insert(rowIndex)
-                    }
-                }
-
-                for rowIndex in flaggedInFrame {
-                    redactedRowsByFrame[frameIndex].insert(rowIndex)
-                    if rowIndex < snapshot.rowIDs.count, snapshot.rowIDs[rowIndex].isValid {
-                        flaggedRowIDs.insert(snapshot.rowIDs[rowIndex])
-                    } else {
-                        fallbackDetected.append((frameIndex, rowIndex))
-                    }
+                for (row, cells) in snapshot.rows.enumerated()
+                where index.addSecrets(inLinksOf: cells) {
+                    redactedRowsByFrame[frame].insert(row)
                 }
             }
-
-            // 2. Apply flagged row IDs across the whole timeline in O(frames × rows) time:
-            //    this redacts both earlier typing frames (including bottom-row Enter scroll!)
-            //    and every later frame while that line stays on screen, without blacking out
-            //    unrelated lines after a clear.
-            if !flaggedRowIDs.isEmpty {
-                for (frameIndex, snapshot) in rawSnapshots.enumerated() {
-                    let visibleCount = unredactedPlainLines[frameIndex].count
-                    for rowIndex in 0..<min(visibleCount, snapshot.rowIDs.count)
-                    where flaggedRowIDs.contains(snapshot.rowIDs[rowIndex]) {
-                        redactedRowsByFrame[frameIndex].insert(rowIndex)
-                    }
-                }
+            for snapshot in replay.overflow {
+                _ = index.addSecrets(in: Self.logicalLines(of: snapshot).map(\.text))
             }
-
-            // 3. Fallback backward/forward propagation for any row lacking a valid identity.
-            for (frameIndex, row) in fallbackDetected {
-                for forward in frameIndex..<rawSnapshots.count
-                where row < unredactedPlainLines[forward].count {
-                    redactedRowsByFrame[forward].insert(row)
-                }
-                var backward = frameIndex - 1
-                while backward >= 0, row < unredactedPlainLines[backward].count,
-                    !unredactedPlainLines[backward][row]
-                        .trimmingCharacters(in: .whitespaces).isEmpty
-                {
-                    redactedRowsByFrame[backward].insert(row)
-                    backward -= 1
+            for (frame, lines) in logicalLines.enumerated() {
+                for line in lines where index.showsSecret(line.text) {
+                    redactedRowsByFrame[frame].formUnion(line.rows)
                 }
             }
         }
+
+        var visibleFindingKinds: [String] = []
+        var scannedLines = Set<String>()
+        for (frame, lines) in logicalLines.enumerated() {
+            for line in lines
+            where redactedRowsByFrame[frame].isDisjoint(with: line.rows)
+                && scannedLines.insert(line.text).inserted
+            {
+                for match in SecretScanner.scan(line.text, includingPersonalData: true)
+                where !visibleFindingKinds.contains(match.kind) {
+                    visibleFindingKinds.append(match.kind)
+                }
+            }
+        }
+
+        // Every frame fills the same rows, so the card never grows mid-video.
+        let visibleRows = rawSnapshots.map { plainLines(of: $0.rows).count }.max() ?? 0
 
         var frames: [Frame] = []
         frames.reserveCapacity(rawSnapshots.count)
         for (index, snapshot) in rawSnapshots.enumerated() {
             let redactedRows = redactedRowsByFrame[index]
             let scrubbedRows = scrub(snapshot.rows, redacting: redactedRows)
-            var screen = TerminalScreen(columns: snapshot.columns, rows: snapshot.screenRows)
+            let paddedRows = pad(scrubbedRows, to: visibleRows)
+            var screen = TerminalScreen(columns: snapshot.columns, rows: paddedRows.count)
             screen.apply(
                 GhosttyTerminalEngine.Snapshot(
-                    rows: scrubbedRows,
-                    finalFrame: scrubbedRows,
+                    rows: paddedRows,
+                    finalFrame: paddedRows,
                     cursorRow: snapshot.cursorRow,
                     cursorCol: snapshot.cursorCol,
                     cursorVisible: snapshot.cursorVisible
@@ -291,42 +227,60 @@ public enum CastPlayback {
         return Timeline(
             frames: frames,
             redactedFrameCount: redactedCount,
+            visibleFindingKinds: visibleFindingKinds,
             isTruncated: replay.isTruncated)
     }
 
-    /// Scans the full stripped output stream for multi-line PEM/PGP private-key blocks so
-    /// key body lines remain covered even after the `-----BEGIN` banner scrolls off screen.
-    private static func streamPrivateKeyLines(of recording: AsciinemaCast.Recording) -> Set<String>
-    {
-        var rawOutput = ""
+    /// All output text in order, past the duration cap too, without escape sequences.
+    private static func plainStream(of recording: AsciinemaCast.Recording) -> String {
+        var output = ""
         for event in recording.events {
-            if case .output(let chunk) = event.kind { rawOutput.append(chunk) }
+            if case .output(let chunk) = event.kind { output.append(chunk) }
         }
-        guard !rawOutput.isEmpty else { return [] }
-        let stripped = ANSIParser.parse(rawOutput).map(\.text).joined()
+        return ANSIParser.parse(output).map(\.text).joined()
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
-        let lines = stripped.components(separatedBy: "\n")
-        let matches = SecretScanner.scan(stripped, includingPersonalData: false)
-        var keyLines = Set<String>()
-        for match in matches where match.kind == "private-key" {
-            let index = match.line - 1
-            guard lines.indices.contains(index) else { continue }
-            let trimmed = lines[index].trimmingCharacters(in: .whitespaces)
-            if !trimmed.isEmpty { keyLines.insert(trimmed) }
-        }
-        return keyLines
     }
 
-    private static func rowHasSecretHyperlink(_ row: [TerminalCell]) -> Bool {
-        var seen = Set<String>()
-        for cell in row {
-            guard let link = cell.style.hyperlink, seen.insert(link).inserted else { continue }
-            if !SecretScanner.scan(link, includingPersonalData: false).isEmpty {
-                return true
+    /// The screen's lines with soft-wrapped rows joined, so a token wider than the terminal is
+    /// one string. A wrapped row keeps its trailing blanks: they separate words.
+    private static func logicalLines(
+        of snapshot: GhosttyTerminalEngine.TimedSnapshot
+    ) -> [(text: String, rows: [Int])] {
+        var lines: [(text: String, rows: [Int])] = []
+        var continues = false
+        for (row, cells) in snapshot.rows.enumerated() {
+            var text = ""
+            for cell in cells {
+                if case .grapheme(let grapheme) = cell.content { text += grapheme }
             }
+            let wraps = row < snapshot.rowWraps.count && snapshot.rowWraps[row]
+            if wraps {
+                text += String(repeating: " ", count: max(0, snapshot.columns - cells.count))
+            }
+            if continues {
+                lines[lines.count - 1].text += text
+                lines[lines.count - 1].rows.append(row)
+            } else {
+                lines.append((text, [row]))
+            }
+            continues = wraps
         }
-        return false
+        return lines
+    }
+
+    /// Extends the screen to `count` rows. The last one gets a no-break space, so the layout
+    /// keeps the blank rows above it.
+    private static func pad(_ rows: [[TerminalCell]], to count: Int) -> [[TerminalCell]] {
+        guard count > 0 else { return rows }
+        var padded = Array(rows.prefix(count))
+        padded.append(contentsOf: Array(repeating: [], count: count - padded.count))
+        if padded[count - 1].isEmpty {
+            padded[count - 1] = [
+                TerminalCell(content: .grapheme("\u{A0}"), style: ANSIStyle())
+            ]
+        }
+        return padded
     }
 
     /// Plain text lines of `rows`, trimming trailing all-blank rows and trailing blanks per row
