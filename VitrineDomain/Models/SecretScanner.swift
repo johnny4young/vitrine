@@ -80,6 +80,20 @@ public enum SecretScanner {
         return false
     }
 
+    /// Incoming webhook URLs carry their secret in the path or, for Power Automate, in `sig`.
+    private static let webhookShapes = [
+        #"hooks\.slack\.com/services/T[A-Z0-9]{8}[A-Z0-9]*/B[A-Z0-9]{8}[A-Z0-9]*/[A-Z0-9]{20}"#,
+        #"hooks\.slack\.com/(?:workflows|triggers)/T[A-Z0-9]{8}[A-Z0-9]*/[A-Z0-9]+/[A-Z0-9/]{20}"#,
+        #"(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d{1,2}/)?webhooks/\d{16}\d*/[A-Z0-9_\-]{32}"#,
+        #"[a-z0-9-]+\.webhook\.office\.com/webhookb2/[A-Z0-9_\-@]{32}"#,
+        #"[a-z0-9.-]+\.(?:logic\.azure|powerplatform)\.com(?::\d{1,5})?/[^\s"'<>]{0,1000}[?&]sig=[A-Z0-9_%\-]{20}"#,
+        #"hooks\.zapier\.com/hooks/catch/\d+/[a-z0-9]{5}"#,
+        #"hook\.(?:[a-z0-9-]+\.)?(?:make|integromat)\.com/[a-z0-9]{20}"#,
+        // Any other webhook host needs an unbroken run with a letter and a digit, or a UUID,
+        // because hyphenated documentation slugs often carry a version or a date.
+        #"(?:hooks|webhooks?)\.[a-z0-9.-]+(?::\d{1,5})?/(?:[A-Z0-9_.\-]+/){0,6}(?:(?=[A-Z]*\d)(?=\d*[A-Z])[A-Z0-9]{24}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})"#,
+    ]
+
     /// Provider shapes remain independent of assignment syntax: a token inside a
     /// constructor argument must still be detected even when the call is benign.
     /// Minimum-length runs use `{n}` + `*`, equivalent to `{n,}` but avoiding
@@ -93,15 +107,18 @@ public enum SecretScanner {
         ("aws-access-key", #"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b"#, ["AKIA", "ASIA"], [], nil),
         (
             "github-token",
-            #"\b(?:gh[pousr]_[A-Za-z0-9]{36}[A-Za-z0-9]*|github_pat_[A-Za-z0-9_]{40}[A-Za-z0-9_]*)\b"#,
+            #"\b(?:(?:gh[pousr]_[A-Za-z0-9]{36}[A-Za-z0-9]*|github_pat_[A-Za-z0-9_]{40}[A-Za-z0-9_]*)\b|ghs_\d+_eyJ[A-Za-z0-9_\-]{10})"#,
             ["ghp_", "gho_", "ghu_", "ghs_", "ghr_", "github_pat_"],
             [],
             nil
         ),
         (
             "gitlab-token",
-            #"\bglpat-[A-Za-z0-9_\-]{20}[A-Za-z0-9_\-]*(?![A-Za-z0-9_\-])"#,
-            ["glpat-"],
+            #"\bgl(?:pat|dt|rt|cbt|ptt|ft|oas|soat|imt|agent)-[A-Za-z0-9_\-]{20}"#,
+            [
+                "glpat-", "gldt-", "glrt-", "glcbt-", "glptt-", "glft-", "gloas-", "glsoat-",
+                "glimt-", "glagent-",
+            ],
             [],
             nil
         ),
@@ -138,12 +155,12 @@ public enum SecretScanner {
         ("digitalocean-token", #"\bdo[por]_v1_[a-f0-9]{64}\b"#, ["_v1_"], [], nil),
         (
             "onepassword-token",
-            #"\bops_eyJ[A-Za-z0-9+/_\-]{20}[A-Za-z0-9+/_\-]*=*(?![A-Za-z0-9+/_\-=])"#,
+            #"\bops_eyJ[A-Za-z0-9+/_\-]{20}"#,
             ["ops_eyJ"],
             [],
             nil
         ),
-        ("google-api-key", #"\bAIza[0-9A-Za-z_\-]{35}\b"#, ["AIza"], [], nil),
+        ("google-api-key", #"\bAIza[0-9A-Za-z_\-]{35}(?![0-9A-Za-z_\-])"#, ["AIza"], [], nil),
         (
             "stripe-key",
             #"\b(?:sk|rk|pk)_(?:live|test)_[0-9A-Za-z]{16}[0-9A-Za-z]*\b"#,
@@ -178,7 +195,7 @@ public enum SecretScanner {
         ),
         (
             "webhook-url",
-            #"(?i)(?<![a-z0-9+.-])https://(?:hooks\.slack\.com/services/T[A-Z0-9]{8}[A-Z0-9]*/B[A-Z0-9]{8}[A-Z0-9]*/[A-Za-z0-9]{20}[A-Za-z0-9]*|(?:(?:ptb|canary)\.)?discord(?:app)?\.com/api/(?:v\d{1,2}/)?webhooks/\d{16}\d*/[A-Za-z0-9_\-]{32}[A-Za-z0-9_\-]*|[a-z0-9-]+\.webhook\.office\.com/webhookb2/[A-Za-z0-9_\-@]{32}[A-Za-z0-9_\-@]*(?:/[A-Za-z0-9_\-@]+){0,6}|(?!hooks\.slack\.com/)(?:hooks|webhooks?)\.[a-z0-9.-]+(?::\d{1,5})?/(?:[A-Za-z0-9_.\-]+/){0,6}(?-i:(?=[A-Za-z0-9_\-]*[A-Z0-9])[A-Za-z0-9_\-]{24}[A-Za-z0-9_\-]*))"#,
+            #"(?i)(?<![a-z0-9+.-])https://(?:"# + webhookShapes.joined(separator: "|") + ")",
             [],
             ["://"],
             nil

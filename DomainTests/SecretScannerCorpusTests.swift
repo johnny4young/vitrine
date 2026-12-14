@@ -204,15 +204,30 @@ struct SecretScannerCorpusTests {
             "https://" + "webhooks.example.com:8443/v1.0/incoming/A1"
             + String(repeating: "k", count: 26)
 
-        for hook in [slackHook, discordHook, discordVersioned, teamsHook, genericHook] {
+        let hex = String(repeating: "0a1b2c3d", count: 4)
+        let others = [
+            "hooks.slack.com/triggers/T12345678/1234567890123/\(hex)",
+            "hooks.slack.com/workflows/T12345678/A12345678/123456789012345678/\(hex)",
+            "hooks.zapier.com/hooks/catch/1234567/b2abcde/",
+            "hook.eu1.make.com/\(hex)",
+            "prod-12.westus.logic.azure.com:443/workflows/\(hex)/triggers/manual/paths/invoke"
+                + "?api-version=2016-06-01&sig=\(hex)",
+            "webhook.site/0a1b2c3d-0a1b-0a1b-0a1b-0a1b2c3d4e5f",
+        ].map { "https://" + $0 }
+
+        for hook in [slackHook, discordHook, discordVersioned, teamsHook, genericHook] + others {
             #expect(SecretScanner.scan(hook).contains { $0.kind == "webhook-url" }, "\(hook)")
         }
 
-        // Plain docs and long lowercase kebab-case slugs must not trigger.
+        // Plain docs and long slugs, dated or versioned ones included, must not trigger.
         for benign in [
             "https://hooks.example.com/docs/getting-started",
             "https://webhooks.example.com/docs/getting-started-with-webhooks",
             "https://hooks.slack.com/docs/configuring-incoming-webhooks",
+            "https://webhooks.example.com/docs/getting-started-with-webhooks-v2",
+            "https://hooks.example.com/docs/release-notes-2026-12-13",
+            "https://webhooks.example.com/docs/ConfiguringIncomingWebhooks.html",
+            "https://hooks.example.com/releases/hooks-cli-darwin-arm64-v1.tar.gz",
             "https://example.com/articles/AbCdEfGhIjKlMnOpQrStUvWx012345",
             "https://discord.com/developers/docs/resources/webhook",
         ] {
@@ -243,6 +258,21 @@ struct SecretScannerCorpusTests {
         #expect(
             SecretScanner.scan(onePasswordBase64).contains { $0.kind == "onepassword-token" })
 
+        let googleTrailingHyphen = "AI" + "za" + String(repeating: "a", count: 34) + "-"
+        #expect(
+            SecretScanner.scan("\"\(googleTrailingHyphen)\"").contains {
+                $0.kind == "google-api-key"
+            })
+
+        let installationToken =
+            "gh" + "s_123456_" + "ey" + "JhbGciOiJSUzI1NiJ9." + "ey" + "JpYXQiOjF9.c2ln"
+        #expect(SecretScanner.scan(installationToken).contains { $0.kind == "github-token" })
+
+        for prefix in ["pat", "dt", "rt", "cbt", "ptt", "ft", "oas", "soat", "imt", "agent"] {
+            let token = "gl" + prefix + "-" + String(repeating: "a", count: 20)
+            #expect(SecretScanner.scan(token).contains { $0.kind == "gitlab-token" }, "\(prefix)")
+        }
+
         for prefix in ["dop_v1_", "doo_v1_", "dor_v1_"] {
             let token = prefix + String(repeating: "a", count: 64)
             #expect(SecretScanner.scan(token).contains { $0.kind == "digitalocean-token" })
@@ -263,10 +293,21 @@ struct SecretScannerCorpusTests {
         #expect(SecretScanner.scan(source).isEmpty, "Unexpected match for \(source)")
     }
 
-    @Test func longWebhookPathStaysFastWithoutBacktracking() {
-        let line = "https://hooks.example.com" + String(repeating: "/ab", count: 100_000)
+    @Test(arguments: [
+        "https://hooks.example.com" + String(repeating: "/ab", count: 100_000),
+        String(repeating: "https://a.logic.azure.com/x", count: 10_000),
+    ])
+    func adversarialWebhookLinesStayFastWithoutBacktracking(_ line: String) {
         let start = ContinuousClock.now
         #expect(SecretScanner.scan(line).isEmpty)
+        #expect(start.duration(to: .now) < .seconds(3))
+    }
+
+    @Test func repeatedOnePasswordPrefixesStayFast() {
+        let token = "ops" + "_eyJ" + String(repeating: "a", count: 21) + "/"
+        let line = String(repeating: token, count: 3_000) + "=x"
+        let start = ContinuousClock.now
+        #expect(SecretScanner.scan(line).contains { $0.kind == "onepassword-token" })
         #expect(start.duration(to: .now) < .seconds(3))
     }
 }
