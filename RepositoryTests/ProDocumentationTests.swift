@@ -85,6 +85,27 @@ struct ProDocumentationTests {
         }
     }
 
+    @Test func publicLicenseCopyDocumentsPerpetualLicenseAndOneYearOfUpdates() throws {
+        let readme = try Self.text("README.md")
+        let project = try Self.text("docs/PROJECT.md")
+        let activation = try Self.text("docs/ACTIVATION.md")
+        let proGate = try Self.text("Vitrine/Pro/ProGate.swift")
+
+        for document in [readme, project, activation, proGate] {
+            let normalized = document.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            #expect(normalized.localizedCaseInsensitiveContains("perpetual"))
+            #expect(normalized.localizedCaseInsensitiveContains("1 year of included updates"))
+            #expect(normalized.localizedCaseInsensitiveContains("optional renewal after 12 months"))
+        }
+
+        #expect(
+            activation.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                .contains("Never model the update year with an `expires_at`"))
+        #expect(
+            try Self.proDocumentation().contains(
+                "does not currently enforce or track the update term"))
+    }
+
     /// A new `ProFeature` case must be named in the capability reference, which has no
     /// other link to the entitlement source.
     @Test func capabilityReferenceNamesEveryProFeature() throws {

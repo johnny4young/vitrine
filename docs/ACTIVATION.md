@@ -91,9 +91,12 @@ preflight fails when any is missing or either link is not `https://`.
 
 ## Step 4 — Polar product contract
 
-1. Keep **Vitrine PRO** a one-time product. The website currently advertises **$19.99** during
-   the 2026 launch period and a planned **$25** regular price; the public checkout must agree
-   before either claim changes.
+1. Keep **Vitrine PRO** a one-time purchase structured as a **perpetual PRO license + 1 year of
+   included updates** (optional renewal after 12 months; no auto-renewing subscription). The
+   website currently advertises **$19.99** as the Early Adopter price through March 15, 2027 and
+   a **$25** regular price; the public checkout must agree before any claim changes. Never
+   model the update year with an `expires_at` on the license key or benefit: activation rejects
+   any key whose `expires_at` has passed, which would break the perpetual promise.
 2. Attach a **License Keys** benefit to the product. Set the **activation limit** (e.g. 3 machines
    per license). New activations send the generic `label` **Vitrine**, never the Mac's hostname or
    user-defined computer name. Existing provider activations are not renamed or reactivated; their

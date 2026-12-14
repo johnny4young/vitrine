@@ -227,7 +227,7 @@ export const comparisons: ComparisonEntry[] = [
       },
       {
         feature: both('Automation & pricing', 'Automatización y precio'),
-        vitrine: both('Free app + free vgrab/vpane/vitrine run; one-time $19.99 PRO for CLI file automation & Brand Kit', 'App gratis + vgrab/vpane/vitrine run gratis; pago único $19.99 PRO para automatización CLI y Brand Kit'),
+        vitrine: both('Free app + free vgrab/vpane/vitrine run; $19.99 perpetual PRO license (+ 1 year of updates) for CLI file automation & Brand Kit', 'App gratis + vgrab/vpane/vitrine run gratis; licencia PRO perpetua de $19.99 (+ 1 año de actualizaciones) para automatización CLI y Brand Kit'),
         competitor: both('Free web app; no native CLI or MCP server', 'App web gratuita; sin CLI nativa ni servidor MCP'),
       },
     ],

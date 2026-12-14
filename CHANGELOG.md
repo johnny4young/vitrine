@@ -18,6 +18,9 @@ can never drift.
   Earlier releases keep the license they shipped with.
 - PRO for the direct download is sold and activated through Polar instead of Lemon Squeezy. A Mac
   that is already activated stays PRO.
+- Clarified the direct-download PRO paywall and website copy to state that PRO is a perpetual
+  license with 1 year of included updates (optional renewal after 12 months), with the $19.99 Early
+  Adopter window running through March 15, 2027 ($25 regular).
 
 ### Fixed
 

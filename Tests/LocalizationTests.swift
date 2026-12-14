@@ -131,6 +131,8 @@ struct LocalizationTests {
             "Delete Theme": "Eliminar tema",
             "Unlock Vitrine PRO": "Desbloquear Vitrine PRO",
             "Not now": "Ahora no",
+            "Perpetual PRO license + 1 year of included updates (optional renewal after 12 months). The free version keeps every feature it has today.":
+                "Licencia PRO perpetua + 1 año de actualizaciones incluidas (renovación opcional después de 12 meses). La versión gratis conserva todas sus funciones actuales.",
             "The license was accepted, but Vitrine couldn't store it on this Mac. Try again.":
                 "La licencia fue aceptada, pero Vitrine no pudo guardarla en esta Mac. Vuelve a intentarlo.",
             "Save this capture in history?": "¿Guardar esta captura en el historial?",

@@ -120,10 +120,21 @@ struct PaywallSheet: View {
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
 
-            Text("One-time purchase. The free version keeps every feature it has today.")
+            #if VITRINE_DIRECT_DOWNLOAD
+                Text(
+                    "Perpetual PRO license + 1 year of included updates (optional renewal after 12 months). The free version keeps every feature it has today."
+                )
                 .font(.system(size: VitrineTokens.FontSize.caption))
                 .foregroundStyle(VitrineTokens.Text.tertiary)
                 .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            #else
+                Text("One-time purchase. The free version keeps every feature it has today.")
+                    .font(.system(size: VitrineTokens.FontSize.caption))
+                    .foregroundStyle(VitrineTokens.Text.tertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            #endif
         }
         .padding(28)
         .frame(width: 380)

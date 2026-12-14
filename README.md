@@ -355,7 +355,7 @@ Shortcuts and App Intents.
 | **Redact** | One-click secret scan — blurs API keys / tokens / passwords in the image *and* the copyable text |
 | **Export** | Retina PNG/PDF/HEIC, AVIF where ImageIO supports it, Markdown/data-URI/rich-text copy, file · Share Sheet, post-to compose targets, OpenGraph · Story · GitHub-banner presets, 2–4 capture comparison boards |
 | **Platform** | One design system (light & dark), English + Spanish, Sparkle updates, recents |
-| **PRO** | Brand Kit watermark · multi-size one-pass export · rendering automation (general `vitrine` CLI, Shortcuts image render, Services image render, folder batch); editor handoffs remain free — optional one-time license |
+| **PRO** | Brand Kit watermark · multi-size one-pass export · rendering automation (general `vitrine` CLI, Shortcuts image render, Services image render, folder batch); editor handoffs remain free — optional perpetual license + 1 year of updates |
 
 <details>
 <summary>Everything, in detail</summary>
@@ -396,8 +396,9 @@ Shortcuts and App Intents.
 ## Vitrine PRO
 
 Vitrine is source-available under [FSL-1.1-MIT](LICENSE) and free to use. Core capture and editing remain free — no
-watermark, no resolution cap, no launch-time nags. **PRO** is an optional **one-time**
-license for people who publish professionally:
+watermark, no resolution cap, no launch-time nags. **PRO** is an optional **perpetual license + 1 year
+of included updates** (optional renewal after 12 months; no subscription) for people who publish
+professionally:
 
 - **Brand Kit** — your logo, handle, and accent color applied as a tasteful watermark to
   every export, in one click.
