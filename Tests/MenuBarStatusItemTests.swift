@@ -11,8 +11,10 @@ import VitrineRendering
 /// terminate the windowless app when its item was hidden; an in-process `NSStatusItem`
 /// kept the process alive but could still remain unpainted. Production now gives the
 /// painted item a fresh helper-process identity while the main app retains the panel.
+/// Serialized for runs outside `make test`, which already runs one test at a time: the
+/// tests share one autosave name, its defaults keys and the launched helper process.
 @MainActor
-@Suite("Menu-bar status item")
+@Suite("Menu-bar status item", .serialized)
 struct MenuBarStatusItemTests {
     /// A store of its own, so the assertions never depend on — or disturb — the defaults
     /// of the app hosting these tests.
@@ -64,6 +66,7 @@ struct MenuBarStatusItemTests {
         #expect(!controller.isAttached)
 
         controller.attach()
+        defer { controller.detach() }
         #expect(controller.isAttached)
         let item = try #require(controller.statusItem)
         #expect(item.autosaveName == StatusItemController.autosaveName)
@@ -98,6 +101,7 @@ struct MenuBarStatusItemTests {
             navigation: .noOp,
             visibilityRepairDelays: [.milliseconds(10)])
         controller.attach()
+        defer { controller.detach() }
         let item = try #require(controller.statusItem)
         item.isVisible = false
 
@@ -110,7 +114,6 @@ struct MenuBarStatusItemTests {
         #expect(
             UserDefaults.standard.bool(
                 forKey: "NSStatusItem VisibleCC \(StatusItemController.autosaveName)"))
-        controller.detach()
     }
 
     @Test func productionUsesTheHelperWithoutLeakingItIntoTests() {
@@ -297,6 +300,9 @@ struct MenuBarStatusItemTests {
     /// The fallback assumes a hosted item is taller than the legacy 22 pt bar on every
     /// supported macOS release; CI runs this suite on each of them.
     @Test func anAttachedItemIsHostedTallerThanTheLegacyBar() async throws {
+        // An earlier test just removed an item with this autosave name. Attaching while
+        // Control Center still disconnects that scene can leave the new item unplaced.
+        try await Task.sleep(for: .milliseconds(250))
         let controller = StatusItemController(
             environment: AppEnvironment(defaults: isolatedDefaults()),
             feedback: CaptureFeedbackPresenter(),
