@@ -503,7 +503,8 @@ enum CLIMCPCommand {
                         "type": "boolean", "description": "Show or hide line numbers.",
                     ],
                     "redact_secrets": [
-                        "type": "boolean", "description": "Redact detected secrets.",
+                        "type": "boolean",
+                        "description": "Redact detected secrets and personal data.",
                     ],
                     "out": [
                         "type": "string", "description": "Output image file path.",
@@ -537,7 +538,8 @@ enum CLIMCPCommand {
                     "title": ["type": "string", "description": "Optional card title."],
                     "filename": ["type": "string", "description": "Optional context label."],
                     "redact_secrets": [
-                        "type": "boolean", "description": "Redact detected secrets.",
+                        "type": "boolean",
+                        "description": "Redact detected secrets and personal data.",
                     ],
                     "out": [
                         "type": "string",

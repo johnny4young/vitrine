@@ -93,19 +93,14 @@ struct SnapshotRenderRequest: Equatable {
     func makeConfig(
         themeResolver: (String) -> Theme = Theme.theme(withID:)
     ) -> SnapshotConfig {
+        let intake = resolvedIntake
+        // Only the style carries over: the open document's image would be drawn instead of
+        // this code, and its redactions would hide rows from the secret scan.
         var config = baseStyle.styled(
             presetID: presetID, themeID: themeID, transparent: transparent,
-            themeResolver: themeResolver)
-        let intake = resolvedIntake
-        config.code = intake.code
-        config.language = intake.language
-        if redactSecrets {
-            let secretRanges = SecretScanner.secretLines(
-                in: config.uncroppedSidecarText, includingPersonalData: true
-            ).map { $0...$0 }
-            config.redactedLineRanges = LineHighlight.normalize(
-                config.redactedLineRanges + secretRanges)
-        }
+            themeResolver: themeResolver
+        ).replacingContent(with: intake.code, language: intake.language)
+        if redactSecrets { config.redactSecretRows() }
         return config
     }
 

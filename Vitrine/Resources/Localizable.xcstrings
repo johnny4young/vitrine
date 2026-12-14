@@ -19742,70 +19742,87 @@
         }
       }
     },
-    "Possible secrets detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway." : {
-      "comment" : "Shortcuts Render Code to Image error when secrets are detected in code lines",
+    "Possible secrets detected (%@)." : {
+      "comment" : "Shortcuts Render Code to Image error: the flagged places and kinds",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Possible secrets detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
+            "value" : "Possible secrets detected (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se detectaron posibles secretos (%@). Activa Redactar secretos para cubrir las líneas marcadas o activa Permitir exportación sensible para renderizar de todas formas."
+            "value" : "Se detectaron posibles secretos (%@)."
           }
         }
       }
     },
-    "Possible secrets or personal data detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway." : {
-      "comment" : "Shortcuts Render Code to Image error when secrets or personal data are detected in code lines",
+    "Possible secrets or personal data detected (%@)." : {
+      "comment" : "Shortcuts Render Code to Image error: the flagged places and kinds",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Possible secrets or personal data detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
+            "value" : "Possible secrets or personal data detected (%@)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se detectaron posibles secretos o datos personales (%@). Activa Redactar secretos para cubrir las líneas marcadas o activa Permitir exportación sensible para renderizar de todas formas."
+            "value" : "Se detectaron posibles secretos o datos personales (%@)."
           }
         }
       }
     },
-    "Possible secrets detected (%@). Enable Allow Sensitive Export to render anyway." : {
-      "comment" : "Shortcuts Render Code to Image error when secrets are detected outside redactable code lines",
+    "Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway." : {
+      "comment" : "Shortcuts Render Code to Image error: advice when every finding is a code line",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Possible secrets detected (%@). Enable Allow Sensitive Export to render anyway."
+            "value" : "Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se detectaron posibles secretos (%@). Activa Permitir exportación sensible para renderizar de todas formas."
+            "value" : "Activa Ocultar secretos para cubrir las líneas marcadas o activa Permitir exportación sensible para renderizar de todas formas."
           }
         }
       }
     },
-    "Possible secrets or personal data detected (%@). Enable Allow Sensitive Export to render anyway." : {
-      "comment" : "Shortcuts Render Code to Image error when secrets or personal data are detected outside redactable code lines",
+    "Enable Allow Sensitive Export to render anyway." : {
+      "comment" : "Shortcuts Render Code to Image error: advice when no finding is a code line",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Possible secrets or personal data detected (%@). Enable Allow Sensitive Export to render anyway."
+            "value" : "Enable Allow Sensitive Export to render anyway."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se detectaron posibles secretos o datos personales (%@). Activa Permitir exportación sensible para renderizar de todas formas."
+            "value" : "Activa Permitir exportación sensible para renderizar de todas formas."
+          }
+        }
+      }
+    },
+    "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest." : {
+      "comment" : "Shortcuts Render Code to Image error: advice when only some findings are code lines",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activa Ocultar secretos para cubrir las líneas marcadas y Permitir exportación sensible para renderizar el resto."
           }
         }
       }
@@ -19839,7 +19856,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Redactar secretos"
+            "value" : "Ocultar secretos"
           }
         }
       }
@@ -19890,7 +19907,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Renderiza aunque los posibles secretos o datos personales detectados no estén redactados."
+            "value" : "Renderiza aunque los posibles secretos o datos personales detectados no estén ocultos."
           }
         }
       }

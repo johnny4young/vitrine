@@ -410,7 +410,7 @@ struct SnapshotRenderServiceTests {
             _ = try makeIntent().execute(in: environment)
             Issue.record("Expected IntentRenderError when code contains an unredacted secret")
         } catch let error as IntentRenderError {
-            #expect(error.message.contains(String(localized: "Line 1")))
+            #expect(error.message.contains(String(localized: "Line \(1)")))
             #expect(error.message.contains(ExportPreflightPrompt.kindName("aws-access-key")))
             #expect(!error.message.contains(awsKey))
         }
@@ -420,7 +420,7 @@ struct SnapshotRenderServiceTests {
             _ = try makeIntent(code: "let email = \"alice@company.dev\"").execute(in: environment)
             Issue.record("Expected IntentRenderError when code contains personal data")
         } catch let error as IntentRenderError {
-            #expect(error.message.contains(String(localized: "Line 1")))
+            #expect(error.message.contains(String(localized: "Line \(1)")))
             #expect(!error.message.contains("alice@company.dev"))
         }
 
@@ -436,14 +436,19 @@ struct SnapshotRenderServiceTests {
         #expect(overrideFile.data != redactedFile.data)
 
         // Non-redactable metadata findings still block even with redactSecrets unless overridden,
-        // and mixed code + header findings do not claim Redact Secrets alone is sufficient.
+        // and mixed code + header findings say both switches are needed.
         environment.appSettings.config.windowTitle = "Key \(awsKey)"
         do {
             _ = try makeIntent(code: snippet, redactSecrets: false).execute(in: environment)
             Issue.record("Expected IntentRenderError for mixed code and header secrets")
         } catch let error as IntentRenderError {
             #expect(error.message.contains(String(localized: "Header")))
-            #expect(!error.message.contains(String(localized: "Redact Secrets")))
+            #expect(
+                error.message.contains(
+                    String(
+                        localized:
+                            "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest."
+                    )))
             #expect(!error.message.contains(awsKey))
         }
 
@@ -471,6 +476,45 @@ struct SnapshotRenderServiceTests {
             #expect(error.message.contains(String(format: String(localized: "+%lld more"), 3)))
             #expect(!error.message.contains("user1@company.dev"))
         }
+    }
+
+    /// The open document's image, marks and alternative text belong to other content.
+    @Test func renderCodeImageIntentIgnoresTheOpenDocumentsContent() throws {
+        let environment = try makeAutomationEnvironment(isPro: true)
+        let intent = RenderCodeImageIntent()
+        intent.language = .swift
+        intent.theme = .default
+        intent.destination = .none
+        intent.format = .png
+        intent.transparentBackground = false
+        intent.resolution = 1
+        intent.redactSecrets = false
+        intent.allowSensitiveExport = false
+
+        environment.appSettings.config.altText = try SnapshotAltText.normalized(
+            "Mail alice@company.dev")
+        intent.code = "let safe = 1"
+        #expect(try !intent.execute(in: environment).data.isEmpty)
+
+        environment.appSettings.config.foregroundImage = ImageReference(fileName: "open.png")
+        intent.code = "let key = \"\("AKIA" + "IOSFODNN7EXAMPLE")\""
+        #expect(throws: IntentRenderError.self) { try intent.execute(in: environment) }
+    }
+
+    @Test func snapshotRenderRequestRedactionIgnoresTheBaseStylesRedactions() {
+        var base = SnapshotConfig()
+        base.redactedLineRanges = [1...1]
+        let marker = "PRIVATE KEY-----"
+        let key = "-----BEGIN \(marker)\nc2VjcmV0\n-----END \(marker)"
+        let config = SnapshotRenderRequest(
+            code: key, language: .plaintext, redactSecrets: true, baseStyle: base
+        ).makeConfig()
+        #expect(config.redactedLineRanges == [1...3])
+
+        // A banner hidden by hand, as `--redact-lines 1` does, must not hide the key body.
+        base.code = key
+        base.redactSecretRows()
+        #expect(base.redactedLineRanges == [1...3])
     }
 
     @Test func snapshotRenderRequestRedactSecretsCoversSecretRowsOnlyWhenEnabled() {

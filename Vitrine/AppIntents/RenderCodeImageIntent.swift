@@ -181,33 +181,27 @@ struct RenderCodeImageIntent: AppIntent {
             parts.append(String(format: String(localized: "+%lld more"), Int64(remaining)))
         }
         let summary = parts.joined(separator: ", ")
-        let allRedactable = !report.redactableLines.isEmpty && rows.allSatisfy(\.isRedactable)
+        let allRedactable = rows.allSatisfy(\.isRedactable)
 
-        if !allRedactable {
-            let template =
-                report.includesPersonalData
-                ? String(
-                    localized:
-                        "Possible secrets or personal data detected (%@). Enable Allow Sensitive Export to render anyway."
-                )
-                : String(
-                    localized:
-                        "Possible secrets detected (%@). Enable Allow Sensitive Export to render anyway."
-                )
-            return String(format: template, summary)
-        }
-
-        let template =
+        let detected =
             report.includesPersonalData
-            ? String(
-                localized:
-                    "Possible secrets or personal data detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
-            )
-            : String(
-                localized:
-                    "Possible secrets detected (%@). Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
-            )
-        return String(format: template, summary)
+            ? String(localized: "Possible secrets or personal data detected (%@).")
+            : String(localized: "Possible secrets detected (%@).")
+        let advice =
+            if allRedactable {
+                String(
+                    localized:
+                        "Enable Redact Secrets to cover flagged lines, or enable Allow Sensitive Export to render anyway."
+                )
+            } else if report.redactableLines.isEmpty {
+                String(localized: "Enable Allow Sensitive Export to render anyway.")
+            } else {
+                String(
+                    localized:
+                        "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest."
+                )
+            }
+        return String(format: detected, summary) + " " + advice
     }
 }
 
