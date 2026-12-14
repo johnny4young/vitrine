@@ -198,12 +198,11 @@ private struct SizeShareBar: View {
             HStack(spacing: 2) {
                 if total > 0 {
                     ForEach(Array(bytes.enumerated()), id: \.offset) { index, size in
+                        let opacity = max(1 - Double(index) * 0.13, 0.3)
+                        let width = max((proxy.size.width - gaps) * CGFloat(size) / total, 1)
                         Rectangle()
-                            .fill(
-                                VitrineTokens.Text.primary.opacity(
-                                    max(1 - Double(index) * 0.13, 0.3))
-                            )
-                            .frame(width: max((proxy.size.width - gaps) * CGFloat(size) / total, 1))
+                            .fill(VitrineTokens.Text.primary.opacity(opacity))
+                            .frame(width: width)
                     }
                 } else {
                     Rectangle().fill(VitrineTokens.Line.separator)

@@ -12,8 +12,27 @@ struct AlternativeTextField: View {
     let foregroundImage: ImageReference?
     let stageRegions: StageRegionModel
     @State private var draft = AlternativeTextDraft()
+    @State private var draftOperation: AlternativeTextDraftOperation
     @FocusState private var isFocused: Bool
     @Environment(\.undoManager) private var undoManager
+
+    init(
+        settings: AppSettings,
+        altText: SnapshotAltText?,
+        usesImageContent: Bool,
+        foregroundImage: ImageReference?,
+        stageRegions: StageRegionModel,
+        draftOperation: AlternativeTextDraftOperation = AlternativeTextDraftOperation()
+    ) {
+        self.settings = settings
+        self.altText = altText
+        self.usesImageContent = usesImageContent
+        self.foregroundImage = foregroundImage
+        self.stageRegions = stageRegions
+        _draftOperation = State(initialValue: draftOperation)
+    }
+
+    private var isDrafting: Bool { draftOperation.isDrafting }
 
     var body: some View {
         VStack(alignment: .leading, spacing: VitrineTokens.Spacing.xs) {
@@ -31,6 +50,7 @@ struct AlternativeTextField: View {
                 text: Binding(
                     get: { draft.input },
                     set: { input in
+                        cancelDraftTask()
                         do {
                             settings.style.altText = try draft.update(input)
                         } catch {
@@ -57,10 +77,20 @@ struct AlternativeTextField: View {
             }
         }
         .onAppear { draft.restore(altText) }
-        .onChange(of: altText) { _, value in draft.synchronize(value) }
+        .onDisappear { cancelDraftTask() }
+        .onChange(of: altText) { _, value in
+            cancelDraftTask()
+            draft.synchronize(value)
+        }
         // The generation, not the text, so typing never re-evaluates the column.
-        .onChange(of: settings.documentGeneration) { _, _ in draft.contentChanged(altText) }
-        .onChange(of: foregroundImage) { _, _ in draft.contentChanged(altText) }
+        .onChange(of: settings.documentGeneration) { _, _ in
+            cancelDraftTask()
+            draft.contentChanged(altText)
+        }
+        .onChange(of: foregroundImage) { _, _ in
+            cancelDraftTask()
+            draft.contentChanged(altText)
+        }
         .onChange(of: draft.rejected) { _, rejected in
             guard rejected else { return }
             AccessibilityNotification.Announcement(
@@ -77,34 +107,72 @@ struct AlternativeTextField: View {
         }
     }
 
+    @ViewBuilder
     private var draftButton: some View {
-        let redrafts = !draft.input.isEmpty
-        return Button {
-            // Ending the edit first keeps the field's typing undo off the replaced text.
-            if isFocused { NSApp.keyWindow?.makeFirstResponder(nil) }
-            AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
-        } label: {
-            Label {
-                redrafts ? Text("Redraft") : Text("Draft")
-            } icon: {
-                Image(systemName: "wand.and.stars")
+        if isDrafting {
+            HStack(spacing: VitrineTokens.Spacing.xs) {
+                ProgressView()
+                    .controlSize(.mini)
+                    .accessibilityHidden(true)
+                Text("Drafting…")
+                    .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
+                    .foregroundStyle(VitrineTokens.Text.secondary)
+                Button("Cancel") {
+                    cancelDraftTask()
+                }
+                .buttonStyle(.plain)
+                .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
+                .foregroundStyle(VitrineTokens.Accent.systemText)
+                .accessibilityLabel("Cancel drafting alternative text")
+                .accessibilityIdentifier("alternative-text-cancel-draft-button")
             }
-            .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
-            .foregroundStyle(VitrineTokens.Text.secondary)
-            .contentShape(Rectangle().inset(by: -4))
+        } else {
+            let redrafts = !draft.input.isEmpty
+            Button {
+                startDraft()
+            } label: {
+                Label {
+                    redrafts ? Text("Redraft") : Text("Draft")
+                } icon: {
+                    Image(systemName: "wand.and.stars")
+                }
+                .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
+                .foregroundStyle(VitrineTokens.Text.secondary)
+                .contentShape(Rectangle().inset(by: -4))
+            }
+            .buttonStyle(.plain)
+            // Rejected input never reached the model, so undo could not bring it back.
+            .disabled(settings.documentIsEmpty || draft.rejected)
+            .help(
+                redrafts
+                    ? "Replace the text with a new draft from the code."
+                    : "Describe the code. Everything stays on this Mac."
+            )
+            .accessibilityLabel(
+                redrafts ? Text("Redraft Alternative Text") : Text("Draft Alternative Text")
+            )
+            .accessibilityIdentifier("alternative-text-draft-button")
         }
-        .buttonStyle(.plain)
-        // Rejected input never reached the model, so undo could not bring it back.
-        .disabled(settings.documentIsEmpty || draft.rejected)
-        .help(
-            redrafts
-                ? "Replace the text with a new draft from the code."
-                : "Describe the code from its language, length and header."
-        )
-        .accessibilityLabel(
-            redrafts ? Text("Redraft Alternative Text") : Text("Draft Alternative Text")
-        )
-        .accessibilityIdentifier("alternative-text-draft-button")
+    }
+
+    private func startDraft() {
+        // Ending the edit first keeps the field's typing undo off the replaced text.
+        // A draft can arrive after another window becomes key.
+        let window = NSApp.keyWindow
+        if isFocused { window?.makeFirstResponder(nil) }
+        draftOperation.start(
+            settings: settings,
+            initialInput: draft.input,
+            isRejected: { draft.rejected },
+            currentInput: { draft.input },
+            beforeApply: {
+                if isFocused { window?.makeFirstResponder(nil) }
+            },
+            undoManager: undoManager)
+    }
+
+    private func cancelDraftTask() {
+        draftOperation.cancel()
     }
 }
 
@@ -140,8 +208,10 @@ struct AlternativeTextDraft {
     }
 }
 
-/// Describes a document from its own metadata, without reading the source's words or
-/// calling any service. An image's pixels say nothing here, so it gets no draft.
+/// Heuristic fallback that describes a document from its metadata without calling any
+/// external service. When the on-device system model is available, `AlternativeTextModelDrafter`
+/// runs locally over already-redacted text and falls back here otherwise. An image's pixels say
+/// nothing to either path, so images get no draft.
 enum AlternativeTextDrafter {
     static func draft(for config: SnapshotConfig) -> SnapshotAltText? {
         guard !config.usesImageContent, !config.code.isEmpty else { return nil }
@@ -151,7 +221,7 @@ enum AlternativeTextDrafter {
             "\(subject(for: config.language)), " + String(localized: "\(rows.count) lines")
         // Header text travels further once it is in a description, so flagged text stays out.
         let safe = { (text: String?) in
-            text.flatMap { SecretScanner.scan($0).isEmpty ? $0 : nil }
+            text.flatMap { SecretScanner.scan($0, includingPersonalData: true).isEmpty ? $0 : nil }
         }
         var detailed = summary
         if let filename = safe(config.metadata.filename) { detailed += ", \(filename)" }
@@ -161,11 +231,19 @@ enum AlternativeTextDrafter {
             ?? (try? SnapshotAltText.normalized(summary))
     }
 
-    /// Replaces the description with a fresh draft as one undoable edit, so a redraft never
-    /// costs typed text for good.
+    /// Replaces the description with a fresh heuristic draft as one undoable edit, so a
+    /// redraft never costs typed text for good.
     static func redraft(in settings: AppSettings, undoManager: UndoManager?) {
+        guard let next = draft(for: settings.config) else { return }
+        applyDraft(next, in: settings, undoManager: undoManager)
+    }
+
+    /// Applies a drafted description (heuristic or on-device model) as one undoable edit.
+    static func applyDraft(
+        _ next: SnapshotAltText, in settings: AppSettings, undoManager: UndoManager?
+    ) {
         let current = settings.style.altText
-        guard let next = draft(for: settings.config), next != current else { return }
+        guard next != current else { return }
         let name =
             current == nil
             ? String(localized: "Draft Alternative Text")

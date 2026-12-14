@@ -3973,13 +3973,13 @@
         }
       }
     },
-    "Describe the code from its language, length and header." : {
+    "Describe the code. Everything stays on this Mac." : {
       "comment" : "Help for the Draft button of the alternative text field.",
       "localizations" : {
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Describe el código a partir de su lenguaje, su longitud y su encabezado."
+            "value" : "Describe el código. Todo se queda en este Mac."
           }
         }
       }
@@ -10577,6 +10577,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "El portapapeles está vacío; copia algo de código primero"
+          }
+        }
+      }
+    },
+    "Drafting…" : {
+      "comment" : "Status label while the on-device system model drafts alternative text",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drafting…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redactando…"
+          }
+        }
+      }
+    },
+    "Cancel drafting alternative text" : {
+      "comment" : "VoiceOver label for cancelling on-device alternative text generation",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancel drafting alternative text"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cancelar la redacción del texto alternativo"
           }
         }
       }
