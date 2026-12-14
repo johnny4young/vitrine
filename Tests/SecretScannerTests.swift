@@ -135,4 +135,28 @@ struct SecretScannerTests {
         let clean = SecretScanReport(scanning: "let a = 1\n", keeping: [1...1])
         #expect(clean.ranges == [1...1])
     }
+
+    @Test func terminalRedactionDetectsNewTokenPrefixesAndWebhooksInsideANSIOutput() {
+        let samples = [
+            token("gl" + "pat-", "a", 20),
+            token("hf" + "_", "b", 34),
+            token("npm" + "_", "c", 36),
+            "xapp" + "-1-A0123456789-1234567890123-" + token("", "d", 32),
+            token("pypi" + "-AgE", "e", 50),
+            "SG" + "." + token("", "f", 22) + "." + token("", "g", 43),
+            token("dop" + "_v1_", "a", 64),
+            token("ops" + "_eyJ", "h", 20),
+            "https://" + "hooks.slack.com/services/T12345678/B12345678/" + token("", "Z", 24),
+        ]
+        var config = SnapshotConfig()
+        config.language = .terminal
+        config.terminalColumns = 140
+        config.code = samples.map { "\u{1B}[32m\($0)\u{1B}[0m" }.joined(separator: "\n")
+
+        #expect(SecretScanner.secretLines(in: config.sidecarText) == Array(1...samples.count))
+        let fallbackLabel = ExportPreflightPrompt.kindName("__unmapped__")
+        for kind in SecretScanner.builtInRuleKinds {
+            #expect(ExportPreflightPrompt.kindName(kind) != fallbackLabel, "Unmapped \(kind)")
+        }
+    }
 }
