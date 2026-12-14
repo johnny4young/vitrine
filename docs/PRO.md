@@ -89,6 +89,14 @@ confirmation to release the exact provider seat. Remote refusal or network failu
 PRO; only a conclusive provider result permits matching-record cleanup, and successful cleanup
 re-locks the app and CLI together.
 
+### Perpetual license and update term
+
+The direct-download PRO license is perpetual and includes one year of updates, with an optional
+renewal after 12 months (Polar checkout terms; not a subscription). The app does not currently
+enforce or track the update term: the signed token carries only the license id and the activation
+time, and Sparkle serves every build to every Mac. The license key must never expire, because
+activation rejects an expired key.
+
 ## The export seam — how Brand Kit reaches output without touching the core
 
 `Watermark` is a small, self-contained value (text + resolved logo bytes + tint + placement) so
