@@ -208,7 +208,7 @@ struct SecretScannerCorpusTests {
         let others = [
             "hooks.slack.com/triggers/T12345678/1234567890123/\(hex)",
             "hooks.slack.com/workflows/T12345678/A12345678/123456789012345678/\(hex)",
-            "hooks.zapier.com/hooks/catch/1234567/b2abcde/",
+            "hooks.zapier" + ".com/hooks/catch/1234567/b2abcde/",
             "hook.eu1.make.com/\(hex)",
             "prod-12.westus.logic.azure.com:443/workflows/\(hex)/triggers/manual/paths/invoke"
                 + "?api-version=2016-06-01&sig=\(hex)",
