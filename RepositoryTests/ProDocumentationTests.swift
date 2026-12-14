@@ -85,6 +85,26 @@ struct ProDocumentationTests {
         }
     }
 
+    @Test func publicLicenseCopyDocumentsPerpetualLicenseAndOneYearOfUpdates() throws {
+        let readme = try Self.text("README.md")
+        let project = try Self.text("docs/PROJECT.md")
+        let activation = try Self.text("docs/ACTIVATION.md")
+        let website = try Self.text("site/src/i18n/content.ts")
+        let proGate = try Self.text("Vitrine/Pro/ProGate.swift")
+
+        for document in [readme, project, activation, website, proGate] {
+            let normalized = document.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+            #expect(normalized.localizedCaseInsensitiveContains("perpetual"))
+            #expect(normalized.localizedCaseInsensitiveContains("1 year of included updates"))
+            #expect(normalized.localizedCaseInsensitiveContains("optional renewal after 12 months"))
+        }
+
+        #expect(website.contains("Licencia PRO perpetua + 1 año de actualizaciones incluidas"))
+        #expect(website.contains("renovación opcional después de 12 meses"))
+        #expect(website.contains("March 15, 2027"))
+        #expect(website.contains("15 de marzo de 2027"))
+    }
+
     /// A new `ProFeature` case must be named in the capability reference, which has no
     /// other link to the entitlement source.
     @Test func capabilityReferenceNamesEveryProFeature() throws {

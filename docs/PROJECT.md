@@ -66,7 +66,9 @@ and can enable its embedded CLI from Settings. The optional App Store build is a
 secondary GUI-only channel rather than a prerequisite or a replacement for either
 canonical route.
 
-An optional one-time PRO purchase funds development. PRO adds Brand Kit,
+An optional PRO purchase (perpetual license + 1 year of included updates on direct download,
+with optional renewal after 12 months; one-time StoreKit IAP on the optional App Store channel)
+funds development. PRO adds Brand Kit,
 multi-size export, carousel workflows, and advanced automation-oriented capabilities.
 Basic `vgrab` terminal capture, the render core, and the normal editing workflow remain
 available without PRO. StoreKit is used for the App Store channel; the direct-download
