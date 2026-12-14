@@ -6,7 +6,7 @@ import VitrineDomain
     /// Secret provider data needed to release exactly one machine seat later.
     ///
     /// The raw key intentionally lives outside `LicenseToken`: the signed token is mirrored to
-    /// a CLI-readable file, while this record stays device-only in the Keychain. The custom
+    /// a CLI-readable file, while this record stays in the Keychain. The custom
     /// decoder rejects empty or unbounded values before they reach networking or UI state.
     struct LicenseActivationRecord: Codable, Equatable, Sendable {
         nonisolated static let maximumLicenseKeyLength = 512
@@ -57,7 +57,7 @@ import VitrineDomain
     }
 
     /// Where the signed PRO license token is persisted. The default is the
-    /// **Keychain** (device-only, no iCloud sync) rather than `UserDefaults`, whose plist is
+    /// **Keychain** (no iCloud sync) rather than `UserDefaults`, whose plist is
     /// world-readable by any process running as the user — making the token trivial to copy
     /// and replay across machines. Injectable so tests use an in-memory
     /// store without touching the real Keychain.
@@ -66,7 +66,7 @@ import VitrineDomain
         @discardableResult func write(_ token: String?) -> Bool
     }
 
-    /// Device-only storage for the raw activation credential and provider instance id.
+    /// Storage for the raw activation credential and provider instance id.
     protocol LicenseActivationRecordStore {
         func read() -> LicenseActivationRecord?
         @discardableResult func write(_ record: LicenseActivationRecord?) -> Bool
@@ -105,6 +105,8 @@ import VitrineDomain
                 return status == errSecSuccess || status == errSecItemNotFound
             }
 
+            // macOS ignores the accessibility attribute without the data-protection keychain,
+            // so it does not keep the item on this Mac.
             let attributes: [String: Any] = [
                 kSecValueData as String: data,
                 kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
@@ -123,9 +125,9 @@ import VitrineDomain
         }
     }
 
-    /// Persists the token as a device-only generic-password Keychain item under the app's own
-    /// default access group. Not a hard DRM boundary (a determined user can still export their
-    /// own item), but it raises seat-sharing well above `cat`-ing a preferences plist.
+    /// Persists the token as a generic-password Keychain item. Not a hard DRM boundary (a
+    /// determined user can still export their own item), but it raises seat-sharing well above
+    /// `cat`-ing a preferences plist.
     struct KeychainLicenseStore: LicenseTokenStore {
         private let dataStore = KeychainLicenseDataStore(account: "license-token")
 
@@ -139,7 +141,7 @@ import VitrineDomain
         }
     }
 
-    /// Stores the credential record under a separate device-only Keychain account. It is
+    /// Stores the credential record under a separate Keychain account. It is
     /// neither synced through iCloud nor mirrored to disk.
     struct KeychainLicenseActivationRecordStore: LicenseActivationRecordStore {
         private let dataStore = KeychainLicenseDataStore(account: "activation-record")

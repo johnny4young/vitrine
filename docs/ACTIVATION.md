@@ -14,7 +14,7 @@ user pastes license key
      and requires the pinned Vitrine organization/benefit identity plus an active, unexpired license
    → on success the app mints a LicenseToken and signs it LOCALLY with the build-injected
      private key (LicenseSigningKey.embedded)
-   → LicenseKeyProvider stores the signed token plus a separate device-only Keychain record
+   → LicenseKeyProvider stores the signed token plus a separate local Keychain record
      containing the provider instance id and credential, then mirrors only the signed token
      to the CLI file
    → every later check (relaunch + the `vitrine` CLI) verifies that token OFFLINE against the
@@ -161,7 +161,7 @@ arrives before using that key for the same journey.
 ### Current lifecycle boundary
 
 The direct-download UI can deactivate the current Mac because new activations retain the
-provider's `instanceID` and credential in a separate device-only Keychain record. Deactivation is
+provider's `instanceID` and credential in a separate local Keychain record. Deactivation is
 online and fail-closed: network/refusal leaves PRO untouched, provider success (or a conclusive
 already-absent instance) clears the app token and CLI mirror, and a response from an older
 suspended request cannot clear a newer activation. Polar sends the same `ResourceNotFound` 404
@@ -172,8 +172,8 @@ Valid tokens minted before this record existed remain PRO after upgrade, but the
 reconstruct their provider instance id. Settings reports that boundary instead of fabricating a
 seat or silently consuming another activation. Those users release a seat through their purchase
 portal or support. A clean Mac still activates again; automatic cross-device Restore, periodic
-refund revocation, and background provider validation are not implemented. Do not claim those
-flows as tested or supported.
+refund revocation, and background provider validation are not implemented. A Migration Assistant
+transfer has not been tested either. Do not claim those flows as tested or supported.
 
 ### Concurrency and partial persistence
 
@@ -201,11 +201,13 @@ files. They do not certify production Keychain permissions or the published prov
 - The private key is **in the distributed binary** (embedded-key activation model). For the honor model that is
   acceptable — a determined user can extract it, the same way they could fork the open-source app.
   It is not a DRM boundary or exclusive proof that a purchase was validated by the official app.
-- The signed token is stored device-only in the Keychain (`kSecAttrAccessibleAfterFirstUnlock…
-  ThisDeviceOnly`) and mirrored to a `0600` file. These control local access, not copying or
-  replay on another machine; the signed payload has no hardware binding.
-- The raw license key and provider instance id are stored in a separate device-only Keychain
-  item. They are never mirrored to the CLI file, defaults, diagnostics, logs, screenshots, or QA
+- The signed token is stored in the macOS Keychain, without iCloud sync, and mirrored to a `0600`
+  file. The item requests `kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`, but macOS applies
+  that attribute only to synchronizable or data-protection Keychain items, and this one is
+  neither. Do not rely on it to keep the item on one Mac. Storage controls local access, not
+  copying or replay on another machine; the signed payload has no hardware binding.
+- The raw license key and provider instance id are stored in a separate Keychain item with the
+  same limits. They are never mirrored to the CLI file, defaults, diagnostics, logs, screenshots, or QA
   records. The app sends the license key to Polar's HTTPS activation endpoint on explicit
   activation, together with the generic instance name. It sends the stored key and instance id
   to the HTTPS deactivation endpoint only after explicit destructive confirmation.
