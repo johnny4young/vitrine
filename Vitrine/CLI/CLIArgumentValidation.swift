@@ -380,6 +380,31 @@ extension CLIArgumentParser {
     /// output and one-state cover is refused before any file is read.
     private mutating func validateSteps() throws {
         try CLIArgumentSchema.validateStepsOptions(seen: seenOptionIDs)
+        if let outputPath, stepVideoFormat(forOutput: outputPath) == nil {
+            throw CLIError.incompatibleOptions(
+                "steps writes a video: --out must end in .mp4 or .gif.")
+        }
+        if castInputPath != nil {
+            guard stepInputPaths.isEmpty else {
+                throw CLIError.incompatibleOptions("Cannot combine --cast with step input files.")
+            }
+            if !stepDurations.isEmpty {
+                throw CLIError.incompatibleOptions("Cannot combine --cast with --step-duration.")
+            }
+            if stepTransition != nil {
+                throw CLIError.incompatibleOptions("Cannot combine --cast with --transition.")
+            }
+            if let languageID, languageID != Language.terminal.rawValue {
+                throw CLIError.incompatibleOptions("Cannot combine --cast with --language.")
+            }
+            if formatCode {
+                throw CLIError.incompatibleOptions("Cannot combine --cast with --format-code.")
+            }
+            return
+        }
+        if castIdleLimit != nil {
+            throw CLIError.incompatibleOptions("--idle-limit requires --cast.")
+        }
         let limit = CodeStepTimeline.stepLimit
         guard stepInputPaths.count >= 2 else {
             throw CLIError.incompatibleOptions(
@@ -391,10 +416,6 @@ extension CLIArgumentParser {
         }
         if languageID == Language.terminal.rawValue {
             throw CLIError.incompatibleOptions("steps does not animate terminal output.")
-        }
-        if let outputPath, stepVideoFormat(forOutput: outputPath) == nil {
-            throw CLIError.incompatibleOptions(
-                "steps writes a video: --out must end in .mp4 or .gif.")
         }
         // One value holds every step alike; otherwise each step needs its own.
         if stepDurations.count == 1 {
@@ -425,6 +446,8 @@ extension CLIArgumentParser {
         let resolvedInput: String
         if let imageInputPath {
             resolvedInput = imageInputPath
+        } else if let castInputPath {
+            resolvedInput = castInputPath
         } else if readStdin || clipboardPath || gitDiffSource != nil {
             resolvedInput = ""
         } else {
@@ -616,7 +639,9 @@ extension CLIArgumentParser {
             stepInputPaths: stepInputPaths,
             stepDurations: stepDurations,
             stepTransition: stepTransition ?? .morph,
-            stepVideoFormat: stepVideoFormat(forOutput: resolvedOutput) ?? .mp4
+            stepVideoFormat: stepVideoFormat(forOutput: resolvedOutput) ?? .mp4,
+            castInputPath: castInputPath,
+            castIdleLimit: castIdleLimit
         )
     }
 }

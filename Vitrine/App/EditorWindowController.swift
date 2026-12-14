@@ -1,12 +1,22 @@
 import AppKit
 import OSLog
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
 
 /// The folder association whose recipe styled a loaded file, tied to that document.
 struct FolderRecipeLink: Equatable {
     let associationID: UUID
     var documentGeneration: Int
+}
+
+/// A `.cast` recording loaded into the editor, bound to the document generation it opened.
+struct LoadedCastRecording: Equatable {
+    let recording: AsciinemaCast.Recording
+    let filename: String
+    /// The text the editor showed for it, to tell whether the document was edited since.
+    let text: String
+    let documentGeneration: Int
 }
 
 /// One editor window's per-window state: a stable identity, an independent
@@ -37,6 +47,8 @@ final class EditorSession {
     let copyConfirmation = CopyConfirmation()
     /// The association whose recipe styled the loaded file, and the document it styled.
     var folderRecipe: FolderRecipeLink?
+    /// The `.cast` recording that produced the active document, if any.
+    var loadedCastRecording: LoadedCastRecording?
     /// What the recipe bar shows. Closing the bar clears it and keeps the style.
     var appliedRecipe: AppliedRecipe?
     /// This window's preset thumbnails, fed from the same debounced code as the preview.
@@ -86,6 +98,9 @@ final class EditorSession {
         livingSnapshot.onRefresh = { [weak self] previous in
             guard let self else { return }
             carryAppliedRecipe(from: previous)
+            if let file = livingSnapshot.refreshedFile {
+                linkCastRecording(file.castRecording, filename: file.filename)
+            }
             carouselSplit.carryCaptions(from: previous, to: self.settings.documentGeneration)
         }
     }
@@ -96,6 +111,22 @@ final class EditorSession {
         guard let folderRecipe, folderRecipe.documentGeneration == settings.documentGeneration
         else { return nil }
         return folderRecipe.associationID
+    }
+
+    /// The `.cast` recording backing the current document, or `nil` after replacement.
+    var activeCastRecording: LoadedCastRecording? {
+        guard let loadedCastRecording,
+            loadedCastRecording.documentGeneration == settings.documentGeneration
+        else { return nil }
+        return loadedCastRecording
+    }
+
+    func linkCastRecording(_ recording: AsciinemaCast.Recording?, filename: String) {
+        loadedCastRecording = recording.map {
+            LoadedCastRecording(
+                recording: $0, filename: filename, text: settings.documentCode,
+                documentGeneration: settings.documentGeneration)
+        }
     }
 
     /// Ties `associationID`, the recipe that styled the file just loaded, to that document.

@@ -251,7 +251,11 @@ struct LivingSnapshotSessionTests {
             pollingInterval: .seconds(3_600))
         defer { session.stop() }
         var replaced: [Int] = []
-        session.onRefresh = { replaced.append($0) }
+        var refreshedTexts: [String?] = []
+        session.onRefresh = { [unowned session] in
+            replaced.append($0)
+            refreshedTexts.append(session.refreshedFile?.text)
+        }
         settings.documentCode = await disk.currentText()
         _ = await wait(session.start(with: loaded(await disk.currentText(), url: source)))
         #expect(replaced.isEmpty)
@@ -261,6 +265,7 @@ struct LivingSnapshotSessionTests {
         _ = await wait(session.checkForChanges())
 
         #expect(replaced == [generation])
+        #expect(refreshedTexts == ["let value = 2"], "The callback can read the new file")
     }
 
     @Test func dirtyEditorRequiresAnExplicitReload() async throws {

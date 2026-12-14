@@ -149,6 +149,7 @@ extension EditorView {
             // Taken after the file loads, so the baseline has the document's language.
             session.appliedRecipe = applied.map { AppliedRecipe($0, settings: settings) }
             session.linkFolderRecipe(applied?.association.id)
+            session.linkCastRecording(loaded.castRecording, filename: loaded.filename)
         }
         environment.appSettings.noteLanguageUsed(settings.config.language)
         if startsLivingSnapshot {

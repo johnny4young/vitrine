@@ -107,6 +107,8 @@ struct CLIArgumentParser {
     var stepInputPaths: [String] = []
     var stepDurations: [Double] = []
     var stepTransition: CodeStepTransitionStyle?
+    var castInputPath: String?
+    var castIdleLimit: Double?
     var seenOptionIDs: Set<CLIOptionID> = []
 
     init(_ arguments: [String]) throws {
@@ -456,6 +458,11 @@ struct CLIArgumentParser {
                 throw CLIError.invalidValue(flag: token, value: value)
             }
             stepTransition = style
+        case .cast:
+            guard !value.isEmpty else { throw CLIError.invalidValue(flag: token, value: value) }
+            castInputPath = value
+        case .idleLimit:
+            castIdleLimit = try resolveCastIdleLimit(value, flag: token)
         case .sidecars:
             let sidecars = try resolveSidecars(value, flag: token)
             textSidecar = textSidecar || sidecars.text

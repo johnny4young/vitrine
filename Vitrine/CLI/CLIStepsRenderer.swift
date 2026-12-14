@@ -29,6 +29,10 @@ extension CLIRenderer {
         fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)? = nil,
         warn: @MainActor (String) -> Void = CLIPreflightNotice.write
     ) async throws -> String {
+        if let castPath = options.castInputPath {
+            return try await runCastSteps(
+                options, castPath: castPath, fileLoader: fileLoader, warn: warn)
+        }
         let background = try CLIRenderResources.prepareBackground(options)
         defer { background.removeTemporaryFiles() }
         let watermarkLogo = try CLIRenderResources.prepareWatermarkLogo(options)
@@ -101,6 +105,122 @@ extension CLIRenderer {
             .number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US_POSIX")))
         return "Rendered \(outputURL.path) "
             + "(\(pixels.width)×\(pixels.height), \(steps.count) steps, \(seconds) s)"
+    }
+
+    /// Renders an asciinema `.cast` recording as an MP4 or GIF with per-frame secret
+    /// redaction through `CastVideoFrameRenderer` and `CodeStepVideoEncoder`.
+    private static func runCastSteps(
+        _ options: CLIOptions,
+        castPath: String,
+        fileLoader: ((URL) throws -> FileInputLoader.LoadedFile)?,
+        warn: @MainActor (String) -> Void
+    ) async throws -> String {
+        let background = try CLIRenderResources.prepareBackground(options)
+        defer { background.removeTemporaryFiles() }
+        let watermarkLogo = try CLIRenderResources.prepareWatermarkLogo(options)
+
+        var castOptions = options
+        castOptions.inputPath = castPath
+        let (loaded, _) = try loadCode(castOptions, fileLoader: fileLoader, pasteboard: .general)
+        guard
+            let recording = loaded.castRecording ?? AsciinemaCast.recording(from: loaded.text)
+        else {
+            throw CLIError.incompatibleOptions(
+                "steps --cast requires a valid asciinema v2 or v3 .cast recording.")
+        }
+
+        let outputURL = URL(fileURLWithPath: options.outputPath)
+        try CLIOutputWriter.guardOutputsDoNotOverwriteInputs(
+            beside: outputURL, options: options, inputs: options.sourceFileURLs)
+        try CLIOutputWriter.guardNoOverwriteTargetsAvailable(beside: outputURL, options: options)
+
+        var config = options.makeConfig(
+            code: loaded.text, language: .terminal,
+            backgroundImageReference: background.reference,
+            watermarkLogoData: watermarkLogo?.data)
+        config.watermark?.logoImage = watermarkLogo?.image
+
+        let format = options.stepVideoFormat
+        let playbackOptions = CastPlayback.Options(
+            idleLimit: options.castIdleLimit ?? recording.idleTimeLimit,
+            maxFramesPerSecond: format.framesPerSecond,
+            maximumDuration: CastVideoFrameRenderer.defaultMaximumDuration(for: format),
+            cursor: config.terminalCursor == .bar ? .block : config.terminalCursor,
+            redactSecrets: true)
+
+        let renderer: CastVideoFrameRenderer
+        do {
+            renderer = try CastVideoFrameRenderer(
+                config: config,
+                recording: recording,
+                options: playbackOptions,
+                fixedSize: options.fixedSize,
+                scale: { format.scale(for: $0, requested: options.effectiveScale) },
+                profile: options.profile,
+                backgroundImageStore: background.store)
+        } catch {
+            throw castFailure(error)
+        }
+
+        if renderer.timeline.isTruncated {
+            warn(
+                "vitrine: warning: recording exceeded maximum duration and was trimmed to "
+                    + "\(Int(playbackOptions.maximumDuration))s\n")
+        }
+
+        let remainingKinds = renderer.timeline.visibleFindingKinds
+        if !remainingKinds.isEmpty {
+            warn(
+                "vitrine: warning: \(castPath): possible secrets or personal data "
+                    + "(\(remainingKinds.joined(separator: ", "))); output unchanged\n")
+        }
+        let headerKinds = CastVideoFrameRenderer.headerFindingKinds(in: config)
+        if !headerKinds.isEmpty {
+            warn(
+                "vitrine: warning: possible secrets at header text "
+                    + "(\(headerKinds.joined(separator: ", "))); output unchanged\n")
+        }
+
+        let video: Data
+        do {
+            video = try await CastVideoExporter.data(renderer, format: format)
+        } catch let error as CastVideoError {
+            throw castFailure(error)
+        } catch is CancellationError {
+            throw CLIError.renderCancelled
+        } catch {
+            throw CLIError.videoEncodingFailed
+        }
+        try CLIOutputWriter.write(video, to: outputURL, noOverwrite: options.noOverwrite)
+
+        let pixels = renderer.pixelSize
+        let duration = renderer.timeline.totalDuration
+        Log.export.notice(
+            "CLI rendered a cast video (\(format.rawValue, privacy: .public))")
+        if options.jsonOutput {
+            return CLIOutputWriter.encodedJSON(
+                StepsSummary(
+                    output: outputURL.path, format: format.rawValue, width: pixels.width,
+                    height: pixels.height, durationSeconds: duration,
+                    framesPerSecond: format.framesPerSecond,
+                    steps: renderer.timeline.frames.count))
+        }
+        let seconds = duration.formatted(
+            .number.precision(.fractionLength(1)).locale(Locale(identifier: "en_US_POSIX")))
+        return "Rendered \(outputURL.path) "
+            + "(\(pixels.width)×\(pixels.height), \(renderer.timeline.frames.count) frames, \(seconds) s)"
+    }
+
+    private static func castFailure(_ error: CastVideoError) -> CLIError {
+        switch error {
+        case .emptyRecording:
+            .incompatibleOptions("steps --cast requires a recording with at least one event.")
+        case .unavailable:
+            .incompatibleOptions(
+                "steps --cast cannot render a style with line marks, annotations or a crop.")
+        case .render(let failure):
+            .renderFailure(failure)
+        }
     }
 
     private static func stepsFailure(_ error: CodeStepVideoError, options: CLIOptions) -> CLIError {

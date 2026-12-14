@@ -171,6 +171,7 @@ struct EditorView: View {
     /// destination owns multi-size, carousel, and their paywalls so separate toolbar
     /// branches cannot compete to present sibling sheets.
     @State var exportSheet: EditorExportSheet?
+    @State var castVideoSource: LoadedCastRecording?
 
     struct PendingEmbeddedProject {
         var image: ImageReference
