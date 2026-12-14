@@ -25,10 +25,18 @@ def _text(item: ElementTree.Element, tag: str) -> str:
     return (element.text or "").strip() if element is not None else ""
 
 
-def appcast_problems(appcast_xml: str, minimum_system_version: str) -> list[str]:
+def appcast_problems(
+    appcast_xml: str,
+    minimum_system_version: str,
+    expected_bundle_identifier: str | None = None,
+) -> list[str]:
     if "<!DOCTYPE" in appcast_xml or "<!ENTITY" in appcast_xml:
         return ["appcast must not declare a DTD or XML entities"]
-    items = ElementTree.fromstring(appcast_xml).findall("./channel/item")
+    root = ElementTree.fromstring(appcast_xml)
+    channel = root.find("./channel")
+    if channel is None:
+        return ["appcast has no channel"]
+    items = channel.findall("./item")
     if not items:
         return ["appcast has no items"]
     problems = []
@@ -45,12 +53,25 @@ def appcast_problems(appcast_xml: str, minimum_system_version: str) -> list[str]
         ]
         if "arm64" not in requirements:
             problems.append(f"{name}: hardwareRequirements must include arm64")
+    if expected_bundle_identifier is not None:
+        expected = expected_bundle_identifier.strip()
+        if not expected:
+            problems.append("expected bundleIdentifier must not be empty")
+        else:
+            elements = channel.findall(f"{{{SPARKLE_NAMESPACE}}}bundleIdentifier")
+            values = [(element.text or "").strip() for element in elements]
+            if not elements:
+                problems.append(f"channel: bundleIdentifier is missing, expected {expected}")
+            elif any(not value for value in values) or set(values) != {expected}:
+                found = ", ".join(value or "<empty>" for value in values)
+                problems.append(f"channel: bundleIdentifier is {found}, expected {expected}")
     return problems
 
 
 SAMPLE_APPCAST = """<?xml version="1.0" standalone="yes"?>
 <rss xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle" version="2.0">
     <channel>
+        <sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>
         <item>
             <sparkle:version>40</sparkle:version>
             <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
@@ -67,8 +88,43 @@ def run_self_test() -> int:
         if not condition:
             raise RuntimeError(f"appcast-requirements self-test failed: {label}")
 
-    expect(appcast_problems(SAMPLE_APPCAST, "26.0") == [], "a compliant item passes")
+    expect(
+        appcast_problems(SAMPLE_APPCAST, "26.0", "com.johnny4young.vitrine") == [],
+        "a compliant channel and item passes",
+    )
     expect(len(appcast_problems(SAMPLE_APPCAST, "27.0")) == 1, "a different floor fails")
+    expect(
+        len(appcast_problems(SAMPLE_APPCAST, "26.0", "com.example.other")) == 1,
+        "a different bundle identifier fails",
+    )
+    expect(
+        len(appcast_problems(SAMPLE_APPCAST, "26.0", "")) == 1,
+        "an empty expected bundle identifier fails",
+    )
+    missing_bundle_id = SAMPLE_APPCAST.replace(
+        "<sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>", ""
+    )
+    expect(
+        len(appcast_problems(missing_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        "a missing bundle identifier fails",
+    )
+    empty_bundle_id = SAMPLE_APPCAST.replace(
+        "<sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>",
+        "<sparkle:bundleIdentifier>   </sparkle:bundleIdentifier>",
+    )
+    expect(
+        len(appcast_problems(empty_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        "an empty channel bundle identifier fails",
+    )
+    extra_bundle_id = SAMPLE_APPCAST.replace(
+        "<sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>",
+        "<sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>\n"
+        "        <sparkle:bundleIdentifier>com.example.other</sparkle:bundleIdentifier>",
+    )
+    expect(
+        len(appcast_problems(extra_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        "an extra mismatched channel bundle identifier fails",
+    )
     intel = SAMPLE_APPCAST.replace(
         "<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>", ""
     )
@@ -85,6 +141,7 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("appcast", nargs="?", type=Path)
     parser.add_argument("--minimum-system-version")
+    parser.add_argument("--bundle-identifier")
     parser.add_argument("--self-test", action="store_true")
     arguments = parser.parse_args(argv)
 
@@ -92,9 +149,13 @@ def main(argv: list[str]) -> int:
         return run_self_test()
     if arguments.appcast is None or not arguments.minimum_system_version:
         parser.error("an appcast path and --minimum-system-version are required")
+    if arguments.bundle_identifier is not None and not arguments.bundle_identifier.strip():
+        parser.error("--bundle-identifier must not be empty")
 
     problems = appcast_problems(
-        arguments.appcast.read_text(encoding="utf-8"), arguments.minimum_system_version
+        arguments.appcast.read_text(encoding="utf-8"),
+        arguments.minimum_system_version,
+        arguments.bundle_identifier,
     )
     for problem in problems:
         print(f"::error title=Appcast requirements::{problem}")

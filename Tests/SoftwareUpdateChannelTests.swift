@@ -191,6 +191,14 @@ struct SoftwareUpdateChannelTests {
             "SoftwareUpdater.swift must document the no-analytics posture")
     }
 
+    @Test func packageUpdatesAreDisabledInInfoPlist() throws {
+        let plist = try Self.infoPlist()
+        #expect(
+            plist["SUAllowsPackageUpdates"] as? Bool == false,
+            "SUAllowsPackageUpdates must be NO because Vitrine ships signed DMG bundles, never .pkg installers"
+        )
+    }
+
     // MARK: - Contract: update checks are user-visible
 
     /// The update check is reachable by the user: a "Check for Updates" command exists and

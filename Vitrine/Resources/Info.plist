@@ -206,5 +206,9 @@
 	     delegate is installed in code either, so this cannot be silently re-enabled. -->
 	<key>SUEnableSystemProfiling</key>
 	<false/>
+	<!-- Security: Vitrine ships signed DMG bundles, never installer packages (.pkg).
+	     Explicitly disallow package updates in Sparkle 2.11+. -->
+	<key>SUAllowsPackageUpdates</key>
+	<false/>
 </dict>
 </plist>
