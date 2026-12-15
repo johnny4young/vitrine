@@ -570,6 +570,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     Log.app.error(
                         "Menu-bar helper could not launch repeatedly; keeping in-process status item"
                     )
+                    await keepInProcessStatusItem()
                     return
                 }
                 do {
@@ -600,6 +601,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Log.app.error(
                     "Menu-bar helper did not stay running repeatedly; keeping in-process status item"
                 )
+                await keepInProcessStatusItem()
                 return
             }
             do {
@@ -622,6 +624,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             guard helperCrashPolicy.takeFailureRetry() else {
                 Log.app.error(
                     "Menu-bar helper exited repeatedly; keeping in-process status item")
+                await keepInProcessStatusItem()
                 return
             }
             do {
@@ -636,6 +639,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func fallBackFromUnplacedHelper() async {
         Log.app.error("Control Center did not place the menu-bar helper's icon")
         MenuBarHelperLauncher.stop()
+        await keepInProcessStatusItem()
+    }
+
+    /// Shows the in-process status item in place of the helper, retries the helper after the
+    /// next wake or display change, and moves to the Dock if no icon is placed either.
+    private func keepInProcessStatusItem() async {
         StatusItemController.shared.attach()
         scheduleHelperRetry()
         let presence = Self.menuBarPresence(

@@ -9,6 +9,8 @@ struct CastSecretIndex {
     /// A shorter piece than this is not enough to recognize, or to misuse, a secret.
     private static let pieceLength = 8
     private static let shortestStart = 4
+    /// The most words or parts a line is rescanned without, one at a time.
+    private static let maxAblations = 64
 
     /// Every eight-byte piece of every secret.
     private var pieces = Set<UInt64>()
@@ -118,21 +120,20 @@ struct CastSecretIndex {
         let words: [Substring] = line.split(whereSeparator: {
             $0.isWhitespace || "\"'`=,;()<>".contains($0)
         }).filter { $0.count >= shortestStart }
-        // Removing each word of a minified line would scan it thousands of times.
-        guard words.count <= 64 else {
-            return words.filter { $0.count >= 16 }.map { core(of: $0, in: line) }
+        // Removing each word of a minified line would scan it thousands of times, so each long
+        // word is judged on its own.
+        guard words.count <= maxAblations else {
+            return words.filter { $0.count >= 16 }.map { core(of: $0, in: $0) }
         }
-        let decisive = words.last { word in
-            SecretScanner.scan(removing(word, from: line)).isEmpty
+        if let decisive = decisive(words, in: line[...]) {
+            return [core(of: decisive, in: line[...])]
         }
-        if let decisive { return [core(of: decisive, in: line)] }
-        return words.filter { $0.count >= pieceLength }.map { core(of: $0, in: line) }
+        return words.filter { $0.count >= pieceLength }.map { core(of: $0, in: line[...]) }
     }
 
-    /// `word` without the URL scheme, user name or host that other lines may share.
-    /// Splits sub-parts on `:` / `/` / `?` / `&` / `@` and ablates by exact range so Basic Auth
-    /// tokens (`ghp_...:x-oauth-basic`) and webhook secrets stay intact while benign prefixes drop.
-    private static func core(of word: Substring, in line: String) -> String {
+    /// `word` without the URL scheme, user name or host that other lines may share, keeping the
+    /// part of a `user:token` pair, URL user info or path that holds the finding.
+    private static func core(of word: Substring, in context: Substring) -> String {
         if let scheme = word.range(of: "://") {
             let afterScheme = word[scheme.upperBound...]
             let firstSlash = afterScheme.firstIndex(of: "/")
@@ -142,11 +143,7 @@ struct CastSecretIndex {
                 let parts: [Substring] = userInfo.split(separator: ":").filter {
                     $0.count >= shortestStart
                 }
-                if let decisive = parts.last(where: {
-                    SecretScanner.scan(removing($0, from: line)).isEmpty
-                }) {
-                    return String(decisive)
-                }
+                if let decisive = decisive(parts, in: context) { return String(decisive) }
                 if let colon = userInfo.lastIndex(of: ":"),
                     userInfo.index(after: colon) < userInfo.endIndex
                 {
@@ -158,29 +155,39 @@ struct CastSecretIndex {
                 let pathAndQuery = afterScheme[firstSlash...]
                 let segments: [Substring] = pathAndQuery.split(whereSeparator: {
                     "/?&=@".contains($0)
-                }).filter { $0.count >= shortestStart }
-                if let decisive = segments.last(where: {
-                    SecretScanner.scan(removing($0, from: line)).isEmpty
-                }) {
-                    return String(decisive)
-                }
+                })
+                .filter { $0.count >= shortestStart }
+                if let decisive = decisive(segments, in: context) { return String(decisive) }
                 return String(pathAndQuery)
             }
             return String(afterScheme)
         }
-        let parts: [Substring] = word.split(separator: ":").filter { $0.count >= shortestStart }
-        if parts.count > 1,
-            let decisive = parts.last(where: {
-                SecretScanner.scan(removing($0, from: line)).isEmpty
-            })
-        {
+        // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
+        // password may hold an `@` too, so only a token that is a finding by itself is cut.
+        let user = word.lastIndex(of: "@").map { word[..<$0] }
+        let local = user.flatMap { SecretScanner.scan(String($0)).isEmpty ? nil : $0 } ?? word
+        let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
+        if parts.count > 1, let decisive = decisive(parts, in: context) {
             return String(decisive)
         }
-        return String(word)
+        return String(local)
     }
 
-    private static func removing(_ slice: Substring, from line: String) -> String {
-        String(line[..<slice.startIndex]) + String(line[slice.endIndex...])
+    /// The last of `candidates` without which `context` has no finding. Removing only that
+    /// occurrence keeps a repeated keyword from passing for its value; removing every copy of
+    /// its text then finds a secret shown twice. Too many candidates would rescan too often, and
+    /// a context with no finding of its own cannot tell them apart.
+    private static func decisive(_ candidates: [Substring], in context: Substring) -> Substring? {
+        guard candidates.count <= maxAblations, !SecretScanner.scan(String(context)).isEmpty
+        else { return nil }
+        return candidates.last { SecretScanner.scan(removing($0, from: context)).isEmpty }
+            ?? candidates.last {
+                SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
+            }
+    }
+
+    private static func removing(_ slice: Substring, from context: Substring) -> String {
+        String(context[..<slice.startIndex]) + String(context[slice.endIndex...])
     }
 
     // MARK: - Private keys

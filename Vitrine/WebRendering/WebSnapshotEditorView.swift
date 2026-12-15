@@ -28,6 +28,13 @@ struct WebSnapshotEditorView: View {
     enum PendingDisclosureAction: Equatable {
         case capture
         case signIn(URL)
+
+        /// The action the disclosure was opened for, once: a repeated confirm before the sheet
+        /// closes finds none and must not start a capture nobody asked for.
+        static func take(_ pending: inout Self?) -> Self? {
+            defer { pending = nil }
+            return pending
+        }
     }
 
     @State var showDisclosure = false
@@ -71,8 +78,8 @@ struct WebSnapshotEditorView: View {
         .sheet(isPresented: $showDisclosure) {
             WebPrivacyDisclosureView(
                 onConfirm: {
-                    let action = pendingDisclosureAction ?? .capture
-                    pendingDisclosureAction = nil
+                    guard let action = PendingDisclosureAction.take(&pendingDisclosureAction)
+                    else { return }
                     // Record consent and proceed with the capture or sign-in the user asked for.
                     // Route capture back through `attemptCapture` so its re-entrancy guard covers
                     // double-confirm before the sheet dismisses.

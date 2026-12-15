@@ -451,10 +451,11 @@ struct MenuBarContent: View {
     /// copies the image — the row's hover action, so a past capture is one
     /// click from the clipboard again.
     private func copyAgain(_ capture: Capture) {
-        dismiss.thenRunWithPreviousApp { previous in
-            // `exportConfig`, not `config`: every export surface renders through it so
-            // the PRO Brand Kit watermark is applied at the export seam.
-            let config = recents.document(for: capture, over: settings.exportConfig)
+        // `exportConfig`, not `config`: every export surface renders through it so
+        // the PRO Brand Kit watermark is applied at the export seam.
+        let config = recents.document(for: capture, over: settings.exportConfig)
+        let asks = !ExportPreflight(config, payload: .image).isClean
+        dismiss.thenRunWithPreviousApp(ifAsking: asks) { previous in
             let focus = PromptFocus(
                 returningTo: previous ?? AppActivation.frontmostOtherApplication())
             let prepared = ExportPreflightPrompt.prepareRecentsExport(
@@ -488,20 +489,20 @@ struct MenuBarContent: View {
     }
 
     private func copySource(_ capture: Capture) {
-        dismiss.thenRunWithPreviousApp { previous in
-            let config = recents.document(for: capture, over: settings.exportConfig)
+        let config = recents.document(for: capture, over: settings.exportConfig)
+        let asks = !ExportPreflight(config, payload: .transcript).isClean
+        dismiss.thenRunWithPreviousApp(ifAsking: asks) { previous in
             let focus = PromptFocus(
                 returningTo: previous ?? AppActivation.frontmostOtherApplication())
-            let prepared = ExportPreflightPrompt.prepareRecentsExport(
-                config, payload: .text, action: .copy,
+            let source = ExportPreflightPrompt.prepareRecentsSource(
+                config,
                 resolve: { report, action, cfg in
                     focus.asking {
                         ExportPreflightPrompt.resolve(report, action: action, config: cfg)
                     }
                 })
             focus.finish()
-            guard let prepared else { return }
-            let source = prepared.redactedLineRanges.isEmpty ? capture.code : prepared.sidecarText
+            guard let source else { return }
             feedback.present(
                 ExportFeedback.sourceCopyOutcome(
                     ExportManager.copySourceToPasteboard(

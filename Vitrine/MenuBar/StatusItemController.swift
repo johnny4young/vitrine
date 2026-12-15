@@ -64,17 +64,22 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// The window-routing operations supplied to the panel.
     let navigation: MenuBarNavigation
     private let visibilityRepairDelays: [Duration]
+    private let restoreFocus: (NSRunningApplication?, pid_t?) -> Void
 
     init(
         environment: AppEnvironment,
         feedback: CaptureFeedbackPresenter,
         navigation: MenuBarNavigation,
-        visibilityRepairDelays: [Duration] = defaultVisibilityRepairDelays
+        visibilityRepairDelays: [Duration] = defaultVisibilityRepairDelays,
+        restoreFocus: @escaping (NSRunningApplication?, pid_t?) -> Void = { previous, helperPID in
+            AppActivation.restoreFocus(to: previous, helperProcessID: helperPID)
+        }
     ) {
         self.environment = environment
         self.feedback = feedback
         self.navigation = navigation
         self.visibilityRepairDelays = visibilityRepairDelays
+        self.restoreFocus = restoreFocus
         super.init()
     }
 
@@ -296,6 +301,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private func showPanel(relativeTo anchor: NSView) {
         let popover = popover ?? makePopover()
         self.popover = popover
+        pendingDeferredDismiss = false
         panelState.refresh(hotkeyAction: environment.appSettings.hotkeyAction)
         panelState.refreshClipboard()
         previousFrontmostApplication = AppActivation.frontmostOtherApplication(
@@ -351,16 +357,13 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     /// Closes the popover while suppressing immediate focus restoration so `operation`
     /// receives the pre-popover frontmost app and does not race with `previous.activate()`.
     func dismissPanelAndRun(
-        _ operation: @escaping (NSRunningApplication?) -> Void,
-        restoreFocus: @escaping (NSRunningApplication?, pid_t?) -> Void = { previous, helperPID in
-            AppActivation.restoreFocus(to: previous, helperProcessID: helperPID)
-        }
+        _ operation: @escaping (NSRunningApplication?) -> Void
     ) -> Task<Void, Never> {
         let previous = previousFrontmostApplication
         let helperPID = helperProcessID
+        // An animated close reports `popoverDidClose` later, which consumes this.
         pendingDeferredDismiss = true
         dismissPanel()
-        pendingDeferredDismiss = false
         return Task {
             await Task.yield()
             operation(previous)
@@ -380,10 +383,12 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         // actions (`dismissPanelAndRun`) take ownership of restoring focus once done.
         let previous = previousFrontmostApplication
         previousFrontmostApplication = nil
-        guard !pendingDeferredDismiss else { return }
+        let isDeferred = pendingDeferredDismiss
+        pendingDeferredDismiss = false
+        guard !isDeferred else { return }
         Task {
             await Task.yield()
-            AppActivation.restoreFocus(to: previous, helperProcessID: helperProcessID)
+            restoreFocus(previous, helperProcessID)
         }
     }
 

@@ -486,6 +486,52 @@ struct AsciinemaCastTests {
             } == true)
     }
 
+    @Test func secretIndexFollowsARepeatedSecretAndDropsTheGitHost() {
+        let pat = "gh" + "p_" + String(repeating: "R", count: 36)
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "$ echo \(pat); gh auth login --with-token \(pat)\r\n"),
+                (0.4, "$ git remote add origin \(pat)@github.com:owner/repo\r\n"),
+                (0.8, "usage: gh auth login --with-token < file\r\n"),
+                (1.2, "Author: Dev <noreply@github.com>\r\n"),
+            ])
+        let lines = timeline.frames.last?.plainLines ?? []
+        #expect(longestLeak(of: pat, in: timeline) < 8)
+        #expect(lines.contains { $0.contains("usage: gh auth login --with-token < file") })
+        #expect(lines.contains { $0.contains("Author: Dev <noreply@github.com>") })
+    }
+
+    @Test func secretIndexKeepsAPasswordWhoseSeparatorsLookLikeAHost() {
+        let password = "Qz7kLmN0pRsTuVwX@yZ1234567"
+        let printed = [(0.4, "\(password)\r\n")]
+        let short = timeline(
+            width: 120, height: 10, events: [(0.0, "$ export password=\(password)\r\n")] + printed)
+        #expect(longestLeak(of: password, in: short) < 8)
+
+        // The word alone is no finding here, so none of its parts may stand in for it.
+        let value = "hunter2hunter2hunter2"
+        let filler = (0..<80).map { "word\($0)" }.joined(separator: ",")
+        let minified = timeline(
+            width: 200, height: 20,
+            events: [
+                (0.0, "\(filler),password=\(value):tail\r\n"), (0.4, "\(value)\r\n"),
+            ])
+        #expect(longestLeak(of: value, in: minified) < 8)
+    }
+
+    @Test func secretIndexOfAMinifiedLineStaysLinear() {
+        let pat = "gh" + "p_" + String(repeating: "M", count: 36)
+        let words = (0..<4_000).map { "module\($0):exportedName\($0)" }
+        let line = words.joined(separator: ",") + ",\(pat)"
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            #expect(
+                longestLeak(of: pat, in: timeline(width: 200, height: 10, events: [(0, line)])) < 8)
+        }
+        #expect(elapsed < .seconds(5), "\(elapsed)")
+    }
+
     @MainActor
     @Test func castVideoPreflightRequiresConfirmationForHeadersAndPersonalData() {
         var cleanConfig = SnapshotConfig()

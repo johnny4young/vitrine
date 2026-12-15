@@ -734,6 +734,33 @@ struct ExportPreflightPromptTests {
             })
         #expect(passed == clean)
     }
+
+    @Test func recentsSourceCopyChecksTheTranscriptItCopies() throws {
+        var terminal = SnapshotConfig()
+        terminal.language = .terminal
+        terminal.code = "export TOKEN=\(token)\r\u{1B}[2K\nok\n"
+        try #require(!terminal.sidecarText.contains(token))
+
+        var asked: ExportPreflight?
+        let cancelled = ExportPreflightPrompt.prepareRecentsSource(
+            terminal,
+            resolve: { report, _, _ in
+                asked = report
+                return .cancel
+            })
+        #expect(cancelled == nil)
+        #expect(asked?.findings.contains { $0.location == .terminalTranscript } == true)
+        #expect(
+            ExportPreflightPrompt.prepareRecentsSource(terminal, resolve: { _, _, _ in .proceed })
+                == terminal.code)
+
+        let sensitive = codeConfig("let ok = 1\nlet secret = \"\(token)\"")
+        let redacted = try #require(
+            ExportPreflightPrompt.prepareRecentsSource(
+                sensitive,
+                resolve: { report, _, _ in .redact(lines: report.redactableLines, cover: .bar) }))
+        #expect(!redacted.contains(token))
+    }
 }
 
 @Suite("Prompt focus")

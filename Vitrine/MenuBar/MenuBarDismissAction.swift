@@ -54,4 +54,12 @@ struct MenuBarDismissAction {
     ) -> Task<Void, Never> {
         performDeferred(operation)
     }
+
+    /// Runs `operation` at once with the panel still open, unless it `asks` a question: a
+    /// prompt would open under the panel, so then the panel closes first.
+    func thenRunWithPreviousApp(
+        ifAsking asks: Bool, _ operation: @escaping (NSRunningApplication?) -> Void
+    ) {
+        if asks { thenRunWithPreviousApp(operation) } else { operation(nil) }
+    }
 }

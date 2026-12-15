@@ -485,11 +485,7 @@ struct RecentsGalleryView: View {
     private func copySource(_ capture: Capture) {
         ExportPreflightPrompt.afterAction {
             let config = recents.document(for: capture, over: settings.exportConfig)
-            guard
-                let prepared = ExportPreflightPrompt.prepareRecentsExport(
-                    config, payload: .text, action: .copy)
-            else { return }
-            let source = prepared.redactedLineRanges.isEmpty ? capture.code : prepared.sidecarText
+            guard let source = ExportPreflightPrompt.prepareRecentsSource(config) else { return }
             feedback(
                 ExportFeedback.sourceCopyOutcome(
                     ExportManager.copySourceToPasteboard(

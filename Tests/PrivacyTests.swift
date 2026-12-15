@@ -138,6 +138,17 @@ struct WebSnapshotPrivacyUXTests {
         #expect(revokeSlice.contains("WebSessionWindowController.shared.close()"))
     }
 
+    @Test func aRepeatedDisclosureConfirmStartsNothing() throws {
+        let url = try #require(URL(string: "https://example.com"))
+        var pending: WebSnapshotEditorView.PendingDisclosureAction? = .signIn(url)
+        #expect(WebSnapshotEditorView.PendingDisclosureAction.take(&pending) == .signIn(url))
+        #expect(WebSnapshotEditorView.PendingDisclosureAction.take(&pending) == nil)
+        let source = try String(
+            contentsOf: Self.file("Vitrine", "WebRendering", "WebSnapshotEditorView.swift"),
+            encoding: .utf8)
+        #expect(source.contains("guard let action = PendingDisclosureAction.take("))
+    }
+
     /// The first-use copy itself makes both phase facts explicit: a URL capture loads
     /// the page locally in WebKit, and there is no remote render service. (The view
     /// renders this copy; here we pin the words the view shows.)

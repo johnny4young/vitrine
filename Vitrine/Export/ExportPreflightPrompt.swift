@@ -60,6 +60,20 @@ enum ExportPreflightPrompt {
         }
     }
 
+    /// Runs `ExportPreflight` over a Recents Copy Source and returns the text to copy, or `nil`
+    /// when cancelled. Unredacted, it copies the source verbatim, so a terminal capture's whole
+    /// transcript is checked, not just its final screen.
+    static func prepareRecentsSource(
+        _ config: SnapshotConfig,
+        resolve: Resolver = { ExportPreflightPrompt.resolve($0, action: $1, config: $2) }
+    ) -> String? {
+        guard
+            let prepared = prepareRecentsExport(
+                config, payload: .transcript, action: .copy, resolve: resolve)
+        else { return nil }
+        return prepared.redactedLineRanges.isEmpty ? config.code : prepared.sidecarText
+    }
+
     static func makePanel(_ model: ExportPreflightModel) -> NSPanel {
         let hosting = NSHostingController(rootView: ExportPreflightView(model: model))
         // Sized once below; the default options re-measure on every update.

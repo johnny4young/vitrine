@@ -173,16 +173,17 @@ struct MenuBarHelperCrashPolicy {
     private(set) var consecutiveFailures = 0
     private var lastHealthyAt: Date?
 
+    /// Notes that the helper came up. Failures are forgiven only once it then stays up for
+    /// `healthyWindow`, so a helper that crashes seconds after launch still hits the cap.
     mutating func recordHealthy(at now: Date = Date()) {
-        consecutiveFailures = 0
         lastHealthyAt = now
     }
 
     mutating func takeFailureRetry(at now: Date = Date()) -> Bool {
         if let healthy = lastHealthyAt, now.timeIntervalSince(healthy) >= Self.healthyWindow {
             consecutiveFailures = 0
-            lastHealthyAt = nil
         }
+        lastHealthyAt = nil
         consecutiveFailures += 1
         return consecutiveFailures <= Self.maxRapidFailures
     }
