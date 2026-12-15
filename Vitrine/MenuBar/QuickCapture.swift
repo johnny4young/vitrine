@@ -449,7 +449,8 @@ enum QuickCapture {
     static func perform(
         environment: AppEnvironment,
         feedback: CaptureFeedbackPresenter,
-        destinationPreset: ExportPreset? = nil
+        destinationPreset: ExportPreset? = nil,
+        returningFocusTo previousApplication: NSRunningApplication? = nil
     ) {
         let settings = environment.appSettings
         let recents = environment.recents
@@ -468,7 +469,8 @@ enum QuickCapture {
             return
         }
 
-        let focus = PromptFocus(returningTo: AppActivation.frontmostOtherApplication())
+        let focus = PromptFocus(
+            returningTo: previousApplication ?? AppActivation.frontmostOtherApplication())
         let result = capture(
             settings: settings,
             recents: recents,

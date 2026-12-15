@@ -20358,6 +20358,138 @@
           }
         }
       }
+    },
+    "Render Code to Image" : {
+      "comment" : "Shortcuts action title",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizar código a imagen"
+          }
+        }
+      }
+    },
+    "Rendering" : {
+      "comment" : "Shortcuts action category name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizado"
+          }
+        }
+      }
+    },
+    "Turns a snippet of code into a polished image using your Vitrine style. The language is detected automatically unless you choose one. Rendering is fully local — nothing leaves your Mac." : {
+      "comment" : "Shortcuts action description",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte un fragmento de código en una imagen con tu estilo de Vitrine. El lenguaje se detecta automáticamente si no eliges uno. El renderizado es completamente local: nada sale de tu Mac."
+          }
+        }
+      }
+    },
+    "The code text to render." : {
+      "comment" : "Shortcuts parameter description for Code",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto de código que se va a renderizar."
+          }
+        }
+      }
+    },
+    "The programming language, or Automatic to detect it." : {
+      "comment" : "Shortcuts parameter description for Language",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El lenguaje de programación, o Automático para detectarlo."
+          }
+        }
+      }
+    },
+    "The syntax theme, or Default to keep your current one." : {
+      "comment" : "Shortcuts parameter description for Theme",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tema de sintaxis, o Predeterminado para mantener el actual."
+          }
+        }
+      }
+    },
+    "A size/style preset for where the image will be posted." : {
+      "comment" : "Shortcuts parameter description for Destination",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ajuste de tamaño y estilo según dónde publicarás la imagen."
+          }
+        }
+      }
+    },
+    "Output image format." : {
+      "comment" : "Shortcuts parameter description for Format",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de la imagen de salida."
+          }
+        }
+      }
+    },
+    "Transparent Background" : {
+      "comment" : "Shortcuts parameter title",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondo transparente"
+          }
+        }
+      }
+    },
+    "Render a real transparent background instead of a backdrop." : {
+      "comment" : "Shortcuts parameter description for Transparent Background",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderiza un fondo transparente real en lugar de un fondo de color."
+          }
+        }
+      }
+    },
+    "Export resolution multiplier (1, 2, or 3). Leave empty for the default." : {
+      "comment" : "Shortcuts parameter description for Resolution",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplicador de resolución de exportación (1, 2 o 3). Déjalo vacío para usar el valor predeterminado."
+          }
+        }
+      }
+    },
+    "Open the selection in Vitrine to redact or export it." : {
+      "comment" : "Services preflight error advice",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la selección en Vitrine para ocultarla o exportarla."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

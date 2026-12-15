@@ -442,6 +442,226 @@ struct AsciinemaCastTests {
             sizes.allSatisfy { abs($0.width - renderer.frameSize.width) <= 1 }, "\(sizes)")
     }
 
+    @Test func secretIndexHandlesRepeatedKeywordsBasicAuthAndWebhooks() {
+        // 1. Repeated keyword ("token") after the assigned secret must still index the secret value.
+        let assigned = "my_super_secret_123456"
+        let repeatedTimeline = timeline(
+            width: 80, height: 10,
+            events: [
+                (0.0, "$ export token=" + String(assigned.prefix(15))),
+                (0.4, String(assigned.dropFirst(15)) + " # token\r\n"),
+                (0.8, "$ echo $token\r\n\(assigned)\r\n"),
+                (1.2, "benign line mentioning token\r\n"),
+            ])
+        #expect(longestLeak(of: assigned, in: repeatedTimeline) < 8)
+        #expect(
+            repeatedTimeline.frames.last?.plainLines.contains {
+                $0.contains("benign line mentioning token")
+            } == true)
+
+        // 2. Basic Auth token before `:x-oauth-basic` must be indexed instead of `x-oauth-basic`.
+        let pat = "gh" + "p_" + String(repeating: "Q", count: 36)
+        let basicTimeline = timeline(
+            width: 100, height: 10,
+            events: [
+                (0.0, "$ curl -u " + String(pat.prefix(20))),
+                (0.4, String(pat.dropFirst(20)) + ":x-oauth-basic https://api.github.com\r\n"),
+                (0.8, "\(pat)\r\n"),
+            ])
+        #expect(longestLeak(of: pat, in: basicTimeline) < 8)
+
+        // 3. Slack webhook URLs index the secret segment without over-redacting unrelated /services/ lines.
+        let slackSecret = "AbCdEfGhIjKlMnOpQrStUvWx"
+        let slackTimeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "https://hooks.slack.com/services/T00000000/B00000000/\(slackSecret)\r\n"),
+                (0.4, "\(slackSecret)\r\n"),
+                (0.8, "GET /services/health 200 OK\r\n"),
+            ])
+        #expect(longestLeak(of: slackSecret, in: slackTimeline) < 8)
+        #expect(
+            slackTimeline.frames.last?.plainLines.contains {
+                $0.contains("GET /services/health 200 OK")
+            } == true)
+    }
+
+    @Test func secretIndexFollowsARepeatedSecretAndDropsTheGitHost() {
+        let pat = "gh" + "p_" + String(repeating: "R", count: 36)
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "$ echo \(pat); gh auth login --with-token \(pat)\r\n"),
+                (0.4, "$ git remote add origin \(pat)@github.com:owner/repo\r\n"),
+                (0.8, "usage: gh auth login --with-token < file\r\n"),
+                (1.2, "Author: Dev <noreply@github.com>\r\n"),
+            ])
+        let lines = timeline.frames.last?.plainLines ?? []
+        #expect(longestLeak(of: pat, in: timeline) < 8)
+        #expect(lines.contains { $0.contains("usage: gh auth login --with-token < file") })
+        #expect(lines.contains { $0.contains("Author: Dev <noreply@github.com>") })
+    }
+
+    @Test func secretIndexKeepsAPasswordWhoseSeparatorsLookLikeAHost() {
+        let password = "Qz7kLmN0pRsTuVwX@yZ1234567"
+        let printed = [(0.4, "\(password)\r\n")]
+        let short = timeline(
+            width: 120, height: 10, events: [(0.0, "$ export password=\(password)\r\n")] + printed)
+        #expect(longestLeak(of: password, in: short) < 8)
+
+        // The word alone is no finding here, so none of its parts may stand in for it.
+        let value = "hunter2hunter2hunter2"
+        let filler = (0..<80).map { "word\($0)" }.joined(separator: ",")
+        let minified = timeline(
+            width: 200, height: 20,
+            events: [
+                (0.0, "\(filler),password=\(value):tail\r\n"), (0.4, "\(value)\r\n"),
+            ])
+        #expect(longestLeak(of: value, in: minified) < 8)
+    }
+
+    /// Two values share one name, so the name alone must not pass for the secret.
+    @Test(arguments: ["token=<1> token=<2>", "token:<1> token:<2>", "Bearer <1> Bearer <2>"])
+    func secretIndexKeepsBothValuesOfARepeatedName(_ template: String) {
+        let first = "Xk9mQ2vL7pRt4wZs8nBf5hGj3rTy6"
+        let second = "Hd3fJ6bN1cYg5uEa0qMw8kPz2xVs4"
+        let line = template.replacing("<1>", with: first).replacing("<2>", with: second)
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [(0.0, "\(line)\r\n"), (0.4, "\(first)\r\n\(second)\r\n")])
+        #expect(longestLeak(of: first, in: timeline) < 8)
+        #expect(longestLeak(of: second, in: timeline) < 8)
+    }
+
+    @Test func secretIndexKeepsTheCredentialsOfARepeatedURL() {
+        let pat =
+            "gh" + "p_" + String(repeating: "W", count: 18) + String(repeating: "Y", count: 18)
+        let url = "https://\(pat):x-oauth-basic@github.com/o/r"
+        let repeated = timeline(
+            width: 200, height: 10,
+            events: [
+                (0.0, "$ git clone \(url) || git clone \(url)\r\n"), (0.4, "\(pat.prefix(20))\r\n"),
+            ])
+        #expect(longestLeak(of: pat, in: repeated) < 8)
+
+        let user = "deploy-account-production"
+        let passwords = ["Xk9mQ2vL7pRt4wZs8n", "Hd3fJ6bN1cYg5uEa0q"]
+        let urls = passwords.map { "https://\(user):\($0)@example.com" }
+        let shared = timeline(
+            width: 200, height: 10,
+            events: [
+                (0.0, urls.joined(separator: " ") + "\r\n"),
+                (0.4, passwords.joined(separator: "\r\n") + "\r\n"),
+            ])
+        for password in passwords { #expect(longestLeak(of: password, in: shared) < 8) }
+    }
+
+    @Test(arguments: ["me", "dev", "deploy", "deploy-account-production"], [1, 2, 70])
+    func secretIndexCoversEveryURLPassword(user: String, copies: Int) {
+        for password in ["s3cr3t", "pa5sw0rd", "a1:b2c3d4", "Xk9mQ2vL7p:Rt4wZs8nBf5h"] {
+            let url = "https://\(user):\(password)@example.com"
+            let line = Array(repeating: url, count: copies).joined(separator: " ")
+            let timeline = timeline(
+                width: 240, height: 40, events: [(0.0, "\(line)\r\n"), (0.4, "\(password)\r\n")])
+            #expect(
+                !timeline.frames.contains { $0.plainLines.contains { $0.contains(password) } },
+                "\(password)")
+        }
+    }
+
+    @Test func secretIndexKeepsTheTailOfANamedPassword() {
+        let tail = "yZ1234567uV"
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "password:Qz7kLmN0pRsTuVwX@\(tail)\r\n"), (0.4, "\(tail)\r\n"),
+            ])
+        #expect(longestLeak(of: tail, in: timeline) < 8)
+    }
+
+    @Test func secretIndexOfAMinifiedLineStaysLinear() {
+        let pat = "gh" + "p_" + String(repeating: "M", count: 36)
+        let words = (0..<4_000).map { "module\($0):exportedName\($0)" }
+        let line = words.joined(separator: ",") + ",\(pat)"
+        let clock = ContinuousClock()
+        let elapsed = clock.measure {
+            #expect(
+                longestLeak(of: pat, in: timeline(width: 200, height: 10, events: [(0, line)])) < 8)
+        }
+        #expect(elapsed < .seconds(5), "\(elapsed)")
+    }
+
+    @MainActor
+    @Test func castVideoPreflightRequiresConfirmationForHeadersAndPersonalData() {
+        var cleanConfig = SnapshotConfig()
+        cleanConfig.language = .terminal
+        let cleanCleared = CastVideoExportView.clearsPreflight(
+            baseConfig: cleanConfig, visibleKinds: [],
+            resolve: { _, _, _ in
+                Issue.record("Clean cast should not prompt")
+                return .cancel
+            })
+        #expect(cleanCleared)
+
+        var secretHeaderConfig = cleanConfig
+        secretHeaderConfig.windowTitle = "gh" + "p_" + String(repeating: "A", count: 36)
+        var headerAction: ExportPreflight.Action?
+        var headerReport: ExportPreflight?
+        let cancelledHeader = CastVideoExportView.clearsPreflight(
+            baseConfig: secretHeaderConfig, visibleKinds: [],
+            resolve: { report, action, _ in
+                headerReport = report
+                headerAction = action
+                return .cancel
+            })
+        #expect(!cancelledHeader)
+        #expect(headerAction == .export)
+        #expect(headerReport?.findings.contains { $0.location == .label } == true)
+
+        let proceededHeader = CastVideoExportView.clearsPreflight(
+            baseConfig: secretHeaderConfig, visibleKinds: [],
+            resolve: { _, _, _ in .proceed })
+        #expect(proceededHeader)
+
+        var transcriptReport: ExportPreflight?
+        let cancelledPersonalData = CastVideoExportView.clearsPreflight(
+            baseConfig: cleanConfig, visibleKinds: ["email-address"],
+            resolve: { report, _, _ in
+                transcriptReport = report
+                return .cancel
+            })
+        #expect(!cancelledPersonalData)
+        #expect(
+            transcriptReport?.findings.contains {
+                $0.location == .terminalTranscript && $0.kind == "email-address"
+            } == true)
+    }
+
+    @MainActor
+    @Test func castRecordingExposesToolbarAndCommandPaletteEntryPoints() throws {
+        let cast = """
+            {"version": 2, "width": 40, "height": 10}
+            [0.0, "o", "hello\\r\\n"]
+            """
+        let recording = try #require(AsciinemaCast.recording(from: cast))
+        let env = AppEnvironment(defaults: InMemoryUserDefaults())
+        let session = EditorSession(
+            identity: .primary, environment: env, feedback: .noOp, presentation: .noOp)
+        defer { session.discard() }
+
+        #expect(session.activeCastRecording == nil)
+        #expect(
+            EditorView.castVideoCommands(hasCastRecording: session.activeCastRecording != nil) {}
+                .isEmpty)
+
+        session.linkCastRecording(recording, filename: "demo.cast")
+        #expect(session.activeCastRecording != nil)
+        let commands = EditorView.castVideoCommands(
+            hasCastRecording: session.activeCastRecording != nil
+        ) {}
+        #expect(commands.map(\.id) == ["export.castVideo"])
+    }
+
     private func pixelBytes(of image: CGImage) -> Data {
         let width = image.width
         let height = image.height

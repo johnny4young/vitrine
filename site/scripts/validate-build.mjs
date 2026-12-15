@@ -51,6 +51,10 @@ const cliUsage = await readFile(
   resolve(process.cwd(), '..', 'Vitrine', 'CLI', 'CLIUsage.swift'),
   'utf8',
 );
+const cliSchema = await readFile(
+  resolve(process.cwd(), '..', 'Vitrine', 'CLI', 'CLIArgumentSchema.swift'),
+  'utf8',
+);
 const version = projectSpec.match(/^\s*MARKETING_VERSION:\s*"?([0-9]+\.[0-9]+\.[0-9]+)"?\s*$/m)?.[1];
 
 if (!version) {
@@ -159,18 +163,26 @@ if (width !== 1200 || height !== 630) {
   throw new Error(`og-card.png must be 1200x630, found ${width}x${height}.`);
 }
 
-const documentedFlags = new Set(
-  [...cliUsage.matchAll(/(?<![A-Za-z0-9])(--[a-z][a-z-]*|-[oqeh])(?=[\s,/<])/g)].map(
+const schemaSynopses = [...cliSchema.matchAll(/synopsis:\s*"([^"]+)"/g)].map((match) => match[1]);
+const documentedFlags = new Set([
+  ...[...cliUsage.matchAll(/(?<![A-Za-z0-9])(--[a-z][a-z-]*|-[oqeh])(?=[\s,/<])/g)].map(
     (match) => match[1],
   ),
-);
+  ...schemaSynopses.flatMap((synopsis) => [...synopsis.matchAll(/--[a-z][a-z-]*/g)].map((m) => m[0])),
+]);
 for (const flag of documentedFlags) {
   requireText(cli, flag, `CLI option reference ${flag}`);
+  requireText(spanishCli, flag, `Spanish CLI option reference ${flag}`);
 }
 
-for (const command of ['render', 'multi-size', 'batch', 'recipe', 'list', 'version', 'shell-init', 'mcp']) {
+for (const command of ['render', 'multi-size', 'steps', 'batch', 'recipe', 'list', 'version', 'shell-init', 'mcp']) {
   requireText(cli, `>${command}<`, `CLI command ${command}`);
 }
+
+const raySo = await read('compare/ray-so.html');
+const spanishRaySo = await read('es/compare/ray-so.html');
+requireAbsent(raySo, '(⌘⇧S)', 'Ray.so comparison page');
+requireAbsent(spanishRaySo, '(⌘⇧S)', 'Spanish Ray.so comparison page');
 
 for (const required of [
   'sitemap-index.xml',

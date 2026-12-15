@@ -163,3 +163,33 @@ struct MenuBarHelperRetryPolicy {
         return true
     }
 }
+
+/// Bounds consecutive helper launch or crash retries so a moved bundle or crashing child
+/// settles on the in-process status item instead of spinning a permanent 2-second loop.
+struct MenuBarHelperCrashPolicy {
+    static let maxRapidFailures = 3
+    static let healthyWindow: TimeInterval = 30
+
+    private(set) var consecutiveFailures = 0
+    private var lastHealthyAt: Date?
+
+    /// Notes that the helper came up. Failures are forgiven only once it then stays up for
+    /// `healthyWindow`, so a helper that crashes seconds after launch still hits the cap.
+    mutating func recordHealthy(at now: Date = Date()) {
+        lastHealthyAt = now
+    }
+
+    mutating func takeFailureRetry(at now: Date = Date()) -> Bool {
+        if let healthy = lastHealthyAt, now.timeIntervalSince(healthy) >= Self.healthyWindow {
+            consecutiveFailures = 0
+        }
+        lastHealthyAt = nil
+        consecutiveFailures += 1
+        return consecutiveFailures <= Self.maxRapidFailures
+    }
+
+    mutating func reset() {
+        consecutiveFailures = 0
+        lastHealthyAt = nil
+    }
+}

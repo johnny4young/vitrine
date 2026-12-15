@@ -9,6 +9,10 @@ struct CastSecretIndex {
     /// A shorter piece than this is not enough to recognize, or to misuse, a secret.
     private static let pieceLength = 8
     private static let shortestStart = 4
+    /// The most words or parts a line is rescanned without, one at a time.
+    private static let maxAblations = 64
+    /// The scanner reads no shorter word as an assigned value.
+    private static let shortestValue = 16
 
     /// Every eight-byte piece of every secret.
     private var pieces = Set<UInt64>()
@@ -115,26 +119,82 @@ struct CastSecretIndex {
     /// The words that make `line` a finding: those without which it has none. A name comes
     /// before its value, so the last one is the secret.
     private static func secrets(in line: String) -> [String] {
-        let words = line.split { $0.isWhitespace || "\"'`=,;()<>".contains($0) }.map(String.init)
-            .filter { $0.count >= shortestStart }
-        // Removing each word of a minified line would scan it thousands of times.
-        guard words.count <= 64 else { return words.filter { $0.count >= 16 }.map(core(of:)) }
-        let decisive = words.last {
-            SecretScanner.scan(line.replacingOccurrences(of: $0, with: "")).isEmpty
+        let words: [Substring] = line.split(whereSeparator: {
+            $0.isWhitespace || "\"'`=,;()<>".contains($0)
+        }).filter { $0.count >= shortestStart }
+        // Removing each word of a minified line would scan it thousands of times, so each long
+        // word is judged on its own.
+        guard words.count <= maxAblations else {
+            return words.filter { $0.count >= 16 }.flatMap { core(of: $0, in: $0) }
         }
-        if let decisive { return [core(of: decisive)] }
-        return words.filter { $0.count >= pieceLength }.map(core(of:))
+        if let decisive = decisive(words, in: line[...]) {
+            return core(of: decisive, in: line[...])
+        }
+        return words.filter { $0.count >= pieceLength }.flatMap { core(of: $0, in: line[...]) }
     }
 
-    /// `word` without the URL scheme, user name or host that other lines may share.
-    private static func core(of word: String) -> String {
-        var core = word[...]
-        if let scheme = core.range(of: "://") { core = core[scheme.upperBound...] }
-        if let at = core.lastIndex(of: "@") { core = core[..<at] }
-        if let colon = core.lastIndex(of: ":"), core.index(after: colon) < core.endIndex {
-            core = core[core.index(after: colon)...]
+    /// `word` without the URL scheme, user name or host that other lines may share, keeping the
+    /// part of a `user:token` pair, URL user info or path that holds the finding.
+    private static func core(of word: Substring, in context: Substring) -> [String] {
+        if let scheme = word.range(of: "://") {
+            let afterScheme = word[scheme.upperBound...]
+            let firstSlash = afterScheme.firstIndex(of: "/")
+            let authority = firstSlash.map { afterScheme[..<$0] } ?? afterScheme
+            if let at = authority.lastIndex(of: "@") {
+                let userInfo = authority[..<at]
+                let parts: [Substring] = userInfo.split(
+                    separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+                let candidates = parts.filter { $0.count >= shortestStart }
+                if let decisive = decisive(candidates, in: context) { return [String(decisive)] }
+                // Either side may be the token (`token:x-oauth-basic`), so keep both.
+                return [String(userInfo)] + parts.dropFirst().map(String.init)
+            }
+            if let firstSlash {
+                let pathAndQuery = afterScheme[firstSlash...]
+                let segments: [Substring] = pathAndQuery.split(whereSeparator: {
+                    "/?&=@".contains($0)
+                })
+                .filter { $0.count >= shortestStart }
+                if let decisive = decisive(segments, in: context) { return [String(decisive)] }
+                return [String(pathAndQuery)]
+            }
+            return [String(afterScheme)]
         }
-        return String(core)
+        // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
+        // password may hold an `@` too, so only a provider's token is cut there.
+        let user = word.lastIndex(of: "@").map { word[..<$0] }
+        let isToken = user.map { SecretScanner.scan(String($0)) }?
+            .contains { $0.kind != "assigned-secret" }
+        let local = isToken == true ? user ?? word : word
+        let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
+        if parts.count > 1, let decisive = decisive(parts, in: context) {
+            return [String(decisive)]
+        }
+        return [String(local)]
+    }
+
+    /// The last of `candidates` without which `context` has no finding. Removing only that
+    /// occurrence keeps a repeated keyword from passing for its value; removing every copy of
+    /// its text then finds a secret shown twice. Too many candidates would rescan too often, and
+    /// a context with no finding of its own cannot tell them apart.
+    private static func decisive(_ candidates: [Substring], in context: Substring) -> Substring? {
+        guard candidates.count <= maxAblations, !SecretScanner.scan(String(context)).isEmpty
+        else { return nil }
+        return candidates.last { SecretScanner.scan(removing($0, from: context)).isEmpty }
+            ?? candidates.last {
+                // Two values can share one name; without it neither is a finding either.
+                $0.count >= shortestValue && !isName($0, in: context)
+                    && SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
+            }
+    }
+
+    private static func isName(_ slice: Substring, in context: Substring) -> Bool {
+        let next = context[slice.endIndex...].first { !$0.isWhitespace && !"\"'".contains($0) }
+        return next == ":" || next == "="
+    }
+
+    private static func removing(_ slice: Substring, from context: Substring) -> String {
+        String(context[..<slice.startIndex]) + String(context[slice.endIndex...])
     }
 
     // MARK: - Private keys

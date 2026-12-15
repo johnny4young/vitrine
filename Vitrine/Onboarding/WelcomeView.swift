@@ -468,6 +468,11 @@ final class WelcomeWindowController: NSObject, NSWindowDelegate {
     @discardableResult
     func presentIfFirstRun(settings: AppSettings) -> Bool {
         guard !settings.hasSeenWelcome else { return false }
+        // Stamp the installed release on clean first run so the user's first Sparkle
+        // upgrade sees a real version delta instead of treating the upgrade as a first run.
+        if settings.lastSeenWhatsNewVersion == nil {
+            settings.lastSeenWhatsNewVersion = ReleaseNotes.latestVersion
+        }
         show(settings: settings)
         return true
     }

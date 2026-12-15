@@ -7,7 +7,7 @@ import VitrineRendering
 struct EditorPresentation {
     private let presentPin: (NSImage) -> Void
     private let presentShare: (NSImage, NSView) -> Void
-    private let resolvePreflight: ExportPreflightPrompt.Resolver
+    let resolvePreflight: ExportPreflightPrompt.Resolver
     let batchExport: BatchExportPresentation
 
     init(

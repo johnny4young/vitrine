@@ -77,11 +77,11 @@ export const cliCommands: CLICommandDoc[] = [
   {
     id: 'steps',
     name: 'steps',
-    syntax: 'vitrine steps <step-file> <step-file> [<step-file>…] --out <video.mp4|video.gif> [--step-duration <seconds>] [--transition morph|fade]',
-    summary: both('Code steps as a short video', 'Pasos de código como video corto'),
+    syntax: 'vitrine steps (<step-file> <step-file>… | --cast <recording.cast>) --out <video.mp4|video.gif> [options]',
+    summary: both('Code steps or .cast recordings as a short video', 'Pasos de código o grabaciones .cast en video'),
     detail: both(
-      'Each file is one version of the code. Shared tokens glide between steps, as in the editor, or the steps cross-fade with --transition fade. A step holding a detected secret is refused.',
-      'Cada archivo es una versión del código. Los tokens compartidos se deslizan entre pasos, como en el editor, o los pasos se funden con --transition fade. Un paso que contiene un secreto detectado se rechaza.',
+      'Animate code step files with gliding tokens or --transition fade, or export an asciinema .cast recording with --cast and --idle-limit using automatic per-frame secret redaction.',
+      'Anima archivos de pasos de código con tokens deslizantes o --transition fade, o exporta una grabación .cast de asciinema con --cast y --idle-limit y ocultación automática de secretos por fotograma.',
     ),
   },
   {
@@ -387,6 +387,7 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--highlight-lines', value: '<spec>', description: both('Highlight 1-based rows such as 3,7-9,12.', 'Resalta filas desde 1, como 3,7-9,12.') },
       { flags: '--redact-lines', value: '<spec>', description: both('Redact rows in the image and replace them in sidecars.', 'Oculta filas en la imagen y las sustituye en los archivos auxiliares.') },
       { flags: '--redact-secrets', description: both('Scan for likely secrets and redact matching rows.', 'Busca secretos probables y oculta las filas correspondientes.') },
+      { flags: '--redaction-cover', value: '<bar|blur|color>', description: both('Choose how redacted rows are covered: a solid bar, a blur, or a bar in the background color.', 'Elige cómo se cubren las filas ocultas: una barra sólida, un desenfoque o una barra del color del fondo.') },
       { flags: '--focus-lines, --no-focus-lines', description: both('Dim or restore rows outside the highlight.', 'Atenúa o restaura las filas fuera del resaltado.') },
       { flags: '--other-lines', value: '<normal|dim|blur|grey>', description: both('Draw rows outside the highlight as they are, faded, blurred or grey.', 'Dibuja las filas fuera del resaltado tal cual, atenuadas, desenfocadas o en gris.') },
       { flags: '--diff-bands, --no-diff-bands', description: both('Show or hide GitHub-style added and removed bands.', 'Muestra u oculta bandas de cambios al estilo GitHub.') },
@@ -425,6 +426,17 @@ export const cliOptionGroups: CLIOptionGroup[] = [
       { flags: '--fail-on-skipped', description: both('Exit non-zero after completing when any input was skipped.', 'Falla al terminar si alguna entrada fue omitida.') },
       { flags: '--skipped-report', value: '<json>', description: both('Write a machine-readable skipped-file report.', 'Escribe un informe de archivos omitidos.') },
       { flags: '--manifest', value: '<json>', description: both('Write successful or planned output paths and dimensions.', 'Escribe rutas y dimensiones de resultados reales o planeados.') },
+    ],
+  },
+  {
+    id: 'steps-options',
+    title: both('Steps and .cast video', 'Pasos y video .cast'),
+    intro: both('Control timing, transitions, and asciinema recording playback.', 'Controla duración, transiciones y reproducción de grabaciones asciinema.'),
+    options: [
+      { flags: '--step-duration', value: '<seconds>', description: both('Duration for a code step in seconds (0.4–10); repeat per step.', 'Duración de cada paso en segundos (0.4–10); repítelo por paso.') },
+      { flags: '--transition', value: '<morph|fade>', description: both('Glide shared tokens between steps (default) or cross-fade the whole frame.', 'Desliza tokens compartidos entre pasos (predeterminado) o funde el fotograma completo.') },
+      { flags: '--cast', value: '<file>', description: both('Export an asciinema .cast recording as MP4 or GIF with per-frame secret redaction.', 'Exporta una grabación .cast de asciinema como MP4 o GIF con ocultación de secretos por fotograma.') },
+      { flags: '--idle-limit', value: '<seconds>', description: both('With --cast, cap idle pauses between terminal events to at most this many seconds (0.1–60).', 'Con --cast, limita las pausas inactivas entre eventos de terminal a este máximo en segundos (0.1–60).') },
     ],
   },
   {

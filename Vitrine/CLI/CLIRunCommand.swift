@@ -22,9 +22,8 @@ enum CLIRunCommand {
     }
 
     static let usage = """
-        vitrine run [--copy | --edit] [--terminal-width <n>] [--no-context] [--title-from-command]
-                    [--redact-secrets] [--filename <text>] [--title <text>] [--conceal-clipboard]
-                    [--] <command> [args…]
+        vitrine run [--copy [--redact-secrets] [--filename <text>] [--title <text>] [--conceal-clipboard] | --edit]
+                    [--terminal-width <n>] [--no-context] [--title-from-command] [--] <command> [args…]
 
         Runs the command in a pseudo-terminal so it keeps its colors, shows its output as
         usual, then copies a terminal image of it (--copy is the default) or opens it in the
