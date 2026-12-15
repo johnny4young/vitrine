@@ -84,23 +84,18 @@ the first-run quick-start owns that — and is skippable. See
 [`docs/RELEASING.md`](RELEASING.md) for how release notes are authored as part of
 the release checklist.
 
-### Version 2.2.0
+### Version 2.2.1
 
-The current source bundle's newest note is **Code steps as video, safer sharing, scene presenter**:
+The current source bundle's newest note is **Safer Shortcuts, agent renders, and code steps**:
 
-- code steps export as an MP4, a GIF, or one PNG per step, with a timeline that sets how long
-  each step shows;
-- the check before copy, save, share, and export also flags email addresses, IP addresses, and
-  card numbers, and covers them with a bar, a blur, or the background's color;
-- a presenter window steps through a comparison board's scenes with a clock, a scene count, and
-  a countdown to the next one;
-- mesh backgrounds blend nine colors on a grid, and Magic shows its five results as tiles;
-- diff hunks can be picked on the preview, pinned comments sit as cards beside the code, and
-  word marks land on the lines that really changed;
-- the magnifier's lens sits beside the box it enlarges and can be dragged;
-- Recents hangs each capture at its own proportions and shows how many it keeps and their size;
-- the menu-bar panel can preview the next capture, and recent captures drag into other apps; and
-- saved PNG, HEIC, and AVIF files carry the alternative text as their description.
+- the Render Code to Image Shortcuts action stops when the code holds a secret or personal
+  data, unless Redact Secrets or Allow Sensitive Export is on;
+- the MCP server tells the calling agent which rows hold a secret or personal data, without
+  repeating what it found;
+- exporting code steps checks each step, the header, and the annotations before the export
+  sheet opens; and
+- GitLab, Hugging Face, npm, PyPI, SendGrid, and other tokens, plus incoming webhook URLs, are
+  flagged before you share.
 
 The Releases page remains the authority for what is publicly downloadable; preparing these
-bundled notes in source does not publish or deploy version 2.2.0.
+bundled notes in source does not publish or deploy version 2.2.1.
