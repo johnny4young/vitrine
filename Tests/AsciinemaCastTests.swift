@@ -520,6 +520,29 @@ struct AsciinemaCastTests {
         #expect(longestLeak(of: value, in: minified) < 8)
     }
 
+    /// Two values share one name, so the name alone must not pass for the secret.
+    @Test(arguments: ["token=<1> token=<2>", "token:<1> token:<2>", "Bearer <1> Bearer <2>"])
+    func secretIndexKeepsBothValuesOfARepeatedName(_ template: String) {
+        let first = "Xk9mQ2vL7pRt4wZs8nBf5hGj3rTy6"
+        let second = "Hd3fJ6bN1cYg5uEa0qMw8kPz2xVs4"
+        let line = template.replacing("<1>", with: first).replacing("<2>", with: second)
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [(0.0, "\(line)\r\n"), (0.4, "\(first)\r\n\(second)\r\n")])
+        #expect(longestLeak(of: first, in: timeline) < 8)
+        #expect(longestLeak(of: second, in: timeline) < 8)
+    }
+
+    @Test func secretIndexKeepsTheTailOfANamedPassword() {
+        let tail = "yZ1234567uV"
+        let timeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "password:Qz7kLmN0pRsTuVwX@\(tail)\r\n"), (0.4, "\(tail)\r\n"),
+            ])
+        #expect(longestLeak(of: tail, in: timeline) < 8)
+    }
+
     @Test func secretIndexOfAMinifiedLineStaysLinear() {
         let pat = "gh" + "p_" + String(repeating: "M", count: 36)
         let words = (0..<4_000).map { "module\($0):exportedName\($0)" }

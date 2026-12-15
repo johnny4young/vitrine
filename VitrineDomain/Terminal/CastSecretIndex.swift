@@ -11,6 +11,8 @@ struct CastSecretIndex {
     private static let shortestStart = 4
     /// The most words or parts a line is rescanned without, one at a time.
     private static let maxAblations = 64
+    /// The scanner reads no shorter word as an assigned value.
+    private static let shortestValue = 16
 
     /// Every eight-byte piece of every secret.
     private var pieces = Set<UInt64>()
@@ -163,9 +165,11 @@ struct CastSecretIndex {
             return String(afterScheme)
         }
         // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
-        // password may hold an `@` too, so only a token that is a finding by itself is cut.
+        // password may hold an `@` too, so only a provider's token is cut there.
         let user = word.lastIndex(of: "@").map { word[..<$0] }
-        let local = user.flatMap { SecretScanner.scan(String($0)).isEmpty ? nil : $0 } ?? word
+        let isToken = user.map { SecretScanner.scan(String($0)) }?
+            .contains { $0.kind != "assigned-secret" }
+        let local = isToken == true ? user ?? word : word
         let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
         if parts.count > 1, let decisive = decisive(parts, in: context) {
             return String(decisive)
@@ -182,8 +186,15 @@ struct CastSecretIndex {
         else { return nil }
         return candidates.last { SecretScanner.scan(removing($0, from: context)).isEmpty }
             ?? candidates.last {
-                SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
+                // Two values can share one name; without it neither is a finding either.
+                $0.count >= shortestValue && !isName($0, in: context)
+                    && SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
             }
+    }
+
+    private static func isName(_ slice: Substring, in context: Substring) -> Bool {
+        let next = context[slice.endIndex...].first { !$0.isWhitespace && !"\"'".contains($0) }
+        return next == ":" || next == "="
     }
 
     private static func removing(_ slice: Substring, from context: Substring) -> String {
