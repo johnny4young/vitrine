@@ -556,6 +556,19 @@ struct AsciinemaCastTests {
         for password in passwords { #expect(longestLeak(of: password, in: shared) < 8) }
     }
 
+    @Test(arguments: ["me", "dev", "deploy", "deploy-account-production"], [1, 2, 70])
+    func secretIndexCoversEveryURLPassword(user: String, copies: Int) {
+        for password in ["s3cr3t", "pa5sw0rd", "a1:b2c3d4", "Xk9mQ2vL7p:Rt4wZs8nBf5h"] {
+            let url = "https://\(user):\(password)@example.com"
+            let line = Array(repeating: url, count: copies).joined(separator: " ")
+            let timeline = timeline(
+                width: 240, height: 40, events: [(0.0, "\(line)\r\n"), (0.4, "\(password)\r\n")])
+            #expect(
+                !timeline.frames.contains { $0.plainLines.contains { $0.contains(password) } },
+                "\(password)")
+        }
+    }
+
     @Test func secretIndexKeepsTheTailOfANamedPassword() {
         let tail = "yZ1234567uV"
         let timeline = timeline(

@@ -142,10 +142,10 @@ struct CastSecretIndex {
             let authority = firstSlash.map { afterScheme[..<$0] } ?? afterScheme
             if let at = authority.lastIndex(of: "@") {
                 let userInfo = authority[..<at]
-                let parts: [Substring] = userInfo.split(separator: ":").filter {
-                    $0.count >= shortestStart
-                }
-                if let decisive = decisive(parts, in: context) { return [String(decisive)] }
+                let parts: [Substring] = userInfo.split(
+                    separator: ":", maxSplits: 1, omittingEmptySubsequences: false)
+                let candidates = parts.filter { $0.count >= shortestStart }
+                if let decisive = decisive(candidates, in: context) { return [String(decisive)] }
                 // Either side may be the token (`token:x-oauth-basic`), so keep both.
                 return [String(userInfo)] + parts.dropFirst().map(String.init)
             }
