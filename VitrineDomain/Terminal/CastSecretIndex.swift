@@ -115,26 +115,72 @@ struct CastSecretIndex {
     /// The words that make `line` a finding: those without which it has none. A name comes
     /// before its value, so the last one is the secret.
     private static func secrets(in line: String) -> [String] {
-        let words = line.split { $0.isWhitespace || "\"'`=,;()<>".contains($0) }.map(String.init)
-            .filter { $0.count >= shortestStart }
+        let words: [Substring] = line.split(whereSeparator: {
+            $0.isWhitespace || "\"'`=,;()<>".contains($0)
+        }).filter { $0.count >= shortestStart }
         // Removing each word of a minified line would scan it thousands of times.
-        guard words.count <= 64 else { return words.filter { $0.count >= 16 }.map(core(of:)) }
-        let decisive = words.last {
-            SecretScanner.scan(line.replacingOccurrences(of: $0, with: "")).isEmpty
+        guard words.count <= 64 else {
+            return words.filter { $0.count >= 16 }.map { core(of: $0, in: line) }
         }
-        if let decisive { return [core(of: decisive)] }
-        return words.filter { $0.count >= pieceLength }.map(core(of:))
+        let decisive = words.last { word in
+            SecretScanner.scan(removing(word, from: line)).isEmpty
+        }
+        if let decisive { return [core(of: decisive, in: line)] }
+        return words.filter { $0.count >= pieceLength }.map { core(of: $0, in: line) }
     }
 
     /// `word` without the URL scheme, user name or host that other lines may share.
-    private static func core(of word: String) -> String {
-        var core = word[...]
-        if let scheme = core.range(of: "://") { core = core[scheme.upperBound...] }
-        if let at = core.lastIndex(of: "@") { core = core[..<at] }
-        if let colon = core.lastIndex(of: ":"), core.index(after: colon) < core.endIndex {
-            core = core[core.index(after: colon)...]
+    /// Splits sub-parts on `:` / `/` / `?` / `&` / `@` and ablates by exact range so Basic Auth
+    /// tokens (`ghp_...:x-oauth-basic`) and webhook secrets stay intact while benign prefixes drop.
+    private static func core(of word: Substring, in line: String) -> String {
+        if let scheme = word.range(of: "://") {
+            let afterScheme = word[scheme.upperBound...]
+            let firstSlash = afterScheme.firstIndex(of: "/")
+            let authority = firstSlash.map { afterScheme[..<$0] } ?? afterScheme
+            if let at = authority.lastIndex(of: "@") {
+                let userInfo = authority[..<at]
+                let parts: [Substring] = userInfo.split(separator: ":").filter {
+                    $0.count >= shortestStart
+                }
+                if let decisive = parts.last(where: {
+                    SecretScanner.scan(removing($0, from: line)).isEmpty
+                }) {
+                    return String(decisive)
+                }
+                if let colon = userInfo.lastIndex(of: ":"),
+                    userInfo.index(after: colon) < userInfo.endIndex
+                {
+                    return String(userInfo[userInfo.index(after: colon)...])
+                }
+                return String(userInfo)
+            }
+            if let firstSlash {
+                let pathAndQuery = afterScheme[firstSlash...]
+                let segments: [Substring] = pathAndQuery.split(whereSeparator: {
+                    "/?&=@".contains($0)
+                }).filter { $0.count >= shortestStart }
+                if let decisive = segments.last(where: {
+                    SecretScanner.scan(removing($0, from: line)).isEmpty
+                }) {
+                    return String(decisive)
+                }
+                return String(pathAndQuery)
+            }
+            return String(afterScheme)
         }
-        return String(core)
+        let parts: [Substring] = word.split(separator: ":").filter { $0.count >= shortestStart }
+        if parts.count > 1,
+            let decisive = parts.last(where: {
+                SecretScanner.scan(removing($0, from: line)).isEmpty
+            })
+        {
+            return String(decisive)
+        }
+        return String(word)
+    }
+
+    private static func removing(_ slice: Substring, from line: String) -> String {
+        String(line[..<slice.startIndex]) + String(line[slice.endIndex...])
     }
 
     // MARK: - Private keys

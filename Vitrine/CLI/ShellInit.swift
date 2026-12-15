@@ -127,7 +127,7 @@ enum ShellInit {
           vgrab <command>       free: run a command and copy a contextual terminal image
           vgrab --no-context …  omit the project and command header
           vpane [pane]          free: copy a terminal image of a tmux pane's visible contents
-          vghostty [-e] [-w cols] [--redact-secrets]
+          vghostty [-w cols] [--redact-secrets | -e]
                                 free: render a Ghostty write_screen_file:copy,vt path from clipboard
           vlast [vgrab-flags]   opt-in (--with-vlast): re-run your previous command under vgrab
 
@@ -141,7 +141,7 @@ enum ShellInit {
         # >>> vitrine shell integration (zsh) >>>
         # Turn terminal output into a Vitrine image. Docs: vitrine shell-init --help
 
-        # vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <cmd…>
+        # vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <cmd…>
         # Delegates to `vitrine run`, keeping colors under a pseudo-terminal, deriving project
         # and branch natively, masking credential-shaped arguments, and returning the command's
         # own exit status.
@@ -152,7 +152,7 @@ enum ShellInit {
             case "$1" in
               -w|--width)
                 if (( $# < 2 )) || [[ "$2" != <-> ]] || (( $2 < 1 || $2 > 1000 )); then
-                  print -ru2 -- "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]"
+                  print -ru2 -- "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]"
                   print -ru2 -- "vgrab: -w/--width needs a numeric column count (1-1000)"
                   return 2
                 fi
@@ -166,7 +166,7 @@ enum ShellInit {
             esac
           done
           if (( $# == 0 )); then
-            print -ru2 -- "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]"
+            print -ru2 -- "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]"
             return 2
           fi
           command vitrine run "${_vargs[@]}" -- "$@"
@@ -202,7 +202,7 @@ enum ShellInit {
           return $_vc
         }
 
-        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # vghostty [-w cols] [--redact-secrets | -e] — free: render a temporary VT capture
         # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
         vghostty() {
           emulate -L zsh
@@ -213,14 +213,14 @@ enum ShellInit {
               -e|--edit) _vshare="--edit"; shift ;;
               -w|--width)
                 if (( $# < 2 )) || [[ "$2" != <-> ]] || (( ${#2} > 4 )) || (( $2 < 1 || $2 > 1000 )); then
-                  print -ru2 -- "usage: vghostty [-e] [-w cols] [--redact-secrets]"
+                  print -ru2 -- "usage: vghostty [-w cols] [--redact-secrets | -e]"
                   print -ru2 -- "vghostty: -w/--width needs a numeric column count (1-1000)"
                   return 2
                 fi
                 _vargs+=(--terminal-width "$2"); shift 2 ;;
               --redact-secrets) _vargs+=(--redact-secrets); shift ;;
               *)
-                print -ru2 -- "usage: vghostty [-e] [-w cols] [--redact-secrets]"
+                print -ru2 -- "usage: vghostty [-w cols] [--redact-secrets | -e]"
                 return 2 ;;
             esac
           done
@@ -233,7 +233,7 @@ enum ShellInit {
         # >>> vitrine shell integration (bash) >>>
         # Turn terminal output into a Vitrine image. Docs: vitrine shell-init --help
 
-        # vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <cmd…>
+        # vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <cmd…>
         # Delegates to `vitrine run`, keeping colors under a pseudo-terminal, deriving project
         # and branch natively, masking credential-shaped arguments, and returning the command's
         # own exit status.
@@ -243,7 +243,7 @@ enum ShellInit {
             case "$1" in
               -w|--width)
                 if [ "$#" -lt 2 ] || ! [[ "$2" =~ ^[0-9]+$ ]] || [ "$2" -lt 1 ] || [ "$2" -gt 1000 ]; then
-                  printf 'usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]\\n' >&2
+                  printf 'usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]\\n' >&2
                   printf 'vgrab: -w/--width needs a numeric column count (1-1000)\\n' >&2
                   return 2
                 fi
@@ -257,7 +257,7 @@ enum ShellInit {
             esac
           done
           if [ "$#" -eq 0 ]; then
-            printf 'usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]\\n' >&2
+            printf 'usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]\\n' >&2
             return 2
           fi
           if [ "${#_vargs[@]}" -gt 0 ]; then
@@ -296,7 +296,7 @@ enum ShellInit {
           return $_vc
         }
 
-        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # vghostty [-w cols] [--redact-secrets | -e] — free: render a temporary VT capture
         # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
         vghostty() {
           local _vshare="--copy"
@@ -306,14 +306,14 @@ enum ShellInit {
               -e|--edit) _vshare="--edit"; shift ;;
               -w|--width)
                 if [ "$#" -lt 2 ] || ! [[ "$2" =~ ^[0-9]+$ ]] || [ "${#2}" -gt 4 ] || [ "$2" -lt 1 ] || [ "$2" -gt 1000 ]; then
-                  printf 'usage: vghostty [-e] [-w cols] [--redact-secrets]\\n' >&2
+                  printf 'usage: vghostty [-w cols] [--redact-secrets | -e]\\n' >&2
                   printf 'vghostty: -w/--width needs a numeric column count (1-1000)\\n' >&2
                   return 2
                 fi
                 _vargs+=(--terminal-width "$2"); shift 2 ;;
               --redact-secrets) _vargs+=(--redact-secrets); shift ;;
               *)
-                printf 'usage: vghostty [-e] [-w cols] [--redact-secrets]\\n' >&2
+                printf 'usage: vghostty [-w cols] [--redact-secrets | -e]\\n' >&2
                 return 2 ;;
             esac
           done
@@ -330,7 +330,7 @@ enum ShellInit {
         # >>> vitrine shell integration (fish) >>>
         # Turn terminal output into a Vitrine image. Docs: vitrine shell-init --help
 
-        # vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <cmd…>
+        # vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <cmd…>
         # Delegates to `vitrine run`, keeping colors under a pseudo-terminal, deriving project
         # and branch natively, masking credential-shaped arguments, and returning the command's
         # own exit status.
@@ -340,15 +340,15 @@ enum ShellInit {
                 switch $argv[1]
                     case -w --width
                         if test (count $argv) -lt 2
-                            echo "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]" >&2
+                            echo "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]" >&2
                             echo "vgrab: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         else if not string match -qr '^[0-9]+$' -- $argv[2]
-                            echo "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]" >&2
+                            echo "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]" >&2
                             echo "vgrab: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         else if test $argv[2] -lt 1; or test $argv[2] -gt 1000
-                            echo "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]" >&2
+                            echo "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]" >&2
                             echo "vgrab: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         end
@@ -374,7 +374,7 @@ enum ShellInit {
                 end
             end
             if test (count $argv) -eq 0
-                echo "usage: vgrab [-w cols] [-e] [--no-context] [--title-from-command] [--redact-secrets] <command> [args…]" >&2
+                echo "usage: vgrab [-w cols] [--no-context] [--title-from-command] [--redact-secrets | -e] <command> [args…]" >&2
                 return 2
             end
             command vitrine run $_vargs -- $argv
@@ -415,7 +415,7 @@ enum ShellInit {
             return $_vc
         end
 
-        # vghostty [-e] [-w cols] [--redact-secrets] — free: render a temporary VT capture
+        # vghostty [-w cols] [--redact-secrets | -e] — free: render a temporary VT capture
         # path placed on the clipboard by Ghostty (`write_screen_file:copy,vt`).
         function vghostty --description 'render a Ghostty capture path from the clipboard'
             set -l _vshare '--copy'
@@ -427,15 +427,15 @@ enum ShellInit {
                         set -e argv[1]
                     case -w --width
                         if test (count $argv) -lt 2
-                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "usage: vghostty [-w cols] [--redact-secrets | -e]" >&2
                             echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         else if not string match -qr '^[0-9]+$' -- $argv[2]
-                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "usage: vghostty [-w cols] [--redact-secrets | -e]" >&2
                             echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         else if test (string length -- $argv[2]) -gt 4; or test $argv[2] -lt 1; or test $argv[2] -gt 1000
-                            echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                            echo "usage: vghostty [-w cols] [--redact-secrets | -e]" >&2
                             echo "vghostty: -w/--width needs a numeric column count (1-1000)" >&2
                             return 2
                         end
@@ -445,7 +445,7 @@ enum ShellInit {
                         set -a _vargs --redact-secrets
                         set -e argv[1]
                     case '*'
-                        echo "usage: vghostty [-e] [-w cols] [--redact-secrets]" >&2
+                        echo "usage: vghostty [-w cols] [--redact-secrets | -e]" >&2
                         return 2
                 end
             end

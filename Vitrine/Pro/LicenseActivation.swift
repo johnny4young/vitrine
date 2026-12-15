@@ -126,8 +126,11 @@ import os
         /// Bound the one online activation attempt so a stalled network does not leave the
         /// paywall spinner waiting indefinitely.
         nonisolated static let requestTimeout: TimeInterval = 20
+        /// Shared ephemeral session reused across activation and deactivation calls so
+        /// launch and retries do not allocate or leak fresh `URLSession` instances.
+        private nonisolated static let sharedSession = defaultSession()
         /// The session used for the one activation request.
-        var session: URLSession = Self.defaultSession()
+        var session: URLSession = Self.sharedSession
         /// Injectable clock for expiration checks.
         var now: @Sendable () -> Date = { Date() }
 

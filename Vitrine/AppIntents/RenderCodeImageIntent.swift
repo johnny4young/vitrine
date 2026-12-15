@@ -24,11 +24,7 @@ struct RenderCodeImageIntent: AppIntent {
     static let title: LocalizedStringResource = "Render Code to Image"
 
     static let description = IntentDescription(
-        """
-        Turns a snippet of code into a polished image using your Vitrine style. \
-        The language is detected automatically unless you choose one. Rendering is \
-        fully local — nothing leaves your Mac.
-        """,
+        "Turns a snippet of code into a polished image using your Vitrine style. The language is detected automatically unless you choose one. Rendering is fully local — nothing leaves your Mac.",
         categoryName: "Rendering"
     )
 
@@ -112,8 +108,16 @@ struct RenderCodeImageIntent: AppIntent {
     func perform() async throws -> some IntentResult & ReturnsValue<IntentFile> {
         // App Intents are instantiated by the system, so this framework adapter binds
         // once to the app-wide graph and keeps every dependency for the operation on it.
-        let file = try execute(in: AppEnvironment.shared)
+        let file = try await perform(in: AppEnvironment.shared)
         return .result(value: file)
+    }
+
+    /// Refreshes the live entitlement before checking `.automation` so a cold-launched
+    /// Mac App Store Shortcut does not act on a stale cached `isPro` flag.
+    @MainActor
+    func perform(in environment: AppEnvironment) async throws -> IntentFile {
+        await environment.entitlements.refresh()
+        return try execute(in: environment)
     }
 
     @MainActor
@@ -172,7 +176,7 @@ struct RenderCodeImageIntent: AppIntent {
 
     /// Names flagged locations and rule kinds without ever echoing the matched text.
     @MainActor
-    static func preflightErrorMessage(for report: ExportPreflight) -> String {
+    static func preflightDetectedSentence(for report: ExportPreflight) -> String {
         let rows = ExportPreflightPrompt.rows(for: report)
         let maxListed = 5
         var parts = rows.prefix(maxListed).map { "\($0.place) (\($0.kind))" }
@@ -181,12 +185,18 @@ struct RenderCodeImageIntent: AppIntent {
             parts.append(String(format: String(localized: "+%lld more"), Int64(remaining)))
         }
         let summary = parts.joined(separator: ", ")
-        let allRedactable = rows.allSatisfy(\.isRedactable)
-
         let detected =
             report.includesPersonalData
             ? String(localized: "Possible secrets or personal data detected (%@).")
             : String(localized: "Possible secrets detected (%@).")
+        return String(format: detected, summary)
+    }
+
+    /// Names flagged locations and rule kinds without ever echoing the matched text.
+    @MainActor
+    static func preflightErrorMessage(for report: ExportPreflight) -> String {
+        let rows = ExportPreflightPrompt.rows(for: report)
+        let allRedactable = rows.allSatisfy(\.isRedactable)
         let advice =
             if allRedactable {
                 String(
@@ -201,7 +211,7 @@ struct RenderCodeImageIntent: AppIntent {
                         "Enable Redact Secrets to cover flagged lines, and Allow Sensitive Export to render the rest."
                 )
             }
-        return String(format: detected, summary) + " " + advice
+        return preflightDetectedSentence(for: report) + " " + advice
     }
 }
 

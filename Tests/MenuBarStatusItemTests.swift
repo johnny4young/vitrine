@@ -345,14 +345,48 @@ struct MenuBarStatusItemTests {
         #expect(!MenuBarHelperLauncher.helperReportedUnplaced)
     }
 
-    @Test func onlyTheDockFallbackOpensTheEditorOnReopen() {
+    @Test func reopenOpensTheEditorWhenNoWindowIsVisible() {
+        #expect(AppDelegate.shouldOpenEditorOnReopen(hasVisibleWindows: false))
+        #expect(!AppDelegate.shouldOpenEditorOnReopen(hasVisibleWindows: true))
         #expect(
-            AppDelegate.shouldOpenEditorOnReopen(inDockFallback: true, hasVisibleWindows: false))
+            !AppDelegate.shouldOpenEditorOnReopen(
+                hasVisibleWindows: false, isPurgeLaunch: true))
         #expect(
-            !AppDelegate.shouldOpenEditorOnReopen(inDockFallback: true, hasVisibleWindows: true))
-        // `--standard-activation` runs as a regular app without being in the fallback.
-        #expect(
-            !AppDelegate.shouldOpenEditorOnReopen(inDockFallback: false, hasVisibleWindows: false))
+            !AppDelegate.shouldOpenEditorOnReopen(
+                hasVisibleWindows: false, isStandardActivationDebugLaunch: true))
+    }
+
+    @Test func crashPolicyCapsRapidFailuresAndResetsAfterHealthyUptime() {
+        var policy = MenuBarHelperCrashPolicy()
+        let start = Date(timeIntervalSince1970: 1_000)
+        for _ in 0..<MenuBarHelperCrashPolicy.maxRapidFailures {
+            let allowed = policy.takeFailureRetry(at: start)
+            #expect(allowed)
+        }
+        let capped = policy.takeFailureRetry(at: start)
+        #expect(!capped)
+
+        policy.recordHealthy(at: start)
+        let afterHealthyWindow = start.addingTimeInterval(MenuBarHelperCrashPolicy.healthyWindow)
+        let afterHealthy = policy.takeFailureRetry(at: afterHealthyWindow)
+        #expect(afterHealthy)
+        #expect(policy.consecutiveFailures == 1)
+
+        policy.reset()
+        #expect(policy.consecutiveFailures == 0)
+    }
+
+    @Test func dismissPanelAndRunDefersFocusRestorationUntilOperationCompletes() async {
+        let controller = StatusItemController(
+            environment: AppEnvironment(defaults: isolatedDefaults()),
+            feedback: CaptureFeedbackPresenter(),
+            navigation: .noOp)
+        var order: [String] = []
+        let task = controller.dismissPanelAndRun(
+            { _ in order.append("operation") },
+            restoreFocus: { _, _ in order.append("restoreFocus") })
+        await task.value
+        #expect(order == ["operation", "restoreFocus"])
     }
 
     @Test func anUnplacedHelperEarnsExactlyOneRetry() {

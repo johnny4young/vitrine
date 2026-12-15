@@ -53,6 +53,7 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
     private var visibilityRepairTask: Task<Void, Never>?
     /// The app the user was in when the panel opened, so focus can return to it.
     private var previousFrontmostApplication: NSRunningApplication?
+    private var pendingDeferredDismiss = false
     /// Observable panel state refreshed on every presentation.
     let panelState = MenuBarPanelState.forLaunch()
     /// The data graph supplied to the panel and every quick-capture action it starts.
@@ -320,9 +321,20 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
             environment: environment,
             feedback: feedback,
             navigation: navigation,
-            dismiss: MenuBarDismissAction { [weak self] in
-                self?.dismissPanel()
-            },
+            dismiss: MenuBarDismissAction(
+                dismiss: { [weak self] in
+                    self?.dismissPanel()
+                },
+                dismissAndRun: { [weak self] operation in
+                    guard let self else {
+                        return Task {
+                            await Task.yield()
+                            operation(nil)
+                        }
+                    }
+                    return self.dismissPanelAndRun(operation)
+                }
+            ),
             panelState: panelState
         )
         popover.contentViewController = NSHostingController(rootView: content)
@@ -336,6 +348,27 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         panelState.startWatchingClipboard()
     }
 
+    /// Closes the popover while suppressing immediate focus restoration so `operation`
+    /// receives the pre-popover frontmost app and does not race with `previous.activate()`.
+    func dismissPanelAndRun(
+        _ operation: @escaping (NSRunningApplication?) -> Void,
+        restoreFocus: @escaping (NSRunningApplication?, pid_t?) -> Void = { previous, helperPID in
+            AppActivation.restoreFocus(to: previous, helperProcessID: helperPID)
+        }
+    ) -> Task<Void, Never> {
+        let previous = previousFrontmostApplication
+        let helperPID = helperProcessID
+        pendingDeferredDismiss = true
+        dismissPanel()
+        pendingDeferredDismiss = false
+        return Task {
+            await Task.yield()
+            operation(previous)
+            await Task.yield()
+            restoreFocus(previous, helperPID)
+        }
+    }
+
     func popoverDidClose(_ notification: Notification) {
         removeDismissalObservers()
         panelState.stopWatchingClipboard()
@@ -343,9 +376,11 @@ final class StatusItemController: NSObject, NSPopoverDelegate {
         self.helperProcessID = nil
         discardExternalAnchor()
         // A panel action that opened no window would otherwise leave a windowless
-        // Vitrine active, so the next ⌘V would not reach the user's app.
+        // Vitrine active, so the next ⌘V would not reach the user's app. Deferred panel
+        // actions (`dismissPanelAndRun`) take ownership of restoring focus once done.
         let previous = previousFrontmostApplication
         previousFrontmostApplication = nil
+        guard !pendingDeferredDismiss else { return }
         Task {
             await Task.yield()
             AppActivation.restoreFocus(to: previous, helperProcessID: helperProcessID)

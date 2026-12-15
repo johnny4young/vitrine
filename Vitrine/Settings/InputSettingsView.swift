@@ -69,6 +69,7 @@ struct WebCaptureConsentRow: View {
         } else if settings.webCapture.consentGiven {
             Button("Revoke") {
                 settings.webCapture.consentGiven = false
+                WebSessionWindowController.shared.close()
             }
             .buttonStyle(.plain)
             .foregroundStyle(VitrineTokens.Accent.systemText)
@@ -323,6 +324,7 @@ struct WebCaptureControls: View {
                 ],
                 selection: $settings.webCapture.captureMode
             )
+            .disabled(!NetworkCapability.isURLCaptureEnabled)
             .accessibilityLabel("Capture")
             .accessibilityIdentifier("web-capture-mode-picker")
         }
@@ -341,6 +343,7 @@ struct WebCaptureControls: View {
                 ],
                 selection: $settings.webCapture.waitKind
             )
+            .disabled(!NetworkCapability.isURLCaptureEnabled)
             .accessibilityLabel("Wait until")
             .accessibilityIdentifier("web-wait-strategy-picker")
         }
@@ -353,6 +356,7 @@ struct WebCaptureControls: View {
                     .font(.system(size: VitrineTokens.FontSize.subhead))
                     .foregroundStyle(VitrineTokens.Text.secondary)
             }
+            .disabled(!NetworkCapability.isURLCaptureEnabled)
             .accessibilityLabel("Extra wait")
             .accessibilityIdentifier("web-wait-seconds-stepper")
         }

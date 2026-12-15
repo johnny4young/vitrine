@@ -119,6 +119,7 @@ struct PaywallSheet: View {
             }
             .buttonStyle(.plain)
             .keyboardShortcut(.cancelAction)
+            .accessibilityIdentifier("pro-dismiss-button")
 
             #if VITRINE_DIRECT_DOWNLOAD
                 Text(
@@ -180,6 +181,7 @@ struct PaywallSheet: View {
                 // screenshots, and shoulder-surfing cannot expose the pasted value.
                 SecureField("Enter your license key", text: $licenseKey)
                     .textFieldStyle(.roundedBorder)
+                    .disabled(activation.isWorking)
                     .accessibilityIdentifier("pro-license-field")
                 Button {
                     Task {
@@ -189,14 +191,22 @@ struct PaywallSheet: View {
                         if result.succeeded { dismiss() }
                     }
                 } label: {
-                    Text("Activate").frame(maxWidth: .infinity)
+                    HStack(spacing: 8) {
+                        if activation.isWorking {
+                            ProgressView()
+                                .controlSize(.small)
+                                .accessibilityIdentifier("pro-activation-progress")
+                        }
+                        Text("Activate")
+                    }
+                    .frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.bordered)
                 // The default action draws filled with a white label.
                 .tint(VitrineTokens.Accent.systemProminentFill)
                 .disabled(
-                    activation.isWorking
-                        || licenseKey.trimmingCharacters(in: .whitespaces).isEmpty
+                    !PaywallActivationState.canActivate(
+                        licenseKey: licenseKey, isWorking: activation.isWorking)
                 )
                 .accessibilityIdentifier("pro-activate-button")
                 .keyboardShortcut(.defaultAction)
@@ -249,7 +259,8 @@ struct PaywallSheet: View {
                 .accessibilityIdentifier("pro-buy-button")
                 .keyboardShortcut(.defaultAction)
                 RestorePurchasesButton(
-                    entitlements: entitlements, isWorking: $working, notice: $storeNotice
+                    entitlements: entitlements, isWorking: $working, notice: $storeNotice,
+                    onStart: { purchaseFailed = false }
                 )
                 .buttonStyle(.link)
                 .accessibilityIdentifier("pro-restore-button")
@@ -278,12 +289,14 @@ struct PaywallSheet: View {
         let entitlements: Entitlements
         @Binding var isWorking: Bool
         @Binding var notice: String?
+        var onStart: () -> Void = {}
 
         var body: some View {
             Button("Restore Purchases") {
                 Task {
                     isWorking = true
                     notice = nil
+                    onStart()
                     if !(await entitlements.restorePurchases()) {
                         notice = String(localized: "No previous purchase was found.")
                     }
@@ -319,6 +332,10 @@ struct PaywallSheet: View {
 
         func dismissesOnUnlock(isPro: Bool) -> Bool {
             isPro && !isWorking && !retainsPartialActivation
+        }
+
+        static func canActivate(licenseKey: String, isWorking: Bool) -> Bool {
+            !isWorking && !licenseKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
     }
 #endif

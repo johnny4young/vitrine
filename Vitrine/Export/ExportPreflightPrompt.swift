@@ -38,6 +38,28 @@ enum ExportPreflightPrompt {
         Task { work() }
     }
 
+    /// Runs `ExportPreflight` over a re-exported Recents capture, returning the config
+    /// (possibly redacted per the user's choice) or `nil` when cancelled.
+    static func prepareRecentsExport(
+        _ config: SnapshotConfig,
+        payload: ExportPreflight.Payload,
+        action: ExportPreflight.Action = .copy,
+        resolve: Resolver = { ExportPreflightPrompt.resolve($0, action: $1, config: $2) }
+    ) -> SnapshotConfig? {
+        let report = ExportPreflight(config, payload: payload)
+        guard !report.isClean else { return config }
+        switch resolve(report, action, config) {
+        case .cancel:
+            return nil
+        case .proceed:
+            return config
+        case .redact(let lines, let cover):
+            var redacted = config
+            report.redact(&redacted, lines: lines, cover: cover)
+            return redacted
+        }
+    }
+
     static func makePanel(_ model: ExportPreflightModel) -> NSPanel {
         let hosting = NSHostingController(rootView: ExportPreflightView(model: model))
         // Sized once below; the default options re-measure on every update.

@@ -288,6 +288,21 @@ struct WhatsNewNavigationCompositionTests {
         #expect(dismissals == 1)
     }
 
+    @Test func cleanInstallWelcomeStampsWhatsNewVersionSoFirstUpgradeShowsIt() {
+        let settings = AppSettings(defaults: freshDefaults())
+        #expect(!settings.hasSeenWelcome)
+        #expect(settings.lastSeenWhatsNewVersion == nil)
+
+        let controller = WelcomeWindowController(navigation: .noOp)
+        #expect(controller.presentIfFirstRun(settings: settings))
+        #expect(settings.lastSeenWhatsNewVersion == ReleaseNotes.latestVersion)
+
+        let future = ReleaseNote(version: "99.0.0", headline: "Future", highlights: [])
+        #expect(
+            ReleaseNotes.shouldPresent(
+                latest: future, lastSeenVersion: settings.lastSeenWhatsNewVersion))
+    }
+
     @Test func whatsNewSurfaceContainsNoHelpWindowGlobal() throws {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()

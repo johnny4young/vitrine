@@ -36,6 +36,16 @@ struct ImageTextExtractorTests {
         await #expect(throws: CancellationError.self) { try await task.value }
     }
 
+    @Test func clampedNormalizedBoxClampsOverhangingEdgesAndDropsDisjointRects() {
+        let overhanging = ImageTextExtractor.clampedNormalizedBox(
+            CGRect(x: -0.02, y: 0.1, width: 1.05, height: 0.95))
+        #expect(overhanging == CGRect(x: 0, y: 0.1, width: 1, height: 0.9))
+        #expect(
+            ImageTextExtractor.clampedNormalizedBox(
+                CGRect(x: -0.5, y: 0.2, width: 0.2, height: 0.1))
+                == nil)
+    }
+
     /// Synthetic text only. Core Text makes the source independent of screenshots,
     /// display scale, UI timing, and user clipboard contents.
     private func fixture(lines: [String]) throws -> CGImage {

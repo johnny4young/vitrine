@@ -20,10 +20,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var menuBarPresenceTask: Task<Void, Never>?
     private var isInDockFallback = false
     private var helperRetry = MenuBarHelperRetryPolicy()
+    private var helperCrashPolicy = MenuBarHelperCrashPolicy()
     private var helperRetryTask: Task<Void, Never>?
     private var isTerminating = false
     private var hasFinishedLaunching = false
     private var pendingOpenFileURLs: [URL] = []
+    private var pendingHandoffURLs: [URL] = []
     let environment: AppEnvironment
     let feedback: CaptureFeedbackPresenter
     let launchArguments: AppLaunchArgumentHandler
@@ -202,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     /// GetURL AppleEvent entry point: pulls the `vitrine://…` string out of the event
-    /// and routes it to `openHandoff`.
+    /// and routes it through `receiveHandoffURL` (deferring until launch finishes on cold start).
     @objc private func handleGetURLEvent(
         _ event: NSAppleEventDescriptor, withReplyEvent replyEvent: NSAppleEventDescriptor
     ) {
@@ -211,7 +213,37 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 .stringValue,
             let url = URL(string: urlString)
         else { return }
+        receiveHandoffURL(url)
+    }
+
+    /// Defers `vitrine://…` URLs that arrive before `applicationDidFinishLaunching` completes
+    /// so cold-launch CLI handoffs are not raced or covered by first-run windows.
+    func receiveHandoffURL(_ url: URL) {
+        if !hasFinishedLaunching {
+            pendingHandoffURLs.append(url)
+            return
+        }
         openHandoff(url)
+    }
+
+    /// Whether a cold-launch file open or `vitrine://` handoff is queued for delivery.
+    var hasPendingColdLaunchContent: Bool {
+        !pendingOpenFileURLs.isEmpty || !pendingHandoffURLs.isEmpty
+    }
+
+    /// Marks launch complete and delivers any queued cold-launch files and `vitrine://` URLs.
+    func drainPendingColdLaunchItems() {
+        hasFinishedLaunching = true
+        if !pendingOpenFileURLs.isEmpty {
+            let queued = pendingOpenFileURLs
+            pendingOpenFileURLs = []
+            openTerminalCaptureFiles(queued)
+        }
+        if !pendingHandoffURLs.isEmpty {
+            let queued = pendingHandoffURLs
+            pendingHandoffURLs = []
+            for url in queued { openHandoff(url) }
+        }
     }
 
     /// Classifies a Vitrine URL using the case-insensitive scheme and host rules defined
@@ -422,9 +454,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // First-run surfaces on a normal launch: onboarding owns the
         // first launch; once it has been seen, What's New surfaces on a version
-        // upgrade — never both. Skipped when a dev launch hook already opened a window
-        // so the manual/UI-test surfaces above are not pre-empted or stacked over.
-        if !launchArguments.handle() {
+        // upgrade — never both. Skipped when a dev launch hook or cold-launch file/URL
+        // handoff already owns the window so the handed-off editor is not covered.
+        if !launchArguments.handle() && !hasPendingColdLaunchContent {
             let settings = environment.appSettings
             if !WelcomeWindowController.shared.presentIfFirstRun(settings: settings) {
                 WhatsNewWindowController.shared.presentIfNewVersion(settings: settings)
@@ -468,12 +500,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Warm persisted background/foreground images off the main actor.
         Task(priority: .utility) { await self.prewarmPersistedImages() }
 
-        hasFinishedLaunching = true
-        if !pendingOpenFileURLs.isEmpty {
-            let queued = pendingOpenFileURLs
-            pendingOpenFileURLs = []
-            openTerminalCaptureFiles(queued)
-        }
+        drainPendingColdLaunchItems()
     }
 
     /// Decodes the images the first canvas would otherwise resolve synchronously.
@@ -539,6 +566,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             if !launched {
                 StatusItemController.shared.attach()
+                guard helperCrashPolicy.takeFailureRetry() else {
+                    Log.app.error(
+                        "Menu-bar helper could not launch repeatedly; keeping in-process status item"
+                    )
+                    return
+                }
                 do {
                     try await Task.sleep(for: .seconds(2))
                 } catch {
@@ -557,11 +590,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
 
             if MenuBarHelperLauncher.isHelperRunning() {
+                helperCrashPolicy.recordHealthy()
                 StatusItemController.shared.detach()
                 return
             }
 
             StatusItemController.shared.attach()
+            guard helperCrashPolicy.takeFailureRetry() else {
+                Log.app.error(
+                    "Menu-bar helper did not stay running repeatedly; keeping in-process status item"
+                )
+                return
+            }
             do {
                 try await Task.sleep(for: .seconds(2))
             } catch {
@@ -579,6 +619,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 return
             }
             StatusItemController.shared.attach()
+            guard helperCrashPolicy.takeFailureRetry() else {
+                Log.app.error(
+                    "Menu-bar helper exited repeatedly; keeping in-process status item")
+                return
+            }
             do {
                 try await Task.sleep(for: .seconds(2))
             } catch {
@@ -607,6 +652,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             await Self.firstWakeOrDisplayChange()
             guard !Task.isCancelled else { return }
             Log.app.notice("Retrying the menu-bar helper after a wake or display change")
+            helperCrashPolicy.reset()
             startHelperPresenceLoop()
             // The helper exits within its placement window unless Control Center hosts it.
             let placementWindow = MenuBarHelperContract.placementCheckDelays.reduce(.zero, +)
@@ -674,14 +720,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    /// Only the Dock fallback has an icon to click. `--standard-activation` also runs
-    /// the app as regular, so the activation policy alone cannot tell them apart.
+    /// Reopening Vitrine from Spotlight, Finder, Launchpad, or the Dock fallback opens
+    /// the Editor whenever no window is visible. Debug `--standard-activation` keeps the
+    /// no-window reopen inert for tests that request it without `--open-editor`.
     static func shouldOpenEditorOnReopen(
-        inDockFallback: Bool, hasVisibleWindows: Bool
+        hasVisibleWindows: Bool,
+        isPurgeLaunch: Bool = false,
+        isStandardActivationDebugLaunch: Bool = false
     )
         -> Bool
     {
-        inDockFallback && !hasVisibleWindows
+        !hasVisibleWindows && !isPurgeLaunch && !isStandardActivationDebugLaunch
+    }
+
+    private static var isStandardActivationDebugLaunch: Bool {
+        #if DEBUG
+            return CommandLine.arguments.contains("--standard-activation")
+        #else
+            return false
+        #endif
     }
 
     func applicationShouldHandleReopen(
@@ -690,7 +747,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         -> Bool
     {
         if Self.shouldOpenEditorOnReopen(
-            inDockFallback: isInDockFallback, hasVisibleWindows: flag)
+            hasVisibleWindows: flag,
+            isPurgeLaunch: AppDefaults.isPurgeLaunchProcess,
+            isStandardActivationDebugLaunch: Self.isStandardActivationDebugLaunch)
         {
             EditorWindowController.shared.show()
         }

@@ -442,6 +442,121 @@ struct AsciinemaCastTests {
             sizes.allSatisfy { abs($0.width - renderer.frameSize.width) <= 1 }, "\(sizes)")
     }
 
+    @Test func secretIndexHandlesRepeatedKeywordsBasicAuthAndWebhooks() {
+        // 1. Repeated keyword ("token") after the assigned secret must still index the secret value.
+        let assigned = "my_super_secret_123456"
+        let repeatedTimeline = timeline(
+            width: 80, height: 10,
+            events: [
+                (0.0, "$ export token=" + String(assigned.prefix(15))),
+                (0.4, String(assigned.dropFirst(15)) + " # token\r\n"),
+                (0.8, "$ echo $token\r\n\(assigned)\r\n"),
+                (1.2, "benign line mentioning token\r\n"),
+            ])
+        #expect(longestLeak(of: assigned, in: repeatedTimeline) < 8)
+        #expect(
+            repeatedTimeline.frames.last?.plainLines.contains {
+                $0.contains("benign line mentioning token")
+            } == true)
+
+        // 2. Basic Auth token before `:x-oauth-basic` must be indexed instead of `x-oauth-basic`.
+        let pat = "gh" + "p_" + String(repeating: "Q", count: 36)
+        let basicTimeline = timeline(
+            width: 100, height: 10,
+            events: [
+                (0.0, "$ curl -u " + String(pat.prefix(20))),
+                (0.4, String(pat.dropFirst(20)) + ":x-oauth-basic https://api.github.com\r\n"),
+                (0.8, "\(pat)\r\n"),
+            ])
+        #expect(longestLeak(of: pat, in: basicTimeline) < 8)
+
+        // 3. Slack webhook URLs index the secret segment without over-redacting unrelated /services/ lines.
+        let slackSecret = "AbCdEfGhIjKlMnOpQrStUvWx"
+        let slackTimeline = timeline(
+            width: 120, height: 10,
+            events: [
+                (0.0, "https://hooks.slack.com/services/T00000000/B00000000/\(slackSecret)\r\n"),
+                (0.4, "\(slackSecret)\r\n"),
+                (0.8, "GET /services/health 200 OK\r\n"),
+            ])
+        #expect(longestLeak(of: slackSecret, in: slackTimeline) < 8)
+        #expect(
+            slackTimeline.frames.last?.plainLines.contains {
+                $0.contains("GET /services/health 200 OK")
+            } == true)
+    }
+
+    @MainActor
+    @Test func castVideoPreflightRequiresConfirmationForHeadersAndPersonalData() {
+        var cleanConfig = SnapshotConfig()
+        cleanConfig.language = .terminal
+        let cleanCleared = CastVideoExportView.clearsPreflight(
+            baseConfig: cleanConfig, visibleKinds: [],
+            resolve: { _, _, _ in
+                Issue.record("Clean cast should not prompt")
+                return .cancel
+            })
+        #expect(cleanCleared)
+
+        var secretHeaderConfig = cleanConfig
+        secretHeaderConfig.windowTitle = "gh" + "p_" + String(repeating: "A", count: 36)
+        var headerAction: ExportPreflight.Action?
+        var headerReport: ExportPreflight?
+        let cancelledHeader = CastVideoExportView.clearsPreflight(
+            baseConfig: secretHeaderConfig, visibleKinds: [],
+            resolve: { report, action, _ in
+                headerReport = report
+                headerAction = action
+                return .cancel
+            })
+        #expect(!cancelledHeader)
+        #expect(headerAction == .export)
+        #expect(headerReport?.findings.contains { $0.location == .label } == true)
+
+        let proceededHeader = CastVideoExportView.clearsPreflight(
+            baseConfig: secretHeaderConfig, visibleKinds: [],
+            resolve: { _, _, _ in .proceed })
+        #expect(proceededHeader)
+
+        var transcriptReport: ExportPreflight?
+        let cancelledPersonalData = CastVideoExportView.clearsPreflight(
+            baseConfig: cleanConfig, visibleKinds: ["email-address"],
+            resolve: { report, _, _ in
+                transcriptReport = report
+                return .cancel
+            })
+        #expect(!cancelledPersonalData)
+        #expect(
+            transcriptReport?.findings.contains {
+                $0.location == .terminalTranscript && $0.kind == "email-address"
+            } == true)
+    }
+
+    @MainActor
+    @Test func castRecordingExposesToolbarAndCommandPaletteEntryPoints() throws {
+        let cast = """
+            {"version": 2, "width": 40, "height": 10}
+            [0.0, "o", "hello\\r\\n"]
+            """
+        let recording = try #require(AsciinemaCast.recording(from: cast))
+        let env = AppEnvironment(defaults: InMemoryUserDefaults())
+        let session = EditorSession(
+            identity: .primary, environment: env, feedback: .noOp, presentation: .noOp)
+        defer { session.discard() }
+
+        #expect(session.activeCastRecording == nil)
+        #expect(
+            EditorView.castVideoCommands(hasCastRecording: session.activeCastRecording != nil) {}
+                .isEmpty)
+
+        session.linkCastRecording(recording, filename: "demo.cast")
+        #expect(session.activeCastRecording != nil)
+        let commands = EditorView.castVideoCommands(
+            hasCastRecording: session.activeCastRecording != nil
+        ) {}
+        #expect(commands.map(\.id) == ["export.castVideo"])
+    }
+
     private func pixelBytes(of image: CGImage) -> Data {
         let width = image.width
         let height = image.height

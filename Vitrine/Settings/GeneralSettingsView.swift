@@ -155,10 +155,16 @@ struct GeneralSettingsView: View {
                 HistoryNotices(recents: recents)
             }
         }
-        .onAppear {
-            if let cli = CLIToolInstaller.embeddedCLI {
-                cliInstalledAt = CLIToolInstaller.installedLocation(of: cli)
-            }
+        .onAppear { refreshCLIInstallStatus() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in
+            refreshCLIInstallStatus()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
+        ) { _ in
+            refreshCLIInstallStatus()
         }
         .alert(
             "Couldn't Install the Command",
@@ -313,6 +319,12 @@ struct GeneralSettingsView: View {
             shellIntegrationError = nil
         case .failed(let message):
             shellIntegrationError = message
+        }
+    }
+
+    private func refreshCLIInstallStatus() {
+        if let cli = CLIToolInstaller.embeddedCLI {
+            cliInstalledAt = CLIToolInstaller.installedLocation(of: cli)
         }
     }
 

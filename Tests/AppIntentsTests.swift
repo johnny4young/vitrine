@@ -530,6 +530,40 @@ struct SnapshotRenderServiceTests {
         #expect(redacted.redactedLineRanges == [2...2])
     }
 
+    @Test func renderCodeImageIntentRefreshesEntitlementBeforeCheckingAutomation() async throws {
+        struct FlippingEntitlementProvider: EntitlementProvider {
+            let cachedIsPro: Bool
+            let liveIsPro: Bool
+            func currentIsPro() async -> Bool { liveIsPro }
+        }
+
+        let unlockingEnvironment = AppEnvironment(
+            defaults: InMemoryUserDefaults(),
+            entitlements: Entitlements(
+                provider: FlippingEntitlementProvider(cachedIsPro: false, liveIsPro: true)))
+        let intent = RenderCodeImageIntent()
+        intent.code = "let ok = 1"
+        intent.language = .swift
+        intent.theme = .default
+        intent.destination = .none
+        intent.format = .png
+        intent.transparentBackground = false
+        intent.resolution = 1
+        intent.redactSecrets = false
+        intent.allowSensitiveExport = false
+
+        let file = try await intent.perform(in: unlockingEnvironment)
+        #expect(!file.data.isEmpty)
+
+        let revokingEnvironment = AppEnvironment(
+            defaults: InMemoryUserDefaults(),
+            entitlements: Entitlements(
+                provider: FlippingEntitlementProvider(cachedIsPro: true, liveIsPro: false)))
+        await #expect(throws: IntentRenderError.self) {
+            _ = try await intent.perform(in: revokingEnvironment)
+        }
+    }
+
     /// Decodes PNG `data` back into a `CGImage` so a render's pixel dimensions can be
     /// asserted independently of its exact byte encoding.
     private func decodeCGImage(_ data: Data) -> CGImage? {
@@ -690,6 +724,24 @@ struct ServiceRegistrationTests {
         #expect(CGImageSourceCreateImageAtIndex(source, 0, nil) != nil)
         #expect(NSImage(pasteboard: pasteboard) != nil)
         #expect(pasteboard.string(forType: .string) == nil)
+    }
+
+    @Test func servicesPreflightBlocksSensitiveSelectionWithoutWritingImage() throws {
+        let secret = "gh" + "p_" + String(repeating: "S", count: 36)
+        let pasteboard = NSPasteboard(name: .init("VitrineServicePreflight-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        #expect(pasteboard.setString("let token = \"\(secret)\"", forType: .string))
+
+        let outcome = CodeImageService(environment: try makeAutomationEnvironment(isPro: true))
+            .process(pasteboard: pasteboard)
+
+        guard case .failed(let message) = outcome else {
+            Issue.record("expected Services preflight to block sensitive selection")
+            return
+        }
+        #expect(!message.isEmpty)
+        #expect(!message.contains(secret))
+        #expect(pasteboard.data(forType: .png) == nil)
     }
 }
 

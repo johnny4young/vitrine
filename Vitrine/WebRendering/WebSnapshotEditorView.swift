@@ -25,7 +25,13 @@ struct WebSnapshotEditorView: View {
 
     var settings: AppSettings { environment.appSettings }
 
+    enum PendingDisclosureAction: Equatable {
+        case capture
+        case signIn(URL)
+    }
+
     @State var showDisclosure = false
+    @State var pendingDisclosureAction: PendingDisclosureAction?
     @State var showsURLCaptureExplanation = false
     /// Which captured viewport the big preview is showing (the highlighted filmstrip
     /// tile) in a multi-resolution batch.
@@ -65,18 +71,25 @@ struct WebSnapshotEditorView: View {
         .sheet(isPresented: $showDisclosure) {
             WebPrivacyDisclosureView(
                 onConfirm: {
-                    // Record consent and proceed with the capture the user asked for.
-                    // Route back through `attemptCapture` rather than spawning here, so the
-                    // re-entrancy guard covers this path too: a double-confirm (or key
-                    // repeat) before the sheet dismisses would otherwise start a second
-                    // capture and overwrite the stored handle, leaving Cancel pointed at a
-                    // task that is no longer the one running. Consent is set first, so the
-                    // disclosure branch inside is already false and cannot loop.
+                    let action = pendingDisclosureAction ?? .capture
+                    pendingDisclosureAction = nil
+                    // Record consent and proceed with the capture or sign-in the user asked for.
+                    // Route capture back through `attemptCapture` so its re-entrancy guard covers
+                    // double-confirm before the sheet dismisses.
                     settings.webCapture.consentGiven = true
                     showDisclosure = false
-                    attemptCapture()
+                    switch action {
+                    case .capture:
+                        attemptCapture()
+                    case .signIn(let url):
+                        presentation.showSignIn(
+                            for: url, allowsLoopback: settings.webCapture.allowsLoopbackCapture)
+                    }
                 },
-                onCancel: { showDisclosure = false }
+                onCancel: {
+                    pendingDisclosureAction = nil
+                    showDisclosure = false
+                }
             )
             // The disclosure card already pads itself (Brand.Spacing.xl) over its own
             // background; no extra outer padding, which would double the inset.

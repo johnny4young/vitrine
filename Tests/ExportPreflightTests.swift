@@ -711,6 +711,29 @@ struct ExportPreflightPromptTests {
                 "Barra", "Desenfoque", "Color",
             ])
     }
+
+    @Test func recentsExportPreflightGatesAndAppliesRedactions() throws {
+        let sensitive = codeConfig("let ok = 1\nlet secret = \"\(token)\"")
+        #expect(
+            ExportPreflightPrompt.prepareRecentsExport(
+                sensitive, payload: .image, resolve: { _, _, _ in .cancel }) == nil)
+
+        let redacted = try #require(
+            ExportPreflightPrompt.prepareRecentsExport(
+                sensitive, payload: .text,
+                resolve: { report, _, _ in .redact(lines: report.redactableLines, cover: .bar) }))
+        #expect(redacted.redactedLineRanges == [2...2])
+        #expect(!redacted.sidecarText.contains(token))
+
+        let clean = codeConfig("let ok = 1")
+        let passed = ExportPreflightPrompt.prepareRecentsExport(
+            clean, payload: .image,
+            resolve: { _, _, _ in
+                Issue.record("Clean recents capture must not prompt")
+                return .cancel
+            })
+        #expect(passed == clean)
+    }
 }
 
 @Suite("Prompt focus")
