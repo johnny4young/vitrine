@@ -533,6 +533,29 @@ struct AsciinemaCastTests {
         #expect(longestLeak(of: second, in: timeline) < 8)
     }
 
+    @Test func secretIndexKeepsTheCredentialsOfARepeatedURL() {
+        let pat =
+            "gh" + "p_" + String(repeating: "W", count: 18) + String(repeating: "Y", count: 18)
+        let url = "https://\(pat):x-oauth-basic@github.com/o/r"
+        let repeated = timeline(
+            width: 200, height: 10,
+            events: [
+                (0.0, "$ git clone \(url) || git clone \(url)\r\n"), (0.4, "\(pat.prefix(20))\r\n"),
+            ])
+        #expect(longestLeak(of: pat, in: repeated) < 8)
+
+        let user = "deploy-account-production"
+        let passwords = ["Xk9mQ2vL7pRt4wZs8n", "Hd3fJ6bN1cYg5uEa0q"]
+        let urls = passwords.map { "https://\(user):\($0)@example.com" }
+        let shared = timeline(
+            width: 200, height: 10,
+            events: [
+                (0.0, urls.joined(separator: " ") + "\r\n"),
+                (0.4, passwords.joined(separator: "\r\n") + "\r\n"),
+            ])
+        for password in passwords { #expect(longestLeak(of: password, in: shared) < 8) }
+    }
+
     @Test func secretIndexKeepsTheTailOfANamedPassword() {
         let tail = "yZ1234567uV"
         let timeline = timeline(

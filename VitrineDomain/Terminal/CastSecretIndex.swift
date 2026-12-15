@@ -125,17 +125,17 @@ struct CastSecretIndex {
         // Removing each word of a minified line would scan it thousands of times, so each long
         // word is judged on its own.
         guard words.count <= maxAblations else {
-            return words.filter { $0.count >= 16 }.map { core(of: $0, in: $0) }
+            return words.filter { $0.count >= 16 }.flatMap { core(of: $0, in: $0) }
         }
         if let decisive = decisive(words, in: line[...]) {
-            return [core(of: decisive, in: line[...])]
+            return core(of: decisive, in: line[...])
         }
-        return words.filter { $0.count >= pieceLength }.map { core(of: $0, in: line[...]) }
+        return words.filter { $0.count >= pieceLength }.flatMap { core(of: $0, in: line[...]) }
     }
 
     /// `word` without the URL scheme, user name or host that other lines may share, keeping the
     /// part of a `user:token` pair, URL user info or path that holds the finding.
-    private static func core(of word: Substring, in context: Substring) -> String {
+    private static func core(of word: Substring, in context: Substring) -> [String] {
         if let scheme = word.range(of: "://") {
             let afterScheme = word[scheme.upperBound...]
             let firstSlash = afterScheme.firstIndex(of: "/")
@@ -145,13 +145,9 @@ struct CastSecretIndex {
                 let parts: [Substring] = userInfo.split(separator: ":").filter {
                     $0.count >= shortestStart
                 }
-                if let decisive = decisive(parts, in: context) { return String(decisive) }
-                if let colon = userInfo.lastIndex(of: ":"),
-                    userInfo.index(after: colon) < userInfo.endIndex
-                {
-                    return String(userInfo[userInfo.index(after: colon)...])
-                }
-                return String(userInfo)
+                if let decisive = decisive(parts, in: context) { return [String(decisive)] }
+                // Either side may be the token (`token:x-oauth-basic`), so keep both.
+                return [String(userInfo)] + parts.dropFirst().map(String.init)
             }
             if let firstSlash {
                 let pathAndQuery = afterScheme[firstSlash...]
@@ -159,10 +155,10 @@ struct CastSecretIndex {
                     "/?&=@".contains($0)
                 })
                 .filter { $0.count >= shortestStart }
-                if let decisive = decisive(segments, in: context) { return String(decisive) }
-                return String(pathAndQuery)
+                if let decisive = decisive(segments, in: context) { return [String(decisive)] }
+                return [String(pathAndQuery)]
             }
-            return String(afterScheme)
+            return [String(afterScheme)]
         }
         // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
         // password may hold an `@` too, so only a provider's token is cut there.
@@ -172,9 +168,9 @@ struct CastSecretIndex {
         let local = isToken == true ? user ?? word : word
         let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
         if parts.count > 1, let decisive = decisive(parts, in: context) {
-            return String(decisive)
+            return [String(decisive)]
         }
-        return String(local)
+        return [String(local)]
     }
 
     /// The last of `candidates` without which `context` has no finding. Removing only that
