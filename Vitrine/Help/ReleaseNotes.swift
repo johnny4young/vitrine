@@ -57,6 +57,23 @@ enum ReleaseNotes {
     /// "What's New" list both assume index `0` is newest.
     static let all: [ReleaseNote] = [
         ReleaseNote(
+            version: "2.2.1",
+            headline: "Safer Shortcuts, agent renders, and code steps",
+            ledHighlights: [
+                "Shortcuts check for secrets.":
+                    "Render Code to Image stops when the code holds a secret or personal data, "
+                    + "unless you turn on Redact Secrets or Allow Sensitive Export.",
+                "Agents get the warning.":
+                    "The MCP server tells the calling agent which rows hold a secret or personal "
+                    + "data, without repeating what it found.",
+                "Every code step checked.":
+                    "Exporting code steps checks each step, the header, and the annotations before "
+                    + "the export sheet opens.",
+                "More tokens recognized.":
+                    "GitLab, Hugging Face, npm, PyPI, SendGrid, and other tokens, plus webhook "
+                    + "URLs, are now flagged before you share.",
+            ]),
+        ReleaseNote(
             version: "2.2.0",
             headline: "Code steps as video, safer sharing, scene presenter",
             ledHighlights: [

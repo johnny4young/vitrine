@@ -19439,6 +19439,114 @@
         }
       }
     },
+    "Safer Shortcuts, agent renders, and code steps" : {
+      "comment" : "What's New headline for version 2.2.1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajos, renders de agentes y pasos de código más seguros"
+          }
+        }
+      }
+    },
+    "Shortcuts check for secrets." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajos revisa secretos."
+          }
+        }
+      }
+    },
+    "Render Code to Image stops when the code holds a secret or personal data, unless you turn on Redact Secrets or Allow Sensitive Export." : {
+      "comment" : "What's New highlight for version 2.2.1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La acción Render Code to Image se detiene si el código contiene un secreto o datos personales, a menos que actives Ocultar secretos o Permitir exportación sensible."
+          }
+        }
+      }
+    },
+    "Agents get the warning." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los agentes reciben el aviso."
+          }
+        }
+      }
+    },
+    "The MCP server tells the calling agent which rows hold a secret or personal data, without repeating what it found." : {
+      "comment" : "What's New highlight for version 2.2.1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El servidor MCP le indica al agente qué filas contienen un secreto o datos personales, sin repetir lo que encontró."
+          }
+        }
+      }
+    },
+    "Every code step checked." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada paso de código revisado."
+          }
+        }
+      }
+    },
+    "Exporting code steps checks each step, the header, and the annotations before the export sheet opens." : {
+      "comment" : "What's New highlight for version 2.2.1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exportar pasos de código revisa cada paso, el encabezado y las anotaciones antes de abrir la hoja de exportación."
+          }
+        }
+      }
+    },
+    "More tokens recognized." : {
+      "comment" : "What's New: the bold phrase leading a highlight.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más tokens reconocidos."
+          }
+        }
+      }
+    },
+    "GitLab, Hugging Face, npm, PyPI, SendGrid, and other tokens, plus webhook URLs, are now flagged before you share." : {
+      "comment" : "What's New highlight for version 2.2.1.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los tokens de GitLab, Hugging Face, npm, PyPI, SendGrid y otros, además de las URL de webhooks, ahora se marcan antes de compartir."
+          }
+        }
+      }
+    },
     "Code steps as video, safer sharing, scene presenter" : {
       "comment" : "What's New headline for version 2.2.0.",
       "extractionState" : "manual",

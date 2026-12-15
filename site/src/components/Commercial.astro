@@ -5,7 +5,7 @@ import { currentVersion } from '~/lib/project';
 interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
 
-const releaseVersion = '2.2.0';
+const releaseVersion = '2.2.1';
 
 if (releaseVersion !== currentVersion) {
   throw new Error(

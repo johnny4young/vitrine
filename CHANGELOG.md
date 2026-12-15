@@ -12,6 +12,31 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-15
+
+Vitrine 2.2.1 closes gaps in the check for secrets and personal data. Shortcuts and the
+MCP server now run the same check as the app and the command line, code steps are checked
+step by step before an export, and the scanner recognizes more token formats.
+
+### Security
+
+- The **Render Code to Image** Shortcuts action runs the export check before it renders. When
+  the code holds a secret or personal data, the action stops with an error that names each
+  flagged place and kind, never the matched text. Two new switches, both off by default, let a
+  shortcut go on: **Redact Secrets** covers the flagged lines, and **Allow Sensitive Export**
+  renders anyway. Existing shortcuts whose content has a secret or personal data now stop until
+  one of them is on. The action also renders only the content it is given, instead of
+  inheriting the open document's image, alternative text and redactions.
+- The MCP server's `render_snippet` and `render_terminal` tools return the check's warning to
+  the calling agent along with the render summary, instead of writing it only to standard
+  error. The warning names flagged rows and kinds, never the matched text, and clears when
+  `redact_secrets: true` covers every finding.
+- The secret check recognizes more token formats: GitLab (`glpat-` and its other prefixes),
+  Hugging Face (`hf_`), npm (`npm_`), Slack app-level (`xapp-`), PyPI, SendGrid, DigitalOcean,
+  1Password service accounts and GitHub App installation tokens, plus incoming webhook URLs
+  for Slack, Discord, Microsoft Teams, Power Automate, Zapier and Make. Copy, save, share and
+  export, `--redact-secrets`, text recognition redaction and the code steps check all use them.
+
 ### Fixed
 
 - Exporting code steps checks every step for personal data, and the header and annotation text
@@ -2166,7 +2191,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.2.1...HEAD
+[2.2.1]: https://github.com/johnny4young/vitrine/compare/v2.2.0...v2.2.1
 [2.2.0]: https://github.com/johnny4young/vitrine/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnny4young/vitrine/compare/v1.3.0...v2.0.0
