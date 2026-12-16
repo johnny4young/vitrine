@@ -289,7 +289,12 @@ struct WorkflowConfigurationTests {
         let tourJob = try Self.job("visual-tour", in: ci)
 
         for (name, job) in [("build", buildJob), ("UI", uiJob), ("visual tour", tourJob)] {
-            #expect(job.contains("runs-on: macos-26"), "\(name) job must exercise Tahoe")
+            #expect(
+                job.contains("&& 'tart-macos-26' || 'macos-26'"),
+                "\(name) job must exercise Tahoe")
+            #expect(
+                job.contains("github.event.pull_request.head.repo.full_name == github.repository"),
+                "\(name) job must keep fork PRs off self-hosted runners")
             #expect(!job.contains("macos-15"), "\(name) job must not run below the floor")
             // A skipped matrix job reports its unexpanded name and never satisfies the
             // required check, so the gated jobs carry literal names.
@@ -348,20 +353,27 @@ struct WorkflowConfigurationTests {
         // A failed or missing classification runs the gates instead of skipping them.
         let failOpen =
             "!cancelled() && needs.changes.outputs.app != 'false' && needs.reuse.outputs.reuse != 'true'"
-        let conditions = [
-            "build": "",
-            "ui-test":
-                " && (github.event_name != 'push' || needs.reuse.outputs.version_bump != 'false')",
-            "visual-tour":
-                " && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false')"
+        let lanes: [(String, String, String)] = [
+            ("build", "[changes, reuse]", ""),
+            (
+                "ui-test",
+                "[changes, reuse, build]",
+                " && needs.build.result == 'success' && (github.event_name != 'push' || needs.reuse.outputs.version_bump != 'false')"
+            ),
+            (
+                "visual-tour",
+                "[changes, reuse, build, ui-test]",
+                " && needs.build.result == 'success' && (needs.ui-test.result == 'success' || needs.ui-test.result == 'skipped')"
+                + " && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false')"
                 + " || (github.event_name == 'push' && needs.reuse.outputs.version_bump != 'false')"
-                + " || (github.event_name != 'pull_request' && github.event_name != 'push'))",
+                + " || (github.event_name != 'pull_request' && github.event_name != 'push'))"
+            ),
         ]
-        for (name, extra) in conditions {
+        for (name, needed, extra) in lanes {
             let job = try Self.job(name, in: ci)
             #expect(
-                job.contains("needs: [changes, reuse]"),
-                "\(name) must wait for the classification")
+                job.contains("needs: \(needed)"),
+                "\(name) must wait for its upstream gates")
             #expect(
                 job.contains("\n    if: ${{ \(failOpen)\(extra) }}\n"), "\(name) must fail open")
         }
