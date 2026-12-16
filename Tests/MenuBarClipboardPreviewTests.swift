@@ -301,6 +301,30 @@ struct MenuBarClipboardPreviewTests {
 
     // MARK: - Drag
 
+    @Test func aBlockedDragSaysWhyAndACleanOneStaysQuiet() {
+        var shown: [Notifier.CaptureFeedback] = []
+        let content = MenuBarContent(
+            environment: AppEnvironment(defaults: testDefaults()),
+            feedback: CaptureFeedbackPresenter(
+                display: FeedbackDisplay { feedback, _ in shown.append(feedback) }),
+            navigation: .noOp)
+        func capture(_ code: String) -> Capture {
+            Capture(
+                code: code, languageID: Language.swift.rawValue, themeID: Theme.oneDark.id,
+                date: .now)
+        }
+
+        let clean = content.dragItem(for: capture("let ok = 1"))
+        #expect(clean.registeredContentTypes.contains(.png))
+        #expect(shown.isEmpty)
+
+        let token = "gh" + "p_" + String(repeating: "D", count: 36)
+        let blocked = content.dragItem(for: capture("let key = \"\(token)\""))
+        #expect(blocked.registeredContentTypes.isEmpty)
+        #expect(shown == [ExportFeedback.blockedDrag])
+        #expect(shown.first?.category == .failure && shown.first?.detail != nil)
+    }
+
     @Test func dragItemCarriesThePNGAndAFileNamedLikeTheCopyPreview() async throws {
         let png = Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])
         let date = Date(timeIntervalSince1970: 1_800_000_000)

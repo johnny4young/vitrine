@@ -10819,6 +10819,28 @@
         }
       }
     },
+    "Not dragged: this capture may contain private data" : {
+      "comment" : "HUD after a menu-bar drag is blocked because the capture has a secret or personal data.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se arrastró: esta captura podría contener datos privados"
+          }
+        }
+      }
+    },
+    "Use Copy Image to review it first" : {
+      "comment" : "Detail under the blocked-drag notice; Copy Image opens the review prompt.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Copiar imagen para revisarla primero"
+          }
+        }
+      }
+    },
     "Copy rendered image to the clipboard" : {
       "comment" : "Recents card direct copy-image button tooltip.",
       "localizations" : {
