@@ -54,14 +54,14 @@ if arguments == ["--check"] {
     guard qualified else { fail("Display cannot qualify the required 1280x800 UI journey") }
     exit(0)
 }
+if qualified {
+    print("Display already qualifies; no mode changed")
+    exit(0)
+}
 let environment = ProcessInfo.processInfo.environment
 guard environment["GITHUB_ACTIONS"] == "true", environment["RUNNER_ENVIRONMENT"] == "github-hosted"
 else {
     fail("Refusing to change a local or self-hosted display")
-}
-if qualified {
-    print("Display already qualifies; no mode changed")
-    exit(0)
 }
 let display = CGMainDisplayID()
 guard let modes = CGDisplayCopyAllDisplayModes(display, nil) as? [CGDisplayMode] else {
