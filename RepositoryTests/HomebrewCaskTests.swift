@@ -157,7 +157,7 @@ struct HomebrewCaskTests {
             "the cask must install Vitrine.app via the `app` stanza")
     }
 
-    /// The release workflow pushes the regenerated cask only after the promoted
+    /// The release workflow pushes the regenerated cask only after the published
     /// GitHub artifact passes download QA. Missing distribution credentials must
     /// fail before immutable publication rather than create channel drift.
     @Test func releaseWorkflowUpdatesTheTapCask() throws {
@@ -173,7 +173,7 @@ struct HomebrewCaskTests {
             "the tap update must regenerate the cask from the repo's source template")
         #expect(
             release.contains("Require distribution secrets before publication")
-                && release.contains("Promotion is missing required distribution secret"),
+                && release.contains("Release publication is missing required distribution secret"),
             "a missing deploy key must fail before immutable publication")
     }
 
@@ -311,7 +311,7 @@ struct HomebrewCaskTests {
         #expect(
             release.contains("vitrine-cask-update.txt"),
             "release.yml must attach the cask-update helper to the release")
-        // The private candidate retains them before the manual promotion can publish.
+        // The candidate artifact retains them before the publish job attaches them.
         let candidateMarker = try #require(
             release.range(of: "\n  candidate:"),
             "release.yml must declare a candidate job")
@@ -324,11 +324,11 @@ struct HomebrewCaskTests {
             candidate.contains("Upload signed release candidate")
                 && candidate.contains("dist/*.dmg.sha256")
                 && candidate.contains("vitrine-cask-update.txt"),
-            "the private candidate must retain checksum and cask metadata")
+            "the candidate artifact must retain checksum and cask metadata")
         #expect(
             afterPublish.contains("dist/*.dmg.sha256")
                 && afterPublish.contains("vitrine-cask-update.txt"),
-            "manual promotion must attach the vetted sidecar and cask metadata")
+            "the publish job must attach the vetted sidecar and cask metadata")
 
         // The checksum is computed before the release is published (order matters: the
         // sidecar must exist when action-gh-release uploads the files).

@@ -57,6 +57,34 @@ enum ReleaseNotes {
     /// "What's New" list both assume index `0` is newest.
     static let all: [ReleaseNote] = [
         ReleaseNote(
+            version: "2.3.0",
+            headline: "Terminal video, on-device alt text, wider preflight",
+            ledHighlights: [
+                "Export .cast recordings as video.":
+                    "Turn asciinema v2 and v3 terminal recordings into MP4 or GIF video from the "
+                    + "editor or CLI, with automatic per-frame secret redaction.",
+                "Draft alt text on device.":
+                    "Generate concise image descriptions locally with on-device FoundationModels "
+                    + "and a deterministic fallback, screened for secrets before and after "
+                    + "drafting.",
+                "Wider secret detection.":
+                    "Secret scanning now recognizes more provider tokens (GitLab, npm, PyPI, "
+                    + "Hugging Face, SendGrid, DigitalOcean, 1Password) and Slack, Discord, and "
+                    + "Teams webhook URLs.",
+                "Preflight across every surface.":
+                    "Shortcuts, macOS Services, MCP, Recents, code steps, and .cast exports now "
+                    + "check for unredacted secrets and personal data before content leaves your "
+                    + "Mac.",
+                "Perpetual PRO on Polar.":
+                    "Direct-download PRO licenses now activate through Polar with perpetual "
+                    + "ownership plus one year of included updates, and Vitrine adopts "
+                    + "FSL-1.1-MIT.",
+                "Smoother launch and privacy.":
+                    "Reopening from Spotlight or Finder opens the editor, Web Snapshot sign-in "
+                    + "honors first-use disclosure, Sparkle updates to 2.11.0, and Settings "
+                    + "refreshes live.",
+            ]),
+        ReleaseNote(
             version: "2.2.0",
             headline: "Code steps as video, safer sharing, scene presenter",
             ledHighlights: [

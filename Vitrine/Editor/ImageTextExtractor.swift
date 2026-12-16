@@ -49,9 +49,18 @@ enum ImageTextExtractor {
             observations
             .sorted { $0.boundingBox.cgRect.minY > $1.boundingBox.cgRect.minY }
             .compactMap { observation in
-                guard let text = observation.topCandidates(1).first?.string else { return nil }
-                return ImageSecretRedactor.RecognizedLine(
-                    text: text, boundingBox: observation.boundingBox.cgRect)
+                guard let text = observation.topCandidates(1).first?.string,
+                    let box = Self.clampedNormalizedBox(observation.boundingBox.cgRect)
+                else { return nil }
+                return ImageSecretRedactor.RecognizedLine(text: text, boundingBox: box)
             }
+    }
+
+    /// Vision can report slightly negative or >1 normalized edges on text near the border;
+    /// clamp to the unit square so downstream redactors never project outside the image.
+    nonisolated static func clampedNormalizedBox(_ rect: CGRect) -> CGRect? {
+        let clamped = rect.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+        guard !clamped.isNull, clamped.width > 0, clamped.height > 0 else { return nil }
+        return clamped
     }
 }

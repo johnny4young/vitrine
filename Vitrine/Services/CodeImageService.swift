@@ -93,11 +93,22 @@ final class CodeImageService: NSObject {
         }
 
         let request = makeRenderRequest(for: text)
+        let themeResolver = environment.customThemes.theme(withID:)
+        let preflight = ExportPreflight(
+            request.makeConfig(themeResolver: themeResolver), payload: .image)
+        if !preflight.isClean {
+            Log.capture.info("Services: preflight blocked sensitive selection")
+            let advice = String(
+                localized: "Open the selection in Vitrine to redact or export it.")
+            return .failed(
+                message: RenderCodeImageIntent.preflightDetectedSentence(for: preflight) + " "
+                    + advice)
+        }
 
         let cgImage: CGImage
         do {
             cgImage = try SnapshotRenderService.renderCGImage(
-                request, themeResolver: environment.customThemes.theme(withID:))
+                request, themeResolver: themeResolver)
         } catch let renderError as SnapshotRenderService.RenderError {
             Log.capture.error("Services render failed")
             return .failed(message: "\(renderError)")

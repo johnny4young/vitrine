@@ -150,10 +150,6 @@ struct WorkflowConfigurationTests {
         try text("docs", "RELEASING.md")
     }
 
-    private static func releasePromotionValidator() throws -> String {
-        try text("scripts", "verify-release-promotion.py")
-    }
-
     private static func coverageGuard() throws -> String {
         try text("scripts", "check-coverage.py")
     }
@@ -936,14 +932,18 @@ struct WorkflowConfigurationTests {
         #expect(doc.contains("non-required"))
     }
 
-    // MARK: - Contract: release candidate and manual promotion are fail-closed
+    // MARK: - Contract: single-step tag release is fail-closed across every gate
 
-    /// The release workflow must gate the candidate on the tagged commit's green CI, and
-    /// only the candidate step may depend on that gate. Tag pushes must stop after
-    /// uploading + independently QA-checking a private artifact; public release creation
-    /// belongs exclusively to a separately confirmed workflow_dispatch run.
+    /// Pushing a stable annotated tag must gate packaging on the tagged commit's green
+    /// CI, build and upload a signed candidate, verify it on a fresh runner (`candidate-qa`),
+    /// publish the immutable GitHub release only after `candidate-qa` succeeds, and re-verify
+    /// the published DMG (`published-qa`) before downstream distribution moves.
     @Test func releaseRefusesToPublishWhenAnyGateFails() throws {
         let release = try Self.release()
+
+        #expect(
+            !release.contains("workflow_dispatch:"),
+            "release.yml must publish on tag push without a separate manual promotion dispatch")
 
         // The verify job requires the commit's CI, which runs every gate check
         // (`releaseGateRequiresTheTaggedCommitsCI` pins which ones).
@@ -951,90 +951,79 @@ struct WorkflowConfigurationTests {
             try Self.job("verify", in: release).contains("scripts/verify-commit-ci.py"),
             "the release gate must require the tagged commit's CI")
 
-        // The private candidate build depends on the gate.
+        // The candidate build depends on the verify gate.
         #expect(
-            release.contains("needs: verify"),
-            "the candidate job must depend on the verify gate so a failure blocks packaging"
-        )
+            try Self.job("candidate", in: release).contains("needs: verify"),
+            "the candidate job must depend on the verify gate so a failure blocks packaging")
 
         let candidateMarker = try #require(
             release.range(of: "\n  candidate:"),
-            "release.yml must declare a private candidate job")
+            "release.yml must declare a candidate build job")
+        let candidateQAMarker = try #require(
+            release.range(of: "\n  candidate-qa:"),
+            "release.yml must declare an independent candidate QA job")
         let publishMarker = try #require(
             release.range(of: "\n  publish:"),
-            "release.yml must declare a manual promotion job")
-        let candidate = String(release[candidateMarker.lowerBound..<publishMarker.lowerBound])
-        let afterPublish = String(release[publishMarker.lowerBound...])
+            "release.yml must declare a publish job")
+        let candidate = String(release[candidateMarker.lowerBound..<candidateQAMarker.lowerBound])
+        let candidateQA = String(release[candidateQAMarker.lowerBound..<publishMarker.lowerBound])
+        let publish = try Self.job("publish", in: release)
         #expect(
             candidate.contains("build-dmg.sh")
                 && candidate.contains("Upload signed release candidate")
                 && !candidate.contains("action-gh-release"),
-            "tag pushes must build and upload a private candidate without publishing")
+            "candidate must build and upload the signed artifact without publishing directly")
         #expect(
-            afterPublish.contains("github.event_name == 'workflow_dispatch'")
-                && afterPublish.contains("verify-release-promotion.py")
-                && afterPublish.contains("action-gh-release"),
-            "public release creation must require validated manual candidate promotion")
+            candidateQA.contains("needs: candidate")
+                && candidateQA.contains("gh run download \"${GITHUB_RUN_ID}\"")
+                && candidateQA.contains("./scripts/qa-release.sh"),
+            "the uploaded candidate must pass QA on a fresh runner before publication")
         #expect(
-            release.contains("candidate-qa:")
-                && release.contains("QA uploaded release candidate")
-                && release.contains("gh run download \"${GITHUB_RUN_ID}\""),
-            "the uploaded candidate must pass QA on a fresh runner before its run succeeds")
+            publish.contains("needs: [candidate, candidate-qa]")
+                && publish.contains("gh release view \"${GITHUB_REF_NAME}\"")
+                && publish.contains("Require distribution secrets before publication")
+                && publish.contains("action-gh-release"),
+            "immutable publication must depend on candidate-qa and guard secrets and existing releases"
+        )
 
-        // Gate, candidate, and manual promotion remain visibly ordered.
+        // Gate, candidate, candidate-qa, and publish remain visibly ordered.
         let verifyMarker = try #require(release.range(of: "\n  verify:"))
         #expect(
             verifyMarker.lowerBound < candidateMarker.lowerBound
-                && candidateMarker.lowerBound < publishMarker.lowerBound,
-            "verify must precede the candidate, which must precede manual promotion")
+                && candidateMarker.lowerBound < candidateQAMarker.lowerBound
+                && candidateQAMarker.lowerBound < publishMarker.lowerBound,
+            "verify must precede candidate, candidate-qa, and publish")
     }
 
-    @Test func releasePromotionPinsCandidateProvenanceAndDigest() throws {
+    @Test func releaseVerifiesCandidateAndPublishedArtifactInOrder() throws {
         let release = try Self.release()
-        let validator = try Self.releasePromotionValidator()
-        let makefile = try Self.makefile()
 
-        for input in ["candidate_run_id", "expected_sha256", "qa_confirmation"] {
-            #expect(
-                release.contains(input),
-                "manual promotion must require the \(input) input")
-        }
-        #expect(
-            release.contains("gh api \"repos/${GITHUB_REPOSITORY}/actions/runs/")
-                && release.contains("verify-release-promotion.py")
-                && release.contains("gh run download \"${CANDIDATE_RUN_ID}\""),
-            "promotion must fetch and download the exact declared candidate run")
+        let publish = try Self.job("publish", in: release)
+        let publishedQA = try Self.job("published-qa", in: release)
+        let distribute = try Self.job("distribute", in: release)
 
-        for evidence in [
-            #"run.get("event") != "push""#,
-            #"run.get("status") != "completed""#,
-            #"run.get("conclusion") != "success""#,
-            #"run.get("head_sha") != tag_commit"#,
-            #"run.get("path") != workflow_path"#,
-            #"actual_repository != repository"#,
-        ] {
-            #expect(
-                validator.contains(evidence),
-                "the promotion validator must reject mismatched provenance: \(evidence)")
-        }
         #expect(
-            validator.contains("CLEAN-MAC-QA-PASSED")
-                && validator.contains("^[0-9a-f]{64}$")
-                && validator.contains("run_self_test"),
-            "promotion must require exact QA confirmation, digest syntax, and deterministic tests")
+            publish.contains("EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}")
+                && publish.contains("gh run download \"${GITHUB_RUN_ID}\""),
+            "publish must download the current run's candidate and verify its SHA-256")
         #expect(
-            makefile.contains("release-promotion-check")
-                && makefile.contains("verify-release-promotion.py --self-test"),
-            "make lint must execute the promotion validator self-test")
+            publishedQA.contains("needs: [candidate, publish]")
+                && publishedQA.contains("EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}")
+                && publishedQA.contains("./scripts/qa-release.sh"),
+            "published-qa must re-download and QA the public DMG against the built SHA-256")
+        #expect(
+            distribute.contains("needs: [candidate, published-qa]")
+                && distribute.contains("CASK_SHA256: ${{ needs.candidate.outputs.sha256 }}"),
+            "distribution must run only after published-qa accepts the exact built DMG")
 
-        let preflight = try #require(release.range(of: "Run final pre-publication QA suite"))
-        let publish = try #require(release.range(of: "Publish immutable GitHub release"))
-        let publishedQA = try #require(release.range(of: "QA published release artifact"))
-        let distribute = try #require(release.range(of: "\n  distribute:"))
+        let candidateQA = try #require(release.range(of: "Run candidate release QA suite"))
+        let publishStep = try #require(release.range(of: "Publish immutable GitHub release"))
+        let publishedQAMarker = try #require(release.range(of: "QA published release artifact"))
+        let distributeMarker = try #require(release.range(of: "\n  distribute:"))
         #expect(
-            preflight.lowerBound < publish.lowerBound
-                && publish.lowerBound < publishedQA.lowerBound
-                && publishedQA.lowerBound < distribute.lowerBound,
+            candidateQA.lowerBound < publishStep.lowerBound
+                && publishStep.lowerBound < publishedQAMarker.lowerBound
+                && publishedQAMarker.lowerBound < distributeMarker.lowerBound,
             "candidate QA must precede immutable publication, then published QA must precede distribution"
         )
     }
@@ -1133,8 +1122,8 @@ struct WorkflowConfigurationTests {
     @Test func releaseAndSiteReadTheVersionThroughOneScript() throws {
         let release = try Self.release()
         #expect(
-            release.components(separatedBy: "./scripts/project-version.sh").count - 1 == 2,
-            "both release version reads must call scripts/project-version.sh")
+            release.components(separatedBy: "./scripts/project-version.sh").count - 1 == 1,
+            "the release version guard must call scripts/project-version.sh")
 
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
         #expect(
@@ -1162,8 +1151,8 @@ struct WorkflowConfigurationTests {
             "the marketing site must refresh only after published QA and distribution")
         #expect(
             job.contains("uses: ./.github/workflows/deploy-site.yml")
-                && job.contains("release_ref: ${{ inputs.tag }}"),
-            "the release must deploy the exact promoted tag through the validated Cloudflare workflow"
+                && job.contains("release_ref: ${{ github.ref_name }}"),
+            "the release must deploy the exact tagged ref through the validated Cloudflare workflow"
         )
         #expect(
             deploySite.contains("workflow_call:")

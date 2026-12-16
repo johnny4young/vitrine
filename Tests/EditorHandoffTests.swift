@@ -1,6 +1,7 @@
 import AppKit
 import Testing
 import VitrineDomain
+import VitrineRendering
 
 @testable import Vitrine
 
@@ -72,5 +73,26 @@ struct EditorHandoffTests {
         #expect(first.query != second.query)
         #expect(EditorHandoff.consume(url: second)?.content == "second")
         #expect(EditorHandoff.consume(url: first)?.content == "first")
+    }
+
+    @Test func coldLaunchURLHandoffDefersUntilLaunchFinishes() throws {
+        let url = try #require(
+            EditorHandoff.stage(content: "deferred-from-cli", language: .terminal))
+        var loaded: [SnapshotConfig] = []
+        let delegate = AppDelegate(
+            environment: AppEnvironment(defaults: InMemoryUserDefaults()),
+            feedback: CaptureFeedbackPresenter(),
+            editorPresentation: .noOp,
+            loadEditor: { loaded.append($0) },
+            openCard: { _ in })
+
+        delegate.receiveHandoffURL(url)
+        #expect(delegate.hasPendingColdLaunchContent)
+        #expect(loaded.isEmpty)
+
+        delegate.drainPendingColdLaunchItems()
+        #expect(!delegate.hasPendingColdLaunchContent)
+        #expect(loaded.count == 1)
+        #expect(loaded.first?.code == "deferred-from-cli")
     }
 }

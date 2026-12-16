@@ -38,6 +38,42 @@ enum ExportPreflightPrompt {
         Task { work() }
     }
 
+    /// Runs `ExportPreflight` over a re-exported Recents capture, returning the config
+    /// (possibly redacted per the user's choice) or `nil` when cancelled.
+    static func prepareRecentsExport(
+        _ config: SnapshotConfig,
+        payload: ExportPreflight.Payload,
+        action: ExportPreflight.Action = .copy,
+        resolve: Resolver = { ExportPreflightPrompt.resolve($0, action: $1, config: $2) }
+    ) -> SnapshotConfig? {
+        let report = ExportPreflight(config, payload: payload)
+        guard !report.isClean else { return config }
+        switch resolve(report, action, config) {
+        case .cancel:
+            return nil
+        case .proceed:
+            return config
+        case .redact(let lines, let cover):
+            var redacted = config
+            report.redact(&redacted, lines: lines, cover: cover)
+            return redacted
+        }
+    }
+
+    /// Runs `ExportPreflight` over a Recents Copy Source and returns the text to copy, or `nil`
+    /// when cancelled. Unredacted, it copies the source verbatim, so a terminal capture's whole
+    /// transcript is checked, not just its final screen.
+    static func prepareRecentsSource(
+        _ config: SnapshotConfig,
+        resolve: Resolver = { ExportPreflightPrompt.resolve($0, action: $1, config: $2) }
+    ) -> String? {
+        guard
+            let prepared = prepareRecentsExport(
+                config, payload: .transcript, action: .copy, resolve: resolve)
+        else { return nil }
+        return prepared.redactedLineRanges.isEmpty ? config.code : prepared.sidecarText
+    }
+
     static func makePanel(_ model: ExportPreflightModel) -> NSPanel {
         let hosting = NSHostingController(rootView: ExportPreflightView(model: model))
         // Sized once below; the default options re-measure on every update.

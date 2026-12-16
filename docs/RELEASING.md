@@ -17,11 +17,14 @@ credentials fail before packaging. See
 
 ## Routine release, step by step
 
-Every release from v1.2.2 through v2.1.0 followed this path: a preparation pull request,
-an annotated tag on its merge commit, the tag-built private candidate, then a manual
-promotion. Nothing is signed or notarized on a laptop: the `candidate` job signs and
-notarizes on a GitHub-hosted runner with repository secrets. An agent can follow this
-section top to bottom; the sections below hold the detail behind each step.
+A release is a preparation pull request followed by an annotated tag on its squash commit.
+Pushing the tag triggers `.github/workflows/release.yml`, which verifies CI, signs and
+notarizes the DMG on a GitHub-hosted runner, runs automated artifact QA on a fresh runner,
+publishes the immutable GitHub release, re-verifies the public DMG, updates Homebrew and the
+Sparkle appcast, and refreshes the marketing site. Nothing is signed or notarized on a
+laptop. Manual clean-Mac QA is optional and run on demand before or after a release rather
+than gating publication. An agent can follow this section top to bottom; the sections below
+hold the detail behind each step.
 
 1. **Agree the version and build.** The last release is
    `git tag --list 'v*' --sort=-v:refname | head -1`; the current values are
@@ -47,7 +50,7 @@ section top to bottom; the sections below hold the detail behind each step.
      `site/src/i18n/content.ts`, plus the first highlight that
      `site/scripts/validate-build.mjs` pins in English and Spanish.
    - Docs that compare current source with the previous download (the `git grep` under
-     *Promote a vetted candidate*), and `docs/HELP.md` when Help changed.
+     *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
    Before pushing, run `make lint`, `make changelog-check`, `make test` and
    `cd site && npm test`; when a visual change landed, also `make gallery` and review the
@@ -69,16 +72,17 @@ section top to bottom; the sections below hold the detail behind each step.
    `MACOS_CERTIFICATE_PASSWORD`, `MACOS_CODE_SIGN_IDENTITY`, `MACOS_NOTARY_TEAM_ID`, the
    App Store Connect key trio `MACOS_NOTARY_KEY_ID` / `MACOS_NOTARY_KEY_ISSUER_ID` /
    `MACOS_NOTARY_KEY_P8` (the configured notarization style), `SPARKLE_EDDSA_PRIVATE_KEY`
-   and `VITRINE_LICENSE_SIGNING_KEY` for the candidate, and `TAP_DEPLOY_KEY`,
-   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for promotion. Never read or print
+   and `VITRINE_LICENSE_SIGNING_KEY` for packaging, plus `TAP_DEPLOY_KEY`,
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` for publication and distribution. Never read or print
    their values. `gh variable list --repo johnny4young/vitrine` must list the public Polar
    settings `VITRINE_POLAR_ORGANIZATION_ID`, `VITRINE_POLAR_BENEFIT_ID`,
    `VITRINE_POLAR_CHECKOUT_URL` and `PUBLIC_POLAR_CHECKOUT_PRO` (the website's checkout
    link). `gh auth status` must have write access to this repository. Where the original
    Developer ID `.p12` and App Store Connect key are kept, and when the certificate
    expires: ask the author.
-5. **Tag the release commit** once the author agrees. Tag it explicitly, because `main`
-   may have moved, and never from the author's own checkout:
+5. **Tag the release commit** once the author explicitly approves. Pushing a `vX.Y.Z` tag
+   publishes an immutable release once the automated gates pass. Tag the squash commit
+   explicitly, because `main` may have moved, and never from the author's own checkout:
 
    ```bash
    git fetch origin --tags
@@ -86,65 +90,32 @@ section top to bottom; the sections below hold the detail behind each step.
    git push origin "vX.Y.Z"
    ```
 
-   The push builds only the private candidate; nothing reaches users yet.
-6. **Watch the candidate.** `gh run list --workflow release.yml --event push --limit 1`
-   gives its run ID; `gh run watch <run-id>` follows it. `verify`, `candidate` and
-   `candidate-qa` must succeed (about 15 minutes for v2.1.0). The run summary records the
-   candidate run ID and the DMG SHA-256.
-7. **Verify the artifacts.** Download them as in *Promote a vetted candidate* step 1, then:
+6. **Watch the release run.** `gh run list --workflow release.yml --event push --limit 1`
+   gives its run ID; `gh run watch <run-id>` follows it. `verify`, `candidate`,
+   `candidate-qa`, `publish`, `published-qa`, `distribute`, and `deploy-site` must all
+   succeed. The release title is the bare tag (`v2.3.0`, `v2.1.0`, `v2.0.0`), and its body
+   is the CHANGELOG section starting at its first `### ` heading. Neither is typed by hand.
+7. **Verify it is live.** Once the tag run is green:
 
    ```bash
-   ls release-candidate   # DMG, .dmg.sha256, .spdx.json, vitrine-cask-update.txt,
-                          # appcast.xml, release-notes.md, -qa-handoff.zip
-   python3 scripts/check-appcast-requirements.py --minimum-system-version 26.0 \
-     release-candidate/appcast.xml
-   gh attestation verify release-candidate/Vitrine-X.Y.Z.dmg --repo johnny4young/vitrine
-   scripts/qa-release.sh release-candidate/Vitrine-X.Y.Z.dmg
+   gh release view vX.Y.Z --json name,isImmutable,assets --jq '.name, .isImmutable, .assets[].name'
+   curl -fsSL https://johnny4young.github.io/vitrine/appcast.xml | grep 'shortVersionString'
+   gh api repos/johnny4young/homebrew-tap/contents/Casks/vitrine.rb --jq .content \
+     | base64 -d | grep -E '^ +(version|sha256) '
+   curl -fsSL https://vitrineframe.app/ | grep -o 'data-release-version="[^"]*"'
    ```
 
-   The clean-Mac half — extracting the QA handoff ZIP on a Tahoe Mac that never built
-   Vitrine and walking the manual checklist in *Release artifact QA* — needs a person.
-   Which machine is used, and how much of the manual list a routine release requires:
-   ask the author.
-8. **Stop and ask.** Show the author the tag and release commit, the candidate run ID, the
-   DMG size and SHA-256, `release-notes.md`, and the automated QA result, and wait for an
-   explicit OK plus their confirmation that clean-Mac QA passed. Promotion is public and
-   irreversible: the release is immutable. An agent never types `CLEAN-MAC-QA-PASSED` on
-   its own judgment.
-9. **Promote** on that OK. These are the four inputs of `release.yml`'s
-   `workflow_dispatch`:
-
-   ```bash
-   gh workflow run release.yml \
-     -f tag="vX.Y.Z" \
-     -f candidate_run_id="<candidate run ID>" \
-     -f expected_sha256="<DMG SHA-256>" \
-     -f qa_confirmation=CLEAN-MAC-QA-PASSED
-   ```
-
-   The release title is the bare tag (`v2.1.0`, `v2.0.0`, `v1.3.0`), and its body is the
-   CHANGELOG section, starting at its first `### ` heading. Neither is typed by hand.
-10. **Verify it is live.** `publish`, `published-qa`, `distribute` and the
-    `deploy-site` call must succeed (`gh run list --workflow release.yml --event
-    workflow_dispatch --limit 1`). Then:
-
-    ```bash
-    gh release view vX.Y.Z --json name,isImmutable,assets --jq '.name, .isImmutable, .assets[].name'
-    curl -fsSL https://johnny4young.github.io/vitrine/appcast.xml | grep 'shortVersionString'
-    gh api repos/johnny4young/homebrew-tap/contents/Casks/vitrine.rb --jq .content \
-      | base64 -d | grep -E '^ +(version|sha256) '
-    curl -fsSL https://vitrineframe.app/ | grep -o 'data-release-version="[^"]*"'
-    ```
-
-    Each must name X.Y.Z, and the cask's `sha256` must equal the approved SHA-256. The
-    final distribution audit is the N to N+1 Sparkle install in *Testing an update from N
-    to N+1*.
-11. **Symbols.** The release pipeline does not keep the Release build's dSYM: the
-    `candidate` runner discards `build/`, and only the App Store workflow uploads symbols.
-    Whether to retain it for the direct-download channel: ask the author.
-12. **Clean up.** Delete the local `release-candidate/` and `dist/` folders and remove the
-    preparation worktree; the merged branch is deleted on GitHub automatically. Open a
-    follow-up pull request for any doc the post-release `git grep` still finds.
+   Each must name `X.Y.Z`, and the cask's `sha256` must match the release's
+   `Vitrine-X.Y.Z.dmg.sha256`. Optional post-release checks (build-provenance attestation
+   with `gh attestation verify`, clean-Mac manual QA in *Release artifact QA*, and the N to
+   N+1 Sparkle install in *Testing an update from N to N+1*) can be run whenever the author
+   wants them.
+8. **Symbols.** The release pipeline does not keep the Release build's dSYM: the
+   `candidate` runner discards `build/`, and only the App Store workflow uploads symbols.
+   Whether to retain it for the direct-download channel: ask the author.
+9. **Clean up.** Remove the preparation worktree (the merged branch is deleted on GitHub
+   automatically) and any local `dist/` or downloaded QA folders. Open a follow-up pull
+   request for any doc the post-release `git grep` still finds.
 
 ## One command, locally
 
@@ -156,9 +127,9 @@ VERSION=0.1.0 ./scripts/build-dmg.sh
 `VERSION` only names the DMG file; the app's version and build always come from
 `project.yml`.
 
-## Tagged release candidate (CI)
+## Tagged release (CI)
 
-Pushing a tag triggers the private candidate half of `.github/workflows/release.yml`:
+Pushing a tag triggers `.github/workflows/release.yml`:
 
 ```bash
 VERSION=0.1.0
@@ -173,7 +144,7 @@ rejects lightweight, prerelease, or malformed tags, requires CI to have passed o
 tagged commit, requires every production signing/notarization/update/activation secret,
 and builds the signed, notarized DMG. It then generates the checksum, SBOM, signed
 appcast, Homebrew metadata, and curated changelog notes, attests the DMG, and uploads them
-together as a private `release-candidate-vX.Y.Z` Actions artifact retained for 30 days.
+as a `release-candidate-vX.Y.Z` Actions artifact retained for 30 days.
 
 The tag run does not rebuild or retest the commit. CI already ran lint, both builds, the
 unit and UI suites, and the visual tour on it when it landed on `main`, so the `verify` job
@@ -191,47 +162,14 @@ including the UI suite and the visual tour, so tag the version-bump commit. If `
 CI on the tag with `gh workflow run ci.yml --ref "v${VERSION}"`, then re-run `verify`
 once that run passes.
 
-The tag run **does not** create a GitHub release, change Homebrew, deploy the production
-appcast, or refresh the website. A fresh runner downloads that candidate, verifies its
-manifest and SHA-256, and runs `scripts/qa-release.sh`; the run is successful only after
-that independent check passes.
+A fresh runner (`candidate-qa`) downloads the uploaded candidate, verifies its manifest and
+SHA-256, and runs `scripts/qa-release.sh`. Only after `candidate-qa` succeeds does `publish`
+verify the distribution secrets and digest and create the immutable GitHub release. A third
+runner (`published-qa`) then downloads the public DMG and proves it still matches the built
+candidate and passes `scripts/qa-release.sh` before `distribute` updates Homebrew and the
+production Sparkle feed and `deploy-site` refreshes the marketing site.
 
-## Promote a vetted candidate
-
-1. Download the candidate named in the successful tag run summary:
-
-   ```bash
-   TAG=v1.2.1
-   CANDIDATE_RUN_ID=123456789
-   rm -rf release-candidate
-   gh run download "${CANDIDATE_RUN_ID}" \
-     --name "release-candidate-${TAG}" \
-     --dir release-candidate
-   (cd release-candidate && shasum -a 256 -c ./*.dmg.sha256)
-   ```
-
-2. Copy that exact DMG and `scripts/qa-release.sh` to a clean Tahoe Mac.
-   Complete the automated and manual checklist below, including live PRO activation,
-   offline relaunch, deactivation, arm64 executable inspection, and the supported
-   UI journeys. Record the candidate run ID, tag, DMG SHA-256, machine architecture,
-   and exact macOS versions; never record credentials.
-3. Only after the clean-Mac check passes, dispatch the same workflow manually:
-
-   ```bash
-   SHA256="$(shasum -a 256 release-candidate/Vitrine-1.2.1.dmg | awk '{print $1}')"
-   gh workflow run release.yml \
-     -f tag="${TAG}" \
-     -f candidate_run_id="${CANDIDATE_RUN_ID}" \
-     -f expected_sha256="${SHA256}" \
-     -f qa_confirmation=CLEAN-MAC-QA-PASSED
-   ```
-
-Promotion fails closed unless the referenced run belongs to this repository and release
-workflow, was triggered by a tag push, completed successfully at the annotated tag's
-exact commit, and contains a DMG matching the approved SHA-256. It re-downloads and
-re-runs release QA **before** creating the immutable GitHub release. A third runner then
-downloads the public DMG and proves it is still the approved candidate before Homebrew,
-the production Sparkle feed, or the marketing site changes.
+## Post-release follow-up
 
 GitHub immutable releases are enabled: after publication, the tag, release notes, and
 attached artifacts cannot be altered or replaced. If a published artifact is wrong,
@@ -318,10 +256,10 @@ CI is a release gate, not just a compile check.
   full AppKit/WebKit UI host, retains each `.xcresult`, and is **non-required** while
   hosted-runner stability is established.
 - **The release workflow refuses to publish an unvetted build.** `release.yml` runs
-  `verify`, which requires this CI to have passed on the tagged commit, builds a private
-  candidate, re-downloads it onto an independent QA runner, and stops. Public promotion is a separate manual dispatch that pins the successful
-  candidate run, tag commit, operator-confirmed clean-Mac checklist, and SHA-256. The
-  published bytes pass QA again before downstream distribution changes.
+  `verify`, which requires this CI to have passed on the tagged commit, builds the signed,
+  notarized DMG, and re-downloads it onto an independent QA runner (`candidate-qa`) before
+  publishing the immutable GitHub release. The published bytes pass QA again (`published-qa`)
+  before downstream distribution changes.
 - **The release workflow builds on an image the matrix certifies.** Every `release.yml`
   job runs on the explicit `macos-26` label, the same Tahoe row `ci.yml` gates on, so a
   shipped DMG is never produced on a toolchain no lane has validated. `xcode-version`
@@ -782,7 +720,7 @@ before building (the **Import Developer ID certificate** step), and stages
 certificate, signing identity, Sparkle signer, PRO signer, Team ID, or complete notary
 credential set makes the tag run fail; an unsigned candidate can never become promotable.
 `TAP_DEPLOY_KEY`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ACCOUNT_ID` are checked before
-manual promotion creates the immutable release, preventing a known-missing distribution
+`publish` creates the immutable release, preventing a known-missing distribution
 credential from creating immediate channel drift.
 
 ### Local dry run (unsigned)
@@ -869,7 +807,7 @@ gh secret set TAP_DEPLOY_KEY --repo johnny4young/vitrine < tap_deploy_key
 rm tap_deploy_key tap_deploy_key.pub
 ```
 
-Promotion checks this secret before creating the immutable GitHub release. Missing
+The `publish` job checks this secret before creating the immutable GitHub release. Missing
 credentials fail closed; do not bypass the check to publish a knowingly inconsistent
 release.
 
@@ -1049,8 +987,8 @@ signed update path is rejected rather than published in a degraded state. The st
 - signs the DMG with Sparkle's EdDSA tooling and runs `generate_appcast` over `dist/` to
   produce a signed `appcast.xml`, with each item's download URL pointing at the release's
   DMG asset;
-- stores `appcast.xml` inside the candidate so its bytes are reviewed with the DMG;
-- attaches that exact file during manual promotion; and
+- stores `appcast.xml` inside the candidate artifact alongside the DMG;
+- attaches that exact file when publishing the immutable GitHub release; and
 - deploys it to **GitHub Pages** only after the public DMG passes post-upload QA.
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
@@ -1064,7 +1002,7 @@ release-preparation merges exercise the complete site without announcing an arti
 users cannot download yet.
 
 After public-artifact QA and downstream distribution, the release workflow passes the
-promoted tag to the reusable deploy, which checks out that exact ref rather than mutable
+tagged ref to the reusable deploy, which checks out that exact ref rather than mutable
 `main`. That direct call is deliberate: a release created with `GITHUB_TOKEN` does not
 emit another workflow run, and an independent release event would bypass the required
 ordering. A manual recovery deployment must supply the same published stable tag. The
@@ -1077,8 +1015,8 @@ GitHub Pages serves only the appcast plus a redirect stub from the legacy
 created once with `cd site && npm exec -- wrangler pages project create vitrine-web
 --production-branch=main`.
 
-So a tag produces evidence, while an approved manual promotion ships the same DMG and
-refreshes the feed the installed base updates from. Sparkle compares appcast entries to the
+So a single tag push builds, verifies, publishes the DMG, and refreshes the feed the
+installed base updates from. Sparkle compares appcast entries to the
 installed bundle's `CFBundleVersion`, so remember to bump `CURRENT_PROJECT_VERSION` (and
 `MARKETING_VERSION`) in `project.yml` for every release, or Sparkle will not see the new
 build as newer.
@@ -1117,8 +1055,8 @@ counts on those releases are the evidence for that, not a guess.
 
 1. Install the currently published version *N* from its real DMG; do not substitute a
    local build for the updater users actually have.
-2. Complete candidate QA and manually promote *N+1*. The promotion workflow publishes the
-   vetted DMG, verifies its public bytes, then deploys the signed production appcast.
+2. Tag and publish *N+1*. The release workflow publishes the vetted DMG, verifies its
+   public bytes, then deploys the signed production appcast.
 3. Immediately launch installed *N* and choose **Check for Updates…** — Sparkle should find *N+1*,
    verify its EdDSA signature against `SUPublicEDKey`, and offer **Install Update**.
 4. Click **Install Update** and require the app to relaunch on *N+1* with no installer or
@@ -1127,7 +1065,7 @@ counts on those releases are the evidence for that, not a guess.
 
 A download whose signature does not verify is rejected, which is the man-in-the-middle
 protection. Record the installed source/candidate versions and the final relaunched version in
-the QA log. This exact production-feed journey necessarily happens immediately after promotion:
+the QA log. This exact production-feed journey necessarily happens immediately after publication:
 version *N* cannot download an asset or appcast that is not yet public. Candidate QA therefore
 proves signing, notarization, embedded Installer XPC, entitlements, and launch behavior before
 publication; the real *N*→*N+1* feed/install check is the final distribution audit. If it fails,
@@ -1162,22 +1100,21 @@ See [DESIGN-QA.md](DESIGN-QA.md) for what the gallery covers and how it is enfor
 
 Local debug success is not distribution success. A build that launches fine from
 DerivedData on the developer's machine can still be rejected by Gatekeeper, ship an
-unsigned bundle, or regress a runtime feature on a user's Mac. Before promotion, verify
-the exact **Actions candidate artifact** on a **clean, compatible Mac** — one that
-has never had this repository or any DerivedData on it (a spare machine, a fresh VM,
+unsigned bundle, or regress a runtime feature on a user's Mac. When running manual QA on
+demand (before or after a release), verify the signed DMG on a **clean, compatible Mac** — one
+that has never had this repository or any DerivedData on it (a spare machine, a fresh VM,
 or a freshly created user account). That is the environment a user installs into, and
 the only place this check is meaningful.
 
 `scripts/qa-release.sh` drives it. The script is deliberately self-contained: it needs
 only the artifact and the stock macOS command-line tools (`codesign`, `spctl`,
 `stapler`, `hdiutil`, `plutil`, `lipo`, `base64`, `sw_vers`, `uname`, `stat`), so it can run
-without the repository. The candidate artifact also contains
-`Vitrine-<version>-qa-handoff.zip`: the exact DMG, checksum, SBOM, appcast, cask update,
-release notes, QA script, real-WebKit fixtures, and a structured log template in one
-checksummed bundle. Use that ZIP for external qualification rather than assembling files
-by hand. Manual promotion reruns the automated suite before publication; the
-`published-qa` job downloads and validates the public bytes once more before downstream
-channels move.
+without the repository. `scripts/build-qa-handoff.sh` can also package a checksummed
+`Vitrine-<version>-qa-handoff.zip` (DMG, checksum, SBOM, appcast, cask update, release notes,
+QA script, real-WebKit fixtures, and structured log template) on demand for external clean-Mac
+qualification. In CI, `candidate-qa` runs the automated suite on a fresh runner before
+publication and `published-qa` downloads and validates the public bytes once more before
+downstream channels move.
 
 ```bash
 # On each clean Mac, after extracting the candidate handoff ZIP:
@@ -1339,17 +1276,12 @@ license again.
       never on the pre-bump commit:
       the release workflow compares the tag against `MARKETING_VERSION` and aborts when
       they disagree, leaving the DMG job skipped
-- [ ] Tag pushed; the tag run's `verify`, `candidate`, and `candidate-qa` jobs green
-- [ ] **Release artifact QA on a clean Mac** done: `scripts/qa-release.sh` run against
-      the candidate DMG, its environment header + manual checklist recorded in the
-      release QA log (including secret-safe online activation, offline relaunch,
-      PRO-only CLI multi-size, `0600` token proof, and all installed-candidate WebKit
-      fixtures), the structured Tahoe entry completed, and any failure
-      triaged as app bug vs. signing/notarization
-- [ ] Promotion dispatched with `candidate_run_id`, `expected_sha256`, and
-      `qa_confirmation`; the `publish`, `published-qa`, `distribute`, and `deploy-site`
-      jobs green (the tap cask update is automated; open a tap PR only as the incident
-      fallback above)
+- [ ] Tag pushed; `verify`, `candidate`, `candidate-qa`, `publish`, `published-qa`,
+      `distribute`, and `deploy-site` green (the tap cask update is automated; open a tap PR
+      only as the incident fallback above)
+- [ ] Live channels verified: immutable GitHub release, Sparkle `appcast.xml`, Homebrew tap
+      cask, and `vitrineframe.app` all report `x.y.z` (optional clean-Mac manual QA and
+      N→N+1 Sparkle audit can be run on demand before or after release)
 
 ## Strict export-image comparisons
 

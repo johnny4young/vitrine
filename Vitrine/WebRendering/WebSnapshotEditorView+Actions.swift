@@ -21,6 +21,7 @@ extension WebSnapshotEditorView {
             mode: model.mode, consentGiven: settings.webCapture.consentGiven,
             urlCaptureEnabled: NetworkCapability.isURLCaptureEnabled)
         {
+            pendingDisclosureAction = .capture
             showDisclosure = true
             return
         }
@@ -30,16 +31,22 @@ extension WebSnapshotEditorView {
     /// Opens the interactive sign-in window on the URL being captured.
     ///
     /// The window shares the capture's persistent data store, so the session the user
-    /// establishes there is the one the next capture sends. Silently does nothing for an
-    /// address that does not validate — the button that calls this is only offered once
-    /// `WebSessionAvailability` says the URL is usable, so reaching here with a bad one
-    /// means the field changed under the click.
+    /// establishes there is the one the next capture sends. Routes through the first-use
+    /// privacy disclosure before opening any remote site when consent has not been given.
     func signInToCaptureSite() {
         guard
             let url = try? WebSnapshotConfig.validate(
                 captureURLString: model.urlText,
                 allowLoopback: settings.webCapture.allowsLoopbackCapture)
         else { return }
+        if WebSnapshotModel.needsDisclosure(
+            mode: .url, consentGiven: settings.webCapture.consentGiven,
+            urlCaptureEnabled: NetworkCapability.isURLCaptureEnabled)
+        {
+            pendingDisclosureAction = .signIn(url)
+            showDisclosure = true
+            return
+        }
         presentation.showSignIn(
             for: url, allowsLoopback: settings.webCapture.allowsLoopbackCapture)
     }

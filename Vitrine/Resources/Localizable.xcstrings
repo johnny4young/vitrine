@@ -10819,6 +10819,28 @@
         }
       }
     },
+    "Not dragged: this capture may contain private data" : {
+      "comment" : "HUD after a menu-bar drag is blocked because the capture has a secret or personal data.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se arrastró: esta captura podría contener datos privados"
+          }
+        }
+      }
+    },
+    "Use Copy Image to review it first" : {
+      "comment" : "Detail under the blocked-drag notice; Copy Image opens the review prompt.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa Copiar imagen para revisarla primero"
+          }
+        }
+      }
+    },
     "Copy rendered image to the clipboard" : {
       "comment" : "Recents card direct copy-image button tooltip.",
       "localizations" : {
@@ -20355,6 +20377,281 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Renderiza aunque los posibles secretos o datos personales detectados no estén ocultos."
+          }
+        }
+      }
+    },
+    "Render Code to Image" : {
+      "comment" : "Shortcuts action title",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizar código a imagen"
+          }
+        }
+      }
+    },
+    "Rendering" : {
+      "comment" : "Shortcuts action category name",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderizado"
+          }
+        }
+      }
+    },
+    "Turns a snippet of code into a polished image using your Vitrine style. The language is detected automatically unless you choose one. Rendering is fully local — nothing leaves your Mac." : {
+      "comment" : "Shortcuts action description",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte un fragmento de código en una imagen con tu estilo de Vitrine. El lenguaje se detecta automáticamente si no eliges uno. El renderizado es completamente local: nada sale de tu Mac."
+          }
+        }
+      }
+    },
+    "The code text to render." : {
+      "comment" : "Shortcuts parameter description for Code",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El texto de código que se va a renderizar."
+          }
+        }
+      }
+    },
+    "The programming language, or Automatic to detect it." : {
+      "comment" : "Shortcuts parameter description for Language",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El lenguaje de programación, o Automático para detectarlo."
+          }
+        }
+      }
+    },
+    "The syntax theme, or Default to keep your current one." : {
+      "comment" : "Shortcuts parameter description for Theme",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El tema de sintaxis, o Predeterminado para mantener el actual."
+          }
+        }
+      }
+    },
+    "A size/style preset for where the image will be posted." : {
+      "comment" : "Shortcuts parameter description for Destination",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un ajuste de tamaño y estilo según dónde publicarás la imagen."
+          }
+        }
+      }
+    },
+    "Output image format." : {
+      "comment" : "Shortcuts parameter description for Format",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Formato de la imagen de salida."
+          }
+        }
+      }
+    },
+    "Transparent Background" : {
+      "comment" : "Shortcuts parameter title",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fondo transparente"
+          }
+        }
+      }
+    },
+    "Render a real transparent background instead of a backdrop." : {
+      "comment" : "Shortcuts parameter description for Transparent Background",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Renderiza un fondo transparente real en lugar de un fondo de color."
+          }
+        }
+      }
+    },
+    "Export resolution multiplier (1, 2, or 3). Leave empty for the default." : {
+      "comment" : "Shortcuts parameter description for Resolution",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Multiplicador de resolución de exportación (1, 2 o 3). Déjalo vacío para usar el valor predeterminado."
+          }
+        }
+      }
+    },
+    "Open the selection in Vitrine to redact or export it." : {
+      "comment" : "Services preflight error advice",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre la selección en Vitrine para ocultarla o exportarla."
+          }
+        }
+      }
+    },
+    "Terminal video, on-device alt text, wider preflight" : {
+      "comment" : "What's New 2.3.0 headline",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Video de terminal, texto alternativo y preflight ampliado"
+          }
+        }
+      }
+    },
+    "Export .cast recordings as video." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exporta grabaciones .cast en video."
+          }
+        }
+      }
+    },
+    "Turn asciinema v2 and v3 terminal recordings into MP4 or GIF video from the editor or CLI, with automatic per-frame secret redaction." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convierte grabaciones de terminal asciinema v2 y v3 en video MP4 o GIF desde el editor o la CLI, con ocultación automática de secretos por fotograma."
+          }
+        }
+      }
+    },
+    "Draft alt text on device." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redacta texto alternativo en local."
+          }
+        }
+      }
+    },
+    "Generate concise image descriptions locally with on-device FoundationModels and a deterministic fallback, screened for secrets before and after drafting." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera descripciones concisas en tu Mac con FoundationModels y un respaldo determinista local, revisadas contra secretos antes y después."
+          }
+        }
+      }
+    },
+    "Wider secret detection." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detección de secretos ampliada."
+          }
+        }
+      }
+    },
+    "Secret scanning now recognizes more provider tokens (GitLab, npm, PyPI, Hugging Face, SendGrid, DigitalOcean, 1Password) and Slack, Discord, and Teams webhook URLs." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El escaneo de secretos ahora reconoce más tokens de proveedores (GitLab, npm, PyPI, Hugging Face, SendGrid, DigitalOcean, 1Password) y URLs de webhooks de Slack, Discord y Teams."
+          }
+        }
+      }
+    },
+    "Preflight across every surface." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preflight en todas las superficies."
+          }
+        }
+      }
+    },
+    "Shortcuts, macOS Services, MCP, Recents, code steps, and .cast exports now check for unredacted secrets and personal data before content leaves your Mac." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atajos, Servicios de macOS, MCP, Recientes, pasos de código y exportaciones .cast ahora revisan secretos y datos personales antes de salir de tu Mac."
+          }
+        }
+      }
+    },
+    "Perpetual PRO on Polar." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PRO perpetuo en Polar."
+          }
+        }
+      }
+    },
+    "Direct-download PRO licenses now activate through Polar with perpetual ownership plus one year of included updates, and Vitrine adopts FSL-1.1-MIT." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las licencias PRO de descarga directa ahora se activan con Polar con licencia perpetua y un año de actualizaciones incluidas, y Vitrine adopta FSL-1.1-MIT."
+          }
+        }
+      }
+    },
+    "Smoother launch and privacy." : {
+      "comment" : "What's New 2.3.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arranque y privacidad más sólidos."
+          }
+        }
+      }
+    },
+    "Reopening from Spotlight or Finder opens the editor, Web Snapshot sign-in honors first-use disclosure, Sparkle updates to 2.11.0, and Settings refreshes live." : {
+      "comment" : "What's New 2.3.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reabrir desde Spotlight o Finder abre el editor, el inicio de sesión web respeta el aviso inicial, Sparkle sube a 2.11.0 y Ajustes se actualiza al instante."
           }
         }
       }

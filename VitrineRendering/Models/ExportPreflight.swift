@@ -115,6 +115,25 @@ public struct ExportPreflight: Equatable, Sendable {
         contentHash = reports.map(\.contentHash).hashValue
     }
 
+    /// Checks a `.cast` video export: header findings from `castConfig` plus any unredacted
+    /// sensitive kinds left visible across the replayed frames.
+    public init(castConfig: SnapshotConfig, visibleKinds: [String]) {
+        var headerOnly = castConfig
+        headerOnly.code = ""
+        let headerFindings = ExportPreflight(headerOnly, payload: .image).findings.filter {
+            $0.location == .label
+        }
+        let transcriptFindings = Self.unique(visibleKinds).map {
+            Finding(location: .terminalTranscript, kind: $0)
+        }
+        findings = transcriptFindings + headerFindings
+        redactableLines = []
+        var hasher = Hasher()
+        hasher.combine("cast-video")
+        hasher.combine(findings)
+        contentHash = hasher.finalize()
+    }
+
     /// The existing redactions plus every flagged row, or only `lines` of them.
     public func redactions(
         adding existing: [ClosedRange<Int>], lines: [Int]? = nil

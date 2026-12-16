@@ -2,6 +2,7 @@ import CryptoKit
 import Foundation
 import Testing
 import VitrineDomain
+import os
 
 @testable import Vitrine
 
@@ -612,6 +613,47 @@ import VitrineDomain
 
             #expect(provider.clearActivation(ifMatching: record) == .cleared)
             #expect(!Self.cliUnlocks(tokenURL: tokenURL, verifier: verifier))
+        }
+
+        @Test func polarValidatorReusesSharedEphemeralSession() {
+            #expect(PolarValidator().session === PolarValidator().session)
+        }
+
+        @Test func paywallActivationDisablesWhitespaceAndNewlineOnlyKeys() {
+            #expect(!PaywallActivationState.canActivate(licenseKey: "", isWorking: false))
+            #expect(!PaywallActivationState.canActivate(licenseKey: "  \n\t ", isWorking: false))
+            #expect(!PaywallActivationState.canActivate(licenseKey: "KEY-123", isWorking: true))
+            #expect(PaywallActivationState.canActivate(licenseKey: " KEY-123\n", isWorking: false))
+        }
+
+        @Test func directLicenseManagementStatePublishesObservationChangesFromUnavailable() async {
+            let key = Curve25519.Signing.PrivateKey()
+            let provider = LicenseKeyProvider(
+                store: InMemoryTokenStore(),
+                activationRecordStore: InMemoryActivationRecordStore(),
+                verifier: LicenseVerifier(publicKey: key.publicKey),
+                cliTokenFile: CLITokenFile(url: tempTokenURL()))
+            let service = LicenseActivationService(
+                validator: StubValidator(
+                    result: .success(
+                        LicenseActivation(
+                            licenseID: "OBS", instanceID: "inst-obs", status: "granted"))),
+                signingKey: key,
+                now: { Date(timeIntervalSince1970: 1_700_000_000) })
+            let entitlements = Entitlements(provider: provider, licenseActivationService: service)
+
+            #expect(entitlements.directLicenseManagementState == .unavailable)
+            let observedChange = OSAllocatedUnfairLock(initialState: false)
+            withObservationTracking {
+                _ = entitlements.directLicenseManagementState
+            } onChange: {
+                observedChange.withLock { $0 = true }
+            }
+
+            let result = await entitlements.activate(licenseKey: "KEY-OBS")
+            #expect(result == .activated)
+            #expect(entitlements.directLicenseManagementState == .active)
+            #expect(observedChange.withLock { $0 })
         }
 
         private static func cliUnlocks(tokenURL: URL, verifier: LicenseVerifier) -> Bool {

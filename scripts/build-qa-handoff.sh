@@ -197,8 +197,8 @@ qualify it on a clean Tahoe Mac. It does not certify the candidate by itself.
 3. Follow \`webkit/README.md\` against the app installed from this DMG.
 4. Record the platform run in \`webkit/qualification-log.json\`; store screenshots
    and exported captures under \`evidence/\` without credentials or private content.
-5. Require every scenario to pass on one clean macOS 26 Tahoe Mac before entering
-   \`CLEAN-MAC-QA-PASSED\`.
+5. Record the final outcome in \`webkit/qualification-log.json\` once every scenario passes
+   on a clean macOS 26 Tahoe Mac.
 
 The public-to-private redirect policy is not manually certified by these fixtures.
 It remains a deterministic navigation-delegate test. Public-hostname DNS rebinding and

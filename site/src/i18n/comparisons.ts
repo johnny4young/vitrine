@@ -182,8 +182,8 @@ export const comparisons: ComparisonEntry[] = [
     ),
     bestForVitrine: [
       both(
-        'Menu-bar quick capture (⌘⇧S), live file watching (Living Snapshots), and 1-click Recents history.',
-        'Captura rápida desde la barra de menú (⌘⇧S), seguimiento vivo de archivos (Living Snapshots) e historial con copia en 1 clic.',
+        'Menu-bar quick capture (with an optional global shortcut), live file watching (Living Snapshots), and 1-click Recents history.',
+        'Captura rápida desde la barra de menú (con atajo global opcional), seguimiento vivo de archivos (Living Snapshots) e historial con copia en 1 clic.',
       ),
       both(
         'One-command full-screen TUI capture without tmux (vgrab, vitrine run), plus tmux panes (vpane) and Ghostty screens with real VT colors.',

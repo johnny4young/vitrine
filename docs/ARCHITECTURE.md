@@ -824,21 +824,22 @@ code, and the Homebrew cask exposes that exact embedded executable on `PATH` as
 `vitrine`. `make cli` remains the standalone local build lane and stages its adjacent
 resources in the same `BUILT_PRODUCTS_DIR`.
 
-**Release trust boundary.** A stable annotated tag can build only a private signed,
-notarized candidate: verification, packaging, digest/appcast/SBOM generation, attestation,
-and fresh-runner artifact QA happen without modifying public distribution. Manual
-promotion names the successful candidate run and exact SHA-256 and requires recorded
-clean-Mac QA; it verifies the tag commit and candidate provenance, downloads the same
-artifact, and runs QA again before immutable publication. The public DMG then passes a
-third download QA before Homebrew, the production appcast, or the website moves. See
-[`docs/RELEASING.md`](RELEASING.md) for the operator procedure.
+**Release trust boundary.** A stable annotated tag runs `release.yml` end to end through
+fail-closed automated gates: `verify` requires green CI on the exact tagged commit,
+`candidate` signs, notarizes, attests, and uploads the DMG with least-privilege permissions,
+and `candidate-qa` downloads and runs `scripts/qa-release.sh` on a fresh runner before
+`publish` checks distribution secrets and creates the immutable GitHub release. A third
+runner (`published-qa`) then downloads and verifies the public DMG before Homebrew, the
+production appcast, or the website moves. Manual clean-Mac QA remains available on demand
+before or after a release; see [`docs/RELEASING.md`](RELEASING.md) for the operator
+procedure.
 
 Release identity remains one reviewable source contract: `MARKETING_VERSION` and
 `CURRENT_PROJECT_VERSION` live in `project.yml`, while the newest changelog section,
 bundled What's New entry, source cask template, App Store metadata, CLI fallback, and
-website release highlights must agree before a candidate is tagged. Public website,
+website release highlights must agree before a release is tagged. Public website,
 Homebrew-tap, appcast, and GitHub Release state intentionally remain unchanged until the
-separately authorized promotion verifies the exact candidate bytes.
+fresh-runner QA gates verify the exact built DMG bytes.
 
 ## Automation: Shortcuts, Services, and App Intents
 

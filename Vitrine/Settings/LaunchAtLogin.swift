@@ -1,3 +1,4 @@
+import AppKit
 import OSLog
 import Observation
 import ServiceManagement
@@ -90,6 +91,16 @@ struct LaunchAtLoginToggle: View {
             }
         }
         .onAppear { model.refresh() }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+        ) { _ in
+            model.refresh()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(for: NSWindow.didBecomeKeyNotification)
+        ) { _ in
+            model.refresh()
+        }
     }
 
     @ViewBuilder private var toggle: some View {

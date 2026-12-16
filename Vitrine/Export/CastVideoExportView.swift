@@ -15,6 +15,7 @@ struct CastVideoExportView: View {
     let exportScale: Int
     let profile: ColorProfile
     let feedback: FeedbackDisplay
+    let preflight: ExportPreflightPrompt.Resolver
     let chooseFile: @MainActor (_ suggestedName: String, _ type: UTType) -> URL?
 
     @Environment(\.dismiss) private var dismiss
@@ -66,6 +67,9 @@ struct CastVideoExportView: View {
         exportScale: Int,
         profile: ColorProfile,
         feedback: FeedbackDisplay,
+        preflight: @escaping ExportPreflightPrompt.Resolver = {
+            ExportPreflightPrompt.resolve($0, action: $1, config: $2)
+        },
         chooseFile: @escaping @MainActor (String, UTType) -> URL? = {
             FileExchangePanel.chooseDestination(
                 contentType: $1, suggestedFilename: $0,
@@ -83,6 +87,7 @@ struct CastVideoExportView: View {
         self.exportScale = exportScale
         self.profile = profile
         self.feedback = feedback
+        self.preflight = preflight
         self.chooseFile = chooseFile
     }
 
@@ -193,7 +198,7 @@ struct CastVideoExportView: View {
                                 ?? "—")
                         summaryStat(
                             label: String(localized: "Rate"),
-                            value: "\(format.framesPerSecond) fps")
+                            value: String(localized: "\(format.framesPerSecond) fps"))
                     }
 
                     if let timeline {
@@ -267,8 +272,29 @@ struct CastVideoExportView: View {
         )
     }
 
+    static func clearsPreflight(
+        baseConfig: SnapshotConfig,
+        visibleKinds: [String],
+        resolve: ExportPreflightPrompt.Resolver
+    ) -> Bool {
+        let report = ExportPreflight(castConfig: baseConfig, visibleKinds: visibleKinds)
+        guard !report.isClean else { return true }
+        return resolve(report, .export, baseConfig) != .cancel
+    }
+
     private func startExport() {
         guard let timeline, !timeline.frames.isEmpty else { return }
+        ExportPreflightPrompt.afterAction {
+            guard
+                Self.clearsPreflight(
+                    baseConfig: baseConfig, visibleKinds: timeline.visibleFindingKinds,
+                    resolve: preflight)
+            else { return }
+            runExport(timeline: timeline)
+        }
+    }
+
+    private func runExport(timeline: CastPlayback.Timeline) {
         let baseName =
             sourceFilename.isEmpty
             ? "recording"

@@ -443,4 +443,11 @@ struct CLIStepsTests: CLITestSupport {
             try await CLIRenderer.runSteps(try parse(["--cast", invalid, "--out", badOut.path]))
         }
     }
+
+    @Test func stepsHelpDocumentsCastAndIdleLimitOptions() {
+        let help = CLIUsage.text(for: .steps)
+        #expect(help.contains("--cast"))
+        #expect(help.contains("--idle-limit"))
+        #expect(CLIUsage.text.contains("vitrine steps --cast"))
+    }
 }

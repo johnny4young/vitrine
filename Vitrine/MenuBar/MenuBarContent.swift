@@ -69,11 +69,12 @@ struct MenuBarContent: View {
         Menu {
             ForEach(ExportPreset.all) { preset in
                 Button {
-                    dismiss.thenRun {
+                    dismiss.thenRunWithPreviousApp { previous in
                         QuickCapture.perform(
                             environment: environment,
                             feedback: feedback,
-                            destinationPreset: preset)
+                            destinationPreset: preset,
+                            returningFocusTo: previous)
                     }
                 } label: {
                     Text(verbatim: preset.displayName)
@@ -134,8 +135,9 @@ struct MenuBarContent: View {
                 .font(.system(size: 12, weight: .semibold))
             Text(command.title)
         } action: {
-            dismiss.thenRun {
-                QuickCapture.perform(environment: environment, feedback: feedback)
+            dismiss.thenRunWithPreviousApp { previous in
+                QuickCapture.perform(
+                    environment: environment, feedback: feedback, returningFocusTo: previous)
             }
         }
         .accessibilityIdentifier(command.accessibilityIdentifier)
@@ -452,16 +454,36 @@ struct MenuBarContent: View {
         // `exportConfig`, not `config`: every export surface renders through it so
         // the PRO Brand Kit watermark is applied at the export seam.
         let config = recents.document(for: capture, over: settings.exportConfig)
-        var png: Data?
-        let outcome = RenderedImageCopy.copy(config, settings: settings) { png = $0 }
-        feedback.present(ExportFeedback.copyOutcome(outcome, pngBytes: png?.count))
-        feedback.display.preview(
-            png, behavior: settings.outputBehavior, reopen: feedback.routing.showRecents)
+        let asks = !ExportPreflight(config, payload: .image).isClean
+        dismiss.thenRunWithPreviousApp(ifAsking: asks) { previous in
+            let focus = PromptFocus(
+                returningTo: previous ?? AppActivation.frontmostOtherApplication())
+            let prepared = ExportPreflightPrompt.prepareRecentsExport(
+                config, payload: .image, action: .copy,
+                resolve: { report, action, cfg in
+                    focus.asking {
+                        ExportPreflightPrompt.resolve(report, action: action, config: cfg)
+                    }
+                })
+            focus.finish()
+            guard let prepared else { return }
+            var png: Data?
+            let outcome = RenderedImageCopy.copy(prepared, settings: settings) { png = $0 }
+            feedback.present(ExportFeedback.copyOutcome(outcome, pngBytes: png?.count))
+            feedback.display.preview(
+                png, behavior: settings.outputBehavior, reopen: feedback.routing.showRecents)
+        }
     }
 
     /// The image Copy Image puts on the clipboard, rendered as the drag begins.
-    private func dragItem(for capture: Capture) -> NSItemProvider {
+    /// Fails closed, and says so, when preflight detects unredacted sensitive content because
+    /// a synchronous drag provider cannot run the confirmation sheet.
+    func dragItem(for capture: Capture) -> NSItemProvider {
         let config = recents.document(for: capture, over: settings.exportConfig)
+        guard ExportPreflight(config, payload: .image).isClean else {
+            feedback.present(ExportFeedback.blockedDrag)
+            return NSItemProvider()
+        }
         guard let png = RenderedImageCopy.png(config, settings: settings) else {
             return NSItemProvider()
         }
@@ -469,10 +491,25 @@ struct MenuBarContent: View {
     }
 
     private func copySource(_ capture: Capture) {
-        feedback.present(
-            ExportFeedback.sourceCopyOutcome(
-                ExportManager.copySourceToPasteboard(
-                    capture.code, concealed: settings.outputBehavior.concealClipboard)))
+        let config = recents.document(for: capture, over: settings.exportConfig)
+        let asks = !ExportPreflight(config, payload: .transcript).isClean
+        dismiss.thenRunWithPreviousApp(ifAsking: asks) { previous in
+            let focus = PromptFocus(
+                returningTo: previous ?? AppActivation.frontmostOtherApplication())
+            let source = ExportPreflightPrompt.prepareRecentsSource(
+                config,
+                resolve: { report, action, cfg in
+                    focus.asking {
+                        ExportPreflightPrompt.resolve(report, action: action, config: cfg)
+                    }
+                })
+            focus.finish()
+            guard let source else { return }
+            feedback.present(
+                ExportFeedback.sourceCopyOutcome(
+                    ExportManager.copySourceToPasteboard(
+                        source, concealed: settings.outputBehavior.concealClipboard)))
+        }
     }
 }
 

@@ -157,6 +157,30 @@ extension EditorView {
             for: PaletteExport.available(
                 hasRenderableContent: settings.hasRenderableContent,
                 usesImageContent: settings.style.usesImageContent)) + reproductionPaletteCommands
+            + castVideoPaletteCommands
+    }
+
+    private var castVideoPaletteCommands: [EditorCommand] {
+        Self.castVideoCommands(hasCastRecording: session.activeCastRecording != nil) {
+            presentCastVideoExport()
+        }
+    }
+
+    static func castVideoCommands(
+        hasCastRecording: Bool,
+        action: @escaping () -> Void
+    ) -> [EditorCommand] {
+        guard hasCastRecording else { return [] }
+        return [
+            EditorCommand(
+                id: "export.castVideo",
+                title: String(localized: "Export Recording as Video…"),
+                group: String(localized: "Export"),
+                keywords: ["cast", "asciinema", "video", "mp4", "gif", "recording"],
+                symbol: "film",
+                run: action
+            )
+        ]
     }
 
     func exportCommands(for exports: [PaletteExport]) -> [EditorCommand] {

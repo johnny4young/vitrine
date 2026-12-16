@@ -113,6 +113,9 @@ extension EditorView {
                 }
                 if !density.foldsPinAndDefault {
                     pinSnapshotButton
+                    if session.activeCastRecording != nil {
+                        castVideoExportButton
+                    }
                 }
                 if !density.collapsesSecondaryActions {
                     multiSizeExportButton
@@ -147,9 +150,10 @@ extension EditorView {
         }
         .accessibilityContainerIdentifier("editor-toolbar")
         .accessibilityLabel("Toolbar")
-        .sheet(item: $exportSheet) { sheet in
-            editorExportSheet(sheet)
-        }
+        .sheet(
+            item: $exportSheet,
+            onDismiss: { castVideoSource = nil },
+            content: editorExportSheet)
     }
 
     /// The gradient "Copy image" capsule — the window's primary action. Bound
@@ -206,10 +210,7 @@ extension EditorView {
             }
 
             if session.activeCastRecording != nil {
-                Button {
-                    castVideoSource = session.activeCastRecording
-                    exportSheet = .castVideo
-                } label: {
+                Button(action: presentCastVideoExport) {
                     Label("Export Recording as Video…", systemImage: "film")
                 }
                 .accessibilityIdentifier("export-cast-video-button")
@@ -505,13 +506,28 @@ extension EditorView {
                     fixedSize: settings.effectiveFixedSize,
                     exportScale: settings.effectiveExportScale,
                     profile: settings.export.colorProfile,
-                    feedback: session.feedback)
+                    feedback: session.feedback,
+                    preflight: session.presentation.resolvePreflight)
             }
         case .automationPaywall:
             PaywallSheet(feature: .automation, entitlements: entitlements)
         case .framePaywall:
             PaywallSheet(feature: .advancedFrames, entitlements: entitlements)
         }
+    }
+
+    /// Opens the `.cast` recording video exporter with the currently loaded recording.
+    func presentCastVideoExport() {
+        guard let recording = session.activeCastRecording else { return }
+        castVideoSource = recording
+        exportSheet = .castVideo
+    }
+
+    var castVideoExportButton: some View {
+        GlassIconButton(systemImage: "film", action: presentCastVideoExport)
+            .help("Export Recording as Video…")
+            .accessibilityLabel("Export Recording as Video…")
+            .accessibilityIdentifier("export-cast-video-button")
     }
 
     /// Opens the Save Preset prompt, named after the current theme.

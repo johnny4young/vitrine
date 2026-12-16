@@ -84,23 +84,22 @@ the first-run quick-start owns that — and is skippable. See
 [`docs/RELEASING.md`](RELEASING.md) for how release notes are authored as part of
 the release checklist.
 
-### Version 2.2.0
+### Version 2.3.0
 
-The current source bundle's newest note is **Code steps as video, safer sharing, scene presenter**:
+The current source bundle's newest note is **Terminal video, on-device alt text, wider preflight**:
 
-- code steps export as an MP4, a GIF, or one PNG per step, with a timeline that sets how long
-  each step shows;
-- the check before copy, save, share, and export also flags email addresses, IP addresses, and
-  card numbers, and covers them with a bar, a blur, or the background's color;
-- a presenter window steps through a comparison board's scenes with a clock, a scene count, and
-  a countdown to the next one;
-- mesh backgrounds blend nine colors on a grid, and Magic shows its five results as tiles;
-- diff hunks can be picked on the preview, pinned comments sit as cards beside the code, and
-  word marks land on the lines that really changed;
-- the magnifier's lens sits beside the box it enlarges and can be dragged;
-- Recents hangs each capture at its own proportions and shows how many it keeps and their size;
-- the menu-bar panel can preview the next capture, and recent captures drag into other apps; and
-- saved PNG, HEIC, and AVIF files carry the alternative text as their description.
+- asciinema `.cast` (v2 and v3) terminal recordings export as MP4 or GIF video from the editor or
+  CLI with automatic per-frame secret redaction;
+- alternative text can be drafted on device with FoundationModels and a deterministic local
+  fallback, screened for secrets before and after drafting;
+- `SecretScanner` recognizes more provider tokens (GitLab, npm, PyPI, Hugging Face, SendGrid,
+  DigitalOcean, 1Password) and Slack, Discord, and Teams webhook URLs;
+- Shortcuts, macOS Services, MCP, Recents, code steps, and `.cast` exports check for unredacted
+  secrets and personal data before content leaves your Mac;
+- direct-download PRO licenses activate through Polar with perpetual ownership plus one year of
+  included updates under FSL-1.1-MIT; and
+- reopening from Spotlight or Finder opens the editor, Web Snapshot sign-in honors first-use
+  disclosure, Sparkle updates to 2.11.0, and Settings refreshes live.
 
 The Releases page remains the authority for what is publicly downloadable; preparing these
-bundled notes in source does not publish or deploy version 2.2.0.
+bundled notes in source does not publish or deploy version 2.3.0.

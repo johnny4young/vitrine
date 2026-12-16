@@ -101,6 +101,10 @@ struct LocalizationTests {
             "Edit": "Edición",
             "Services": "Servicios",
             "Bring All to Front": "Traer todo al frente",
+            "Render Code to Image": "Renderizar código a imagen",
+            "Transparent Background": "Fondo transparente",
+            "Open the selection in Vitrine to redact or export it.":
+                "Abre la selección en Vitrine para ocultarla o exportarla.",
         ]
         for (key, value) in expected {
             let resolved = spanish.localizedString(forKey: key, value: "\u{0}MISSING", table: nil)

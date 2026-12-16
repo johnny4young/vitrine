@@ -345,14 +345,87 @@ struct MenuBarStatusItemTests {
         #expect(!MenuBarHelperLauncher.helperReportedUnplaced)
     }
 
-    @Test func onlyTheDockFallbackOpensTheEditorOnReopen() {
+    @Test func reopenOpensTheEditorWhenNoWindowIsVisible() {
+        #expect(AppDelegate.shouldOpenEditorOnReopen(hasVisibleWindows: false))
+        #expect(!AppDelegate.shouldOpenEditorOnReopen(hasVisibleWindows: true))
         #expect(
-            AppDelegate.shouldOpenEditorOnReopen(inDockFallback: true, hasVisibleWindows: false))
+            !AppDelegate.shouldOpenEditorOnReopen(
+                hasVisibleWindows: false, isPurgeLaunch: true))
         #expect(
-            !AppDelegate.shouldOpenEditorOnReopen(inDockFallback: true, hasVisibleWindows: true))
-        // `--standard-activation` runs as a regular app without being in the fallback.
-        #expect(
-            !AppDelegate.shouldOpenEditorOnReopen(inDockFallback: false, hasVisibleWindows: false))
+            !AppDelegate.shouldOpenEditorOnReopen(
+                hasVisibleWindows: false, isStandardActivationDebugLaunch: true))
+    }
+
+    @Test func crashPolicyCapsRapidFailuresAndResetsAfterHealthyUptime() {
+        var policy = MenuBarHelperCrashPolicy()
+        let start = Date(timeIntervalSince1970: 1_000)
+        for _ in 0..<MenuBarHelperCrashPolicy.maxRapidFailures {
+            let allowed = policy.takeFailureRetry(at: start)
+            #expect(allowed)
+        }
+        let capped = policy.takeFailureRetry(at: start)
+        #expect(!capped)
+
+        policy.recordHealthy(at: start)
+        let afterHealthyWindow = start.addingTimeInterval(MenuBarHelperCrashPolicy.healthyWindow)
+        let afterHealthy = policy.takeFailureRetry(at: afterHealthyWindow)
+        #expect(afterHealthy)
+        #expect(policy.consecutiveFailures == 1)
+
+        policy.reset()
+        #expect(policy.consecutiveFailures == 0)
+    }
+
+    @Test func crashPolicyCapsAHelperThatDiesSecondsAfterLaunch() {
+        var policy = MenuBarHelperCrashPolicy()
+        var now = Date(timeIntervalSince1970: 1_000)
+        var allowed: [Bool] = []
+        for _ in 0...MenuBarHelperCrashPolicy.maxRapidFailures {
+            policy.recordHealthy(at: now)
+            now.addTimeInterval(3)
+            allowed.append(policy.takeFailureRetry(at: now))
+            now.addTimeInterval(2)
+        }
+        #expect(allowed == [true, true, true, false])
+    }
+
+    @Test func everyHelperCrashCapKeepsAnIconAndAWakeRetry() throws {
+        let delegate = try String(
+            contentsOf: URL(fileURLWithPath: #filePath)
+                .deletingLastPathComponent().deletingLastPathComponent()
+                .appendingPathComponent("Vitrine/App/AppDelegate.swift"),
+            encoding: .utf8)
+        let capExits = delegate.components(separatedBy: "keeping in-process status item\"")
+            .dropFirst()
+        #expect(capExits.count == 3)
+        for exit in capExits {
+            let handling = exit.prefix { $0 != "}" }
+            #expect(handling.contains("await keepInProcessStatusItem()"), "\(handling)")
+        }
+        let fallback = try #require(
+            delegate.range(of: "private func keepInProcessStatusItem() async {"))
+        let body = delegate[fallback.upperBound...].prefix { $0 != "}" }
+        #expect(body.contains("scheduleHelperRetry()"))
+        #expect(body.contains("waitUntilPlaced()"))
+    }
+
+    @Test func dismissPanelAndRunDefersFocusRestorationUntilOperationCompletes() async {
+        var order: [String] = []
+        let controller = StatusItemController(
+            environment: AppEnvironment(defaults: isolatedDefaults()),
+            feedback: CaptureFeedbackPresenter(),
+            navigation: .noOp,
+            restoreFocus: { _, _ in order.append("restoreFocus") })
+        let task = controller.dismissPanelAndRun { _ in order.append("operation") }
+        // An animated close reports itself after `dismissPanelAndRun` returns.
+        controller.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
+        await task.value
+        #expect(order == ["operation", "restoreFocus"])
+
+        // The deferral covers that one close; a later ordinary close restores focus itself.
+        controller.popoverDidClose(Notification(name: NSPopover.didCloseNotification))
+        for _ in 0..<20 where order.count < 3 { await Task.yield() }
+        #expect(order == ["operation", "restoreFocus", "restoreFocus"])
     }
 
     @Test func anUnplacedHelperEarnsExactlyOneRetry() {
@@ -593,6 +666,22 @@ struct MenuBarStatusItemTests {
         dismiss()
 
         #expect(closed == 2)
+    }
+
+    @Test func onlyACopyThatAsksClosesThePanel() async {
+        var events: [String] = []
+        let dismiss = MenuBarDismissAction { events.append("close") }
+
+        dismiss.thenRunWithPreviousApp(ifAsking: false) { _ in events.append("copy") }
+        #expect(events == ["copy"], "A clean copy leaves the panel open for the next one")
+
+        await withCheckedContinuation { done in
+            dismiss.thenRunWithPreviousApp(ifAsking: true) { _ in
+                events.append("ask")
+                done.resume()
+            }
+        }
+        #expect(events == ["copy", "close", "ask"])
     }
 
     /// Building the panel without a popover behind it (previews, tests) must stay safe:

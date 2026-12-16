@@ -49,6 +49,9 @@ final class Entitlements {
         private(set) var isDeactivatingLicense = false
         /// The finished seat release the About pane has not shown yet.
         private(set) var unacknowledgedDeactivationOutcome: LicenseDeactivationOutcome?
+        /// Stored observable direct-download license state for Settings ▸ About so views
+        /// observing from `.unavailable` update on activation or `.persistenceFailed`.
+        private(set) var directLicenseManagementState: DirectLicenseManagementState = .unavailable
     #endif
 
     /// Seeds `isPro` from the provider's cached flag — instant and offline, so the first
@@ -64,6 +67,8 @@ final class Entitlements {
             self.licenseActivationService = licenseActivationService
             self.licenseDeactivationService = licenseDeactivationService
             self.isPro = provider.cachedIsPro
+            self.directLicenseManagementState = Self.resolveDirectLicenseManagementState(
+                provider: provider, isPro: provider.cachedIsPro)
         }
     #else
         init(provider: EntitlementProvider) {
@@ -102,6 +107,9 @@ final class Entitlements {
     func refresh() async {
         let current = await provider.currentIsPro()
         if current != isPro { isPro = current }
+        #if VITRINE_DIRECT_DOWNLOAD
+            syncDirectLicenseManagementState()
+        #endif
     }
 
     /// Begins live entitlement updates: re-resolves the entitlement now, and on the
@@ -143,13 +151,21 @@ final class Entitlements {
     }
 
     #if VITRINE_DIRECT_DOWNLOAD
-        /// The direct-download license state Settings can manage without revealing secrets.
-        var directLicenseManagementState: DirectLicenseManagementState {
+        private static func resolveDirectLicenseManagementState(
+            provider: EntitlementProvider, isPro: Bool
+        ) -> DirectLicenseManagementState {
             guard let provider = provider as? LicenseKeyProvider else { return .unavailable }
             if provider.activationRecordForDeactivation != nil {
                 return isPro ? .active : .cleanupNeeded
             }
             return provider.hasLegacyActivation ? .legacy : .unavailable
+        }
+
+        private func syncDirectLicenseManagementState() {
+            let next = Self.resolveDirectLicenseManagementState(provider: provider, isPro: isPro)
+            if next != directLicenseManagementState {
+                directLicenseManagementState = next
+            }
         }
 
         /// Activates a Polar license key on the direct-download build (
