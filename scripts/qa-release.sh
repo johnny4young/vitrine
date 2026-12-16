@@ -475,7 +475,7 @@ if [ -n "$WEBKIT_QUALIFICATION_DIR" ] && [ -s "${WEBKIT_QUALIFICATION_DIR}/manif
 	pass "WebKit qualification fixtures: ${WEBKIT_QUALIFICATION_DIR}"
 	note "Record both platform runs in ${WEBKIT_QUALIFICATION_DIR}/qualification-log.json"
 else
-	warn "WebKit qualification fixtures are missing; use the candidate QA handoff ZIP before promotion"
+	warn "WebKit qualification fixtures are missing; bundle them with scripts/build-qa-handoff.sh for clean-Mac WebKit QA"
 fi
 
 cat <<'CHECKLIST'

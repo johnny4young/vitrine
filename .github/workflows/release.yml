@@ -3,33 +3,16 @@ name: Release
 on:
   push:
     tags: ["v*"]
-  workflow_dispatch:
-    inputs:
-      tag:
-        description: "Annotated stable tag to promote (for example v1.2.1)"
-        required: true
-        type: string
-      candidate_run_id:
-        description: "Successful tag-triggered Release workflow run ID"
-        required: true
-        type: string
-      expected_sha256:
-        description: "DMG SHA-256 copied from the candidate run summary"
-        required: true
-        type: string
-      qa_confirmation:
-        description: "Type CLEAN-MAC-QA-PASSED after completing the external checklist"
-        required: true
-        type: string
 
-# Default the workflow token to read-only. The tag-triggered candidate jobs only
-# add attestation access; the manual `publish` job elevates exactly the scopes it
-# needs after validating the successful candidate run and its DMG digest.
+# Default the workflow token to read-only. Each job elevates only the scopes it needs:
+# `candidate` attests the DMG, `publish` creates the immutable release after `candidate-qa`
+# passes on a fresh runner, and `distribute` updates Homebrew and GitHub Pages after
+# `published-qa` re-validates the public DMG.
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.event_name == 'push' && github.ref || inputs.tag }}
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -41,7 +24,6 @@ jobs:
   # unless that CI passed.
   verify:
     name: Verify (tag, version, changelog, and the commit's CI)
-    if: github.event_name == 'push'
     runs-on: macos-26
     # The CI wait below stops at 45 minutes; the job cap sits just above it.
     timeout-minutes: 60
@@ -134,7 +116,6 @@ jobs:
 
   candidate:
     name: Build signed release candidate
-    if: github.event_name == 'push'
     needs: verify
     outputs:
       version: ${{ steps.checksum.outputs.version }}
@@ -479,11 +460,8 @@ jobs:
             cat "${NOTES_PATH}"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Build clean-Mac QA handoff
-        run: ./scripts/build-qa-handoff.sh "${{ steps.checksum.outputs.version }}"
-
-      # The tag run stops here. Nothing public, no appcast feed, no Homebrew tap,
-      # and no website changes occur until a maintainer promotes this exact artifact.
+      # Hand off the signed, notarized candidate to an independent QA runner before
+      # publishing anything public.
       - name: Upload signed release candidate
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -495,34 +473,14 @@ jobs:
             dist/vitrine-cask-update.txt
             dist/appcast.xml
             dist/release-notes.md
-            dist/*-qa-handoff.zip
           if-no-files-found: error
           retention-days: 30
 
-      - name: Record promotion inputs
-        env:
-          VERSION: ${{ steps.checksum.outputs.version }}
-          SHA256: ${{ steps.checksum.outputs.sha256 }}
-        run: |
-          {
-            echo "### Candidate ready for external QA"
-            echo ""
-            echo "- Tag: \`${GITHUB_REF_NAME}\`"
-            echo "- Candidate run ID: \`${GITHUB_RUN_ID}\`"
-            echo "- DMG SHA-256: \`${SHA256}\`"
-            echo "- Artifact: \`release-candidate-${GITHUB_REF_NAME}\` (retained for 30 days)"
-            echo ""
-            echo "Extract the QA handoff ZIP on a clean Tahoe Mac, run its"
-            echo "checksummed activation and real-WebKit qualification checklist, and only then dispatch this workflow"
-            echo "with the tag, run ID, SHA-256, and \`CLEAN-MAC-QA-PASSED\` confirmation."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-  # Re-download the uploaded candidate on a fresh runner and run the same public
-  # artifact checks a clean Mac will run. The Release tag workflow is successful
-  # only if both the build runner and this independent runner accept the exact DMG.
+  # Re-download the uploaded candidate on a fresh runner and run the automated
+  # packaging, signing, notarization, and Gatekeeper checks before creating any
+  # public release state.
   candidate-qa:
     name: QA uploaded release candidate
-    if: github.event_name == 'push'
     needs: candidate
     runs-on: macos-26
     timeout-minutes: 30
@@ -556,8 +514,7 @@ jobs:
             "dist/Vitrine-${VERSION}.spdx.json" \
             "dist/vitrine-cask-update.txt" \
             "dist/appcast.xml" \
-            "dist/release-notes.md" \
-            "dist/Vitrine-${VERSION}-qa-handoff.zip"
+            "dist/release-notes.md"
           do
             if [ ! -s "${file}" ]; then
               echo "::error::Candidate artifact is missing ${file}."
@@ -574,12 +531,11 @@ jobs:
       - name: Run candidate release QA suite
         run: ./scripts/qa-release.sh
 
-  # Manual promotion is intentionally a separate workflow_dispatch run. It accepts
-  # only a successful tag-triggered run of this exact workflow and exact tag commit,
-  # then re-downloads and re-validates the candidate before creating any public state.
+  # Publish the immutable GitHub release automatically once the independent
+  # candidate QA runner accepts the exact signed, notarized DMG.
   publish:
-    name: Promote vetted candidate to GitHub release
-    if: github.event_name == 'workflow_dispatch'
+    name: Publish immutable GitHub release
+    needs: [candidate, candidate-qa]
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -588,51 +544,17 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ inputs.tag }}
           fetch-depth: 0
 
-      - name: Validate promotion request
-        id: promotion
+      - name: Guard against overwriting an existing release
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
-          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
-          QA_CONFIRMATION: ${{ inputs.qa_confirmation }}
         run: |
           set -euo pipefail
-          TAG_OBJECT_TYPE="$(git cat-file -t "${RELEASE_TAG}" 2>/dev/null || true)"
-          VERSION="${RELEASE_TAG#v}"
-          MARKETING_VERSION="$(./scripts/project-version.sh)"
-          TAG_COMMIT="$(git rev-list -n 1 "${RELEASE_TAG}" 2>/dev/null || true)"
-          RUN_JSON="${RUNNER_TEMP}/candidate-run.json"
-          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${CANDIDATE_RUN_ID}" > "${RUN_JSON}"
-          python3 scripts/verify-release-promotion.py \
-            --tag "${RELEASE_TAG}" \
-            --candidate-run-id "${CANDIDATE_RUN_ID}" \
-            --expected-sha256 "${EXPECTED_SHA256}" \
-            --qa-confirmation "${QA_CONFIRMATION}" \
-            --tag-object-type "${TAG_OBJECT_TYPE}" \
-            --tag-commit "${TAG_COMMIT}" \
-            --marketing-version "${MARKETING_VERSION}" \
-            --repository "${GITHUB_REPOSITORY}" \
-            --run-json "${RUN_JSON}"
-          if gh release view "${RELEASE_TAG}" >/dev/null 2>&1; then
-            echo "::error::Release ${RELEASE_TAG} already exists; immutable releases are never overwritten."
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            echo "::error::Release ${GITHUB_REF_NAME} already exists; immutable releases are never overwritten."
             exit 1
           fi
-
-          {
-            echo "version=${VERSION}"
-            echo "tag_commit=${TAG_COMMIT}"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo "### Promotion request validated"
-            echo ""
-            echo "- Tag: \`${RELEASE_TAG}\` at \`${TAG_COMMIT}\`"
-            echo "- Successful candidate run: \`${CANDIDATE_RUN_ID}\`"
-            echo "- Expected DMG SHA-256: \`${EXPECTED_SHA256}\`"
-          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Require distribution secrets before publication
         env:
@@ -648,27 +570,25 @@ jobs:
             fi
           done
           if [ "${#missing[@]}" -ne 0 ]; then
-            printf '::error::Promotion is missing required distribution secret: %s\n' "${missing[@]}"
+            printf '::error::Release publication is missing required distribution secret: %s\n' "${missing[@]}"
             exit 1
           fi
 
-      - name: Download vetted candidate
+      - name: Download verified candidate
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
-          CANDIDATE_RUN_ID: ${{ inputs.candidate_run_id }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh run download "${CANDIDATE_RUN_ID}" \
-            --name "release-candidate-${RELEASE_TAG}" \
+          gh run download "${GITHUB_RUN_ID}" \
+            --name "release-candidate-${GITHUB_REF_NAME}" \
             --dir dist
           ls -l dist
 
       - name: Verify exact candidate before publication
         env:
-          VERSION: ${{ steps.promotion.outputs.version }}
-          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          VERSION: ${{ needs.candidate.outputs.version }}
+          EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}
         run: |
           set -euo pipefail
           DMG="dist/Vitrine-${VERSION}.dmg"
@@ -678,28 +598,24 @@ jobs:
             "dist/Vitrine-${VERSION}.spdx.json" \
             "dist/vitrine-cask-update.txt" \
             "dist/appcast.xml" \
-            "dist/release-notes.md" \
-            "dist/Vitrine-${VERSION}-qa-handoff.zip"
+            "dist/release-notes.md"
           do
             if [ ! -s "${file}" ]; then
-              echo "::error::Promotion candidate is missing ${file}."
+              echo "::error::Release candidate is missing ${file}."
               exit 1
             fi
           done
           ACTUAL_SHA256="$(shasum -a 256 "${DMG}" | awk '{print $1}')"
           if [ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]; then
-            echo "::error::Candidate digest ${ACTUAL_SHA256} does not match approved digest ${EXPECTED_SHA256}."
+            echo "::error::Candidate digest ${ACTUAL_SHA256} does not match build output ${EXPECTED_SHA256}."
             exit 1
           fi
           (cd dist && shasum -a 256 -c ./*.dmg.sha256)
 
-      - name: Run final pre-publication QA suite
-        run: ./scripts/qa-release.sh
-
       - name: Publish immutable GitHub release
         uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60  # v3.0.5
         with:
-          tag_name: ${{ inputs.tag }}
+          tag_name: ${{ github.ref_name }}
           files: |
             dist/*.dmg
             dist/*.dmg.sha256
@@ -713,33 +629,29 @@ jobs:
   # release to Homebrew, the production Sparkle feed, or the marketing site.
   published-qa:
     name: QA published release artifact
-    if: github.event_name == 'workflow_dispatch'
-    needs: publish
+    needs: [candidate, publish]
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ inputs.tag }}
 
       - name: Download published DMG and checksum
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "${RELEASE_TAG}" \
+          gh release download "${GITHUB_REF_NAME}" \
             --pattern '*.dmg' \
             --pattern '*.dmg.sha256' \
             --dir dist
           ls -l dist
 
-      - name: Verify published DMG is the approved candidate
+      - name: Verify published DMG matches built candidate
         env:
-          EXPECTED_SHA256: ${{ inputs.expected_sha256 }}
+          EXPECTED_SHA256: ${{ needs.candidate.outputs.sha256 }}
         run: |
           set -euo pipefail
           DMG="$(find dist -maxdepth 1 -type f -name '*.dmg' -print -quit)"
@@ -749,7 +661,7 @@ jobs:
           fi
           ACTUAL_SHA256="$(shasum -a 256 "${DMG}" | awk '{print $1}')"
           if [ "${ACTUAL_SHA256}" != "${EXPECTED_SHA256}" ]; then
-            echo "::error::Published DMG digest ${ACTUAL_SHA256} differs from approved candidate ${EXPECTED_SHA256}."
+            echo "::error::Published DMG digest ${ACTUAL_SHA256} differs from built candidate ${EXPECTED_SHA256}."
             exit 1
           fi
           (cd dist && shasum -a 256 -c ./*.dmg.sha256)
@@ -759,8 +671,7 @@ jobs:
 
   distribute:
     name: Publish Homebrew, Sparkle feed, and distribution metadata
-    if: github.event_name == 'workflow_dispatch'
-    needs: published-qa
+    needs: [candidate, published-qa]
     runs-on: macos-26
     timeout-minutes: 30
     permissions:
@@ -769,17 +680,14 @@ jobs:
       id-token: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          ref: ${{ inputs.tag }}
 
       - name: Download published distribution metadata
         env:
           GH_TOKEN: ${{ github.token }}
-          RELEASE_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          gh release download "${RELEASE_TAG}" \
+          gh release download "${GITHUB_REF_NAME}" \
             --pattern 'appcast.xml' \
             --pattern 'vitrine-cask-update.txt' \
             --dir dist
@@ -789,13 +697,12 @@ jobs:
       - name: Update the Homebrew tap cask
         env:
           TAP_DEPLOY_KEY: ${{ secrets.TAP_DEPLOY_KEY }}
-          CASK_VERSION: ${{ inputs.tag }}
-          CASK_SHA256: ${{ inputs.expected_sha256 }}
+          CASK_VERSION: ${{ needs.candidate.outputs.version }}
+          CASK_SHA256: ${{ needs.candidate.outputs.sha256 }}
         run: |
           set -euo pipefail
-          CASK_VERSION="${CASK_VERSION#v}"
           if [ -z "${TAP_DEPLOY_KEY:-}" ]; then
-            echo "::error::TAP_DEPLOY_KEY disappeared after promotion preflight."
+            echo "::error::TAP_DEPLOY_KEY disappeared after publication preflight."
             exit 1
           fi
           ./scripts/update-homebrew-tap.sh \
@@ -831,9 +738,8 @@ jobs:
 
   deploy-site:
     name: Refresh the marketing site
-    if: github.event_name == 'workflow_dispatch'
     needs: distribute
     uses: ./.github/workflows/deploy-site.yml
     with:
-      release_ref: ${{ inputs.tag }}
+      release_ref: ${{ github.ref_name }}
     secrets: inherit

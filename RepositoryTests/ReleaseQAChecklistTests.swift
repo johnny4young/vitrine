@@ -195,7 +195,7 @@ struct ReleaseQAChecklistTests {
         #expect(String(data: logData, encoding: .utf8)?.contains("DNS rebinding") == true)
     }
 
-    @Test func releasePackagesAndRequiresTheQAHandoff() throws {
+    @Test func qaHandoffToolingIsSelfTested() throws {
         let builder = try Self.handoffBuilder()
         for requirement in [
             "SHA256SUMS", "qa-release.sh", "qualification-log.json", "release-notes.md",
@@ -204,11 +204,6 @@ struct ReleaseQAChecklistTests {
         ] {
             #expect(builder.contains(requirement), "QA handoff builder must contain \(requirement)")
         }
-
-        let workflow = try Self.releaseWorkflow()
-        #expect(workflow.contains("Build clean-Mac QA handoff"))
-        #expect(workflow.contains("./scripts/build-qa-handoff.sh"))
-        #expect(workflow.components(separatedBy: "qa-handoff.zip").count - 1 >= 3)
 
         let makefile = try Self.text("Makefile")
         #expect(makefile.contains("qa-handoff-check"))
