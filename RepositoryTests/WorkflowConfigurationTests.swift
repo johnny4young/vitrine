@@ -364,9 +364,9 @@ struct WorkflowConfigurationTests {
                 "visual-tour",
                 "[changes, reuse, build, ui-test]",
                 " && needs.build.result == 'success' && (needs.ui-test.result == 'success' || needs.ui-test.result == 'skipped')"
-                + " && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false')"
-                + " || (github.event_name == 'push' && needs.reuse.outputs.version_bump != 'false')"
-                + " || (github.event_name != 'pull_request' && github.event_name != 'push'))"
+                    + " && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false')"
+                    + " || (github.event_name == 'push' && needs.reuse.outputs.version_bump != 'false')"
+                    + " || (github.event_name != 'pull_request' && github.event_name != 'push'))"
             ),
         ]
         for (name, needed, extra) in lanes {
