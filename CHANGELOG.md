@@ -12,22 +12,49 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-15
+
+### Added
+
+- Export asciinema `.cast` (v2 and v3) terminal recordings as MP4 or GIF video from the editor
+  (toolbar, Command Palette, and drag-and-drop) or from the command line with
+  `vitrine steps --cast <recording.cast> --out <video.mp4|video.gif> [--idle-limit <seconds>]`,
+  using automatic retroactive per-frame secret redaction.
+- Draft alternative text on device with Apple FoundationModels when available, falling back to a
+  deterministic local summary and screening both inputs and outputs for secrets and personal data.
+- Extended `SecretScanner` with additional provider token prefixes (GitLab, Hugging Face, npm,
+  Slack app tokens, PyPI, SendGrid, DigitalOcean, and 1Password) and Slack, Discord, Microsoft
+  Teams, and Azure Logic Apps webhook URLs.
+- Added the `vgrab` agent skill (`docs/skills/vgrab/SKILL.md`) for no-tmux full-screen TUI
+  capture workflows.
+
 ### Changed
 
 - Vitrine is now licensed under FSL-1.1-MIT: each release becomes MIT two years after it ships.
   Earlier releases keep the license they shipped with.
-- PRO for the direct download is sold and activated through Polar instead of Lemon Squeezy. A Mac
-  that is already activated stays PRO.
-- Clarified the direct-download PRO paywall and website copy to state that PRO is a perpetual
-  license with 1 year of included updates (optional renewal after 12 months), with the $19.99 Early
-  Adopter window running through March 15, 2027 ($25 regular).
+- PRO for the direct download is sold and activated through Polar instead of Lemon Squeezy, with a
+  perpetual license and 1 year of included updates (optional renewal after 12 months; $19.99 Early
+  Adopter window through March 15, 2027, $25 regular). A Mac that is already activated stays PRO.
+- Updated Sparkle to 2.11.0 and disabled `.pkg` package updates on the direct-download updater.
 
 ### Fixed
 
-- Exporting code steps checks every step for personal data, and the header and annotation text
-  for secrets and personal data. The editor asks before the export sheet opens, and the sheet
-  says "No secrets found" only when all of it is clean. `vitrine steps` warns about each flagged
-  step by file name; it used to check only the first one.
+- Enforced export preflight consistently across Shortcuts (`Render Code to Image`, with
+  `Redact Secrets` and `Allow Sensitive Export` parameters), macOS Services, MCP responses,
+  Recents Gallery and menu-bar re-exports and drags (notifying when a blocked drag delivers
+  nothing), `.cast` video exports, and every code step plus header and annotation text.
+- Fixed `.cast` per-frame secret indexing for repeated keywords, HTTP Basic Auth tokens, and
+  webhook URLs, and exposed `.cast` video export in wide editor windows and the Command Palette.
+- Routed Web Snapshot interactive sign-in through the first-use privacy disclosure, closed open
+  sign-in windows when consent is revoked, and disabled URL-only capture controls in Mac App Store
+  builds.
+- Hardened clean-install and menu-bar lifecycle: reopening Vitrine from Spotlight or Finder opens
+  the editor when no windows are visible; cold-launch `vitrine://` handoffs wait for startup
+  without being covered by Welcome or What's New; clean installs stamp the installed version so the
+  first upgrade shows What's New; deferred menu-bar actions preserve focus restoration; helper
+  failure retries are bounded; Settings ▸ About observes direct-license state reactively; Launch
+  at Login and CLI install status refresh on window focus; cold-launch App Store Shortcuts refresh
+  entitlements before gating; and Vision OCR bounding boxes are clamped to `[0, 1]`.
 
 ## [2.2.0] - 2026-12-12
 
@@ -2176,7 +2203,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.2.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.3.0...HEAD
+[2.3.0]: https://github.com/johnny4young/vitrine/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/johnny4young/vitrine/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/johnny4young/vitrine/compare/v1.3.0...v2.0.0
