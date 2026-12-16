@@ -476,13 +476,15 @@ struct MenuBarContent: View {
     }
 
     /// The image Copy Image puts on the clipboard, rendered as the drag begins.
-    /// Fails closed when preflight detects unredacted sensitive content because a
-    /// synchronous drag provider cannot run the confirmation sheet.
-    private func dragItem(for capture: Capture) -> NSItemProvider {
+    /// Fails closed, and says so, when preflight detects unredacted sensitive content because
+    /// a synchronous drag provider cannot run the confirmation sheet.
+    func dragItem(for capture: Capture) -> NSItemProvider {
         let config = recents.document(for: capture, over: settings.exportConfig)
-        guard ExportPreflight(config, payload: .image).isClean,
-            let png = RenderedImageCopy.png(config, settings: settings)
-        else {
+        guard ExportPreflight(config, payload: .image).isClean else {
+            feedback.present(ExportFeedback.blockedDrag)
+            return NSItemProvider()
+        }
+        guard let png = RenderedImageCopy.png(config, settings: settings) else {
             return NSItemProvider()
         }
         return CopyPreview.dragItem(png: png)

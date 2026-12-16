@@ -34,6 +34,15 @@ enum ExportFeedback {
             : Notifier.failure(String(localized: "Couldn't copy text from the image"))
     }
 
+    /// A drag has no moment to ask about flagged text, so it points at the copy that does.
+    static var blockedDrag: Notifier.CaptureFeedback {
+        let hint = String(localized: "Use Copy Image to review it first")
+        var feedback = Notifier.failure(
+            String(localized: "Not dragged: this capture may contain private data"))
+        feedback.detail = Notifier.Detail(text: hint, spokenText: hint)
+        return feedback
+    }
+
     static func shareLinkCopyOutcome(_ copied: Bool) -> Notifier.CaptureFeedback {
         copied
             ? Notifier.confirmation(String(localized: "Share link copied"))
