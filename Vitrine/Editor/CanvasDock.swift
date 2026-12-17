@@ -164,14 +164,9 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
     let onClose: () -> Void
     @ViewBuilder let content: (UndoManager?) -> Content
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> DockPopoverCoordinator { DockPopoverCoordinator() }
 
-    /// Never the hit view, so a click reaches the button in front of it.
-    final class AnchorView: NSView {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    }
-
-    func makeNSView(context: Context) -> NSView { AnchorView() }
+    func makeNSView(context: Context) -> NSView { DockPopoverAnchorView() }
 
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
@@ -198,23 +193,30 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
         }
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+    static func dismantleNSView(_ view: NSView, coordinator: DockPopoverCoordinator) {
         coordinator.onClose = nil
         coordinator.isPresented = false
         coordinator.close()
     }
+}
 
-    final class Coordinator: NSObject, NSPopoverDelegate {
-        var popover: NSPopover?
-        var onClose: (() -> Void)?
-        var isPresented = false
+/// Never the hit view, so a click reaches the button in front of it.
+/// Kept non-generic outside `DockPopoverAnchor`: Xcode 26.6's Swift 6.3 optimizer crashes
+/// in `EarlyPerfInliner` on generic `@MainActor` class destructors when targeting macOS 15.
+private final class DockPopoverAnchorView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+}
 
-        func close() { popover?.close() }
+private final class DockPopoverCoordinator: NSObject, NSPopoverDelegate {
+    var popover: NSPopover?
+    var onClose: (() -> Void)?
+    var isPresented = false
 
-        func popoverDidClose(_ notification: Notification) {
-            popover = nil
-            onClose?()
-        }
+    func close() { popover?.close() }
+
+    func popoverDidClose(_ notification: Notification) {
+        popover = nil
+        onClose?()
     }
 }
 
