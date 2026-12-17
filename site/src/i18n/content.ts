@@ -23,12 +23,13 @@ const englishHome = {
   "hero.cta1": "Download for macOS",
   "hero.cta2": "View on GitHub",
   "hero.h1": "Put your code <span class=\"em\">behind glass.</span>",
-  "hero.kicker": "The macOS app for sharing code and terminal output",
-  "hero.meta": "Latest <b data-version>release</b> · macOS 26+ on Apple silicon · FSL-1.1-MIT and free to use · code rendering stays on your Mac",
-  "hero.tag": "Vitrine turns copied code into gorgeous, share-ready images — choose <b>New Capture from Clipboard</b> in the Vitrine menu bar, then paste. It also captures your terminal: <b>vgrab htop</b> reconstructs the final screen of a full-screen app, not a transcript of escape codes. Rendering stays on your Mac.",
+  "hero.kicker": "100% native Swift · macOS code &amp; terminal capture",
+  "hero.meta": "Latest <b data-version>release</b> · <b data-dmg-size data-dmg-format=\"{size} DMG\">Signed DMG</b> · macOS 26+ on Apple silicon · free &amp; <span class=\"nowrap\">FSL-1.1-MIT</span>",
+  "hero.tag": "Copy code, choose <b>New Capture from Clipboard</b> in the menu bar, and paste — or run <b>vgrab htop</b> to reconstruct a full-screen terminal locally, with zero cloud uploads.",
   "inst.dmg": "Download the DMG",
   "inst.eyebrow": "Install",
   "inst.lead": "Homebrew and the signed, notarized DMG are the canonical channels. Homebrew puts the app and CLI on your PATH; DMG installs can enable the CLI from Settings. The optional App Store build is GUI-only.",
+  "inst.meta": "Latest <b data-version>release</b> · <b data-dmg-size data-dmg-format=\"{size} DMG\">Signed, notarized DMG</b> · 100% native Swift · zero cloud uploads",
   "inst.src": "Build from source",
   "inst.title": "Two commands away.",
   "loop.eyebrow": "The loop",
@@ -127,12 +128,13 @@ const spanishHome: HomeCopy = {
   "hero.cta1": "Descargar para macOS",
   "hero.cta2": "Ver en GitHub",
   "hero.h1": "Pon tu código <span class=\"em\">tras el cristal.</span>",
-  "hero.kicker": "La app de macOS para compartir código y salida de terminal",
-  "hero.meta": "Última <b data-version>versión</b> · macOS 26+ en Apple silicon · licencia FSL-1.1-MIT y gratis · el renderizado de código permanece en tu Mac",
-  "hero.tag": "Vitrine convierte el código copiado en imágenes preciosas y listas para compartir — elige <b>Nueva captura desde el portapapeles</b> en el menú de Vitrine de la barra de menús y pega. También captura tu terminal: <b>vgrab htop</b> reconstruye el fotograma final de una aplicación a pantalla completa, no una transcripción de códigos de escape. El renderizado permanece en tu Mac.",
+  "hero.kicker": "100% Swift nativo · capturas de código y terminal en macOS",
+  "hero.meta": "Última <b data-version>versión</b> · <b data-dmg-size data-dmg-format=\"DMG de {size}\">DMG firmado</b> · macOS 26+ en Apple silicon · gratis y <span class=\"nowrap\">FSL-1.1-MIT</span>",
+  "hero.tag": "Copia código, elige <b>Nueva captura desde el portapapeles</b> en la barra de menús y pega — o ejecuta <b>vgrab htop</b> para reconstruir una terminal en local, sin envíos a la nube.",
   "inst.dmg": "Descargar el DMG",
   "inst.eyebrow": "Instalar",
   "inst.lead": "Homebrew y el DMG firmado y notarizado son los canales canónicos. Homebrew añade la app y la CLI a tu PATH; con el DMG puedes activar la CLI desde Ajustes. La compilación opcional de la App Store es solo gráfica.",
+  "inst.meta": "Última <b data-version>versión</b> · <b data-dmg-size data-dmg-format=\"DMG de {size}\">DMG firmado y notarizado</b> · 100% Swift nativo · sin envíos a la nube",
   "inst.src": "Compilar desde el código",
   "inst.title": "A dos comandos.",
   "loop.eyebrow": "El flujo",
@@ -303,7 +305,7 @@ export const content: Record<Locale, SiteCopy> = {
     meta: {
       title: 'Vitrine — turn code and terminal output into beautiful images',
       description:
-        'A native macOS app for share-ready code and terminal images. Captures full-screen terminal apps like htop and lazygit as the final frame, not an escape-code transcript. Rendering is local; optional WebKit snapshots load content you explicitly request.',
+        'A lightweight native Swift app for macOS code and terminal images. Captures full-screen terminal apps like htop and lazygit as the final frame, not an escape-code transcript. Rendering stays local with zero cloud uploads; optional WebKit snapshots load only content you request.',
       imageAlt:
         'The Vitrine editor with a code pane, live preview, and controls for theme, background, padding, and window chrome.',
     },
@@ -315,7 +317,7 @@ export const content: Record<Locale, SiteCopy> = {
     meta: {
       title: 'Vitrine — convierte código y salida de terminal en imágenes bonitas',
       description:
-        'Una app nativa para macOS para crear imágenes de código y de terminal listas para compartir. Captura aplicaciones de terminal a pantalla completa como htop o lazygit reconstruyendo el fotograma final, no una transcripción de códigos de escape. El renderizado es local; las capturas WebKit cargan el contenido que pides explícitamente.',
+        'Una app ligera en Swift nativo para imágenes de código y terminal en macOS. Captura apps TUI como htop y lazygit reconstruyendo el fotograma final, no una transcripción de escapes. El renderizado es local y sin envíos a la nube; las capturas WebKit cargan solo lo que pides.',
       imageAlt:
         'El editor de Vitrine con código, vista previa y controles de tema, fondo, relleno y marco de ventana.',
     },

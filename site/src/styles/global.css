@@ -91,6 +91,7 @@
   .wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 28px; }
   @media (max-width: 460px) { .wrap { padding: 0 18px; } }
   .muted { color: var(--text-secondary); }
+  .nowrap { white-space: nowrap; }
   .serif { font-family: Georgia, "Times New Roman", serif; }
 
   /* ---------- buttons ---------- */
@@ -163,8 +164,8 @@
   @media (max-width: 860px) { .hero .sub { grid-template-columns: 1fr; } }
   .hero .tag { font-size: clamp(16px, 1.9vw, 18.5px); color: var(--text-secondary); max-width: 480px; text-wrap: pretty; margin: 0; }
   .hero .cta { display: flex; gap: 12px; flex-wrap: wrap; }
-  .hero .meta { margin: 14px 0 0; font-size: 13px; color: var(--text-tertiary); }
-  .hero .meta b { color: var(--text-primary); font-weight: var(--weight-medium); }
+  .hero .meta, .install .meta { margin: 14px 0 0; font-size: 13px; color: var(--text-tertiary); }
+  .hero .meta b, .install .meta b { color: var(--text-primary); font-weight: var(--weight-medium); }
 
   /* salon wall of exported works */
   .salon { position: relative; margin-top: 4px; padding: 38px 0 28px; overflow: hidden; }
