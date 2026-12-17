@@ -385,6 +385,29 @@ struct ChromeContrastTests {
 @MainActor
 @Suite("Paywall composition")
 struct PaywallCompositionTests {
+    private struct StaticProvider: EntitlementProvider {
+        let cachedIsPro: Bool
+        func currentIsPro() async -> Bool { cachedIsPro }
+    }
+
+    private func clickCenter(of view: NSView, in window: NSWindow) throws {
+        let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                        clickCount: 1, pressure: 1)))
+        }
+    }
+
+    private func waitUntil(_ predicate: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !predicate(), ContinuousClock.now < deadline { await Task.yield() }
+    }
+
     /// Evaluates the body that holds the buy control, which adopts the accent fill.
     @Test func paywallComposesAtItsFixedWidth() {
         let host = NSHostingView(
@@ -393,5 +416,54 @@ struct PaywallCompositionTests {
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width == 380)
         #expect(host.fittingSize.height > 0)
+    }
+
+    @Test func proGatedControlRunsActionOnlyWhenUnlockedAndComposesInBothStates() async throws {
+        let locked = Entitlements(provider: StaticProvider(cachedIsPro: false))
+        let unlocked = Entitlements(provider: StaticProvider(cachedIsPro: true))
+        var lockedCalls = 0
+        var unlockedCalls = 0
+
+        let lockedHost = NSHostingView(
+            rootView: Text(verbatim: "Use Brand Kit")
+                .padding(8)
+                .proGated(.brandKit, entitlements: locked) { lockedCalls += 1 })
+        let unlockedHost = NSHostingView(
+            rootView: Text(verbatim: "Use Brand Kit")
+                .padding(8)
+                .proGated(.brandKit, entitlements: unlocked) { unlockedCalls += 1 })
+
+        lockedHost.layoutSubtreeIfNeeded()
+        unlockedHost.layoutSubtreeIfNeeded()
+        #expect(lockedHost.fittingSize.width > 0)
+        #expect(lockedHost.fittingSize.height > 0)
+        #expect(unlockedHost.fittingSize.width > 0)
+        #expect(unlockedHost.fittingSize.height > 0)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            for sheet in window.sheets { window.endSheet(sheet) }
+            window.orderOut(nil)
+        }
+
+        unlockedHost.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
+        window.contentView = unlockedHost
+        window.orderFrontRegardless()
+        unlockedHost.layoutSubtreeIfNeeded()
+        try clickCenter(of: unlockedHost, in: window)
+        await waitUntil { unlockedCalls > 0 }
+        #expect(unlockedCalls == 1)
+        #expect(window.sheets.isEmpty)
+
+        lockedHost.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
+        window.contentView = lockedHost
+        lockedHost.layoutSubtreeIfNeeded()
+        try clickCenter(of: lockedHost, in: window)
+        await waitUntil { !window.sheets.isEmpty }
+        #expect(lockedCalls == 0)
+        #expect(window.sheets.count == 1)
     }
 }
