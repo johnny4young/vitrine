@@ -33,7 +33,14 @@ function stub(dataset = {}) {
 }
 
 // Runs the shipped site.js against a narrow DOM double; it does not prove browser layout.
-export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions, withIntersectionObserver = false } = {}) {
+export function loadSiteScript({
+  clipboard,
+  reducedMotion = false,
+  videoOptions,
+  withIntersectionObserver = false,
+  initialStorage = {},
+  throwStorage = false,
+} = {}) {
   const elements = new Map();
   const timers = [];
   const element = (id) => {
@@ -45,6 +52,40 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
   themes[0].attributes['aria-pressed'] = 'true';
   element('themes').querySelectorAll = () => themes;
   element('langs').querySelectorAll = () => langs;
+
+  const headerLight = element('set-light');
+  headerLight.dataset = { scheme: 'light' };
+  headerLight.attributes['aria-pressed'] = 'true';
+  headerLight.classes.add('active');
+
+  const headerDark = element('set-dark');
+  headerDark.dataset = { scheme: 'dark' };
+  headerDark.attributes['aria-pressed'] = 'false';
+
+  const heroLight = stub({ scheme: 'light' });
+  heroLight.attributes['aria-pressed'] = 'true';
+  heroLight.classes.add('active');
+
+  const heroDark = stub({ scheme: 'dark' });
+  heroDark.attributes['aria-pressed'] = 'false';
+
+  const heroSolid = stub({ surface: 'solid' });
+  heroSolid.attributes['aria-pressed'] = 'false';
+
+  const heroGlass = stub({ surface: 'glass' });
+  heroGlass.attributes['aria-pressed'] = 'true';
+  heroGlass.classes.add('active');
+
+  const benchSolid = stub({ surface: 'solid' });
+  benchSolid.attributes['aria-pressed'] = 'false';
+
+  const benchGlass = stub({ surface: 'glass' });
+  benchGlass.attributes['aria-pressed'] = 'true';
+  benchGlass.classes.add('active');
+
+  const schemeButtons = [headerLight, headerDark, heroLight, heroDark];
+  const surfaceButtons = [heroSolid, heroGlass, benchSolid, benchGlass];
+  const metaScheme = { ...stub(), tagName: 'META', attributes: { name: 'color-scheme', content: 'light' } };
 
   let video = null;
   let videoButton = null;
@@ -87,17 +128,42 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
     },
   };
 
+  const storage = new Map(Object.entries(initialStorage));
+  const windowListeners = {};
   let observerCallback = null;
   const observed = [];
   const context = {
     document: {
       body: stub(), getElementById: element,
-      querySelectorAll: (selector) => (selector === '.video-toggle' && videoButton ? [videoButton] : []),
-      querySelector: () => themes.find((chip) => chip.attributes['aria-pressed'] === 'true'),
+      querySelectorAll: (selector) => {
+        if (selector === '.video-toggle') return videoButton ? [videoButton] : [];
+        if (selector === '[data-scheme]') return schemeButtons;
+        if (selector === '[data-surface]') return surfaceButtons;
+        return [];
+      },
+      querySelector: (selector) => {
+        if (selector === 'meta[name="color-scheme"]') return metaScheme;
+        return themes.find((chip) => chip.attributes['aria-pressed'] === 'true');
+      },
+    },
+    window: {
+      addEventListener(type, listener) {
+        if (!windowListeners[type]) windowListeners[type] = [];
+        windowListeners[type].push(listener);
+      },
     },
     matchMedia: () => mediaQuery,
     navigator: { clipboard },
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: {
+      getItem(key) {
+        if (throwStorage) throw new Error('storage blocked');
+        return storage.has(key) ? storage.get(key) : null;
+      },
+      setItem(key, value) {
+        if (throwStorage) throw new Error('storage blocked');
+        storage.set(key, String(value));
+      },
+    },
     setTimeout: (callback) => timers.push(callback),
     clearTimeout() {},
   };
@@ -112,5 +178,12 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
   const intersect = (isIntersecting) => {
     if (observerCallback && video) observerCallback([{ target: video, isIntersecting }]);
   };
-  return { element, themes, langs, timers, click, video, videoButton, mediaQuery, observed, intersect };
+  const emitStorage = (key, newValue) => {
+    for (const listener of windowListeners.storage ?? []) listener({ key, newValue });
+  };
+  return {
+    element, body: context.document.body, themes, langs, timers, click,
+    video, videoButton, mediaQuery, observed, intersect,
+    schemeButtons, surfaceButtons, metaScheme, storage, emitStorage,
+  };
 }

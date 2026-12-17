@@ -82,6 +82,22 @@ requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metad
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
 requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
 requireText(english, 'id="bench"', 'Style bench');
+requireText(english, 'id="appearance-switcher"', 'Hero appearance switcher');
+requireText(spanish, 'id="appearance-switcher"', 'Spanish hero appearance switcher');
+requireText(english, 'id="surfaces"', 'Style bench surface switcher');
+requireText(spanish, 'id="surfaces"', 'Spanish style bench surface switcher');
+for (const attr of ['data-scheme="light"', 'data-scheme="dark"', 'data-surface="solid"', 'data-surface="glass"']) {
+  requireText(english, attr, `English switcher ${attr}`);
+  requireText(spanish, attr, `Spanish switcher ${attr}`);
+}
+for (const label of ['>Light<', '>Dark<', '>Solid<', '>Glass<']) {
+  requireText(english, label, `English appearance label ${label}`);
+}
+for (const label of ['>Claro<', '>Oscuro<', '>Sólido<', '>Cristal<']) {
+  requireText(spanish, label, `Spanish appearance label ${label}`);
+}
+requireAbsent(english, '<div class="salon" aria-hidden="true">', 'Appearance switcher must not sit inside aria-hidden');
+requireAbsent(spanish, '<div class="salon" aria-hidden="true">', 'Spanish appearance switcher must not sit inside aria-hidden');
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
 requireText(english, 'id="whats-new"', 'Changelog section');

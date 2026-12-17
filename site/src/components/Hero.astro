@@ -23,10 +23,33 @@ const { copy } = Astro.props;
   </div>
 
   <!-- the salon hang: three exported works on the wall -->
-  <div class="salon" aria-hidden="true">
-    <div class="wallstrip"></div>
+  <div class="salon">
+    <div class="wallstrip" aria-hidden="true"></div>
     <div class="wrap">
-      <div class="hang">
+      <div class="appearance-bar" id="appearance-switcher" role="group" aria-label={copy.ui.appearance}>
+        <div class="appearance-group" role="group" aria-label={copy.ui.colorScheme}>
+          <button type="button" class="mode-btn active" data-scheme="light" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"></path></svg>
+            <span>{copy.ui.light}</span>
+          </button>
+          <button type="button" class="mode-btn" data-scheme="dark" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.2A8 8 0 0 1 9.8 4 7.2 7.2 0 1 0 20 14.2Z"></path></svg>
+            <span>{copy.ui.dark}</span>
+          </button>
+        </div>
+        <span class="appearance-sep" aria-hidden="true"></span>
+        <div class="appearance-group" role="group" aria-label={copy.ui.surface}>
+          <button type="button" class="mode-btn" data-surface="solid" aria-pressed="false">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="currentColor" fill-opacity="0.22"></rect></svg>
+            <span>{copy.ui.solid}</span>
+          </button>
+          <button type="button" class="mode-btn active" data-surface="glass" aria-pressed="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="12.5" height="12.5" rx="3"></rect><path d="M9.5 4h7.5A3 3 0 0 1 20 7v7.5"></path></svg>
+            <span>{copy.ui.glass}</span>
+          </button>
+        </div>
+      </div>
+      <div class="hang" aria-hidden="true">
         <div class="frame work work-a" style="background:var(--grad-sunset)">
           <div class="win">
             <div class="titlebar"><span class="tl" style="background:var(--tl-red)"></span><span class="tl" style="background:var(--tl-yellow)"></span><span class="tl" style="background:var(--tl-green)"></span><span class="fname">api.ts</span></div>

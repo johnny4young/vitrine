@@ -32,3 +32,9 @@ test('video toggle overrides the global focus ring for contrast over media', () 
   assert.match(rule.body, /\bbox-shadow:/);
   assert.doesNotMatch(rule.body, /var\(--focus-ring\)/);
 });
+
+test('glass surfaces retain unprefixed backdrop-filter and avoid left accent bars', () => {
+  assert.doesNotMatch(css, /-webkit-backdrop-filter/, 'LightningCSS drops unprefixed backdrop-filter if -webkit-backdrop-filter is authored manually');
+  assert.match(css, /\.appearance-bar\s*\{[^}]*\bbackdrop-filter:\s*var\(--chrome-blur\);/);
+  assert.doesNotMatch(css, /border-left:\s*[2-6]px/, 'Do not use 2-6px left accent bars');
+});

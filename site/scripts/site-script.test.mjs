@@ -75,3 +75,71 @@ test('rejected video.play() resets paused state so the toggle stays on Play', as
   assert.equal(videoButton.classList.contains('paused'), true);
   assert.equal(videoButton.attributes['aria-label'], 'Play video');
 });
+
+test('appearance and surface switchers default to Light and Glass and toggle in one click', () => {
+  const site = loadSiteScript();
+  const [headerLight, headerDark, heroLight, heroDark] = site.schemeButtons;
+  const [heroSolid, heroGlass, benchSolid, benchGlass] = site.surfaceButtons;
+
+  assert.equal(site.body.classList.contains('vitrine-dark'), false);
+  assert.equal(site.body.classList.contains('vitrine-solid'), false);
+  assert.equal(site.metaScheme.attributes.content, 'light');
+  assert.equal(heroLight.attributes['aria-pressed'], 'true');
+  assert.equal(heroDark.attributes['aria-pressed'], 'false');
+  assert.equal(heroGlass.attributes['aria-pressed'], 'true');
+  assert.equal(heroSolid.attributes['aria-pressed'], 'false');
+  assert.equal(benchGlass.attributes['aria-pressed'], 'true');
+
+  heroDark.emit('click');
+  assert.equal(site.body.classList.contains('vitrine-dark'), true);
+  assert.equal(site.metaScheme.attributes.content, 'dark');
+  assert.equal(site.storage.get('vitrine-landing-b-appearance'), 'dark');
+  assert.equal(headerDark.attributes['aria-pressed'], 'true');
+  assert.equal(headerLight.attributes['aria-pressed'], 'false');
+  assert.equal(heroDark.attributes['aria-pressed'], 'true');
+  assert.equal(heroDark.classList.contains('active'), true);
+
+  heroSolid.emit('click');
+  assert.equal(site.body.classList.contains('vitrine-solid'), true);
+  assert.equal(site.storage.get('vitrine-landing-surface'), 'solid');
+  assert.equal(heroSolid.attributes['aria-pressed'], 'true');
+  assert.equal(benchSolid.attributes['aria-pressed'], 'true');
+  assert.equal(heroGlass.attributes['aria-pressed'], 'false');
+  assert.equal(benchGlass.attributes['aria-pressed'], 'false');
+
+  benchGlass.emit('click');
+  assert.equal(site.body.classList.contains('vitrine-solid'), false);
+  assert.equal(site.storage.get('vitrine-landing-surface'), 'glass');
+  assert.equal(heroGlass.attributes['aria-pressed'], 'true');
+  assert.equal(benchGlass.attributes['aria-pressed'], 'true');
+
+  headerLight.emit('click');
+  assert.equal(site.body.classList.contains('vitrine-dark'), false);
+  assert.equal(site.metaScheme.attributes.content, 'light');
+  assert.equal(heroLight.attributes['aria-pressed'], 'true');
+});
+
+test('appearance and surface switchers restore stored values, sync storage events, and tolerate blocked storage', () => {
+  const restored = loadSiteScript({
+    initialStorage: {
+      'vitrine-landing-b-appearance': 'dark',
+      'vitrine-landing-surface': 'solid',
+    },
+  });
+  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
+  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
+  assert.equal(restored.metaScheme.attributes.content, 'dark');
+  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'true');
+  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'true');
+
+  restored.emitStorage('vitrine-landing-b-appearance', 'light');
+  restored.emitStorage('vitrine-landing-surface', 'glass');
+  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
+  assert.equal(restored.body.classList.contains('vitrine-solid'), false);
+
+  const blocked = loadSiteScript({ throwStorage: true });
+  blocked.schemeButtons[3].emit('click');
+  blocked.surfaceButtons[0].emit('click');
+  assert.equal(blocked.body.classList.contains('vitrine-dark'), true);
+  assert.equal(blocked.body.classList.contains('vitrine-solid'), true);
+});

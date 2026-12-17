@@ -3,21 +3,66 @@
      a no-op, never fatal. */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
-  /* appearance toggle */
+  /* appearance & surface switchers */
   (function () {
     var KEY = "vitrine-landing-b-appearance";
+    var SURFACE_KEY = "vitrine-landing-surface";
+    var schemeButtons = Array.from(document.querySelectorAll("[data-scheme]"));
     var light = document.getElementById("set-light"), dark = document.getElementById("set-dark");
-    function apply(mode) {
-      var isDark = mode === "dark";
-      document.body.classList.toggle("vitrine-dark", isDark);
-      light.classList.toggle("active", !isDark);
-      dark.classList.toggle("active", isDark);
-      light.setAttribute("aria-pressed", String(!isDark));
-      dark.setAttribute("aria-pressed", String(isDark));
+    if (light && schemeButtons.indexOf(light) === -1) { light.dataset.scheme = "light"; schemeButtons.push(light); }
+    if (dark && schemeButtons.indexOf(dark) === -1) { dark.dataset.scheme = "dark"; schemeButtons.push(dark); }
+    var surfaceButtons = Array.from(document.querySelectorAll("[data-surface]"));
+    var metaScheme = document.querySelector('meta[name="color-scheme"]');
+
+    function bindPreference(options) {
+      function apply(raw) {
+        var next = raw === options.activeValue ? options.activeValue : options.defaultValue;
+        var active = next === options.activeValue;
+        document.body.classList.toggle(options.bodyClass, active);
+        if (options.onApply) options.onApply(next);
+        options.buttons.forEach(function (button) {
+          var pressed = button.dataset[options.attr] === next;
+          button.classList.toggle("active", pressed);
+          button.setAttribute("aria-pressed", String(pressed));
+        });
+      }
+      apply(lsGet(options.storageKey) || options.defaultValue);
+      options.buttons.forEach(function (button) {
+        button.addEventListener("click", function () {
+          var next = button.dataset[options.attr] === options.activeValue ? options.activeValue : options.defaultValue;
+          lsSet(options.storageKey, next);
+          apply(next);
+        });
+      });
+      return apply;
     }
-    apply(lsGet(KEY) || "light");
-    light.onclick = function () { lsSet(KEY, "light"); apply("light"); };
-    dark.onclick = function () { lsSet(KEY, "dark"); apply("dark"); };
+
+    var applyScheme = bindPreference({
+      buttons: schemeButtons,
+      attr: "scheme",
+      storageKey: KEY,
+      defaultValue: "light",
+      activeValue: "dark",
+      bodyClass: "vitrine-dark",
+      onApply: function (next) {
+        if (metaScheme && metaScheme.tagName === "META") metaScheme.setAttribute("content", next);
+      },
+    });
+    var applySurface = bindPreference({
+      buttons: surfaceButtons,
+      attr: "surface",
+      storageKey: SURFACE_KEY,
+      defaultValue: "glass",
+      activeValue: "solid",
+      bodyClass: "vitrine-solid",
+    });
+
+    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      window.addEventListener("storage", function (event) {
+        if (event.key === KEY) applyScheme(event.newValue || "light");
+        if (event.key === SURFACE_KEY) applySurface(event.newValue || "glass");
+      });
+    }
   })();
 
   /* ---------- style bench ---------- */
