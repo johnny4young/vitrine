@@ -56,8 +56,11 @@ struct InspectorCodeField: View {
     var placeholder: String
     var height: CGFloat = 120
 
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         TextEditor(text: $text)
+            .focused($isFocused)
             .font(.system(size: 12, design: .monospaced))
             .foregroundStyle(VitrineTokens.Text.primary)
             .scrollContentBackground(.hidden)
@@ -70,7 +73,11 @@ struct InspectorCodeField: View {
             )
             .overlay(
                 RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    .strokeBorder(
+                        isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
+                        lineWidth: isFocused ? Brand.Stroke.focus : Brand.Stroke.hairline
+                    )
+                    .allowsHitTesting(false)
             )
             .overlay(alignment: .topLeading) {
                 if text.isEmpty {
@@ -80,6 +87,7 @@ struct InspectorCodeField: View {
                         .padding(.vertical, 14)
                         .padding(.horizontal, 14)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
     }

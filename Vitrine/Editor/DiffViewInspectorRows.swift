@@ -56,6 +56,7 @@ struct DiffViewInspectorRows: View {
                         )
                         .foregroundStyle(VitrineTokens.Text.tertiary)
                         .frame(width: 36, alignment: .trailing)
+                        .accessibilityHidden(true)
                 }
             }
             InspectorRow(label: Text("Numbering")) {

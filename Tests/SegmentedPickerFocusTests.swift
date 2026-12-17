@@ -118,4 +118,49 @@ struct SegmentedPickerFocusTests {
         try await settle()
         #expect(harness.window.firstResponder === before, "one key-view stop for the whole control")
     }
+
+    @Test func arrowsAndDisabledStateRespectSplitPickers() async throws {
+        let selection = Selection()
+        selection.value = -1  // Mirrors a split second row whose active option lives in row 1.
+        let before = NSButton(title: "Before", target: nil, action: nil)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 260), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        defer { window.orderOut(nil) }
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 300, height: 260))
+        before.frame = NSRect(x: 0, y: 180, width: 300, height: 50)
+        let enabledHost = NSHostingView(rootView: Picker(selection: selection))
+        enabledHost.frame = NSRect(x: 0, y: 90, width: 300, height: 80)
+        let disabledHost = NSHostingView(rootView: Picker(selection: selection).disabled(true))
+        disabledHost.frame = NSRect(x: 0, y: 0, width: 300, height: 80)
+        container.addSubview(before)
+        container.addSubview(enabledHost)
+        container.addSubview(disabledHost)
+        window.contentView = container
+        window.orderFrontRegardless()
+
+        #expect(window.makeFirstResponder(before))
+        try await settle()
+        window.selectNextKeyView(nil)
+        try await settle()
+        guard NSApp.isFullKeyboardAccessEnabled else {
+            #expect(window.firstResponder === before)
+            return
+        }
+        #expect(window.firstResponder !== before)
+
+        // Pressing Right Arrow on a split row with an external selection enters at index 0.
+        try pressRightArrow(window)
+        try await settle()
+        #expect(selection.value == 0)
+
+        try pressRightArrow(window)
+        try await settle()
+        #expect(selection.value == 1)
+
+        // Disabled pickers must not join the key loop.
+        window.selectNextKeyView(nil)
+        try await settle()
+        #expect(window.firstResponder === before)
+    }
 }

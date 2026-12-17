@@ -121,6 +121,7 @@ struct BackgroundControls: View {
                     supportsOpacity: true
                 )
                 .labelsHidden()
+                .accessibilityLabel("Background color")
                 .accessibilityIdentifier("\(identifierPrefix)background-solid-color")
             }
         case .image(let image):
@@ -229,6 +230,7 @@ struct MagicVariantsPanel: View {
                         .fixedSize()
                 }
                 .buttonStyle(.plain)
+                .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
                 .accessibilityIdentifier("\(identifierPrefix)background-magic-shuffle")
             }
             HStack(spacing: VitrineTokens.Spacing.xs) {
@@ -250,6 +252,11 @@ struct MagicVariantsPanel: View {
         .background(
             RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
                 .fill(VitrineTokens.Chrome.tile)
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
+                .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                .allowsHitTesting(false)
         )
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Magic backgrounds")
@@ -375,6 +382,7 @@ struct CustomGradientEditor: View {
                 .accessibilityLabel("Color stop \(index + 1)")
                 Slider(value: $stop.location, in: 0...1)
                     .accessibilityLabel("Color stop \(index + 1) position")
+                    .accessibilityValue(Text(verbatim: "\(Int((stop.location * 100).rounded()))%"))
                 if gradient.stops.count > 2 {
                     Button {
                         removeStop(stop)

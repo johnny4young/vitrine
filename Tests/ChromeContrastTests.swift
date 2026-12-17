@@ -293,6 +293,93 @@ struct ChromeContrastTests {
         #expect(Brand.Contrast.ratio(label, on: fill) >= 4.5)
     }
 
+    /// Composite chrome tiles, sidebars, and text wells must preserve AA text contrast
+    /// across all appearances, including Light Mode and Increased Contrast.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func chromeLabelsMeetAAOnSettingsTilesAndFieldWells(
+        scheme: ColorScheme, highContrast: Bool
+    ) {
+        let window = NSColor(
+            VitrineTokens.Surface.windowPalette.resolved(scheme: scheme, highContrast: highContrast)
+        )
+        let tile = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.tilePalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let sidebar = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.sidebarPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let field = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.fieldFillPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: tile)
+
+        for (name, surface) in [("tile", tile), ("sidebar", sidebar), ("field", field)] {
+            for (tier, text) in [
+                ("primary", Brand.Palette.textPrimary),
+                ("secondary", Brand.Palette.textSecondary),
+                ("tertiary", VitrineTokens.Text.tertiaryPalette),
+            ] {
+                let ratio = Brand.Contrast.ratio(
+                    text.resolved(scheme: scheme, highContrast: highContrast),
+                    on: Color(nsColor: surface))
+                #expect(
+                    ratio >= Brand.Contrast.aaNormal,
+                    "\(tier) on \(name) is \(ratio):1 in \(scheme)/\(highContrast)")
+            }
+        }
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func secondaryTextReadsOnSegmentTrackInAllAppearances(
+        scheme: ColorScheme, highContrast: Bool
+    ) {
+        let window = NSColor(
+            VitrineTokens.Surface.windowPalette.resolved(scheme: scheme, highContrast: highContrast)
+        )
+        let tile = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.tilePalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let track = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.segmentTrackPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: tile)
+        let ratio = Brand.Contrast.ratio(
+            Brand.Palette.textSecondary.resolved(scheme: scheme, highContrast: highContrast),
+            on: Color(nsColor: track))
+        #expect(
+            ratio >= Brand.Contrast.aaNormal,
+            "secondary on segment track is \(ratio):1 in \(scheme)/\(highContrast)")
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func highContrastStrengthensSeparatorsTilesTracksAndFields(_ scheme: ColorScheme) throws {
+        for (name, palette) in [
+            ("separator", VitrineTokens.Line.separatorPalette),
+            ("tile", VitrineTokens.Chrome.tilePalette),
+            ("sidebar", VitrineTokens.Chrome.sidebarPalette),
+            ("segmentTrack", VitrineTokens.Chrome.segmentTrackPalette),
+            ("border", Brand.Palette.border),
+        ] {
+            let base = try #require(
+                NSColor(palette.resolved(scheme: scheme, highContrast: false))
+                    .usingColorSpace(.sRGB))
+            let high = try #require(
+                NSColor(palette.resolved(scheme: scheme, highContrast: true))
+                    .usingColorSpace(.sRGB))
+            #expect(
+                high.alphaComponent > base.alphaComponent,
+                "\(name) high-contrast alpha did not increase in \(scheme)")
+        }
+    }
+
 }
 
 @MainActor

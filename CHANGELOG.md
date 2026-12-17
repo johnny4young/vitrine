@@ -12,6 +12,10 @@ can never drift.
 
 ## [Unreleased]
 
+### Fixed
+
+- Polished Light Mode and Increased Contrast surfaces, text wells, and borders across Settings, `CustomThemeEditor`, and the workspace recipe gallery, added focus rings across plain-styled buttons, fixed keyboard focus and arrow navigation on split and disabled `TokenSegmentedPicker` controls, and completed VoiceOver labels, headers, and slider values across Settings and editor inspectors.
+
 ## [2.3.0] - 2026-12-15
 
 ### Added
