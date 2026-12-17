@@ -370,7 +370,7 @@ struct CodeSelectionActions: View {
         .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
         .padding(.horizontal, VitrineTokens.Spacing.sm)
         .padding(.vertical, 5)
-        .background(.regularMaterial, in: Capsule(style: .continuous))
+        .chromeSurface(.raised, in: Capsule(style: .continuous))
         .overlay {
             Capsule(style: .continuous)
                 .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)

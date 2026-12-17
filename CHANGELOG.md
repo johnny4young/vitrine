@@ -12,6 +12,12 @@ can never drift.
 
 ## [Unreleased]
 
+### Added
+
+- Per-app **Surface appearance** setting (Settings ▸ General) to switch between translucent
+  **Glass** and flat **Solid** chrome surfaces across toolbars, inspectors, stage overlays,
+  HUD panels, and export sheets while honoring macOS Reduce Transparency and Increase Contrast.
+
 ## [2.3.0] - 2026-12-15
 
 ### Added

@@ -52,6 +52,7 @@ struct WhatsNewView: View {
         .frame(minHeight: 420)
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .accessibilityContainerIdentifier("whats-new-view")
     }
 

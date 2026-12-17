@@ -65,6 +65,7 @@ struct ExportSheetScaffold<Body: View>: View {
         .padding(24)
         .frame(width: width)
         .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(VitrineTokens.Surface.window)
         // A plain VStack is not an accessibility element, so an id put directly on it
         // propagates down and clobbers every child's id. `.contain` makes the root a
         // real container element so the body keeps its own ids, which is why the sheets

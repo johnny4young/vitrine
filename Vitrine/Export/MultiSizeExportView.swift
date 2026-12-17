@@ -53,8 +53,7 @@ struct MultiSizeExportView: View {
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @ChromeSurfaceResolution private var surface
 
     /// Starts at the editor's format; a change here is for this export only.
     @State private var format: ExportFormat
@@ -125,6 +124,7 @@ struct MultiSizeExportView: View {
         // Narrower than the editor's minimum window, so the sheet never hangs off it.
         .frame(width: 920, height: 640)
         .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(VitrineTokens.Surface.window)
         // A plain stack's id would clobber every child's id; `.contain` keeps them.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("multi-size-export-sheet")
@@ -268,8 +268,9 @@ struct MultiSizeExportView: View {
             ZStack(alignment: .topLeading) {
                 WallBackdrop(
                     isLit: StageLighting.isLit(
-                        reduceTransparency: reduceTransparency,
-                        increasedContrast: contrast == .increased))
+                        surfaceAppearance: surface.preference,
+                        reduceTransparency: surface.reduceTransparency,
+                        increasedContrast: surface.increasedContrast))
                 ForEach(layout.rails, id: \.self) { rail in
                     Rectangle()
                         .fill(light.floorLine)
@@ -461,7 +462,7 @@ struct MultiSizeExportView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
-        .opacity(isSelected ? 1 : (contrast == .increased ? 0.6 : 0.3))
+        .opacity(isSelected ? 1 : (surface.increasedContrast ? 0.6 : 0.3))
         .shadow(color: isSelected ? light.contactShadow.opacity(0.6) : .clear, radius: 14, y: 10)
         .contentShape(shape)
         .gesture(

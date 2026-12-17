@@ -81,12 +81,13 @@ struct RecentsGalleryView: View {
                 HistoryNotices(recents: recents)
                     .padding()
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.regularMaterial)
+                    .chromeSurface(.raised)
             }
         }
         .frame(minWidth: 560, minHeight: 420)
         .background(Brand.Palette.stage.color)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .accessibilityContainerIdentifier("recents-gallery")
     }
 
@@ -233,7 +234,7 @@ struct RecentsGalleryView: View {
         }
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
-        .background(.bar)
+        .chromeSurface(.bar)
         // Bar actions stay neutral; the window tint is for switches and links.
         .tint(nil)
     }
@@ -353,7 +354,7 @@ struct RecentsGalleryView: View {
         }
         .padding(.horizontal, Brand.Spacing.md)
         .frame(minHeight: 44)
-        .background(.bar)
+        .chromeSurface(.bar)
     }
 
     /// A prefiltered value keeps `ForEach` stable and makes the search contract easy
@@ -642,7 +643,7 @@ private struct RecentsCard: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(Brand.Palette.textPrimary.color)
                 .frame(width: 30, height: 30)
-                .background(.regularMaterial, in: Circle())
+                .chromeSurface(.raised, in: Circle())
                 .overlay(Circle().strokeBorder(Brand.Palette.border.color))
                 .contentShape(Circle())
         }
@@ -692,7 +693,7 @@ private struct RecentsCard: View {
                 .font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(Brand.Palette.textPrimary.color)
                 .frame(width: 30, height: 30)
-                .background(.regularMaterial, in: Circle())
+                .chromeSurface(.raised, in: Circle())
                 .overlay(Circle().strokeBorder(Brand.Palette.border.color))
                 .contentShape(Circle())
         }
@@ -709,7 +710,7 @@ private struct RecentsCard: View {
             .foregroundStyle(Brand.Palette.textPrimary.color)
             .padding(.vertical, 4)
             .padding(.horizontal, 7)
-            .background(.regularMaterial, in: Capsule())
+            .chromeSurface(.raised, in: Capsule())
             .overlay(Capsule().strokeBorder(Brand.Palette.border.color))
             .accessibilityIdentifier("recents-pinned-badge")
     }

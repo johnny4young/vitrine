@@ -63,6 +63,7 @@ struct EditorInspectorView: View {
             section(pane)
                 .padding(VitrineTokens.Spacing.md)
                 .frame(width: EditorLayout.inspectorMaxWidth)
+                .chromeSurface(.popover)
                 .tint(VitrineTokens.Accent.systemText)
         } else {
             column
@@ -283,7 +284,7 @@ struct EditorInspectorView: View {
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { privacyFooter }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.panel)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -309,7 +310,7 @@ struct EditorInspectorView: View {
             .padding(.vertical, VitrineTokens.Spacing.xs)
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
+            .chromeSurface(.bar)
             .overlay(alignment: .top) {
                 Rectangle().fill(VitrineTokens.Line.border).frame(height: Brand.Stroke.hairline)
             }

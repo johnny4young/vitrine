@@ -217,6 +217,11 @@ final class AppSettings {
         }
     }
 
+    /// Per-app chrome surface appearance (`.glass` or `.solid`).
+    var surfaceAppearance: SurfaceAppearance {
+        didSet { defaults.set(surfaceAppearance.rawValue, forKey: Keys.surfaceAppearance) }
+    }
+
     /// The UI language this process actually launched with — the effective
     /// localization macOS resolved at launch. It never changes during the process's
     /// life; `appLanguage` may diverge from it once the user picks a new language that
@@ -382,6 +387,7 @@ final class AppSettings {
         // Capture the launch-time language so the Settings pane can tell when a change
         // needs a relaunch to take effect.
         launchLanguage = resolvedLanguage
+        surfaceAppearance = SettingsCodec.readSurfaceAppearance(from: defaults)
         // A persisted preset id that no longer maps to a known preset resolves to
         // "Custom" (nil) rather than trapping (documented fallback).
         selectedPresetID =
@@ -771,7 +777,8 @@ final class AppSettings {
             hotkeyAction: hotkeyAction.rawValue,
             treatURLsAsScreenshot: treatURLsAsScreenshot,
             recentLanguageCount: recentLanguages.count,
-            schemaVersion: SettingsSchema.storedVersion(in: defaults)
+            schemaVersion: SettingsSchema.storedVersion(in: defaults),
+            surfaceAppearance: surfaceAppearance.rawValue
         )
     }
 
@@ -803,6 +810,7 @@ final class AppSettings {
         hotkeyAction = .fallback
         acknowledgedMacOSHotkey = nil
         appLanguage = .system
+        surfaceAppearance = .fallback
         treatURLsAsScreenshot = false
         reindentOnPaste = true
         // The web-capture sub-store resets its own published state; its

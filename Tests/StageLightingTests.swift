@@ -1,5 +1,6 @@
 import SwiftUI
 import Testing
+import VitrineDomain
 import VitrineRendering
 
 @testable import Vitrine
@@ -10,6 +11,21 @@ struct StageLightingTests {
         #expect(StageLighting.isLit(reduceTransparency: false, increasedContrast: false))
         #expect(!StageLighting.isLit(reduceTransparency: true, increasedContrast: false))
         #expect(!StageLighting.isLit(reduceTransparency: false, increasedContrast: true))
+    }
+
+    @Test func solidSurfaceAppearanceShowsTheFlatStageWhileGlassFollowsAccessibility() {
+        #expect(
+            StageLighting.isLit(
+                surfaceAppearance: .glass, reduceTransparency: false, increasedContrast: false))
+        #expect(
+            !StageLighting.isLit(
+                surfaceAppearance: .solid, reduceTransparency: false, increasedContrast: false))
+        #expect(
+            !StageLighting.isLit(
+                surfaceAppearance: .glass, reduceTransparency: true, increasedContrast: false))
+        #expect(
+            !StageLighting.isLit(
+                surfaceAppearance: .glass, reduceTransparency: false, increasedContrast: true))
     }
 
     @Test func cardFrameIsTheFittedCardCenteredOnTheStage() {

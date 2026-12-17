@@ -48,7 +48,7 @@ private struct CounterLegendField: View {
         .foregroundStyle(VitrineTokens.Text.primary)
         .padding(.horizontal, 8)
         .frame(width: 150, height: 25)
-        .background(Capsule().fill(VitrineTokens.Surface.stage.opacity(0.6)))
+        .chromeSurface(.toolbarPill, in: Capsule())
         .overlay(
             Capsule().strokeBorder(
                 isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
@@ -120,7 +120,7 @@ struct AnnotationToolbar: View {
                 }
             }
             .padding(3)
-            .background(Capsule().fill(VitrineTokens.Surface.stage.opacity(0.6)))
+            .chromeSurface(.toolbarPill, in: Capsule())
             .overlay(
                 Capsule().strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
 
@@ -133,9 +133,7 @@ struct AnnotationToolbar: View {
                     }
                 }
                 .padding(3)
-                .background(
-                    Capsule().fill(VitrineTokens.Surface.stage.opacity(0.6))
-                )
+                .chromeSurface(.toolbarPill, in: Capsule())
                 .overlay(
                     Capsule().strokeBorder(
                         VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
@@ -240,7 +238,7 @@ struct AnnotationToolbar: View {
                 )
                 .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
                 .padding(3)
-                .background(Capsule().fill(VitrineTokens.Surface.stage.opacity(0.6)))
+                .chromeSurface(.toolbarPill, in: Capsule())
                 .overlay(
                     Capsule().strokeBorder(
                         VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))

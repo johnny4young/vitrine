@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
 
 /// A short-lived, in-app heads-up display anchored near the menu bar that
@@ -50,6 +51,7 @@ struct CaptureHUDView: View {
     let feedback: Notifier.CaptureFeedback
     /// Whether decorative entrance animation is allowed (off under Reduce Motion).
     let animate: Bool
+    var surfaceAppearance: SurfaceAppearance? = nil
     /// Invoked when the user clicks a recovery action; the presenter dismisses the
     /// HUD and runs the corresponding handler.
     let onAction: (Notifier.RecoveryAction) -> Void
@@ -92,7 +94,10 @@ struct CaptureHUDView: View {
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
         .frame(maxWidth: 360, alignment: .leading)
-        .background(Brand.Surface.glass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
+        .chromeSurface(
+            .brandGlass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg),
+            appearance: surfaceAppearance
+        )
         .overlay(
             RoundedRectangle(cornerRadius: Brand.Radius.lg)
                 .strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
@@ -133,6 +138,7 @@ final class CaptureHUDController {
     private var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
     private let postAnnouncement: @MainActor (Announcement) -> Void
+    private let surfaceAppearance: @MainActor () -> SurfaceAppearance
 
     /// What VoiceOver hears for one feedback value. The panel never becomes key, so
     /// without an announcement a hotkey capture is silent to VoiceOver users.
@@ -141,9 +147,14 @@ final class CaptureHUDController {
         let isUrgent: Bool
     }
 
-    init(postAnnouncement: @escaping @MainActor (Announcement) -> Void = CaptureHUDController.post)
-    {
+    init(
+        postAnnouncement: @escaping @MainActor (Announcement) -> Void = CaptureHUDController.post,
+        surfaceAppearance: @escaping @MainActor () -> SurfaceAppearance = {
+            AppEnvironment.shared.appSettings.surfaceAppearance
+        }
+    ) {
         self.postAnnouncement = postAnnouncement
+        self.surfaceAppearance = surfaceAppearance
     }
 
     static func announcement(for feedback: Notifier.CaptureFeedback) -> Announcement {
@@ -173,8 +184,9 @@ final class CaptureHUDController {
             ?? CaptureHUD.shouldAnimate(
                 reduceMotion: CaptureHUD.reduceMotionEnabled)
 
-        let root = CaptureHUDView(feedback: feedback, animate: shouldAnimate) {
-            [weak self] action in
+        let root = CaptureHUDView(
+            feedback: feedback, animate: shouldAnimate, surfaceAppearance: surfaceAppearance()
+        ) { [weak self] action in
             onAction(action)
             self?.dismiss()
         }

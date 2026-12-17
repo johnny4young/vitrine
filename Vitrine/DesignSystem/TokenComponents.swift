@@ -1,5 +1,132 @@
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
+
+extension EnvironmentValues {
+    @Entry var surfaceAppearance: SurfaceAppearance = .fallback
+}
+
+/// Resolves effective chrome behavior from the per-app preference and macOS accessibility.
+@propertyWrapper
+struct ChromeSurfaceResolution: DynamicProperty {
+    @Environment(\.surfaceAppearance) private var preference
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var wrappedValue: ResolvedSurfaceAppearance {
+        resolve(preference: nil)
+    }
+
+    func resolve(preference override: SurfaceAppearance?) -> ResolvedSurfaceAppearance {
+        ResolvedSurfaceAppearance(
+            preference: override ?? preference,
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased)
+    }
+}
+
+/// Chrome roles that switch between translucent glass and solid flat surfaces.
+enum ChromeSurfaceRole {
+    case panel
+    case bar
+    case raised
+    case brandGlass
+    case toolbarPill
+    case popover
+
+    var solidColor: Color {
+        switch self {
+        case .panel, .bar: VitrineTokens.Surface.panel
+        case .raised, .brandGlass: VitrineTokens.Surface.card
+        case .toolbarPill: VitrineTokens.Surface.stage
+        case .popover: VitrineTokens.Surface.window
+        }
+    }
+
+    var glassMaterial: Material? {
+        switch self {
+        case .panel: .ultraThinMaterial
+        case .bar: .bar
+        case .raised: .regularMaterial
+        case .brandGlass: Brand.Surface.glass
+        case .toolbarPill, .popover: nil
+        }
+    }
+}
+
+extension View {
+    /// Applies a chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
+    func chromeSurface(
+        _ role: ChromeSurfaceRole, appearance: SurfaceAppearance? = nil
+    ) -> some View {
+        modifier(ChromeSurfaceModifier(role: role, appearance: appearance))
+    }
+
+    /// Applies a shaped chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
+    func chromeSurface<S: Shape>(
+        _ role: ChromeSurfaceRole, in shape: S, appearance: SurfaceAppearance? = nil
+    ) -> some View {
+        modifier(ChromeShapeSurfaceModifier(role: role, shape: shape, appearance: appearance))
+    }
+
+    /// Keeps sheet and popover containers opaque when solid surfaces are active.
+    func chromePresentationSurface(
+        _ fill: Color, appearance: SurfaceAppearance? = nil
+    ) -> some View {
+        modifier(ChromePresentationSurfaceModifier(fill: fill, appearance: appearance))
+    }
+}
+
+private struct ChromeSurfaceModifier: ViewModifier {
+    let role: ChromeSurfaceRole
+    let appearance: SurfaceAppearance?
+    @ChromeSurfaceResolution private var surface
+
+    func body(content: Content) -> some View {
+        if _surface.resolve(preference: appearance).usesSolidSurfaces {
+            content.background(role.solidColor)
+        } else if let material = role.glassMaterial {
+            content.background(material)
+        } else if role == .toolbarPill {
+            content.background(VitrineTokens.Surface.stage.opacity(0.6))
+        } else {
+            content
+        }
+    }
+}
+
+private struct ChromeShapeSurfaceModifier<S: Shape>: ViewModifier {
+    let role: ChromeSurfaceRole
+    let shape: S
+    let appearance: SurfaceAppearance?
+    @ChromeSurfaceResolution private var surface
+
+    func body(content: Content) -> some View {
+        if _surface.resolve(preference: appearance).usesSolidSurfaces {
+            content.background(role.solidColor, in: shape)
+        } else if let material = role.glassMaterial {
+            content.background(material, in: shape)
+        } else if role == .toolbarPill {
+            content.background(VitrineTokens.Surface.stage.opacity(0.6), in: shape)
+        } else {
+            content
+        }
+    }
+}
+
+private struct ChromePresentationSurfaceModifier: ViewModifier {
+    let fill: Color
+    let appearance: SurfaceAppearance?
+    @ChromeSurfaceResolution private var surface
+
+    func body(content: Content) -> some View {
+        if _surface.resolve(preference: appearance).usesSolidSurfaces {
+            content.presentationBackground(fill)
+        } else {
+            content
+        }
+    }
+}
 
 // The shared chrome components of the current designed surfaces.
 // Every visual value here resolves through `VitrineTokens`; the shapes and
@@ -110,6 +237,7 @@ struct TokenRow<Content: View>: View {
                             .frame(width: 260, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(VitrineTokens.Spacing.sm)
+                            .chromePresentationSurface(VitrineTokens.Surface.panel)
                     }
                 }
                 Spacer(minLength: VitrineTokens.Spacing.sm)
@@ -445,7 +573,7 @@ struct ChipScroll<Content: View>: View {
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ChromeSurfaceResolution private var surface
 
     @State private var model = ChipScrollModel()
 
@@ -524,7 +652,7 @@ struct ChipScroll<Content: View>: View {
 
     @ViewBuilder
     private func edgeMask(fades: Bool, from start: UnitPoint, to end: UnitPoint) -> some View {
-        if fades && !reduceTransparency {
+        if fades && !surface.usesSolidSurfaces {
             LinearGradient(colors: [.clear, .black], startPoint: start, endPoint: end)
                 .frame(width: ChipScrollExtent.fadeWidth)
         } else {

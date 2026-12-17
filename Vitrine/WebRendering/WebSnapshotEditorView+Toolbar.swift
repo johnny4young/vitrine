@@ -53,7 +53,7 @@ extension WebSnapshotEditorView {
         .padding(.vertical, 10)
         .padding(.trailing, VitrineTokens.Spacing.md)
         .padding(.leading, 86)
-        .background(.ultraThinMaterial)
+        .chromeSurface(.panel)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

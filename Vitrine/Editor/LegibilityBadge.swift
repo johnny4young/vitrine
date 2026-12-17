@@ -97,6 +97,7 @@ struct LegibilityBadge: View {
             .accessibilityIdentifier("theme-legibility-badge")
             .popover(isPresented: $isShowingDetails, arrowEdge: .leading) {
                 details(report)
+                    .chromePresentationSurface(VitrineTokens.Surface.panel)
                     .task(id: report) {
                         var config = settings.style
                         config.code = model.stagedCode ?? ""

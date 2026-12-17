@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
 
 /// Where the card, its floor and its caption sit on the stage, shared by the lighting and
@@ -85,13 +86,14 @@ struct StageLighting: View {
     let confirmation: CopyConfirmation
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ChromeSurfaceResolution private var surface
 
     var body: some View {
         Group {
             if Self.isLit(
-                reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
+                surfaceAppearance: surface.preference,
+                reduceTransparency: surface.reduceTransparency,
+                increasedContrast: surface.increasedContrast)
             {
                 lit
             } else {
@@ -102,8 +104,20 @@ struct StageLighting: View {
         .accessibilityHidden(true)
     }
 
+    nonisolated static func isLit(
+        surfaceAppearance: SurfaceAppearance, reduceTransparency: Bool, increasedContrast: Bool
+    ) -> Bool {
+        ResolvedSurfaceAppearance(
+            preference: surfaceAppearance,
+            reduceTransparency: reduceTransparency,
+            increasedContrast: increasedContrast
+        ).usesStageLighting
+    }
+
     nonisolated static func isLit(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
-        !reduceTransparency && !increasedContrast
+        isLit(
+            surfaceAppearance: .fallback, reduceTransparency: reduceTransparency,
+            increasedContrast: increasedContrast)
     }
 
     private var lit: some View {
@@ -290,17 +304,14 @@ struct WallBackdrop: View {
 private struct LitWallCard: ViewModifier {
     let radius: CGFloat
     let coneStrength: Double
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .background {
                 WallBackdrop(
-                    isLit: StageLighting.isLit(
-                        reduceTransparency: reduceTransparency,
-                        increasedContrast: contrast == .increased),
+                    isLit: surface.usesStageLighting,
                     coneStrength: coneStrength)
             }
             .clipShape(shape)

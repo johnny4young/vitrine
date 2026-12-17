@@ -75,6 +75,7 @@ struct WebSnapshotEditorView: View {
         }
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .sheet(isPresented: $showDisclosure) {
             WebPrivacyDisclosureView(
                 onConfirm: {
