@@ -24,7 +24,7 @@ final class MenuBarPanelState {
 
     init(
         pasteboard: NSPasteboard = .general, reader: ClipboardReader = .live,
-        watchInterval: Duration = .seconds(1), access: NSPasteboard.AccessBehavior? = nil
+        watchInterval: Duration = .seconds(1), access: ClipboardAccessBehavior? = nil
     ) {
         clipboardMonitor = ClipboardMonitor(
             pasteboard: pasteboard, reader: reader, watchInterval: watchInterval,
@@ -61,7 +61,7 @@ final class MenuBarPanelState {
 
     /// Called as the panel opens: the preview shows only when the clipboard holds text that
     /// may be read without asking, which is Always Allow.
-    func refreshClipboard(access: NSPasteboard.AccessBehavior? = nil) {
+    func refreshClipboard(access: ClipboardAccessBehavior? = nil) {
         clipboardMonitor.refresh(access: access)
         showsClipboardPreview = clipboardMonitor.readsContents
     }

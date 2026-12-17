@@ -7,22 +7,22 @@ struct PlatformSupportContractTests {
         .deletingLastPathComponent()
         .deletingLastPathComponent()
 
-    @Test func everyGeneratedTargetAndHomebrewUseTheTahoeFloor() throws {
+    @Test func everyGeneratedTargetAndHomebrewUseTheSequoiaFloor() throws {
         let project = try Self.text("project.yml")
-        #expect(project.contains("macOS: \"26.0\""))
+        #expect(project.contains("macOS: \"15.0\""))
         // Every per-target declaration must sit on the floor; the project-wide default is
-        // the nested `macOS: "26.0"` checked above.
+        // the nested `macOS: "15.0"` checked above.
         let declaredFloors =
             project
             .split(separator: "\n")
             .map { $0.trimmingCharacters(in: .whitespaces) }
             .filter { $0.hasPrefix("deploymentTarget: \"") }
         #expect(!declaredFloors.isEmpty, "project.yml declares no deployment target at all")
-        let offenders = Set(declaredFloors.filter { $0 != "deploymentTarget: \"26.0\"" })
+        let offenders = Set(declaredFloors.filter { $0 != "deploymentTarget: \"15.0\"" })
         #expect(
             offenders.isEmpty,
             """
-            Every generated target must declare the Tahoe floor. Found: \
+            Every generated target must declare the Sequoia floor. Found: \
             \(offenders.sorted().joined(separator: ", "))
             """)
 
@@ -35,8 +35,8 @@ struct PlatformSupportContractTests {
                 "check-appcast-requirements.py --minimum-system-version \(floor) "))
 
         let cask = try Self.text("packaging/Casks/vitrine.rb")
-        #expect(cask.contains("depends_on macos: :tahoe"))
-        #expect(!cask.contains("depends_on macos: :sequoia"))
+        #expect(cask.contains("depends_on macos: :sequoia"))
+        #expect(!cask.contains("depends_on macos: :sonoma"))
     }
 
     @Test func everyBuildTargetsAppleSiliconOnly() throws {
@@ -50,28 +50,30 @@ struct PlatformSupportContractTests {
         }
     }
 
-    @Test func publicDocumentationAndWebsiteAgreeOnTheTahoeFloor() throws {
+    @Test func publicDocumentationAndWebsiteAgreeOnTheSequoiaFloor() throws {
         let readme = try Self.text("README.md")
-        #expect(readme.contains("platform-macOS%2026%2B"))
-        #expect(!readme.contains("platform-macOS%2015%2B"))
+        #expect(readme.contains("platform-macOS%2015%2B"))
+        #expect(!readme.contains("platform-macOS%2026%2B"))
 
         let expected: [(String, String)] = [
-            ("README.md", "macOS **26.0+** (Tahoe or later) on Apple silicon"),
-            ("CONTRIBUTING.md", "macOS 26+"),
-            ("docs/PROJECT.md", "deployment floor is macOS 26 Tahoe"),
-            ("docs/ARCHITECTURE.md", "public binary floor is macOS 26 Tahoe"),
-            ("docs/APP-STORE.md", "26.0 (Tahoe)"),
-            ("docs/RELEASING.md", "macOS 26.0 Tahoe"),
-            ("site/src/i18n/content.ts", "macOS 26+"),
+            ("README.md", "macOS **15.0+** (Sequoia or later) on Apple silicon"),
+            ("CONTRIBUTING.md", "macOS 15+ on Apple silicon"),
+            ("docs/PROJECT.md", "deployment floor is macOS 15 Sequoia"),
+            ("docs/ARCHITECTURE.md", "public binary floor is macOS 15 Sequoia"),
+            ("docs/APP-STORE.md", "15.0 (Sequoia)"),
+            ("docs/RELEASING.md", "macOS 15.0 Sequoia"),
+            ("site/src/i18n/content.ts", "macOS 15+ on Apple silicon"),
+            ("site/src/i18n/comparisons.ts", "macOS 15+ (Apple silicon)"),
             (
                 "site/src/layouts/BaseLayout.astro",
-                "operatingSystem: 'macOS 26 Tahoe or later'"
+                "operatingSystem: 'macOS 15 Sequoia or later'"
             ),
         ]
 
         for (path, phrase) in expected {
             #expect(try Self.text(path).contains(phrase), "\(path) must contain \(phrase)")
         }
+        #expect(!(try Self.text("site/src/i18n/comparisons.ts")).contains("macOS 26"))
     }
 
     private static func text(_ path: String) throws -> String {

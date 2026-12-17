@@ -291,8 +291,9 @@ jobs:
 
   build:
     # Runtime compatibility is an explicit product gate, not an inference from
-    # whichever OS `macos-latest` happens to select: the job pins the supported floor
-    # on GitHub's standard arm64 label, and setup-xcode picks its newest stable Xcode.
+    # whichever OS `macos-latest` happens to select: the job pins Tahoe 26 on
+    # GitHub's standard arm64 label while building for the 15.0 deployment floor,
+    # and setup-xcode picks its newest stable Xcode.
     # Literal names, not a matrix: a skipped matrix job reports its unexpanded name,
     # which never satisfies the required check.
     name: Build & test · Tahoe 26

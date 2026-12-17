@@ -186,9 +186,9 @@ and the EN/ES website copy in `site/src/i18n/` and `site/src/components/CLIDocsP
 CI is a release gate, not just a compile check.
 
 - **`.github/workflows/ci.yml`** runs on every push to `main` and every pull
-  request. Its macOS gates run on `macos-26` (Tahoe), the supported floor, under
-  literal job names: a skipped matrix job reports its unexpanded name, which never
-  satisfies a required check. Before building, each job records the exact image,
+  request. Its macOS gates run on `macos-26` (Tahoe) while targeting the `15.0` Sequoia
+  deployment floor, under literal job names: a skipped matrix job reports its unexpanded
+  name, which never satisfies a required check. Before building, each job records the exact image,
   Xcode, and Swift versions into the job summary, so a green or red result is always
   tied to a known environment. CI validates every workflow's YAML, then runs
   `make lint`, `make build-release`, `make test-ci-coverage`, `make perf`, and
@@ -270,12 +270,12 @@ CI is a release gate, not just a compile check.
 ### Supported macOS matrix
 
 `project.yml` remains the source of truth and sets the public deployment target to
-macOS 26.0 Tahoe with `ARCHS: arm64`. Every app-owned target uses that same floor, and the
-Homebrew cask declares `:tahoe` and `arch: :arm64` so unsupported installations fail
+macOS 15.0 Sequoia with `ARCHS: arm64`. Every app-owned target uses that same floor, and the
+Homebrew cask declares `:sequoia` and `arch: :arm64` so unsupported installations fail
 before launch. Sparkle's `generate_appcast` writes the same floor and the `arm64` hardware
 requirement into the appcast, and `scripts/check-appcast-requirements.py` fails the release
-if either is missing, so Sequoia and Intel Macs stay on 1.3.0 instead of being offered an
-update they cannot open. Active runtime certification covers:
+if either is missing, so Intel Macs and macOS releases older than Sequoia stay on 1.3.0
+instead of being offered an update they cannot open. Active runtime certification covers:
 
 | Runtime | GitHub label | Required gates |
 | --- | --- | --- |

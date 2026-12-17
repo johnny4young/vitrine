@@ -12,6 +12,12 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- Lowered the minimum deployment target to macOS 15 Sequoia (`MACOSX_DEPLOYMENT_TARGET = 15.0`)
+  on Apple silicon, guarding `FoundationModels` alt-text drafting (macOS 26+) and macOS 15.4+
+  clipboard access/pattern inspection behind availability checks with clean fallbacks.
+
 ## [2.3.0] - 2026-12-15
 
 ### Added

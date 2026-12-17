@@ -14,7 +14,7 @@ questions are routed through [SUPPORT.md](SUPPORT.md).
 
 ## Prerequisites
 
-- macOS 26+ on Apple silicon and **Xcode 26+**
+- macOS 15+ on Apple silicon and **Xcode 26+**
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), installed from the verified
   release asset with `./scripts/install-xcodegen.sh`
 - Node.js matching `engines.node` in [`site/package.json`](site/package.json) for

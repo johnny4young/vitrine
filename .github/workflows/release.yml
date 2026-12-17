@@ -402,8 +402,8 @@ jobs:
           # covers the DMG bytes and is preserved verbatim.
           python3 scripts/mark-informational-update.py dist/appcast.xml
 
-          # Sequoia and Intel hosts must stay on their last compatible build.
-          python3 scripts/check-appcast-requirements.py --minimum-system-version 26.0 dist/appcast.xml
+          # Intel hosts and macOS releases older than Sequoia stay on their last compatible build.
+          python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 dist/appcast.xml
 
           echo "generated=true" >> "$GITHUB_OUTPUT"
 

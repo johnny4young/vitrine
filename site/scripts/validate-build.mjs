@@ -78,9 +78,9 @@ requireText(spanishCli, 'Problemas frecuentes y soluciones', 'Spanish CLI troubl
 requireText(english, 'application/ld+json', 'English structured data');
 requireText(spanish, 'application/ld+json', 'Spanish structured data');
 requireText(english, `"softwareVersion":"${version}"`, 'Project version sync');
-requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
+requireText(english, '"operatingSystem":"macOS 15 Sequoia or later"', 'Sequoia metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
-requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
+requireText(english, 'macOS 15+ on Apple silicon', 'English deployment floor');
 requireText(english, 'id="bench"', 'Style bench');
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
@@ -106,13 +106,13 @@ requireText(spanish, 'Licencia PRO perpetua + 1 año de actualizaciones incluida
 requireText(spanish, 'renovación opcional después de 12 meses', 'Spanish optional renewal policy');
 requireText(spanish, '15 de marzo de 2027', 'Spanish Early Adopter window');
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
-requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
+requireText(spanish, 'macOS 15+ en Apple silicon', 'Spanish deployment floor');
 requireAbsent(english, '2026 launch period', 'Stale English pricing window');
 requireAbsent(spanish, 'periodo de lanzamiento de 2026', 'Stale Spanish pricing window');
 requireAbsent(english, 'Early bird · 2026 only', 'Stale English pricing badge');
 requireAbsent(spanish, 'Lanzamiento · solo 2026', 'Stale Spanish pricing badge');
-requireAbsent(english, 'macOS 15+', 'Stale English deployment floor');
-requireAbsent(spanish, 'macOS 15+', 'Stale Spanish deployment floor');
+requireAbsent(english, 'macOS 26+ on Apple silicon', 'Stale English deployment floor');
+requireAbsent(spanish, 'macOS 26+ en Apple silicon', 'Stale Spanish deployment floor');
 requireAbsent(english, '160+ languages', 'Stale language catalog claim');
 requireAbsent(spanish, '160+ lenguajes', 'Stale Spanish language catalog claim');
 requireAbsent(english, 'fully local', 'Overbroad local-rendering claim');

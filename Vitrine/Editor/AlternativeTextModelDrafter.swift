@@ -6,6 +6,7 @@ import VitrineRendering
 #if canImport(FoundationModels)
     import FoundationModels
 
+    @available(macOS 26, *)
     @Generable
     private nonisolated struct GeneratedAlternativeText {
         @Guide(description: "One or two plain sentences describing the code or terminal capture.")
@@ -25,6 +26,7 @@ nonisolated protocol AlternativeTextModelGenerator: Sendable {
 nonisolated struct FoundationModelsAlternativeTextGenerator: AlternativeTextModelGenerator {
     var isAvailable: Bool {
         #if canImport(FoundationModels)
+            guard #available(macOS 26, *) else { return false }
             let env = ProcessInfo.processInfo.environment
             // Tests get the heuristic; every UI test launches with its own defaults suite.
             if env["VITRINE_USER_DEFAULTS_SUITE"] != nil
@@ -43,6 +45,7 @@ nonisolated struct FoundationModelsAlternativeTextGenerator: AlternativeTextMode
 
     func generate(instructions: String, prompt: String) async throws -> String {
         #if canImport(FoundationModels)
+            guard #available(macOS 26, *) else { throw CancellationError() }
             let session = LanguageModelSession(instructions: instructions)
             let response = try await session.respond(
                 to: prompt, generating: GeneratedAlternativeText.self)

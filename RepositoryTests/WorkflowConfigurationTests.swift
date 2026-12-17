@@ -286,7 +286,7 @@ struct WorkflowConfigurationTests {
 
         for (name, job) in [("build", buildJob), ("UI", uiJob), ("visual tour", tourJob)] {
             #expect(job.contains("runs-on: macos-26"), "\(name) job must exercise Tahoe")
-            #expect(!job.contains("macos-15"), "\(name) job must not run below the floor")
+            #expect(!job.contains("macos-14"), "\(name) job must not run below the floor")
             // A skipped matrix job reports its unexpanded name and never satisfies the
             // required check, so the gated jobs carry literal names.
             #expect(!job.contains("strategy:"), "\(name) job must not use a matrix")

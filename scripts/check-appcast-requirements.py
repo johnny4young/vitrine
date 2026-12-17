@@ -6,7 +6,7 @@ only when every appcast item carries the deployment floor and the Apple-silicon
 requirement. `generate_appcast` derives both from the app it reads, so this check
 catches a build that quietly regained an Intel slice or a lower floor.
 
-    python3 scripts/check-appcast-requirements.py --minimum-system-version 26.0 dist/appcast.xml
+    python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 dist/appcast.xml
     python3 scripts/check-appcast-requirements.py --self-test
 """
 
@@ -75,7 +75,7 @@ SAMPLE_APPCAST = """<?xml version="1.0" standalone="yes"?>
         <item>
             <sparkle:version>40</sparkle:version>
             <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
-            <sparkle:minimumSystemVersion>26.0</sparkle:minimumSystemVersion>
+            <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
         </item>
     </channel>
@@ -89,23 +89,23 @@ def run_self_test() -> int:
             raise RuntimeError(f"appcast-requirements self-test failed: {label}")
 
     expect(
-        appcast_problems(SAMPLE_APPCAST, "26.0", "com.johnny4young.vitrine") == [],
+        appcast_problems(SAMPLE_APPCAST, "15.0", "com.johnny4young.vitrine") == [],
         "a compliant channel and item passes",
     )
-    expect(len(appcast_problems(SAMPLE_APPCAST, "27.0")) == 1, "a different floor fails")
+    expect(len(appcast_problems(SAMPLE_APPCAST, "26.0")) == 1, "a different floor fails")
     expect(
-        len(appcast_problems(SAMPLE_APPCAST, "26.0", "com.example.other")) == 1,
+        len(appcast_problems(SAMPLE_APPCAST, "15.0", "com.example.other")) == 1,
         "a different bundle identifier fails",
     )
     expect(
-        len(appcast_problems(SAMPLE_APPCAST, "26.0", "")) == 1,
+        len(appcast_problems(SAMPLE_APPCAST, "15.0", "")) == 1,
         "an empty expected bundle identifier fails",
     )
     missing_bundle_id = SAMPLE_APPCAST.replace(
         "<sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>", ""
     )
     expect(
-        len(appcast_problems(missing_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        len(appcast_problems(missing_bundle_id, "15.0", "com.johnny4young.vitrine")) == 1,
         "a missing bundle identifier fails",
     )
     empty_bundle_id = SAMPLE_APPCAST.replace(
@@ -113,7 +113,7 @@ def run_self_test() -> int:
         "<sparkle:bundleIdentifier>   </sparkle:bundleIdentifier>",
     )
     expect(
-        len(appcast_problems(empty_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        len(appcast_problems(empty_bundle_id, "15.0", "com.johnny4young.vitrine")) == 1,
         "an empty channel bundle identifier fails",
     )
     extra_bundle_id = SAMPLE_APPCAST.replace(
@@ -122,17 +122,17 @@ def run_self_test() -> int:
         "        <sparkle:bundleIdentifier>com.example.other</sparkle:bundleIdentifier>",
     )
     expect(
-        len(appcast_problems(extra_bundle_id, "26.0", "com.johnny4young.vitrine")) == 1,
+        len(appcast_problems(extra_bundle_id, "15.0", "com.johnny4young.vitrine")) == 1,
         "an extra mismatched channel bundle identifier fails",
     )
     intel = SAMPLE_APPCAST.replace(
         "<sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>", ""
     )
-    expect(len(appcast_problems(intel, "26.0")) == 1, "a missing arm64 requirement fails")
+    expect(len(appcast_problems(intel, "15.0")) == 1, "a missing arm64 requirement fails")
     empty = SAMPLE_APPCAST[: SAMPLE_APPCAST.index("<item>")] + "</channel>\n</rss>\n"
-    expect(appcast_problems(empty, "26.0") == ["appcast has no items"], "no items fails")
+    expect(appcast_problems(empty, "15.0") == ["appcast has no items"], "no items fails")
     doctype = SAMPLE_APPCAST.replace("<rss", '<!DOCTYPE rss [<!ENTITY a "a">]>\n<rss', 1)
-    expect(len(appcast_problems(doctype, "26.0")) == 1, "a DTD is rejected")
+    expect(len(appcast_problems(doctype, "15.0")) == 1, "a DTD is rejected")
     print("Appcast requirement checks passed.")
     return 0
 
