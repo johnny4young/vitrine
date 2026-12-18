@@ -30,11 +30,11 @@ export function escapeXml(value: string): string {
 
 function cleanMarkdownInline(text: string): string {
   return text
-    .replace(/!\[([^\]]*)\]\([^)]+\)/g, '$1')
-    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/__([^_]+)__/g, '$1')
+    .replace(
+      /`([^`]+)`|!\[([^\]]*)\]\([^)]+\)|\[([^\]]+)\]\([^)]+\)|\*\*([^*]+)\*\*|__([^_]+)__/g,
+      (_, code, img, link, boldA, boldB) =>
+        code ?? img ?? (link ?? boldA ?? boldB ?? '').replace(/`([^`]+)`/g, '$1'),
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -90,15 +90,18 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
       const date = releaseMatch[2]?.trim() ?? '';
       currentSection = '';
 
-      if (version.toLowerCase() === 'unreleased' || !date) {
+      if (version.toLowerCase() === 'unreleased') {
         current = null;
         continue;
       }
 
+      if (!date) {
+        throw new Error(`CHANGELOG release [${version}] is missing a release date`);
+      }
+
       const pubDate = toRfc822UtcDate(date);
       if (!pubDate) {
-        current = null;
-        continue;
+        throw new Error(`Invalid CHANGELOG release date for [${version}]: ${date}`);
       }
 
       current = {

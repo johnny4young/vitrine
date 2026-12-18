@@ -366,14 +366,12 @@
   }
   .updates-fields input[type="email"]::placeholder { color: var(--text-tertiary); }
   .updates-fields input[type="email"]:focus-visible { border-color: var(--focus-ring); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-  .updates-fields input[type="email"]:user-invalid,
   .updates-fields input[type="email"][aria-invalid="true"] { border-color: #d93025; }
-  body.vitrine-dark .updates-fields input[type="email"]:user-invalid,
   body.vitrine-dark .updates-fields input[type="email"][aria-invalid="true"] { border-color: #ff6b6b; }
   .updates-fields button[type="submit"] { flex: none; white-space: nowrap; }
   .updates-fields button[type="submit"]:disabled { opacity: 0.65; cursor: progress; }
   .updates-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
-  .updates-option { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
+  .updates-option { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 28px; }
   .updates-option input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
   .updates-option label { font-size: 13.5px; color: var(--text-secondary); cursor: pointer; }
   .updates-turnstile { margin-top: 2px; }
@@ -385,6 +383,7 @@
   .updates-status a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
   @media (pointer: coarse) {
     .updates-fields input[type="email"], .updates-fields button[type="submit"] { min-height: 48px; }
+    .updates-option { min-height: 44px; }
   }
   @media (max-width: 520px) {
     .updates-fields { flex-direction: column; }

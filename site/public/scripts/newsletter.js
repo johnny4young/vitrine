@@ -2,6 +2,12 @@
   var TURNSTILE_SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
   var turnstileLoadPromise = null;
 
+  function removeElement(el) {
+    if (el && el.parentNode) {
+      el.parentNode.removeChild(el);
+    }
+  }
+
   function loadTurnstileScript() {
     if (window.turnstile && typeof window.turnstile.render === 'function') {
       return Promise.resolve(window.turnstile);
@@ -19,16 +25,33 @@
           resolve(window.turnstile);
         } else {
           turnstileLoadPromise = null;
+          removeElement(script);
           reject(new Error('Turnstile API unavailable'));
         }
       };
       script.onerror = function () {
         turnstileLoadPromise = null;
+        removeElement(script);
         reject(new Error('Failed to load Turnstile'));
       };
       (document.head || document.documentElement).appendChild(script);
     });
     return turnstileLoadPromise;
+  }
+
+  function createTimeoutSignal(ms) {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+      return { signal: AbortSignal.timeout(ms), cleanup: function () {} };
+    }
+    if (typeof AbortController !== 'undefined') {
+      var controller = new AbortController();
+      var timer = setTimeout(function () { controller.abort(); }, ms);
+      return {
+        signal: controller.signal,
+        cleanup: function () { clearTimeout(timer); },
+      };
+    }
+    return { signal: undefined, cleanup: function () {} };
   }
 
   function setStatusText(statusEl, text, kind) {
@@ -66,6 +89,9 @@
 
   var forms = document.querySelectorAll('[data-newsletter-form]');
   forms.forEach(function (form) {
+    if (form.dataset.newsletterBound) return;
+    form.dataset.newsletterBound = '1';
+
     var emailInput = form.querySelector('input[type="email"]');
     var crossPromoInput = form.querySelector('input[name="crossPromo"]');
     var submitButton = form.querySelector('button[type="submit"]');
@@ -84,32 +110,54 @@
     var turnstileToken = '';
     var turnstileRequested = false;
     var turnstileFailed = false;
+    var widgetErrored = false;
     var submitting = false;
+
+    function showError() {
+      setStatusWithRssLink(statusEl, form.dataset.msgError || '', form.dataset.rssLabel || 'RSS', 'error');
+    }
+
+    function resetWidget() {
+      if (widgetId != null && window.turnstile && typeof window.turnstile.reset === 'function') {
+        try { window.turnstile.reset(widgetId); } catch (_) { /* ignore */ }
+      }
+    }
 
     function ensureTurnstile() {
       if (!siteKey || turnstileRequested || !container) return;
       turnstileRequested = true;
       turnstileFailed = false;
+      widgetErrored = false;
       container.hidden = false;
       loadTurnstileScript().then(function (turnstile) {
-        if (widgetId !== null) return;
+        if (widgetId != null) return;
         var theme = document.body && document.body.classList && document.body.classList.contains('vitrine-dark')
           ? 'dark'
           : 'light';
-        widgetId = turnstile.render(container, {
+        var rendered = turnstile.render(container, {
           sitekey: siteKey,
           theme: theme,
           language: lang,
           callback: function (token) {
             turnstileToken = token || '';
+            widgetErrored = false;
+            if (statusEl.getAttribute('data-state') === 'error') {
+              setStatusText(statusEl, '', '');
+            }
           },
           'expired-callback': function () {
             turnstileToken = '';
           },
           'error-callback': function () {
             turnstileToken = '';
+            widgetErrored = true;
+            showError();
           },
         });
+        if (typeof rendered !== 'string' || !rendered) {
+          throw new Error('Turnstile render failed');
+        }
+        widgetId = rendered;
       }).catch(function () {
         turnstileRequested = false;
         turnstileFailed = true;
@@ -118,21 +166,20 @@
       });
     }
 
-    function showError() {
-      setStatusWithRssLink(statusEl, form.dataset.msgError || '', form.dataset.rssLabel || 'RSS', 'error');
-    }
-
     function onInteract() {
-      if (siteKey) {
+      if (siteKey && !turnstileFailed) {
         ensureTurnstile();
       }
     }
 
     form.addEventListener('focusin', onInteract);
-    form.addEventListener('pointerdown', onInteract);
+    if (crossPromoInput) {
+      crossPromoInput.addEventListener('change', onInteract);
+    }
 
     emailInput.addEventListener('input', function () {
-      if (emailInput.getAttribute('aria-invalid') === 'true' && isValidEmail(emailInput)) {
+      var trimmed = (emailInput.value || '').trim();
+      if (emailInput.getAttribute('aria-invalid') === 'true' && (!trimmed || isValidEmail(emailInput))) {
         emailInput.removeAttribute('aria-invalid');
         setStatusText(statusEl, '', '');
       }
@@ -172,10 +219,19 @@
         ensureTurnstile();
         return;
       }
+
+      if (widgetErrored) {
+        widgetErrored = false;
+        turnstileToken = '';
+        resetWidget();
+        showError();
+        return;
+      }
+
       ensureTurnstile();
 
       var token = turnstileToken;
-      if (!token && widgetId !== null && window.turnstile && typeof window.turnstile.getResponse === 'function') {
+      if (!token && widgetId != null && window.turnstile && typeof window.turnstile.getResponse === 'function') {
         token = window.turnstile.getResponse(widgetId) || '';
       }
       if (!token) {
@@ -197,15 +253,23 @@
         turnstileToken: token,
       };
 
-      fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(15000),
+      var timeout = { signal: undefined, cleanup: function () {} };
+      Promise.resolve().then(function () {
+        timeout = createTimeoutSignal(15000);
+        return fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+          signal: timeout.signal,
+        });
       }).then(function (response) {
         if (response.ok) {
-          emailInput.value = '';
-          if (crossPromoInput) crossPromoInput.checked = false;
+          if (typeof form.reset === 'function') {
+            form.reset();
+          } else {
+            emailInput.value = '';
+            if (crossPromoInput) crossPromoInput.checked = false;
+          }
           setStatusText(statusEl, form.dataset.msgSuccess || '', 'success');
           return;
         }
@@ -223,13 +287,12 @@
           }
         });
       }).catch(showError).finally(function () {
+        timeout.cleanup();
         submitting = false;
         submitButton.disabled = false;
         submitButton.textContent = submitLabel;
         turnstileToken = '';
-        if (widgetId !== null && window.turnstile && typeof window.turnstile.reset === 'function') {
-          window.turnstile.reset(widgetId);
-        }
+        resetWidget();
       });
     });
   });

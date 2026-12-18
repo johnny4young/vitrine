@@ -44,7 +44,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim(
       enterkeyhint="send"
       required
       placeholder={labels.updatesEmailPlaceholder}
-      aria-describedby="updates-status"
+      aria-describedby="updates-disclosure updates-status"
     />
     <button type="submit" class="btn btn-primary">{labels.updatesSubmit}</button>
   </div>

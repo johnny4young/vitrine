@@ -46,7 +46,7 @@ const robots = await read('robots.txt');
 const headers = await read('_headers');
 const rss = await read('rss.xml');
 const siteScript = await readFile(new URL('../public/scripts/site.js', import.meta.url), 'utf8');
-const newsletterScript = await readFile(new URL('../public/scripts/newsletter.js', import.meta.url), 'utf8');
+const newsletterScript = await read('scripts/newsletter.js');
 const projectSpec = await readFile(resolve(process.cwd(), '..', 'project.yml'), 'utf8');
 const readme = await readFile(resolve(process.cwd(), '..', 'README.md'), 'utf8');
 const cliUsage = await readFile(
@@ -133,15 +133,24 @@ requireAbsent(siteScript, 'raw.githubusercontent.com', 'Static release highlight
 requireText(headers, "connect-src 'self' https://api.github.com https://updates.johnny4young.dev;", 'Website connection policy');
 requireText(headers, "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;", 'Website script policy');
 requireText(headers, 'frame-src https://challenges.cloudflare.com;', 'Website frame policy');
+requireText(headers, 'Content-Type: application/rss+xml; charset=utf-8', 'RSS MIME header');
 requireAbsent(headers, 'raw.githubusercontent.com', 'Website connection policy');
 requireText(rss, '<?xml version="1.0" encoding="UTF-8"?>', 'RSS XML declaration');
 requireText(rss, '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">', 'RSS 2.0 root element');
 requireText(rss, 'href="https://vitrineframe.app/rss.xml"', 'RSS atom self link');
-requireText(rss, `<title>Vitrine ${version}</title>`, 'RSS latest release sync');
-requireAbsent(rss, 'Unreleased', 'RSS excludes Unreleased');
+const firstRssTitle = rss.match(/<item>[\s\S]*?<title>([^<]+)<\/title>/)?.[1];
+if (firstRssTitle !== `Vitrine ${version}`) {
+  throw new Error(`RSS latest release sync: expected Vitrine ${version}, found ${firstRssTitle}`);
+}
+if (/<title>[^<]*Unreleased[^<]*<\/title>/i.test(rss)) {
+  throw new Error('RSS excludes Unreleased: found Unreleased item title');
+}
 for (const [html, label] of [[english, 'English'], [spanish, 'Spanish'], [cli, 'English CLI'], [spanishCli, 'Spanish CLI']]) {
   requireText(html, '<link rel="alternate" type="application/rss+xml" title="Vitrine Releases" href="/rss.xml">', `${label} RSS autodiscovery link`);
-  requireText(html, 'href="/rss.xml"', `${label} RSS footer link`);
+  if (!/<footer\b[\s\S]*?<a\b[^>]*\bhref="\/rss\.xml"/.test(html)) {
+    throw new Error(`${label} RSS footer link: missing <a href="/rss.xml"> inside <footer>`);
+  }
+  requireText(html, 'src="/scripts/newsletter.js"', `${label} newsletter script`);
   requireAbsent(html, 'challenges.cloudflare.com', `${label} must lazy-load Turnstile on interaction`);
 }
 requireText(english, 'data-product="vitrine"', 'English newsletter product');
@@ -214,6 +223,7 @@ requireAbsent(spanishRaySo, '(⌘⇧S)', 'Spanish Ray.so comparison page');
 
 for (const required of [
   'rss.xml',
+  'scripts/newsletter.js',
   'sitemap-index.xml',
   'sitemap-0.xml',
   'es.html',
