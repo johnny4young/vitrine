@@ -1,4 +1,5 @@
 import { validateLocalizedHomes, validateLanguageLinks } from './localization-contract.mjs';
+import { parsePolarCheckoutUrl } from '../src/lib/checkout.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -107,6 +108,22 @@ requireText(spanish, 'No hay una prueba que caduque', 'Spanish no-expiry evaluat
 requireText(spanish, 'Licencia PRO perpetua + 1 año de actualizaciones incluidas', 'Spanish perpetual license and update policy');
 requireText(spanish, 'renovación opcional después de 12 meses', 'Spanish optional renewal policy');
 requireText(spanish, '15 de marzo de 2027', 'Spanish Early Adopter window');
+const macBundleCheckoutUrl = parsePolarCheckoutUrl(process.env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE);
+if (macBundleCheckoutUrl) {
+  requireText(english, 'data-mac-bundle', 'English bundle callout');
+  requireText(spanish, 'data-mac-bundle', 'Spanish bundle callout');
+  requireText(english, `href="${macBundleCheckoutUrl}"`, 'English bundle checkout URL');
+  requireText(spanish, `href="${macBundleCheckoutUrl}"`, 'Spanish bundle checkout URL');
+  requireText(english, 'Mac Local-First Suite', 'English bundle title');
+  requireText(spanish, 'Suite Mac Local-First', 'Spanish bundle title');
+  requireText(english, '<del class="pro-bundle-was">$79</del>', 'English bundle regular price');
+  requireText(spanish, '<del class="pro-bundle-was">$79</del>', 'Spanish bundle regular price');
+} else {
+  requireAbsent(english, 'data-mac-bundle', 'English unconfigured bundle callout');
+  requireAbsent(spanish, 'data-mac-bundle', 'Spanish unconfigured bundle callout');
+  requireAbsent(english, 'Mac Local-First Suite', 'English unconfigured bundle title');
+  requireAbsent(spanish, 'Suite Mac Local-First', 'Spanish unconfigured bundle title');
+}
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
 requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
 requireAbsent(english, '2026 launch period', 'Stale English pricing window');
