@@ -1,11 +1,7 @@
 name: Xcode 27 preview (non-required)
 
 on:
-  # This is an early-warning lane, not a pull-request or release gate. GitHub's
-  # xcode-27 preview image pairs the preview Xcode and SDK with a host macOS that has
-  # changed during the preview, so each run records the exact host in its summary.
-  schedule:
-    - cron: "0 8 * * 3"
+  # Manual early-warning lane, never on PRs, pushes, or a cron schedule.
   workflow_dispatch:
 
 permissions:

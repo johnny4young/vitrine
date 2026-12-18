@@ -27,10 +27,9 @@ const { copy } = Astro.props;
   </main>
   <SiteFooter locale={copy.locale} />
   <script is:inline type="module">
-    import { fetchPublishedDownload } from '/scripts/release.js';
-    fetchPublishedDownload().then(({ version, url }) => {
-      document.querySelectorAll('[data-version]').forEach((element) => { element.textContent = version; });
-      document.querySelectorAll('[data-download]').forEach((element) => { element.href = url; });
-    }).catch(() => { /* Keep the static download route when offline or rate-limited. */ });
+    import { applyPublishedDownload, fetchPublishedDownload } from '/scripts/release.js';
+    fetchPublishedDownload()
+      .then((download) => applyPublishedDownload(document, download))
+      .catch(() => { /* Keep the static download route when offline or rate-limited. */ });
   </script>
 </BaseLayout>
