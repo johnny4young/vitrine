@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineRendering
 
 /// The current designed Settings window shell: a 190 pt sidebar of
 /// navigation rows on the left and the active pane's scrolling content on the
@@ -16,6 +17,7 @@ struct SettingsRootView: View {
     /// Persisted through `AppDefaults` so the UI tests' isolated suite applies.
     @AppStorage(SettingsTab.storageKey, store: AppDefaults.current)
     private var selectedTab: SettingsTab = .general
+    @FocusState private var focusedSidebarTab: SettingsTab?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -38,9 +40,11 @@ struct SettingsRootView: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 24, height: 24)
+                    .accessibilityHidden(true)
                 Text("Settings")
                     .font(.system(size: VitrineTokens.FontSize.body, weight: .bold))
                     .foregroundStyle(VitrineTokens.Text.primary)
+                    .accessibilityAddTraits(.isHeader)
             }
             .padding(.horizontal, 8)
             .padding(.bottom, 14)
@@ -49,9 +53,17 @@ struct SettingsRootView: View {
                 SettingsSidebarRow(tab: tab, isActive: tab == selectedTab) {
                     selectedTab = tab
                 }
+                .focused($focusedSidebarTab, equals: tab)
             }
 
             Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Settings sections")
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: [.down, .repeat]) { press in
+            let blocked: EventModifiers = [.command, .option, .control, .shift]
+            guard press.modifiers.isDisjoint(with: blocked) else { return .ignored }
+            return moveSidebarFocus(by: press.key == .upArrow ? -1 : 1)
         }
         .padding(.horizontal, VitrineTokens.Spacing.sm)
         // Clears the traffic lights overlaying the top of the sidebar; the
@@ -103,6 +115,18 @@ struct SettingsRootView: View {
                 settings: environment.appSettings,
                 entitlements: environment.entitlements)
         }
+    }
+
+    private func moveSidebarFocus(by offset: Int) -> KeyPress.Result {
+        let tabs = SettingsTab.allCases
+        let anchor = focusedSidebarTab ?? selectedTab
+        guard let index = tabs.firstIndex(of: anchor) else { return .ignored }
+        let next = index + offset
+        guard tabs.indices.contains(next) else { return .handled }
+        let target = tabs[next]
+        focusedSidebarTab = target
+        selectedTab = target
+        return .handled
     }
 }
 
@@ -166,6 +190,7 @@ private struct SettingsSidebarRow: View {
     let isActive: Bool
     let action: () -> Void
 
+    @Environment(\.colorSchemeContrast) private var contrast
     @State private var isHovered = false
 
     var body: some View {
@@ -174,6 +199,7 @@ private struct SettingsSidebarRow: View {
                 Image(systemName: tab.symbolName)
                     .font(.system(size: 13, weight: .medium))
                     .frame(width: 18, height: 18)
+                    .accessibilityHidden(true)
                 tab.title
                     .font(
                         .system(
@@ -191,12 +217,20 @@ private struct SettingsSidebarRow: View {
                 RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
                     .fill(rowFill)
             )
+            .overlay {
+                if contrast == .increased && isHovered && !isActive {
+                    RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                        .allowsHitTesting(false)
+                }
+            }
             .contentShape(
                 RoundedRectangle(cornerRadius: VitrineTokens.Radius.md, style: .continuous)
             )
             .motionSensitiveAnimation(.easeInOut(duration: 0.13), value: isActive)
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: VitrineTokens.Radius.md, padding: 1.5)
         .onHover { isHovered = $0 }
         .accessibilityIdentifier(tab.navigationIdentifier)
         .accessibilityAddTraits(isActive ? [.isSelected] : [])

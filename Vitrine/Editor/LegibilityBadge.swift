@@ -91,6 +91,7 @@ struct LegibilityBadge: View {
                 .fixedSize()
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             .help("Low code contrast")
             .accessibilityLabel("Low code contrast")
             .accessibilityValue(Text(verbatim: ratio))

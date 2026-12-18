@@ -108,4 +108,41 @@ struct CustomThemeDraftTests {
         let savedPNG = try #require(ExportManager.pngData(from: savedImage))
         #expect(previewPNG == savedPNG)
     }
+
+    @Test func customThemeEditorComposesInLightModeAndExposesControlsAndAccessibility() throws {
+        let settings = AppSettings(defaults: ThemeTestFixtures.freshDefaults())
+        let draft = CustomThemeDraft()
+        let host = NSHostingView(
+            rootView: CustomThemeEditor(
+                settings: settings, draft: draft, onSave: { _, _ in }, onCancel: {}
+            )
+            .environment(\.colorScheme, .light))
+        host.appearance = NSAppearance(named: .accessibilityHighContrastAqua)
+        host.layoutSubtreeIfNeeded()
+        #expect(host.fittingSize.width == 460)
+        #expect(host.fittingSize.height >= 520)
+
+        let editorURL = URL(filePath: #filePath)
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .deletingLastPathComponent()
+            .appending(path: "Vitrine/Settings/CustomThemeEditor.swift")
+        let source = try String(contentsOf: editorURL, encoding: .utf8)
+        for identifier in [
+            "custom-theme-name-field",
+            "custom-theme-color-background", "custom-theme-color-foreground",
+            "custom-theme-color-keyword", "custom-theme-color-string",
+            "custom-theme-color-comment", "custom-theme-color-number",
+            "custom-theme-color-type", "custom-theme-color-function",
+            "custom-theme-color-variable", "custom-theme-color-attribute",
+            "custom-theme-preview", "custom-theme-preview-unavailable",
+            "save-custom-theme-button",
+        ] {
+            #expect(source.contains("\"\(identifier)\""), "missing \(identifier)")
+        }
+        #expect(source.contains(".accessibilityLabel(\"Theme preview\")"))
+        #expect(source.contains(".accessibilityAddTraits(.isImage)"))
+        #expect(source.contains(".onExitCommand(perform: onCancel)"))
+        #expect(!source.contains(".formStyle(.grouped)"))
+    }
 }
