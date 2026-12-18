@@ -81,10 +81,9 @@ requireText(english, `"softwareVersion":"${version}"`, 'Project version sync');
 requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
 requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
-requireText(english, 'data-dmg-size', 'English DMG size hydration hook');
-requireText(english, 'Signed DMG', 'English DMG size fallback');
 requireText(english, '100% native Swift', 'English native Swift positioning');
-requireText(english, 'zero cloud uploads', 'English zero cloud uploads claim');
+requireText(english, 'local rendering, zero cloud uploads', 'English scoped zero cloud uploads claim');
+requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
 requireText(english, 'id="bench"', 'Style bench');
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
@@ -111,10 +110,26 @@ requireText(spanish, 'renovación opcional después de 12 meses', 'Spanish optio
 requireText(spanish, '15 de marzo de 2027', 'Spanish Early Adopter window');
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
 requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
-requireText(spanish, 'data-dmg-size', 'Spanish DMG size hydration hook');
-requireText(spanish, 'DMG firmado', 'Spanish DMG size fallback');
 requireText(spanish, '100% Swift nativo', 'Spanish native Swift positioning');
-requireText(spanish, 'sin envíos a la nube', 'Spanish zero cloud uploads claim');
+requireText(spanish, 'renderizado local, sin envíos a la nube', 'Spanish scoped zero cloud uploads claim');
+requireAbsent(spanish, '&amp;amp;', 'Spanish double-escaped entity');
+for (const [html, label, format, fallback] of [
+  [english, 'English', '{size} DMG', 'Signed DMG'],
+  [spanish, 'Spanish', 'DMG de {size}', 'DMG firmado'],
+]) {
+  const hooks = [...html.matchAll(/<b\b[^>]*\bdata-dmg-size\b[^>]*>([^<]+)<\/b>/g)];
+  if (hooks.length !== 2) {
+    throw new Error(`${label} DMG size hooks: expected 2, found ${hooks.length}`);
+  }
+  for (const [tag, text] of hooks) {
+    if (!tag.includes(`data-dmg-format="${format}"`) || !format.includes('{size}')) {
+      throw new Error(`${label} DMG size hook missing format template ${format}: ${tag}`);
+    }
+    if (text !== fallback) {
+      throw new Error(`${label} DMG size fallback mismatch: expected ${fallback}, found ${text}`);
+    }
+  }
+}
 requireAbsent(english, '2026 launch period', 'Stale English pricing window');
 requireAbsent(spanish, 'periodo de lanzamiento de 2026', 'Stale Spanish pricing window');
 requireAbsent(english, 'Early bird · 2026 only', 'Stale English pricing badge');

@@ -44,8 +44,15 @@ test('formatDownloadSize formats byte counts cleanly and rejects invalid inputs'
   assert.equal(formatDownloadSize(16419118), '16.4 MB');
   assert.equal(formatDownloadSize(16_000_000), '16 MB');
   assert.equal(formatDownloadSize(1_500_000_000), '1.5 GB');
+  assert.equal(formatDownloadSize(999_950_000), '1 GB');
+  assert.equal(formatDownloadSize(999_949_999), '999.9 MB');
+  assert.equal(formatDownloadSize(999_500), '1 MB');
+  assert.equal(formatDownloadSize(999_499), '999 KB');
   assert.equal(formatDownloadSize(24_500), '25 KB');
+  assert.equal(formatDownloadSize(999.5), '1 KB');
+  assert.equal(formatDownloadSize(999.4), '999 B');
   assert.equal(formatDownloadSize(42), '42 B');
+  assert.equal(formatDownloadSize(0.4), '1 B');
   for (const invalid of [null, undefined, 0, -1, Number.NaN, Number.POSITIVE_INFINITY, '16419118']) {
     assert.equal(formatDownloadSize(invalid), null);
   }

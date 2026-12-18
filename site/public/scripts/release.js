@@ -14,10 +14,10 @@ function repositoryURL(value, path) {
 // Decimal MB/KB matches Finder and Safari Downloads on macOS.
 export function formatDownloadSize(bytes) {
   if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return null;
-  if (bytes >= 1_000_000_000) return `${(bytes / 1_000_000_000).toFixed(1).replace(/\.0$/, '')} GB`;
-  if (bytes >= 1_000_000) return `${(bytes / 1_000_000).toFixed(1).replace(/\.0$/, '')} MB`;
-  if (bytes >= 1_000) return `${Math.round(bytes / 1_000)} KB`;
-  return `${Math.round(bytes)} B`;
+  if (bytes >= 999_950_000) return `${(bytes / 1_000_000_000).toFixed(1).replace(/\.0$/, '')} GB`;
+  if (bytes >= 999_500) return `${(bytes / 1_000_000).toFixed(1).replace(/\.0$/, '')} MB`;
+  if (bytes >= 999.5) return `${Math.round(bytes / 1_000)} KB`;
+  return `${Math.max(1, Math.round(bytes))} B`;
 }
 
 // Never infer a downloadable version from source metadata or a draft release.
