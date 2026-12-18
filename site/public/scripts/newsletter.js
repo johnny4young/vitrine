@@ -111,7 +111,13 @@
     var turnstileRequested = false;
     var turnstileFailed = false;
     var widgetErrored = false;
+    var turnstileErrorShown = false;
     var submitting = false;
+
+    function showTurnstileError(show) {
+      show();
+      turnstileErrorShown = true;
+    }
 
     function showError() {
       setStatusWithRssLink(statusEl, form.dataset.msgError || '', form.dataset.rssLabel || 'RSS', 'error');
@@ -141,7 +147,8 @@
           callback: function (token) {
             turnstileToken = token || '';
             widgetErrored = false;
-            if (statusEl.getAttribute('data-state') === 'error') {
+            if (turnstileErrorShown) {
+              turnstileErrorShown = false;
               setStatusText(statusEl, '', '');
             }
           },
@@ -151,7 +158,7 @@
           'error-callback': function () {
             turnstileToken = '';
             widgetErrored = true;
-            showError();
+            showTurnstileError(showError);
           },
         });
         if (typeof rendered !== 'string' || !rendered) {
@@ -162,7 +169,7 @@
         turnstileRequested = false;
         turnstileFailed = true;
         container.hidden = true;
-        showError();
+        showTurnstileError(showError);
       });
     }
 
@@ -194,6 +201,7 @@
     form.addEventListener('submit', function (event) {
       event.preventDefault();
       if (submitting) return;
+      turnstileErrorShown = false;
 
       var email = (emailInput.value || '').trim();
       if (!isValidEmail(emailInput)) {
@@ -215,7 +223,7 @@
       }
 
       if (turnstileFailed) {
-        showError();
+        showTurnstileError(showError);
         ensureTurnstile();
         return;
       }
@@ -224,7 +232,7 @@
         widgetErrored = false;
         turnstileToken = '';
         resetWidget();
-        showError();
+        showTurnstileError(showError);
         return;
       }
 
@@ -235,7 +243,9 @@
         token = window.turnstile.getResponse(widgetId) || '';
       }
       if (!token) {
-        setStatusText(statusEl, form.dataset.msgTurnstilePending || '', 'error');
+        showTurnstileError(function () {
+          setStatusText(statusEl, form.dataset.msgTurnstilePending || '', 'error');
+        });
         return;
       }
 

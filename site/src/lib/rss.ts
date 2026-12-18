@@ -28,15 +28,18 @@ export function escapeXml(value: string): string {
     .replace(/'/g, '&apos;');
 }
 
+// A link label may hold an image, so `[![alt](src)](href)` is one match.
+const INLINE_MARKDOWN =
+  /`([^`]+)`|!\[([^\]]*)\]\([^)]+\)|\[((?:!\[[^\]]*\]\([^)]+\)|[^\]])+)\]\([^)]+\)|\*\*([^*]+)\*\*|__([^_]+)__/g;
+
+function stripInlineMarkdown(text: string): string {
+  return text.replace(INLINE_MARKDOWN, (_, code, img, link, boldA, boldB) =>
+    code ?? img ?? stripInlineMarkdown(link ?? boldA ?? boldB ?? ''),
+  );
+}
+
 function cleanMarkdownInline(text: string): string {
-  return text
-    .replace(
-      /`([^`]+)`|!\[([^\]]*)\]\([^)]+\)|\[([^\]]+)\]\([^)]+\)|\*\*([^*]+)\*\*|__([^_]+)__/g,
-      (_, code, img, link, boldA, boldB) =>
-        code ?? img ?? (link ?? boldA ?? boldB ?? '').replace(/`([^`]+)`/g, '$1'),
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
+  return stripInlineMarkdown(text).replace(/\s+/g, ' ').trim();
 }
 
 function toRfc822UtcDate(isoDate: string): string | null {

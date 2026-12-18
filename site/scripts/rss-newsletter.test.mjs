@@ -47,6 +47,22 @@ test('dist/rss.xml is valid RSS 2.0 with real released changelog entries', () =>
   assert.doesNotMatch(rssXml, /&(?!(?:amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)/);
 });
 
+test('RSS strips nested inline markdown but keeps code spans verbatim', () => {
+  const [release] = parseChangelog([
+    '## [9.9.9] - 2026-12-20',
+    '- See **[Docs](https://x.test)** now.',
+    '- A [**New**](https://x.test) link.',
+    '- Badge [![badge](img.svg)](https://x.test) end.',
+    '- Keep `**raw** [x](y)` as code.',
+  ].join('\n'));
+  assert.deepEqual(release.bullets.map((bullet) => bullet.text), [
+    'See Docs now.',
+    'A New link.',
+    'Badge badge end.',
+    'Keep **raw** [x](y) as code.',
+  ]);
+});
+
 test('RSS builder fails closed on empty or unreleased-only changelogs and escapes XML entities', () => {
   assert.throws(() => buildRssXml([]), /0 released versions/);
   assert.throws(() => buildRssXml(parseChangelog('')), /0 released versions/);
@@ -412,6 +428,13 @@ test('newsletter.js offers RSS instead of an empty check when Turnstile cannot l
   assert.equal(runtimeErr.submit(), true);
   assert.equal(runtimeErr.resetCalls, 1, 'Submit after widget error resets the Turnstile widget');
   assert.equal(runtimeErr.fetchCalls.length, 0);
+  runtimeErr.renderOptions.callback('tok_resolved');
+  assert.equal(runtimeErr.statusEl.attributes['data-state'], undefined, 'A solved check clears its own error');
+
+  runtimeErr.emailInput.value = 'not-an-email';
+  runtimeErr.submit();
+  runtimeErr.renderOptions.callback('tok_again');
+  assert.equal(runtimeErr.statusEl.textContent, es.updatesInvalidEmail, 'A solved check keeps the field error');
 });
 
 test('newsletter.js explains Worker errors, recovers on network/JSON failures, and works without AbortSignal.timeout', async () => {
@@ -435,6 +458,8 @@ test('newsletter.js explains Worker errors, recovers on network/JSON failures, a
     assert.equal(env.statusEl.textContent, expected, body.error);
     assert.equal(env.statusEl.attributes['data-state'], 'error', body.error);
     assert.equal(env.submitButton.disabled, false, `${body.error}: button re-enabled`);
+    env.renderOptions.callback('tok_resolved');
+    assert.equal(env.statusEl.textContent, expected, `${body.error}: a re-solved check keeps the request error`);
   }
 
   // Network rejection & missing AbortSignal.timeout still re-enable the button cleanly.
