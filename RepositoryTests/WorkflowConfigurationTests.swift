@@ -280,17 +280,25 @@ struct WorkflowConfigurationTests {
 
     @Test func ciCertifiesTahoeAcrossBuildAndUIJobs() throws {
         let ci = try Self.ci()
+        let docsJob = try Self.job("docs-checks", in: ci)
         let buildJob = try Self.job("build", in: ci)
         let uiJob = try Self.job("ui-test", in: ci)
         let tourJob = try Self.job("visual-tour", in: ci)
+        let expectedRunsOn =
+            "runs-on: ${{ vars.USE_LOCAL_MACOS_RUNNER == 'true'"
+            + " && (github.event_name == 'push' || github.event_name == 'workflow_dispatch'"
+            + " || github.event_name == 'schedule'"
+            + " || (github.event_name == 'pull_request'"
+            + " && github.event.pull_request.head.repo.full_name == github.repository))"
+            + " && 'tart-macos-26' || 'macos-26' }}"
 
-        for (name, job) in [("build", buildJob), ("UI", uiJob), ("visual tour", tourJob)] {
+        for (name, job) in [
+            ("docs", docsJob), ("build", buildJob), ("UI", uiJob), ("visual tour", tourJob),
+        ] {
             #expect(
-                job.contains("&& 'tart-macos-26' || 'macos-26'"),
-                "\(name) job must exercise Tahoe")
-            #expect(
-                job.contains("github.event.pull_request.head.repo.full_name == github.repository"),
-                "\(name) job must keep fork PRs off self-hosted runners")
+                job.contains("\n    \(expectedRunsOn)\n"),
+                "\(name) job must exercise Tahoe and allowlist only trusted events on self-hosted runners"
+            )
             #expect(!job.contains("macos-15"), "\(name) job must not run below the floor")
             // A skipped matrix job reports its unexpanded name and never satisfies the
             // required check, so the gated jobs carry literal names.

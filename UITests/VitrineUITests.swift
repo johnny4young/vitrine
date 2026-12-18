@@ -43,9 +43,10 @@ final class VitrineUITests: XCTestCase {
                     let container = app.descendants(matching: .any)
                         .matching(identifier: identifier).firstMatch
                     assertExists(container, in: app, timeout: 3)
+                    let frame = container.frame
                     XCTAssertTrue(
-                        bounds.contains(container.frame),
-                        "\(identifier) frame=\(container.frame) bounds=\(bounds) size=\(size)")
+                        bounds.contains(frame),
+                        "\(identifier) frame=\(frame) bounds=\(bounds) size=\(size)")
                 }
                 app.activate()
                 assertHittable(
