@@ -127,7 +127,7 @@ struct SegmentedPickerFocusTests {
         #expect(harness.window.firstResponder === before, "one key-view stop for the whole control")
     }
 
-    @Test func arrowsAndDisabledStateRespectSplitPickers() async throws {
+    @Test func arrowsKeepAnOutsideValueAndDisabledPickersSkipFocus() async throws {
         let selection = Selection()
         selection.value = -1  // Mirrors a split second row whose active option lives in row 1.
         let before = NSButton(title: "Before", target: nil, action: nil)
@@ -158,25 +158,111 @@ struct SegmentedPickerFocusTests {
         }
         #expect(window.firstResponder !== before)
 
-        // Pressing Right Arrow on a split row with an external selection enters at index 0.
+        // A value outside the options (a sibling row's, or a preset no segment shows) must
+        // survive the arrows; a keystroke never overwrites it.
         try pressRightArrow(window)
         try await settle()
-        #expect(selection.value == 0)
-
-        try pressRightArrow(window)
-        try await settle()
-        #expect(selection.value == 1)
-
-        // Pressing Left Arrow from an external selection enters at the trailing option (index 2).
-        selection.value = -1
-        try await settle()
+        #expect(selection.value == -1)
         try pressLeftArrow(window)
         try await settle()
-        #expect(selection.value == 2)
+        #expect(selection.value == -1)
 
         // Disabled pickers must not join the key loop.
         window.selectNextKeyView(nil)
         try await settle()
         #expect(window.firstResponder === before)
+    }
+}
+
+/// The Settings sidebar pattern: rows draw `plainFocusRing` inside an outer focus binding,
+/// and writing that binding must move the ring with keyboard focus.
+@MainActor
+@Suite("Plain focus ring under an outer focus binding")
+struct PlainFocusRingOuterBindingTests {
+    private struct Rows: View {
+        @FocusState private var focused: Int?
+
+        var body: some View {
+            VStack {
+                ForEach(0..<3, id: \.self) { index in
+                    Button(String(index)) {}
+                        .buttonStyle(.plain)
+                        .plainFocusRing(cornerRadius: 6, padding: 1.5)
+                        .focused($focused, equals: index)
+                        .frame(maxHeight: .infinity)
+                }
+            }
+            .padding(6)
+            .onKeyPress(.downArrow) {
+                focused = min((focused ?? 0) + 1, 2)
+                return .handled
+            }
+        }
+    }
+
+    private func settle() async throws { try await Task.sleep(for: .milliseconds(200)) }
+
+    private func snapshot(_ view: NSView) throws -> NSBitmapImageRep {
+        let rep = try #require(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        return rep
+    }
+
+    /// Pixels that differ inside the horizontal third of the host that holds row `band`.
+    private func changedPixels(_ a: NSBitmapImageRep, _ b: NSBitmapImageRep, band: Int) -> Int {
+        let height = a.pixelsHigh / 3
+        var count = 0
+        for y in (band * height)..<((band + 1) * height) {
+            for x in 0..<a.pixelsWide where a.colorAt(x: x, y: y) != b.colorAt(x: x, y: y) {
+                count += 1
+            }
+        }
+        return count
+    }
+
+    private func pressDownArrow(_ window: NSWindow) throws {
+        let arrow = String(UnicodeScalar(NSDownArrowFunctionKey)!)
+        for type in [NSEvent.EventType.keyDown, .keyUp] {
+            window.sendEvent(
+                try #require(
+                    NSEvent.keyEvent(
+                        with: type, location: .zero, modifierFlags: [.numericPad, .function],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, characters: arrow,
+                        charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: 125)))
+        }
+    }
+
+    @Test func movingTheOuterBindingMovesTheRing() async throws {
+        let before = NSButton(title: "Before", target: nil, action: nil)
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 200, height: 220), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        defer { window.orderOut(nil) }
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 220))
+        before.frame = NSRect(x: 0, y: 170, width: 200, height: 40)
+        let host = NSHostingView(rootView: Rows())
+        host.frame = NSRect(x: 0, y: 0, width: 200, height: 160)
+        container.addSubview(before)
+        container.addSubview(host)
+        window.contentView = container
+        window.orderFrontRegardless()
+
+        #expect(window.makeFirstResponder(before))
+        try await settle()
+        window.selectNextKeyView(nil)
+        try await settle()
+        guard NSApp.isFullKeyboardAccessEnabled else { return }
+
+        let first = try snapshot(host)
+        try pressDownArrow(window)
+        try await settle()
+        try pressDownArrow(window)
+        try await settle()
+        let moved = try snapshot(host)
+        // The ring leaves row 0 and lands on row 2; row 1, skipped over, never changes.
+        #expect(changedPixels(first, moved, band: 0) > 0)
+        #expect(changedPixels(first, moved, band: 1) == 0)
+        #expect(changedPixels(first, moved, band: 2) > 0)
     }
 }

@@ -280,12 +280,7 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
     }
 
     private func move(by offset: Int) {
-        guard let index = options.firstIndex(where: { $0.value == selection }) else {
-            if let edge = offset > 0 ? options.first : options.last {
-                select(edge.value)
-            }
-            return
-        }
+        guard let index = options.firstIndex(where: { $0.value == selection }) else { return }
         let next = index + offset
         guard options.indices.contains(next) else { return }
         select(options[next].value)
