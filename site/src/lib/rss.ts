@@ -81,6 +81,9 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
     }
 
     const releaseMatch = rawLine.match(RELEASE_HEADING);
+    if (!releaseMatch && rawLine.startsWith('## ')) {
+      throw new Error(`Unrecognized CHANGELOG heading: ${rawLine}`);
+    }
     if (releaseMatch) {
       flushBullet();
       const version = releaseMatch[1].trim();

@@ -8,7 +8,7 @@ export const prerender = true;
 export const GET: APIRoute = () => {
   const changelogPath = resolve(process.cwd(), '..', 'CHANGELOG.md');
   const markdown = readFileSync(changelogPath, 'utf8');
-  const releases = parseChangelog(markdown);
+  const releases = parseChangelog(markdown).slice(0, 20);
   const xml = buildRssXml(releases);
 
   return new Response(xml, {

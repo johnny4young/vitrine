@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { content } from '../src/i18n/content.ts';
 import { buildRssXml, parseChangelog } from '../src/lib/rss.ts';
+
+const es = content.es.ui;
 
 const dist = new URL('../dist/', import.meta.url);
 const [rssXml, englishHtml, spanishHtml, globalCss, newsletterJs] = await Promise.all([
@@ -12,6 +15,7 @@ const [rssXml, englishHtml, spanishHtml, globalCss, newsletterJs] = await Promis
   readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8'),
   readFile(new URL('../public/scripts/newsletter.js', import.meta.url), 'utf8'),
 ]);
+const changelog = await readFile(new URL('../../CHANGELOG.md', import.meta.url), 'utf8');
 
 const RFC822_UTC = /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), \d{2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4} \d{2}:\d{2}:\d{2} GMT$/;
 
@@ -23,12 +27,10 @@ test('dist/rss.xml is valid RSS 2.0 with real released changelog entries', () =>
   assert.ok(!rssXml.includes('[0.1.0]: https://'), 'Markdown link definitions must not leak into RSS items');
 
   const items = [...rssXml.matchAll(/<item>([\s\S]*?)<\/item>/g)].map((match) => match[1]);
-  assert.ok(items.length >= 10, `Expected real release entries in rss.xml, got ${items.length}`);
+  assert.equal(items.length, 20, 'The feed carries the 20 most recent releases');
 
   const titles = items.map((item) => item.match(/<title>([^<]+)<\/title>/)?.[1]);
-  assert.ok(titles.includes('Vitrine 2.3.0'));
-  assert.ok(titles.includes('Vitrine 1.0.0'));
-  assert.ok(titles.includes('Vitrine 0.1.0'));
+  assert.equal(titles[0], `Vitrine ${parseChangelog(changelog)[0].version}`);
 
   for (const item of items) {
     const pubDate = item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1];
@@ -59,7 +61,7 @@ test('RSS builder fails closed on empty or unreleased-only changelogs and escape
     '',
     '## [9.9.9] - 2026-12-20',
     '### Fixed',
-    '- Escaped <tag> & "quotes" and \'apostrophes\' properly.',
+    '- Escaped <tag> & "quotes" and \'apostrophes\' properly, even ]]> markers.',
   ].join('\n'));
   assert.equal(sample.length, 1);
   const xml = buildRssXml(sample);
@@ -67,6 +69,16 @@ test('RSS builder fails closed on empty or unreleased-only changelogs and escape
   assert.ok(!xml.includes('Draft entry'));
   // Readers render descriptions as HTML, so sections and bullets need real markup.
   assert.ok(xml.includes('<description><![CDATA[<h3>Fixed</h3><ul><li>Escaped &lt;tag&gt;'));
+  assert.ok(xml.includes('even ]]&gt; markers.</li></ul>]]></description>'), 'Content must not close the CDATA section');
+
+  // A release heading that does not parse must fail the build, not merge into the previous release.
+  for (const heading of ['## [2.0.0] – 2026-01-02', '## [2.0.0] - 2026-01-02 [YANKED]', '## 2.0.0']) {
+    assert.throws(
+      () => parseChangelog(['## [2.0.1] - 2026-01-03', '- Kept', '', heading, '- Orphan'].join('\n')),
+      /Unrecognized CHANGELOG heading/,
+      heading,
+    );
+  }
 });
 
 test('newsletter form renders in EN and ES without third-party scripts on initial load', () => {
@@ -98,6 +110,12 @@ test('newsletter.js reads its endpoint and payload fields only from the form', (
   assert.doesNotMatch(newsletterJs, /updates\.johnny4young\.dev|'vitrine'/);
 });
 
+test('signup fallback copy is written for readers, not developers', () => {
+  for (const ui of [content.en.ui, es]) {
+    assert.doesNotMatch(ui.updatesUnavailable, /\bbuild\b/i);
+  }
+});
+
 test('newsletter and footer styles contain no left accent bars', () => {
   const rules = [...globalCss.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
     .filter(([, selector]) => /\.updates-|\.footer-updates/.test(selector));
@@ -108,7 +126,7 @@ test('newsletter and footer styles contain no left accent bars', () => {
   }
 });
 
-function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 'tok_test_123' } = {}) {
+function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 'tok_test_123', scriptLoads = true } = {}) {
   const appendedScripts = [];
   const makeNode = (tag, extras = {}) => {
     const attributes = {};
@@ -152,12 +170,12 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
       lang: 'es',
       source: 'site',
       turnstileSiteKey: siteKey,
-      msgSubmitting: 'Suscribiendo…',
-      msgSuccess: 'Revisa tu bandeja de entrada para confirmar tu suscripción.',
-      msgInvalidEmail: 'Ingresa un correo electrónico válido.',
-      msgTurnstilePending: 'Completa la verificación e inténtalo de nuevo.',
-      msgUnavailable: 'El registro por correo aún no está activo en este build. Sigue las versiones por',
-      msgError: 'No se pudo completar la suscripción. Intenta de nuevo o sigue las versiones por',
+      msgSubmitting: es.updatesSubmitting,
+      msgSuccess: es.updatesSuccess,
+      msgInvalidEmail: es.updatesInvalidEmail,
+      msgTurnstilePending: es.updatesTurnstilePending,
+      msgUnavailable: es.updatesUnavailable,
+      msgError: es.updatesError,
       rssLabel: 'RSS',
     },
     querySelector(selector) {
@@ -171,6 +189,7 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
   });
 
   let renderCalls = 0;
+  let renderOptions = null;
   let resetCalls = 0;
   const windowObj = {};
   const documentObj = {
@@ -178,9 +197,14 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
     head: {
       appendChild(script) {
         appendedScripts.push(script);
+        if (!scriptLoads) {
+          if (typeof script.onerror === 'function') script.onerror();
+          return script;
+        }
         windowObj.turnstile = {
           render(_el, opts) {
             renderCalls += 1;
+            renderOptions = opts;
             if (typeof opts.callback === 'function') opts.callback(turnstileToken);
             return 'widget-1';
           },
@@ -200,6 +224,7 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
   const context = {
     window: windowObj,
     document: documentObj,
+    AbortSignal,
     fetch: fetchImpl ?? (async (url, opts) => {
       fetchCalls.push({ url, opts });
       return { ok: true, status: 200 };
@@ -211,6 +236,7 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
     form, emailInput, crossPromoInput, submitButton, container, statusEl,
     appendedScripts, fetchCalls,
     get renderCalls() { return renderCalls; },
+    get renderOptions() { return renderOptions; },
     get resetCalls() { return resetCalls; },
   };
 }
@@ -229,7 +255,7 @@ test('newsletter.js falls back to localized RSS note when site key is empty with
   const link = env.statusEl.children.find((node) => node.tagName === 'A');
   assert.ok(link, 'Status note must include a clickable RSS link');
   assert.equal(link.href, '/rss.xml');
-  assert.equal(env.statusEl.children[0].textContent.includes('aún no está activo'), true);
+  assert.equal(env.statusEl.children[0].textContent, `${es.updatesUnavailable} `);
 });
 
 test('newsletter.js lazy-loads Turnstile only on interaction and submits expected JSON payload', async () => {
@@ -244,6 +270,7 @@ test('newsletter.js lazy-loads Turnstile only on interaction and submits expecte
     'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit',
   );
   assert.equal(env.renderCalls, 1);
+  assert.equal(env.renderOptions.language, 'es', 'The widget follows the page locale');
   assert.equal(env.container.hidden, false);
 
   // Subsequent interactions must not inject a second Turnstile script.
@@ -259,6 +286,7 @@ test('newsletter.js lazy-loads Turnstile only on interaction and submits expecte
   assert.equal(env.fetchCalls.length, 1);
   assert.equal(env.fetchCalls[0].url, 'https://updates.johnny4young.dev/api/subscribe');
   assert.equal(env.fetchCalls[0].opts.method, 'POST');
+  assert.ok(env.fetchCalls[0].opts.signal instanceof AbortSignal, 'A hung endpoint must not leave the button stuck');
   assert.deepEqual(JSON.parse(env.fetchCalls[0].opts.body), {
     email: 'dev@example.com',
     product: 'vitrine',
@@ -271,4 +299,19 @@ test('newsletter.js lazy-loads Turnstile only on interaction and submits expecte
   assert.equal(env.emailInput.value, '');
   assert.equal(env.crossPromoInput.checked, false);
   assert.equal(env.resetCalls, 1);
+});
+
+test('newsletter.js offers RSS instead of an empty check when Turnstile cannot load', async () => {
+  const env = createNewsletterEnv({ siteKey: '0x4AAAAAA_test_key', scriptLoads: false });
+  env.form.emit('focusin');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(env.container.hidden, true, 'No empty widget slot after a failed load');
+
+  env.emailInput.value = 'reader@example.com';
+  env.form.emit('submit', { preventDefault() {} });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(env.fetchCalls.length, 0);
+  assert.equal(env.statusEl.attributes['data-state'], 'error');
+  assert.equal(env.statusEl.children[0].textContent, `${es.updatesError} `);
+  assert.ok(env.statusEl.children.some((node) => node.tagName === 'A' && node.href === '/rss.xml'));
 });

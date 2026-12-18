@@ -83,11 +83,13 @@
     var widgetId = null;
     var turnstileToken = '';
     var turnstileRequested = false;
+    var turnstileFailed = false;
     var submitting = false;
 
     function ensureTurnstile() {
       if (!siteKey || turnstileRequested || !container) return;
       turnstileRequested = true;
+      turnstileFailed = false;
       container.hidden = false;
       loadTurnstileScript().then(function (turnstile) {
         if (widgetId !== null) return;
@@ -97,6 +99,7 @@
         widgetId = turnstile.render(container, {
           sitekey: siteKey,
           theme: theme,
+          language: lang,
           callback: function (token) {
             turnstileToken = token || '';
           },
@@ -109,7 +112,14 @@
         });
       }).catch(function () {
         turnstileRequested = false;
+        turnstileFailed = true;
+        container.hidden = true;
+        showError();
       });
+    }
+
+    function showError() {
+      setStatusWithRssLink(statusEl, form.dataset.msgError || '', form.dataset.rssLabel || 'RSS', 'error');
     }
 
     function onInteract() {
@@ -157,6 +167,11 @@
         return;
       }
 
+      if (turnstileFailed) {
+        showError();
+        ensureTurnstile();
+        return;
+      }
       ensureTurnstile();
 
       var token = turnstileToken;
@@ -186,6 +201,7 @@
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
+        signal: AbortSignal.timeout(15000),
       }).then(function (response) {
         if (response.ok) {
           emailInput.value = '';
@@ -193,20 +209,8 @@
           setStatusText(statusEl, form.dataset.msgSuccess || '', 'success');
           return;
         }
-        setStatusWithRssLink(
-          statusEl,
-          form.dataset.msgError || '',
-          form.dataset.rssLabel || 'RSS',
-          'error',
-        );
-      }).catch(function () {
-        setStatusWithRssLink(
-          statusEl,
-          form.dataset.msgError || '',
-          form.dataset.rssLabel || 'RSS',
-          'error',
-        );
-      }).finally(function () {
+        showError();
+      }).catch(showError).finally(function () {
         submitting = false;
         submitButton.disabled = false;
         submitButton.textContent = submitLabel;

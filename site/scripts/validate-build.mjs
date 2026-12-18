@@ -130,7 +130,7 @@ requireAbsent(readme, '160+ languages', 'README stale language catalog claim');
 requireAbsent(siteScript, 'data-i18n', 'No runtime translation pass');
 requireAbsent(siteScript, 'document.documentElement.lang =', 'Locale is determined by the route');
 requireAbsent(siteScript, 'raw.githubusercontent.com', 'Static release highlights');
-requireText(headers, "connect-src 'self' https://api.github.com https://updates.johnny4young.dev https://challenges.cloudflare.com;", 'Website connection policy');
+requireText(headers, "connect-src 'self' https://api.github.com https://updates.johnny4young.dev;", 'Website connection policy');
 requireText(headers, "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;", 'Website script policy');
 requireText(headers, 'frame-src https://challenges.cloudflare.com;', 'Website frame policy');
 requireAbsent(headers, 'raw.githubusercontent.com', 'Website connection policy');
