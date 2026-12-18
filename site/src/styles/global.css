@@ -162,12 +162,12 @@
   .navlink { color: var(--text-secondary); font-size: 14px; padding: 8px 11px; border-radius: var(--radius-sm); white-space: nowrap; transition: color .15s ease, background .15s ease; }
   .navlink:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
   .navlink.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
-  .appearance { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--chrome-border); border-radius: var(--radius-pill); padding: 3px; background: var(--chrome-surface); backdrop-filter: var(--chrome-blur); box-shadow: var(--chrome-specular); }
+  .appearance { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--chrome-border); border-radius: var(--radius-pill); padding: 3px; background: var(--chrome-surface); box-shadow: var(--chrome-specular); }
   .appearance button { border: 0; background: transparent; cursor: pointer; color: var(--text-tertiary); width: 28px; height: 26px; border-radius: var(--radius-pill); display: grid; place-items: center; transition: background .15s ease, color .15s ease; }
   .appearance button:hover { color: var(--text-primary); }
   .appearance button svg { width: 15px; height: 15px; }
   .appearance button.active { background: var(--accent); color: var(--accent-contrast); }
-  .lang { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--chrome-border); border-radius: var(--radius-pill); padding: 3px; background: var(--chrome-surface); backdrop-filter: var(--chrome-blur); box-shadow: var(--chrome-specular); }
+  .lang { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--chrome-border); border-radius: var(--radius-pill); padding: 3px; background: var(--chrome-surface); box-shadow: var(--chrome-specular); }
   .lang a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 0; background: transparent; cursor: pointer; color: var(--text-tertiary); height: 26px; padding: 0 10px; border-radius: var(--radius-pill); font-family: var(--font-ui); font-size: 12px; font-weight: var(--weight-semibold); letter-spacing: 0.04em; transition: background .15s ease, color .15s ease; }
   .lang a:hover { color: var(--text-primary); }
   .lang a.active { background: var(--accent); color: var(--accent-contrast); }
@@ -562,14 +562,30 @@
     .appearance button { width: 34px; height: 34px; }
   }
 
+  @media (prefers-reduced-transparency: reduce) {
+    :root, body.vitrine-dark {
+      --wall-bg: var(--wall);
+      --chrome-nav-bg: var(--window);
+      --chrome-surface: var(--surface-card);
+      --chrome-blur: none;
+      --chrome-specular: inset 0 0 0 0 transparent;
+      --win-bg: #1c1d24;
+      --win-blur: none;
+      --win-specular: inset 0 0 0 0 transparent;
+      --titlebar-sheen: none;
+      --stage-sheen: none;
+    }
+  }
+
   @media (forced-colors: active) {
     .appearance button.active,
     .mode-btn[aria-pressed="true"],
     .chip[aria-pressed="true"],
     .lang a.active {
+      forced-color-adjust: none;
       background: Highlight; color: HighlightText; border-color: Highlight;
     }
-    nav, .appearance, .lang, .appearance-bar, .bench, .tcard, .step, .changelog, .pro-card, .frame .win {
+    nav, .appearance, .lang, .appearance-bar, .bench, .tag-pill, .tcard, .step, .changelog, .pro-card, .frame .win {
       backdrop-filter: none; border-color: CanvasText;
     }
   }

@@ -132,10 +132,40 @@ test('appearance and surface switchers restore stored values, sync storage event
   assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'true');
   assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'true');
 
+  restored.emitStorage('unrelated-key', 'dark');
+  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
+  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
+
   restored.emitStorage('vitrine-landing-b-appearance', 'light');
   restored.emitStorage('vitrine-landing-surface', 'glass');
   assert.equal(restored.body.classList.contains('vitrine-dark'), false);
   assert.equal(restored.body.classList.contains('vitrine-solid'), false);
+  assert.equal(restored.metaScheme.attributes.content, 'light');
+  assert.equal(restored.schemeButtons[0].attributes['aria-pressed'], 'true');
+  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'false');
+  assert.equal(restored.surfaceButtons[1].attributes['aria-pressed'], 'true');
+  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'false');
+
+  // localStorage.clear() emits key === null and resets both preferences to defaults.
+  restored.schemeButtons[3].emit('click');
+  restored.surfaceButtons[0].emit('click');
+  restored.storage.clear();
+  restored.emitStorage(null, null);
+  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
+  assert.equal(restored.body.classList.contains('vitrine-solid'), false);
+  assert.equal(restored.metaScheme.attributes.content, 'light');
+
+  // BFCache restore re-reads stored preferences when persisted is true.
+  restored.storage.set('vitrine-landing-b-appearance', 'dark');
+  restored.storage.set('vitrine-landing-surface', 'solid');
+  restored.emitPageShow(false);
+  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
+  restored.emitPageShow(true);
+  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
+  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
+  assert.equal(restored.metaScheme.attributes.content, 'dark');
+  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'true');
+  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'true');
 
   const blocked = loadSiteScript({ throwStorage: true });
   blocked.schemeButtons[3].emit('click');

@@ -59,8 +59,13 @@
 
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
       window.addEventListener("storage", function (event) {
-        if (event.key === KEY) applyScheme(event.newValue || "light");
-        if (event.key === SURFACE_KEY) applySurface(event.newValue || "glass");
+        if (event.key === KEY || event.key === null) applyScheme(event.key === null ? (lsGet(KEY) || "light") : (event.newValue || "light"));
+        if (event.key === SURFACE_KEY || event.key === null) applySurface(event.key === null ? (lsGet(SURFACE_KEY) || "glass") : (event.newValue || "glass"));
+      });
+      window.addEventListener("pageshow", function (event) {
+        if (!event.persisted) return;
+        applyScheme(lsGet(KEY) || "light");
+        applySurface(lsGet(SURFACE_KEY) || "glass");
       });
     }
   })();

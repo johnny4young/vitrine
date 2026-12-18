@@ -55,37 +55,20 @@ export function loadSiteScript({
 
   const headerLight = element('set-light');
   headerLight.dataset = { scheme: 'light' };
-  headerLight.attributes['aria-pressed'] = 'true';
-  headerLight.classes.add('active');
 
   const headerDark = element('set-dark');
   headerDark.dataset = { scheme: 'dark' };
-  headerDark.attributes['aria-pressed'] = 'false';
 
   const heroLight = stub({ scheme: 'light' });
-  heroLight.attributes['aria-pressed'] = 'true';
-  heroLight.classes.add('active');
-
   const heroDark = stub({ scheme: 'dark' });
-  heroDark.attributes['aria-pressed'] = 'false';
-
   const heroSolid = stub({ surface: 'solid' });
-  heroSolid.attributes['aria-pressed'] = 'false';
-
   const heroGlass = stub({ surface: 'glass' });
-  heroGlass.attributes['aria-pressed'] = 'true';
-  heroGlass.classes.add('active');
-
   const benchSolid = stub({ surface: 'solid' });
-  benchSolid.attributes['aria-pressed'] = 'false';
-
   const benchGlass = stub({ surface: 'glass' });
-  benchGlass.attributes['aria-pressed'] = 'true';
-  benchGlass.classes.add('active');
 
   const schemeButtons = [headerLight, headerDark, heroLight, heroDark];
   const surfaceButtons = [heroSolid, heroGlass, benchSolid, benchGlass];
-  const metaScheme = { ...stub(), tagName: 'META', attributes: { name: 'color-scheme', content: 'light' } };
+  const metaScheme = { ...stub(), tagName: 'META', attributes: { name: 'color-scheme', content: '' } };
 
   let video = null;
   let videoButton = null;
@@ -154,19 +137,20 @@ export function loadSiteScript({
     },
     matchMedia: () => mediaQuery,
     navigator: { clipboard },
-    localStorage: {
-      getItem(key) {
-        if (throwStorage) throw new Error('storage blocked');
-        return storage.has(key) ? storage.get(key) : null;
-      },
-      setItem(key, value) {
-        if (throwStorage) throw new Error('storage blocked');
-        storage.set(key, String(value));
-      },
-    },
     setTimeout: (callback) => timers.push(callback),
     clearTimeout() {},
   };
+  if (throwStorage) {
+    Object.defineProperty(context, 'localStorage', {
+      get() { throw new Error('storage blocked'); },
+      enumerable: true,
+    });
+  } else {
+    context.localStorage = {
+      getItem(key) { return storage.has(key) ? storage.get(key) : null; },
+      setItem(key, value) { storage.set(key, String(value)); },
+    };
+  }
   if (withIntersectionObserver) {
     context.IntersectionObserver = class {
       constructor(callback) { observerCallback = callback; }
@@ -181,9 +165,12 @@ export function loadSiteScript({
   const emitStorage = (key, newValue) => {
     for (const listener of windowListeners.storage ?? []) listener({ key, newValue });
   };
+  const emitPageShow = (persisted) => {
+    for (const listener of windowListeners.pageshow ?? []) listener({ persisted });
+  };
   return {
     element, body: context.document.body, themes, langs, timers, click,
     video, videoButton, mediaQuery, observed, intersect,
-    schemeButtons, surfaceButtons, metaScheme, storage, emitStorage,
+    schemeButtons, surfaceButtons, metaScheme, storage, emitStorage, emitPageShow,
   };
 }
