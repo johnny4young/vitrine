@@ -19,11 +19,15 @@ on:
         required: true
         type: string
 
+# actions: read lets a push confirm the release run finished before it deploys.
 permissions:
+  actions: read
   contents: read
 
+# A pending push run must never replace a pending release deploy. Splitting the group is
+# safe because a push deploys only after the release run, and its deploy, succeeded.
 concurrency:
-  group: deploy-site
+  group: deploy-site-${{ inputs.release_ref && 'release' || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -78,9 +82,9 @@ jobs:
       - name: Validate
         run: npm test
 
-      # A release tag deploys only from its exact commit. A push to main deploys only while
-      # every app and CLI path matches the latest published stable tag, because main may
-      # carry copy for unreleased features; the script fails closed on any doubt.
+      # A release tag deploys only from its exact commit. A push to main deploys only from
+      # main's tip, after the latest release run succeeded, and while every app and CLI path
+      # matches that tag, because main may carry copy for unreleased features.
       - name: Verify website release provenance
         id: release
         env:
@@ -89,7 +93,8 @@ jobs:
         run: |
           set -euo pipefail
           ../scripts/site-deploy-decision.sh --project ../project.yml \
-            --release-ref="${REQUESTED_REF}" >> "$GITHUB_OUTPUT"
+            --release-ref="${REQUESTED_REF}" --event="${GITHUB_EVENT_NAME}" --ref="${GITHUB_REF}" \
+            >> "$GITHUB_OUTPUT"
 
       - name: Deploy to Cloudflare Pages
         if: steps.release.outputs.published == 'true'

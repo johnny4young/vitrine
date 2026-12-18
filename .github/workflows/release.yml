@@ -739,6 +739,10 @@ jobs:
   deploy-site:
     name: Refresh the marketing site
     needs: distribute
+    # The reusable workflow cannot request more than this job grants.
+    permissions:
+      actions: read
+      contents: read
     uses: ./.github/workflows/deploy-site.yml
     with:
       release_ref: ${{ github.ref_name }}

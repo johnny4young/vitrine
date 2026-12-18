@@ -1156,10 +1156,20 @@ struct WorkflowConfigurationTests {
                 && deploySite.contains("ref: ${{ inputs.release_ref || github.sha }}")
                 && deploySite.contains("fetch-depth: 0")
                 && deploySite.contains("Verify website release provenance")
-                && deploySite.contains("--release-ref=\"${REQUESTED_REF}\" >> \"$GITHUB_OUTPUT\"")
+                && deploySite.contains(
+                    "--release-ref=\"${REQUESTED_REF}\" --event=\"${GITHUB_EVENT_NAME}\" --ref=\"${GITHUB_REF}\""
+                )
                 && deploySite.contains("if: steps.release.outputs.published == 'true'"),
             "production must deploy only on the provenance script's decision for the checked-out commit"
         )
+        // The push path reads the release run; a reusable workflow gets no more than its caller.
+        #expect(
+            deploySite.contains("  actions: read\n") && job.contains("      actions: read\n"),
+            "both the site deploy and the release job that calls it must grant actions: read")
+        #expect(
+            deploySite.contains(
+                "group: deploy-site-${{ inputs.release_ref && 'release' || 'main' }}"),
+            "a pending push run must not replace a pending release deploy")
         let make = try Self.makefile()
         let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
         #expect(

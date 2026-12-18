@@ -1001,17 +1001,27 @@ the previous release, so version equality is not release provenance.
 - **Release tag** (the release workflow or a manual dispatch): production deploys only when
   the annotated tag, its checked-out commit, the marketing version, and a stable published
   GitHub Release all agree.
-- **Push to `main`**: production deploys from `HEAD` only when `v<MARKETING_VERSION>` is a
-  published stable release and `git diff` against that tag touches nothing that ships. The
-  allowed paths are `site/`, `docs/`, `.github/`, `.claude/`, `.design-sync/`, `qa/`, the
-  test targets, `scripts/` (except its `*.env` dependency pins), `Makefile`, and top-level
-  Markdown and config files other than `CHANGELOG.md`. Any other path, including
-  `project.yml`, `CHANGELOG.md`, `packaging/`, and every app, CLI, and helper source tree,
-  keeps production unchanged until the next release.
+- **Push to `main`**: production deploys from `HEAD` only when all of these hold:
+  - `v<MARKETING_VERSION>` is the latest published stable release.
+  - That tag's release workflow run succeeded, so QA, distribution, and the release's own
+    site deploy have finished.
+  - `HEAD` is still the tip of `main`, so a re-run or queued run cannot roll production
+    back.
+  - `git diff` against the tag touches nothing that ships.
 
-The push path fails closed: an unpublished version validates only, and a missing or
-lightweight tag, a shallow checkout, or a failed diff fails the job. The step summary
-names the path taken and, when production stays unchanged, the paths that blocked it.
+  The allowed paths are `site/`, `docs/`, `.github/` (except `.github/actions/`),
+  `.claude/`, `.design-sync/`, `qa/`, the test targets, `scripts/` (except `build-dmg.sh`,
+  `fetch-*`, and the `*.env` dependency pins), `Makefile`, and top-level Markdown and
+  config files other than `CHANGELOG.md`. Any other path blocks, including `project.yml`,
+  `CHANGELOG.md`, `packaging/`, and every app, CLI, and helper source tree. Production then
+  stays unchanged until the next release.
+
+The push path fails closed. An unpublished, superseded, or unfinished release, or a run
+behind `main`, validates only. A failed GitHub API call (other than a 404), a missing or
+lightweight tag, a shallow checkout, an unreadable `origin`, or a failed diff fails the
+job. The step summary names the path taken. When production stays unchanged, it lists
+the paths that blocked it. Push and release deploys use separate concurrency groups, so
+a queued push run never replaces a queued release deploy.
 This lets release-preparation merges exercise the complete site without announcing an
 artifact that users cannot download yet.
 
