@@ -142,6 +142,7 @@ struct ChromeContrastTests {
             ]
             let surfaces = [
                 ("window", VitrineTokens.Surface.window),
+                ("panel", VitrineTokens.Surface.panel),
                 ("card", VitrineTokens.Surface.card),
                 ("inset", VitrineTokens.Surface.inset),
                 ("row", VitrineTokens.Surface.row),
