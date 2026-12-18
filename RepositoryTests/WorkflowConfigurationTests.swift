@@ -1114,8 +1114,10 @@ struct WorkflowConfigurationTests {
             "the release version guard must call scripts/project-version.sh")
 
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
+        let decision = try Self.text("scripts", "site-deploy-decision.sh")
         #expect(
-            site.contains("../scripts/project-version.sh --project ../project.yml"),
+            site.contains("../scripts/site-deploy-decision.sh --project ../project.yml")
+                && decision.contains("/project-version.sh\" --project \"$project\""),
             "the site deploy must read the version through the shared script")
 
         let makefile = try Self.text("Makefile")
@@ -1148,19 +1150,21 @@ struct WorkflowConfigurationTests {
                 && deploySite.contains("required: true"),
             "deploy-site.yml must require an explicit release ref from reusable and manual callers"
         )
+        // The decision itself is exercised by `make site-deploy-check`; this pins the wiring.
         #expect(
             !deploySite.contains("\n  release:")
                 && deploySite.contains("ref: ${{ inputs.release_ref || github.sha }}")
                 && deploySite.contains("fetch-depth: 0")
-                && deploySite.contains("Verify exact website release provenance")
-                && deploySite.contains("Pushes to main never deploy")
-                && deploySite.contains("git cat-file -t \"${REQUESTED_REF}\"")
-                && deploySite.contains("TAG_COMMIT=\"$(git rev-list -n 1")
-                && deploySite.contains("HEAD_COMMIT=\"$(git rev-parse HEAD)\"")
-                && deploySite.contains("releases/tags/v${VERSION}")
+                && deploySite.contains("Verify website release provenance")
+                && deploySite.contains("--release-ref=\"${REQUESTED_REF}\" >> \"$GITHUB_OUTPUT\"")
                 && deploySite.contains("if: steps.release.outputs.published == 'true'"),
-            "main pushes must only validate, while production requires exact annotated-tag and stable-release provenance"
+            "production must deploy only on the provenance script's decision for the checked-out commit"
         )
+        let make = try Self.makefile()
+        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        #expect(
+            lint.split(separator: " ").contains("site-deploy-check"),
+            "lint must run the website deploy decision's self-test")
         #expect(
             deploySite.contains("Cloudflare Pages secrets are required")
                 && !deploySite.contains("secrets not configured; skipping site deployment"),

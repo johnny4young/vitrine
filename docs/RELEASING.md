@@ -993,13 +993,27 @@ signed update path is rejected rather than published in a degraded state. The st
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
-<https://vitrineframe.app>) through `deploy-site.yml`. Every trigger validates the site,
-but a push to `main` **never** changes production: `main` can contain unreleased copy while
-`MARKETING_VERSION` still names the previous release, so version equality is not release
-provenance. Production accepts only an explicit annotated tag whose checked-out commit,
-marketing version, and stable published GitHub Release all agree. This lets ordinary and
-release-preparation merges exercise the complete site without announcing an artifact that
-users cannot download yet.
+<https://vitrineframe.app>) through `deploy-site.yml`. Every trigger validates the site.
+`main` can contain copy for unreleased app features while `MARKETING_VERSION` still names
+the previous release, so version equality is not release provenance.
+[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) decides instead:
+
+- **Release tag** (the release workflow or a manual dispatch): production deploys only when
+  the annotated tag, its checked-out commit, the marketing version, and a stable published
+  GitHub Release all agree.
+- **Push to `main`**: production deploys from `HEAD` only when `v<MARKETING_VERSION>` is a
+  published stable release and `git diff` against that tag touches nothing that ships. The
+  allowed paths are `site/`, `docs/`, `.github/`, `.claude/`, `.design-sync/`, `qa/`, the
+  test targets, `scripts/` (except its `*.env` dependency pins), `Makefile`, and top-level
+  Markdown and config files other than `CHANGELOG.md`. Any other path, including
+  `project.yml`, `CHANGELOG.md`, `packaging/`, and every app, CLI, and helper source tree,
+  keeps production unchanged until the next release.
+
+The push path fails closed: an unpublished version validates only, and a missing or
+lightweight tag, a shallow checkout, or a failed diff fails the job. The step summary
+names the path taken and, when production stays unchanged, the paths that blocked it.
+This lets release-preparation merges exercise the complete site without announcing an
+artifact that users cannot download yet.
 
 After public-artifact QA and downstream distribution, the release workflow passes the
 tagged ref to the reusable deploy, which checks out that exact ref rather than mutable

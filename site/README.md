@@ -93,10 +93,11 @@ the dependency is patched regardless. No public vulnerability exception is requi
 ## Deployment
 
 `.github/workflows/deploy-site.yml` builds this package and deploys `dist/` to the
-`vitrine-web` Cloudflare Pages project. A push to `main` that changes `site/` only
-validates the build; production changes only when the release workflow calls it with the
-promoted tag, or through a manual dispatch whose `release_ref` names a published stable
-tag.
+`vitrine-web` Cloudflare Pages project. A push to `main` that changes `site/` deploys
+production only when nothing that ships in the app or CLI changed since the latest
+published stable tag; otherwise it only validates the build. The release workflow and a
+manual dispatch deploy the exact published stable tag named by `release_ref`. See
+[`docs/RELEASING.md`](../docs/RELEASING.md) for the exact path rule.
 
 ### Visual accessibility checks
 
