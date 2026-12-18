@@ -109,7 +109,7 @@ struct TerminalContextChips: View {
                     .padding(-5)
             }
             .buttonStyle(.plain)
-            .plainFocusRing(Circle(), padding: -3)
+            .plainFocusRing(Circle(), padding: 1)
             .accessibilityLabel(Text("Remove \(text)"))
             .accessibilityIdentifier("\(identifier)-remove")
         }

@@ -366,6 +366,7 @@ struct ChromeContrastTests {
             ("tile", VitrineTokens.Chrome.tilePalette),
             ("sidebar", VitrineTokens.Chrome.sidebarPalette),
             ("segmentTrack", VitrineTokens.Chrome.segmentTrackPalette),
+            ("fieldFill", VitrineTokens.Chrome.fieldFillPalette),
             ("border", Brand.Palette.border),
         ] {
             let base = try #require(
@@ -405,7 +406,9 @@ struct PaywallCompositionTests {
 
     private func waitUntil(_ predicate: () -> Bool) async {
         let deadline = ContinuousClock.now + .seconds(2)
-        while !predicate(), ContinuousClock.now < deadline { await Task.yield() }
+        while !predicate(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     /// Evaluates the body that holds the buy control, which adopts the accent fill.

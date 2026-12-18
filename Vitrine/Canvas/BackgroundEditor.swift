@@ -382,7 +382,8 @@ struct CustomGradientEditor: View {
                 .accessibilityLabel("Color stop \(index + 1)")
                 Slider(value: $stop.location, in: 0...1)
                     .accessibilityLabel("Color stop \(index + 1) position")
-                    .accessibilityValue(Text(verbatim: "\(Int((stop.location * 100).rounded()))%"))
+                    .accessibilityValue(
+                        Text(stop.location, format: .percent.precision(.fractionLength(0))))
                 if gradient.stops.count > 2 {
                     Button {
                         removeStop(stop)

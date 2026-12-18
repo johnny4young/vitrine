@@ -230,7 +230,7 @@ struct RecipeGalleryTests {
         #expect(model.images[association.id] == nil)
     }
 
-    @Test func accessibilitySummaryFormatsFolderRelationsAndStatusWithoutMiddleDots() throws {
+    @Test func accessibilitySummaryFormatsFolderRelationsAndStatusWithoutMiddleDots() {
         let recipe = WorkspaceRecipe(
             name: "PR review",
             style: StyleSnapshot(themeID: Theme.githubDark.id, background: .gradient(.night)),
@@ -252,11 +252,16 @@ struct RecipeGalleryTests {
         #expect(!overridingSummary.contains("·"))
 
         let parentSummary = RecipeGalleryModel.accessibilitySummary(for: parentCard)
+        #expect(parentSummary.contains("PR review"))
+        #expect(parentSummary.contains("Root"))
         #expect(parentSummary.contains("Docs"))
+        #expect(!parentSummary.contains("·"))
 
         let missingSummary = RecipeGalleryModel.accessibilitySummary(for: missingCard)
         #expect(missingSummary.contains("missing.vitrine-recipe.json"))
         #expect(missingSummary.contains("broken"))
+        #expect(missingSummary.contains(String(localized: "Recipe unavailable")))
+        #expect(!missingSummary.contains("·"))
         #expect(!missingSummary.contains("nil"))
     }
 

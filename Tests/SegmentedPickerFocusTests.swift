@@ -59,8 +59,8 @@ struct SegmentedPickerFocusTests {
         }
     }
 
-    private func pressRightArrow(_ window: NSWindow) throws {
-        let arrow = String(UnicodeScalar(NSRightArrowFunctionKey)!)
+    private func pressArrow(_ window: NSWindow, functionKey: Int, keyCode: UInt16) throws {
+        let arrow = String(UnicodeScalar(functionKey)!)
         for type in [NSEvent.EventType.keyDown, .keyUp] {
             window.sendEvent(
                 try #require(
@@ -68,8 +68,16 @@ struct SegmentedPickerFocusTests {
                         with: type, location: .zero, modifierFlags: [.numericPad, .function],
                         timestamp: ProcessInfo.processInfo.systemUptime,
                         windowNumber: window.windowNumber, context: nil, characters: arrow,
-                        charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: 124)))
+                        charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: keyCode)))
         }
+    }
+
+    private func pressRightArrow(_ window: NSWindow) throws {
+        try pressArrow(window, functionKey: NSRightArrowFunctionKey, keyCode: 124)
+    }
+
+    private func pressLeftArrow(_ window: NSWindow) throws {
+        try pressArrow(window, functionKey: NSLeftArrowFunctionKey, keyCode: 123)
     }
 
     @Test func mouseSelectionKeepsTheEditorsKeyboardFocus() async throws {
@@ -137,6 +145,7 @@ struct SegmentedPickerFocusTests {
         container.addSubview(enabledHost)
         container.addSubview(disabledHost)
         window.contentView = container
+        container.layoutSubtreeIfNeeded()
         window.orderFrontRegardless()
 
         #expect(window.makeFirstResponder(before))
@@ -157,6 +166,13 @@ struct SegmentedPickerFocusTests {
         try pressRightArrow(window)
         try await settle()
         #expect(selection.value == 1)
+
+        // Pressing Left Arrow from an external selection enters at the trailing option (index 2).
+        selection.value = -1
+        try await settle()
+        try pressLeftArrow(window)
+        try await settle()
+        #expect(selection.value == 2)
 
         // Disabled pickers must not join the key loop.
         window.selectNextKeyView(nil)

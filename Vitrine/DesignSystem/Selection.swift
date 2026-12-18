@@ -95,21 +95,20 @@ private struct PlainFocusRingHost<Content: View, S: InsettableShape>: View {
 
     var body: some View {
         let focused = isFocused
+        let ringShape = shape.inset(by: -padding)
         content
             .focused($isFocused)
             .overlay {
                 if focused {
-                    shape
+                    ringShape
                         .strokeBorder(VitrineTokens.Line.focusRing, lineWidth: Brand.Stroke.focus)
-                        .padding(-padding)
                         .allowsHitTesting(false)
                 }
             }
             .background {
                 if glow && focused {
-                    shape
+                    ringShape
                         .stroke(VitrineTokens.Line.focusGlow, lineWidth: 3)
-                        .padding(-padding)
                         .allowsHitTesting(false)
                 }
             }

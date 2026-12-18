@@ -365,7 +365,6 @@ private struct SocialCardInspector: View {
                 .labelsHidden()
                 .fixedSize()
                 .accessibilityLabel("Language")
-                .accessibilityLabel("Language")
                 .accessibilityIdentifier("social-card-language-picker")
             }
         }
