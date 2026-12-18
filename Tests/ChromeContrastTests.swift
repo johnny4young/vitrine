@@ -381,6 +381,21 @@ struct ChromeContrastTests {
         }
     }
 
+    /// The inset well must stay distinguishable from the cards and rows around it.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func insetStaysDistinctFromCardsAndRows(scheme: ColorScheme, highContrast: Bool) {
+        let inset = VitrineTokens.Surface.insetPalette.resolved(
+            scheme: scheme, highContrast: highContrast)
+        for (name, palette) in [
+            ("card", VitrineTokens.Surface.cardPalette), ("row", VitrineTokens.Surface.rowPalette),
+        ] {
+            let raised = palette.resolved(scheme: scheme, highContrast: highContrast)
+            #expect(
+                Brand.Contrast.ratio(inset, on: raised) > 1.03,
+                "inset matches \(name) in \(scheme)/\(highContrast)")
+        }
+    }
+
 }
 
 @MainActor

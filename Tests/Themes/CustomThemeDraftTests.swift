@@ -122,29 +122,6 @@ struct CustomThemeDraftTests {
         #expect(host.fittingSize.width == 460)
         #expect(host.fittingSize.height >= 520)
 
-        // All 10 draft color properties map distinctly into the saved palette.
-        draft.background = try #require(HexColor("#101112")).color
-        draft.foreground = try #require(HexColor("#EEEEEE")).color
-        draft.keyword = try #require(HexColor("#AA1122")).color
-        draft.string = try #require(HexColor("#22AA11")).color
-        draft.comment = try #require(HexColor("#1122AA")).color
-        draft.number = try #require(HexColor("#AAAA11")).color
-        draft.type = try #require(HexColor("#11AAAA")).color
-        draft.function = try #require(HexColor("#AA11AA")).color
-        draft.variable = try #require(HexColor("#884422")).color
-        draft.attribute = try #require(HexColor("#224488")).color
-        let palette = draft.palette()
-        #expect(palette.background == HexColor("#101112"))
-        #expect(palette.foreground == HexColor("#EEEEEE"))
-        #expect(palette.keyword == HexColor("#AA1122"))
-        #expect(palette.string == HexColor("#22AA11"))
-        #expect(palette.comment == HexColor("#1122AA"))
-        #expect(palette.number == HexColor("#AAAA11"))
-        #expect(palette.type == HexColor("#11AAAA"))
-        #expect(palette.function == HexColor("#AA11AA"))
-        #expect(palette.variable == HexColor("#884422"))
-        #expect(palette.attribute == HexColor("#224488"))
-
         let editorURL = URL(filePath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()

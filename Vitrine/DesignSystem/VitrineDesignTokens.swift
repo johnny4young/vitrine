@@ -154,33 +154,25 @@ enum VitrineTokens {
         /// `--window` — the macOS window chrome base.
         static let windowPalette = Brand.BrandColor(
             light: Color(hex: "#ECECEE"),
-            dark: Color(hex: "#1C1D24"),
-            lightHighContrast: Color(hex: "#F2F2F5"),
-            darkHighContrast: Color(hex: "#14151B")
+            dark: Color(hex: "#1C1D24")
         )
         static let window = windowPalette.color
         /// `--surface-card` — raised cards and popovers.
         static let cardPalette = Brand.BrandColor(
             light: Color(hex: "#FFFFFF"),
-            dark: Color(hex: "#22232B"),
-            lightHighContrast: Color(hex: "#FFFFFF"),
-            darkHighContrast: Color(hex: "#1C1D24")
+            dark: Color(hex: "#22232B")
         )
         static let card = cardPalette.color
         /// `--surface-inset` — grouped-list inset fill.
         static let insetPalette = Brand.BrandColor(
             light: Color(hex: "#F4F5F7"),
-            dark: Color(hex: "#1A1B22"),
-            lightHighContrast: Color(hex: "#FFFFFF"),
-            darkHighContrast: Color(hex: "#111218")
+            dark: Color(hex: "#1A1B22")
         )
         static let inset = insetPalette.color
         /// `--surface-row` — list row fill.
         static let rowPalette = Brand.BrandColor(
             light: Color(hex: "#FFFFFF"),
-            dark: Color(hex: "#25262F"),
-            lightHighContrast: Color(hex: "#FFFFFF"),
-            darkHighContrast: Color(hex: "#1E1F27")
+            dark: Color(hex: "#25262F")
         )
         static let row = rowPalette.color
     }
