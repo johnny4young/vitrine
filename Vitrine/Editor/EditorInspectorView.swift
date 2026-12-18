@@ -176,6 +176,11 @@ struct EditorInspectorView: View {
                                         )
                                         .frame(width: 90)
                                         .accessibilityLabel("Wrap width")
+                                        .accessibilityValue(
+                                            Text(
+                                                "\(settings.style.wrapColumns ?? SettingsDefaults.wrapColumns) columns"
+                                            )
+                                        )
                                         .accessibilityIdentifier("wrap-columns-slider")
                                         Text(
                                             verbatim:
@@ -188,6 +193,7 @@ struct EditorInspectorView: View {
                                         )
                                         .foregroundStyle(VitrineTokens.Text.tertiary)
                                         .frame(width: 26, alignment: .trailing)
+                                        .accessibilityHidden(true)
                                     }
                                 }
                             }
@@ -734,6 +740,7 @@ private struct WindowTitleSuggestionButton: View {
                     .foregroundStyle(VitrineTokens.Accent.systemText)
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             .help(Text("Suggest a title: \(suggestion)"))
             .accessibilityLabel("Suggest a title")
             .accessibilityIdentifier("window-title-suggest-button")

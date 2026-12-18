@@ -119,6 +119,7 @@ struct GeneralSettingsView: View {
                             .help(
                                 "Copy the equivalent Terminal command, for system folders that need sudo."
                             )
+                            .accessibilityLabel("Copy command-line tool command")
                             .accessibilityIdentifier("copy-cli-command-button")
                         }
                         .neutralBorderedButtonStyle()
@@ -142,6 +143,7 @@ struct GeneralSettingsView: View {
                                         for: shellIntegrationShell ?? resolvedShell))
                             }
                             .help("Copy the equivalent Terminal command.")
+                            .accessibilityLabel("Copy shell integration command")
                             .accessibilityIdentifier("copy-shell-command-button")
                         }
                         .neutralBorderedButtonStyle()

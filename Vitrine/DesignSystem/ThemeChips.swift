@@ -121,6 +121,7 @@ struct ThemeChip: View {
             }
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 9, padding: 3)
         .onHover {
             isHovered = $0
             onHoverChange?($0)
@@ -136,15 +137,20 @@ struct ChipFilterField: View {
     @Binding var query: String
     let prompt: LocalizedStringKey
 
+    @FocusState private var isFocused: Bool
+
     var body: some View {
         HStack(spacing: 6) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 11))
                 .foregroundStyle(VitrineTokens.Text.tertiary)
+                .accessibilityHidden(true)
             TextField(prompt, text: $query)
                 .textFieldStyle(.plain)
+                .focused($isFocused)
                 .font(.system(size: VitrineTokens.FontSize.subhead))
                 .foregroundStyle(VitrineTokens.Text.primary)
+                .accessibilityLabel(prompt)
             if !query.isEmpty {
                 Button {
                     query = ""
@@ -154,14 +160,13 @@ struct ChipFilterField: View {
                         .foregroundStyle(VitrineTokens.Text.tertiary)
                 }
                 .buttonStyle(.plain)
+                .plainFocusRing(Circle(), padding: 2)
                 .accessibilityLabel("Clear filter")
             }
         }
         .padding(.vertical, 4)
         .padding(.horizontal, 8)
-        .background(
-            RoundedRectangle(cornerRadius: 7, style: .continuous)
-                .fill(VitrineTokens.Chrome.fieldFill))
+        .tokenFieldChrome(isFocused: isFocused, cornerRadius: 7)
     }
 }
 

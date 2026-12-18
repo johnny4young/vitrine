@@ -121,6 +121,7 @@ struct AlternativeTextField: View {
                     cancelDraftTask()
                 }
                 .buttonStyle(.plain)
+                .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
                 .font(.system(size: VitrineTokens.FontSize.caption, weight: .medium))
                 .foregroundStyle(VitrineTokens.Accent.systemText)
                 .accessibilityLabel("Cancel drafting alternative text")
@@ -141,6 +142,7 @@ struct AlternativeTextField: View {
                 .contentShape(Rectangle().inset(by: -4))
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             // Rejected input never reached the model, so undo could not bring it back.
             .disabled(settings.documentIsEmpty || draft.rejected)
             .help(

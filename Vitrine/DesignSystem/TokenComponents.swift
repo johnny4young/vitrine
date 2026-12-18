@@ -148,6 +148,7 @@ struct TokenGroupLabel: View {
             .foregroundStyle(isProminent ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary)
             .textCase(.uppercase)
             .tracking(VitrineTokens.FontSize.caption * 0.07)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -227,6 +228,7 @@ struct TokenRow<Content: View>: View {
                             .foregroundStyle(VitrineTokens.Text.tertiary)
                     }
                     .buttonStyle(.plain)
+                    .plainFocusRing(Circle(), padding: 2)
                     .accessibilityLabel("More information")
                     .accessibilityValue(label ?? Text(verbatim: ""))
                     .accessibilityHint(caption)
@@ -277,8 +279,14 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
     /// address individual segments independently of their localized titles.
     var optionIdentifiers: [String]? = nil
     @FocusState private var isFocused: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasSelectedOption: Bool {
+        options.contains { $0.value == selection }
+    }
 
     var body: some View {
         track
@@ -287,12 +295,25 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
                     .fill(VitrineTokens.Chrome.segmentTrack)
             )
+            .overlay {
+                if isFocused && !hasSelectedOption {
+                    // When selection belongs to a sibling row (split pickers), ring the track.
+                    RoundedRectangle(cornerRadius: 999, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.focusRing, lineWidth: Brand.Stroke.focus)
+                        .padding(-1)
+                        .allowsHitTesting(false)
+                } else if contrast == .increased {
+                    RoundedRectangle(cornerRadius: 999, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                        .allowsHitTesting(false)
+                }
+            }
             // Contained before the focus modifiers, or the first segment reports the whole
             // track as its frame and a click at that frame's center misses it.
             .accessibilityElement(children: .contain)
             // One key-view stop that follows the system keyboard-navigation setting, so a
             // mouse click never takes focus from the editor, like a native segmented control.
-            .focusable(interactions: .activate)
+            .focusable(isEnabled, interactions: .activate)
             .focusEffectDisabled()
             .focused($isFocused)
             .onKeyPress(.leftArrow) {
@@ -424,25 +445,25 @@ struct TokenTextField: View {
 
 extension View {
     /// The token field's fill, hairline border, and the accent focus ring and glow while editing.
-    func tokenFieldChrome(isFocused: Bool, isInvalid: Bool = false) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(VitrineTokens.Chrome.fieldFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(
+    func tokenFieldChrome(
+        isFocused: Bool, isInvalid: Bool = false, cornerRadius: CGFloat = 8
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background(shape.fill(VitrineTokens.Chrome.fieldFill))
+            .overlay(
+                shape.strokeBorder(
                     isInvalid
                         ? VitrineTokens.Accent.destructiveText
                         : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
                     lineWidth: isFocused || isInvalid ? Brand.Stroke.focus : Brand.Stroke.hairline
                 )
-        )
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .inset(by: -1.5)
-                .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
-        )
+                .allowsHitTesting(false)
+            )
+            .background(
+                shape
+                    .inset(by: -1.5)
+                    .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
+            )
     }
 }
 
@@ -635,6 +656,7 @@ struct ChipScroll<Content: View>: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Circle(), padding: 2)
         .help(label)
         .accessibilityLabel(label)
         .accessibilityIdentifier("\(name)-chip-scroll-button")

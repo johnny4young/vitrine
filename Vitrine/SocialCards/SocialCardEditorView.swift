@@ -352,6 +352,7 @@ private struct SocialCardInspector: View {
                 text: $settings.socialCard.codeExcerpt,
                 placeholder: String(localized: "Paste a code excerpt…"), height: 96
             )
+            .accessibilityLabel("Code excerpt")
             .accessibilityIdentifier("social-card-excerpt-editor")
             Button("Use editor code") { useEditorCode(undoManager) }
                 .help("Copy the code from the frontmost editor window into this card")
@@ -489,6 +490,7 @@ private struct SocialCardInspector: View {
         identifier: String
     ) -> some View {
         InspectorTextField(prompt: Text(prompt), text: optional(keyPath))
+            .accessibilityLabel(Text(prompt))
             .accessibilityIdentifier(identifier)
     }
 }

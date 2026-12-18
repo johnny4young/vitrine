@@ -53,6 +53,7 @@ struct FillSwatch<Fill: View>: View {
                         reduceMotion: reduceMotion))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: cornerRadius, padding: 2)
         .onHover { isHovered = $0 }
         .help(title)
         .accessibilityLabel(title)
@@ -138,6 +139,7 @@ struct MagicBackgroundSwatch: View {
 /// The dashed "+" swatch that leads to the custom background kinds.
 struct CustomBackgroundSwatch: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var size: CGFloat = 26
     let action: () -> Void
@@ -148,14 +150,17 @@ struct CustomBackgroundSwatch: View {
         Button(action: action) {
             RoundedRectangle(cornerRadius: 9, style: .continuous)
                 .strokeBorder(
-                    VitrineTokens.Line.border,
+                    contrast == .increased
+                        ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border,
                     style: StrokeStyle(lineWidth: 1.5, dash: [3, 2.5])
                 )
                 .frame(width: size, height: size)
                 .overlay(
                     Image(systemName: "plus")
                         .font(.system(size: 11))
-                        .foregroundStyle(VitrineTokens.Text.tertiary)
+                        .foregroundStyle(
+                            contrast == .increased
+                                ? VitrineTokens.Text.secondary : VitrineTokens.Text.tertiary)
                 )
                 .modifier(
                     DecorativeScaleEffect(
@@ -165,6 +170,7 @@ struct CustomBackgroundSwatch: View {
                 .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 9, padding: 2)
         .onHover { isHovered = $0 }
         .help("Solid color, custom gradient, mesh, or image")
         .accessibilityLabel("Custom background")

@@ -78,6 +78,7 @@ extension WebSnapshotEditorView {
                     prompt: Text(verbatim: "https://example.com"), text: $model.urlText,
                     onSubmit: attemptCapture, disablesAutocorrection: true
                 )
+                .accessibilityLabel("URL")
                 .accessibilityIdentifier("web-snapshot-url-field")
                 signInRow
             }
@@ -86,6 +87,7 @@ extension WebSnapshotEditorView {
                 InspectorCodeField(
                     text: $model.htmlText, placeholder: "<h1>Hello</h1>", height: 160
                 )
+                .accessibilityLabel("HTML")
                 .accessibilityIdentifier("web-snapshot-html-editor")
             }
         }

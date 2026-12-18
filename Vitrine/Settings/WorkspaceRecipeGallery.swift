@@ -181,6 +181,25 @@ final class RecipeGalleryModel {
         if let scale = output.scale { chips.append("\(scale)×") }
         return chips
     }
+
+    /// Spoken summary for VoiceOver without middle dots or redundant sub-reads.
+    static func accessibilitySummary(for card: Card) -> String {
+        var parts = [card.name]
+        if let parent = card.overrides {
+            parts.append(String(localized: "Folder \(card.workspaceName), overrides \(parent)"))
+        } else if !card.nested.isEmpty {
+            let nestedList = card.nested.formatted(.list(type: .and))
+            parts.append(String(localized: "Folder \(card.workspaceName), parent of \(nestedList)"))
+        } else {
+            parts.append(String(localized: "Folder \(card.workspaceName)"))
+        }
+        if let recipe = card.recipe {
+            parts.append(contentsOf: chips(for: recipe))
+        } else {
+            parts.append(String(localized: "Recipe unavailable"))
+        }
+        return parts.joined(separator: ", ")
+    }
 }
 
 struct WorkspaceRecipeGallery: View {
@@ -205,6 +224,7 @@ struct WorkspaceRecipeGallery: View {
         }
         .padding(.vertical, VitrineTokens.Spacing.sm)
         .accessibilityElement(children: .contain)
+        .accessibilityLabel("Workspace recipes")
         .accessibilityIdentifier("workspace-recipe-gallery")
         .task(id: RecipeGalleryModel.entries(store.associations)) {
             await model.reload(RecipeGalleryModel.entries(store.associations))
@@ -220,6 +240,10 @@ private struct RecipeCard: View {
     let action: () -> Void
 
     private static let shape = RoundedRectangle(cornerRadius: 10, style: .continuous)
+
+    @Environment(\.colorSchemeContrast) private var contrast
+    @FocusState private var isFocused: Bool
+    @State private var isHovered = false
 
     var body: some View {
         Button(action: action) {
@@ -239,7 +263,16 @@ private struct RecipeCard: View {
                                 .padding(.vertical, 1)
                                 .background(
                                     RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                        .fill(VitrineTokens.Chrome.segmentTrack))
+                                        .fill(VitrineTokens.Chrome.segmentTrack)
+                                )
+                                .overlay {
+                                    if contrast == .increased {
+                                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                            .strokeBorder(
+                                                VitrineTokens.Line.border,
+                                                lineWidth: Brand.Stroke.hairline)
+                                    }
+                                }
                         }
                     }
                 } else {
@@ -254,13 +287,28 @@ private struct RecipeCard: View {
             .background(Self.shape.fill(VitrineTokens.Surface.card))
             .overlay(
                 Self.shape
-                    .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    .strokeBorder(
+                        isHovered && !isSelected
+                            ? VitrineTokens.Text.tertiary : VitrineTokens.Line.border,
+                        lineWidth: Brand.Stroke.hairline
+                    )
                     .allowsHitTesting(false)
             )
             .selectionOutline(isSelected, cornerRadius: 10)
+            .background(
+                SelectionMetrics.outlineShape(cornerRadius: 10)
+                    .inset(by: -1)
+                    .stroke(
+                        isFocused ? VitrineTokens.Line.focusRing : .clear,
+                        lineWidth: Brand.Stroke.focus)
+            )
             .contentShape(Self.shape)
         }
         .buttonStyle(.plain)
+        .focused($isFocused)
+        .onHover { isHovered = $0 }
+        .accessibilityLabel(Text(verbatim: RecipeGalleryModel.accessibilitySummary(for: card)))
+        .accessibilityHint("Select workspace recipe")
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }
 
@@ -280,6 +328,11 @@ private struct RecipeCard: View {
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    .allowsHitTesting(false)
+            )
     }
 
     /// Nested folders win over their parent, so both cards say which side they're on.

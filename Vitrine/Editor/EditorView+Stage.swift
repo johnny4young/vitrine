@@ -470,6 +470,7 @@ extension EditorView {
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 8, padding: 2)
         .help("Tidy the code: re-indent JSON, or strip the indentation shared by every line.")
         .accessibilityLabel(VitrineCommand.formatCode.accessibilityLabel)
         .accessibilityIdentifier("format-button")

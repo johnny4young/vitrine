@@ -20699,6 +20699,160 @@
           }
         }
       }
+    },
+    "Settings sections" : {
+      "comment" : "VoiceOver container label for the Settings navigation sidebar.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Secciones de Ajustes"
+          }
+        }
+      }
+    },
+    "Theme preview" : {
+      "comment" : "VoiceOver label for the live code preview inside the custom theme editor.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vista previa del tema"
+          }
+        }
+      }
+    },
+    "Select workspace recipe" : {
+      "comment" : "VoiceOver hint on a workspace recipe gallery card.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleccionar receta del espacio de trabajo"
+          }
+        }
+      }
+    },
+    "Folder %@, overrides %@" : {
+      "comment" : "VoiceOver summary for a nested workspace recipe folder overriding its parent recipe.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta %@, reemplaza a %@"
+          }
+        }
+      }
+    },
+    "Folder %@, parent of %@" : {
+      "comment" : "VoiceOver summary for a workspace recipe folder with nested overriding recipes.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta %@, contiene %@"
+          }
+        }
+      }
+    },
+    "Recipe unavailable" : {
+      "comment" : "VoiceOver summary when a workspace recipe file cannot be loaded.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Receta no disponible"
+          }
+        }
+      }
+    },
+    "Reset brand accent color" : {
+      "comment" : "VoiceOver label for resetting the Brand Kit accent color back to default.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Restablecer color de acento de marca"
+          }
+        }
+      }
+    },
+    "Brand accent color" : {
+      "comment" : "VoiceOver label for the Brand Kit accent color picker.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de acento de marca"
+          }
+        }
+      }
+    },
+    "Remove logo" : {
+      "comment" : "VoiceOver label for removing the configured Brand Kit logo.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar logotipo"
+          }
+        }
+      }
+    },
+    "Revoke network capture consent" : {
+      "comment" : "VoiceOver label for revoking URL web capture consent in Settings.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revocar consentimiento de captura de red"
+          }
+        }
+      }
+    },
+    "Copy command-line tool command" : {
+      "comment" : "VoiceOver label for copying the CLI installation command in General settings.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar comando de la herramienta de línea de comandos"
+          }
+        }
+      }
+    },
+    "Copy shell integration command" : {
+      "comment" : "VoiceOver label for copying the shell integration setup command in General settings.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copiar comando de integración con la shell"
+          }
+        }
+      }
+    },
+    "Background color" : {
+      "comment" : "VoiceOver label for the solid background color picker.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Color de fondo"
+          }
+        }
+      }
+    },
+    "URL" : {
+      "comment" : "VoiceOver label and inspector heading for webpage URL input.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "URL"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

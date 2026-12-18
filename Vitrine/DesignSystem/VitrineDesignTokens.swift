@@ -152,25 +152,29 @@ enum VitrineTokens {
         /// Panels on the wall (re-exported).
         static let panel = Brand.Palette.panel.color
         /// `--window` — the macOS window chrome base.
-        static let window = Brand.BrandColor(
+        static let windowPalette = Brand.BrandColor(
             light: Color(hex: "#ECECEE"),
             dark: Color(hex: "#1C1D24")
-        ).color
+        )
+        static let window = windowPalette.color
         /// `--surface-card` — raised cards and popovers.
-        static let card = Brand.BrandColor(
+        static let cardPalette = Brand.BrandColor(
             light: Color(hex: "#FFFFFF"),
             dark: Color(hex: "#22232B")
-        ).color
+        )
+        static let card = cardPalette.color
         /// `--surface-inset` — grouped-list inset fill.
-        static let inset = Brand.BrandColor(
+        static let insetPalette = Brand.BrandColor(
             light: Color(hex: "#F4F5F7"),
             dark: Color(hex: "#1A1B22")
-        ).color
+        )
+        static let inset = insetPalette.color
         /// `--surface-row` — list row fill.
-        static let row = Brand.BrandColor(
+        static let rowPalette = Brand.BrandColor(
             light: Color(hex: "#FFFFFF"),
             dark: Color(hex: "#25262F")
-        ).color
+        )
+        static let row = rowPalette.color
     }
 
     // MARK: - Stage light
@@ -239,7 +243,7 @@ enum VitrineTokens {
         static let secondary = Brand.Palette.textSecondary.color
         /// Quiet labels and placeholders still need normal-text contrast on chrome.
         static let tertiaryPalette = Brand.BrandColor(
-            light: Color(hex: "#636673"),
+            light: Color(hex: "#5F616F"),
             dark: Color(hex: "#9A9DAD"),
             lightHighContrast: Color(hex: "#454855"),
             darkHighContrast: Color(hex: "#CBD0DE")
@@ -283,10 +287,13 @@ enum VitrineTokens {
         /// `--border` — card / preview hairline (re-exported).
         static let border = Brand.Palette.border.color
         /// `--separator` — row separators inside lists.
-        static let separator = Brand.BrandColor(
+        static let separatorPalette = Brand.BrandColor(
             light: Color(hex: "#1A1B22").opacity(0.09),
-            dark: Color(hex: "#FFFFFF").opacity(0.08)
-        ).color
+            dark: Color(hex: "#FFFFFF").opacity(0.08),
+            lightHighContrast: Color(hex: "#1A1B22").opacity(0.28),
+            darkHighContrast: Color(hex: "#FFFFFF").opacity(0.24)
+        )
+        static let separator = separatorPalette.color
         /// `--focus-ring` — the 1.5 pt accent focus stroke. Follows the system accent, like
         /// the selections it surrounds.
         static var focusRing: Color { Accent.system }
@@ -349,25 +356,37 @@ enum VitrineTokens {
         static let ctaHoverBrightness = 0.02
 
         /// `.tile` — the grouped-form card fill.
-        static let tile = Brand.BrandColor(
+        static let tilePalette = Brand.BrandColor(
             light: Color(hex: "#1A1B22").opacity(0.035),
-            dark: Color(hex: "#FFFFFF").opacity(0.04)
-        ).color
+            dark: Color(hex: "#FFFFFF").opacity(0.04),
+            lightHighContrast: Color(hex: "#1A1B22").opacity(0.055),
+            darkHighContrast: Color(hex: "#FFFFFF").opacity(0.07)
+        )
+        static let tile = tilePalette.color
         /// `.side` — the settings sidebar wash.
-        static let sidebar = Brand.BrandColor(
+        static let sidebarPalette = Brand.BrandColor(
             light: Color(hex: "#1A1B22").opacity(0.025),
-            dark: Color(hex: "#FFFFFF").opacity(0.03)
-        ).color
+            dark: Color(hex: "#FFFFFF").opacity(0.03),
+            lightHighContrast: Color(hex: "#1A1B22").opacity(0.05),
+            darkHighContrast: Color(hex: "#FFFFFF").opacity(0.06)
+        )
+        static let sidebar = sidebarPalette.color
         /// `.seg` — the pill segmented-control track.
-        static let segmentTrack = Brand.BrandColor(
+        static let segmentTrackPalette = Brand.BrandColor(
             light: Color(hex: "#1A1B22").opacity(0.06),
-            dark: Color(hex: "#FFFFFF").opacity(0.06)
-        ).color
+            dark: Color(hex: "#FFFFFF").opacity(0.06),
+            lightHighContrast: Color(hex: "#1A1B22").opacity(0.10),
+            darkHighContrast: Color(hex: "#FFFFFF").opacity(0.12)
+        )
+        static let segmentTrack = segmentTrackPalette.color
         /// `.dfield` — bordered inline text-field fill.
-        static let fieldFill = Brand.BrandColor(
-            light: Color(hex: "#1A1B22").opacity(0.04),
-            dark: Color(hex: "#FFFFFF").opacity(0.05)
-        ).color
+        static let fieldFillPalette = Brand.BrandColor(
+            light: Color(hex: "#F7F8FA").opacity(0.88),
+            dark: Color(hex: "#FFFFFF").opacity(0.05),
+            lightHighContrast: Color(hex: "#FFFFFF"),
+            darkHighContrast: Color(hex: "#FFFFFF").opacity(0.10)
+        )
+        static let fieldFill = fieldFillPalette.color
         /// Selection, as an outline or a fill: white over the dark wall, ink in Daylight.
         /// Chrome carries no brand or accent colour, so the capture stays the only
         /// coloured thing on screen.
