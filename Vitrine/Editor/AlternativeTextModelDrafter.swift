@@ -45,13 +45,13 @@ nonisolated struct FoundationModelsAlternativeTextGenerator: AlternativeTextMode
 
     func generate(instructions: String, prompt: String) async throws -> String {
         #if canImport(FoundationModels)
-            guard #available(macOS 26, *) else { throw CancellationError() }
+            guard #available(macOS 26, *) else { throw CocoaError(.featureUnsupported) }
             let session = LanguageModelSession(instructions: instructions)
             let response = try await session.respond(
                 to: prompt, generating: GeneratedAlternativeText.self)
             return response.content.text
         #else
-            throw CancellationError()
+            throw CocoaError(.featureUnsupported)
         #endif
     }
 }

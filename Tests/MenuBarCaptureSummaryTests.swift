@@ -497,17 +497,16 @@ struct MenuBarPanelClipboardTests {
         #expect(state.clipboard == .possibleWebURL)
     }
 
+    @available(macOS 15.4, *)
     @Test func appKitAccessBehaviorMapsToClipboardAccessBehavior() {
-        if #available(macOS 15.4, *) {
-            #expect(ClipboardAccessBehavior(.default) == .default)
-            #expect(ClipboardAccessBehavior(.ask) == .ask)
-            #expect(ClipboardAccessBehavior(.alwaysAllow) == .alwaysAllow)
-            #expect(ClipboardAccessBehavior(.alwaysDeny) == .alwaysDeny)
-        }
+        #expect(ClipboardAccessBehavior(.default) == .default)
+        #expect(ClipboardAccessBehavior(.ask) == .ask)
+        #expect(ClipboardAccessBehavior(.alwaysAllow) == .alwaysAllow)
+        #expect(ClipboardAccessBehavior(.alwaysDeny) == .alwaysDeny)
     }
 
+    @available(macOS 15.4, *)
     @Test func detectionRunsOnARealPasteboardAndIgnoresAChangedOne() async {
-        guard #available(macOS 15.4, *) else { return }
         let pasteboard = pasteboard()
         defer { pasteboard.releaseGlobally() }
         pasteboard.setString("https://example.com/a", forType: .string)

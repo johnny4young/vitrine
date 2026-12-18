@@ -61,7 +61,8 @@ capabilities are compiled and entitlement-gated explicitly rather than discovere
 runtime.
 
 The public binary floor is macOS 15 Sequoia on Apple silicon: every target builds for
-`arm64` only, macOS 26-only capabilities (`FoundationModels` alt-text drafting) and macOS
+`arm64` only, macOS 26-only capabilities (`FoundationModels` alt-text drafting and ImageIO
+AVIF encoding, with heuristic alt-text and PNG/PDF/HEIC export on macOS 15) and macOS
 15.4+ pasteboard inspection are availability-gated with clean fallbacks, and required
 runtime qualification covers Tahoe. A separate scheduled Xcode 27 preview lane compiles and unit-tests
 the same source on GitHub's `xcode-27` preview image, and each run's job summary records the

@@ -113,6 +113,8 @@ requireAbsent(english, 'Early bird · 2026 only', 'Stale English pricing badge')
 requireAbsent(spanish, 'Lanzamiento · solo 2026', 'Stale Spanish pricing badge');
 requireAbsent(english, 'macOS 26+ on Apple silicon', 'Stale English deployment floor');
 requireAbsent(spanish, 'macOS 26+ en Apple silicon', 'Stale Spanish deployment floor');
+requireAbsent(english, 'macOS 26 Tahoe', 'Stale English Tahoe floor');
+requireAbsent(spanish, 'macOS 26 Tahoe', 'Stale Spanish Tahoe floor');
 requireAbsent(english, '160+ languages', 'Stale language catalog claim');
 requireAbsent(spanish, '160+ lenguajes', 'Stale Spanish language catalog claim');
 requireAbsent(english, 'fully local', 'Overbroad local-rendering claim');

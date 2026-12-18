@@ -239,6 +239,7 @@ struct HomebrewCaskTests {
             project.contains("macOS: \"15.0\""),
             "project.yml must target macOS 15.0 (Sequoia), the cask's depends_on floor")
         #expect(!project.contains("deploymentTarget: \"14.0\""))
+        #expect(!project.contains("deploymentTarget: \"26.0\""))
     }
 
     // MARK: - Contract: livecheck is configured (a stable release-URL pattern exists)

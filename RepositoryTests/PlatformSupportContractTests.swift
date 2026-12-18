@@ -37,6 +37,7 @@ struct PlatformSupportContractTests {
         let cask = try Self.text("packaging/Casks/vitrine.rb")
         #expect(cask.contains("depends_on macos: :sequoia"))
         #expect(!cask.contains("depends_on macos: :sonoma"))
+        #expect(!cask.contains("depends_on macos: :tahoe"))
     }
 
     @Test func everyBuildTargetsAppleSiliconOnly() throws {
