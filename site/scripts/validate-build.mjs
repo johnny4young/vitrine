@@ -84,7 +84,7 @@ requireText(english, `"softwareVersion":"${version}"`, 'Project version sync');
 requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
 requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
-requireText(english, '100% native Swift', 'English native Swift positioning');
+requireText(english, 'Native Swift ·', 'English native Swift positioning');
 requireText(english, 'local rendering, zero cloud uploads', 'English scoped zero cloud uploads claim');
 requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
 requireText(english, 'id="bench"', 'Style bench');
@@ -129,7 +129,7 @@ if (macBundleCheckoutUrl) {
 }
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
 requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
-requireText(spanish, '100% Swift nativo', 'Spanish native Swift positioning');
+requireText(spanish, 'Swift nativo ·', 'Spanish native Swift positioning');
 requireText(spanish, 'renderizado local, sin envíos a la nube', 'Spanish scoped zero cloud uploads claim');
 requireAbsent(spanish, '&amp;amp;', 'Spanish double-escaped entity');
 for (const [html, label, format, fallback] of [
