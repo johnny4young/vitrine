@@ -353,6 +353,42 @@
   /* footer */
   footer { border-top: 1px solid var(--border); margin-top: 24px; padding: 40px 0 64px; }
   footer .wrap { display: flex; flex-wrap: wrap; gap: 18px 30px; align-items: center; }
+  footer .wrap.footer-updates { display: block; margin-bottom: 28px; padding-bottom: 28px; border-bottom: 1px solid var(--separator); }
+  .updates-form { max-width: 540px; display: grid; gap: 10px; }
+  .updates-label { font-size: 14px; font-weight: var(--weight-semibold); color: var(--text-primary); }
+  .updates-fields { display: flex; gap: 10px; align-items: stretch; }
+  .updates-fields input[type="email"] {
+    flex: 1 1 auto; min-width: 0; min-height: 44px; padding: 10px 14px;
+    border: 1px solid var(--border); border-radius: var(--radius-md);
+    background: var(--surface-card); color: var(--text-primary);
+    font: inherit; font-size: max(1rem, 1em);
+    transition: border-color .15s ease, box-shadow .15s ease;
+  }
+  .updates-fields input[type="email"]::placeholder { color: var(--text-tertiary); }
+  .updates-fields input[type="email"]:focus-visible { border-color: var(--focus-ring); outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+  .updates-fields input[type="email"][aria-invalid="true"] { border-color: #d93025; }
+  body.vitrine-dark .updates-fields input[type="email"][aria-invalid="true"] { border-color: #ff6b6b; }
+  .updates-fields button[type="submit"] { flex: none; white-space: nowrap; }
+  .updates-fields button[type="submit"]:disabled { opacity: 0.65; cursor: progress; }
+  .updates-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+  .updates-option { display: inline-flex; align-items: center; gap: 8px; width: fit-content; min-height: 28px; }
+  .updates-option input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
+  .updates-option label { font-size: 13.5px; color: var(--text-secondary); cursor: pointer; }
+  .updates-turnstile { margin-top: 2px; }
+  .updates-turnstile[hidden] { display: none; }
+  .updates-status { min-height: 1.4em; margin: 0; font-size: 13.5px; color: var(--text-secondary); }
+  .updates-status[data-state="success"] { color: var(--accent); font-weight: var(--weight-medium); }
+  .updates-status[data-state="error"] { color: #c62828; font-weight: var(--weight-medium); }
+  body.vitrine-dark .updates-status[data-state="error"] { color: #ff8a80; }
+  .updates-status a { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  @media (pointer: coarse) {
+    .updates-fields input[type="email"], .updates-fields button[type="submit"] { min-height: 48px; }
+    .updates-option { min-height: 44px; }
+  }
+  @media (max-width: 520px) {
+    .updates-fields { flex-direction: column; }
+    .updates-fields button[type="submit"] { width: 100%; }
+  }
   footer .flinks { display: flex; flex-wrap: wrap; gap: 22px; }
   footer a.flink { color: var(--text-secondary); font-size: 14px; }
   footer a.flink:hover { color: var(--text-primary); }
