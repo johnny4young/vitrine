@@ -1,0 +1,59 @@
+---
+import { content, type Locale } from '~/i18n/content';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const labels = content[locale].ui;
+const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim();
+---
+
+<form
+  class="updates-form"
+  method="post"
+  data-newsletter-form
+  data-endpoint="https://updates.johnny4young.dev/api/subscribe"
+  data-product="vitrine"
+  data-lang={locale}
+  data-source="site"
+  data-turnstile-site-key={turnstileSiteKey}
+  data-msg-submitting={labels.updatesSubmitting}
+  data-msg-success={labels.updatesSuccess}
+  data-msg-invalid-email={labels.updatesInvalidEmail}
+  data-msg-turnstile-pending={labels.updatesTurnstilePending}
+  data-msg-unavailable={labels.updatesUnavailable}
+  data-msg-error={labels.updatesError}
+  data-msg-rate-limited={labels.updatesRateLimited}
+  data-rss-label={labels.rss}
+  aria-labelledby="updates-heading"
+  novalidate
+>
+  <label id="updates-heading" class="updates-label" for="updates-email">{labels.updatesHeading}</label>
+  <div class="updates-fields">
+    <input
+      id="updates-email"
+      name="email"
+      type="email"
+      autocomplete="email"
+      inputmode="email"
+      autocorrect="off"
+      autocapitalize="none"
+      spellcheck="false"
+      enterkeyhint="send"
+      required
+      placeholder={labels.updatesEmailPlaceholder}
+      aria-describedby="updates-disclosure updates-status"
+    />
+    <button type="submit" class="btn btn-primary">{labels.updatesSubmit}</button>
+  </div>
+  <p id="updates-disclosure" class="updates-note">{labels.updatesDisclosure}</p>
+  <div class="updates-option">
+    <input id="updates-cross-promo" name="crossPromo" type="checkbox" />
+    <label for="updates-cross-promo">{labels.updatesCrossPromo}</label>
+  </div>
+  <div class="updates-turnstile" data-turnstile-container hidden></div>
+  <p id="updates-status" class="updates-status" role="status" aria-live="polite" data-newsletter-status></p>
+</form>
+<script is:inline src="/scripts/newsletter.js" defer></script>

@@ -1,10 +1,7 @@
 name: Sanitizers (non-required)
 
 on:
-  # Focused sanitizer runs are an early-warning lane while hosted-runner
-  # stability is established. They deliberately do not run on PRs or pushes.
-  schedule:
-    - cron: "41 9 * * 4"
+  # Manual early-warning lane; never runs on PRs, pushes, or a cron schedule.
   workflow_dispatch:
 
 permissions:

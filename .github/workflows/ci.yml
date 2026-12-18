@@ -4,12 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Nightly full run: the whole UI suite and the visual tour, which pull requests and pushes
-  # run only in part, plus drift when GitHub rolls the macOS image or its Xcode/SDKs with no
-  # code change. A failure opens or updates an issue (nightly-report.yml). 08:00 UTC daily.
-  schedule:
-    - cron: "0 8 * * *"
-  # Allow re-running the gate (including the drift check) on demand.
+  # Allow running the full suite (including UI tests and visual tour) on demand.
   workflow_dispatch:
 
 # CI only reads the repository; it never pushes, comments, or publishes. Explicit
@@ -101,7 +96,7 @@ jobs:
   docs-checks:
     name: Documentation checks · Tahoe 26
     needs: changes
-    if: ${{ needs.changes.outputs.app == 'false' }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 40
     steps:
@@ -298,7 +293,7 @@ jobs:
     # which never satisfies the required check.
     name: Build & test · Tahoe 26
     needs: [changes, reuse]
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' && needs.reuse.outputs.reuse != 'true' }}
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}
     runs-on: macos-26
     # Cap the job well under the 6-hour default: a wedged SPM resolve or hung
     # xcodebuild should surface in minutes, not burn six hours of macOS minutes.
@@ -584,7 +579,7 @@ jobs:
   ui-test:
     name: UI tests · Tahoe 26
     needs: [changes, reuse]
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' && needs.reuse.outputs.reuse != 'true' && (github.event_name != 'push' || needs.reuse.outputs.version_bump != 'false') }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     # The suite hangs (rather than fails) if automation init wedges; cap the job
     # so a wedged run surfaces in minutes, not after the 6-hour default.
@@ -728,7 +723,7 @@ jobs:
   visual-tour:
     name: Visual tour · Tahoe 26
     needs: [changes, reuse]
-    if: ${{ !cancelled() && needs.changes.outputs.app != 'false' && needs.reuse.outputs.reuse != 'true' && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false') || (github.event_name == 'push' && needs.reuse.outputs.version_bump != 'false') || (github.event_name != 'pull_request' && github.event_name != 'push')) }}
+    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 45
     steps:

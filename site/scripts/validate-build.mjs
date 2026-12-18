@@ -1,4 +1,5 @@
 import { validateLocalizedHomes, validateLanguageLinks } from './localization-contract.mjs';
+import { parsePolarCheckoutUrl } from '../src/lib/checkout.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -44,7 +45,9 @@ const download = await read('download.html');
 const notFound = await read('404.html');
 const robots = await read('robots.txt');
 const headers = await read('_headers');
+const rss = await read('rss.xml');
 const siteScript = await readFile(new URL('../public/scripts/site.js', import.meta.url), 'utf8');
+const newsletterScript = await read('scripts/newsletter.js');
 const projectSpec = await readFile(resolve(process.cwd(), '..', 'project.yml'), 'utf8');
 const readme = await readFile(resolve(process.cwd(), '..', 'README.md'), 'utf8');
 const cliUsage = await readFile(
@@ -105,6 +108,22 @@ requireText(spanish, 'No hay una prueba que caduque', 'Spanish no-expiry evaluat
 requireText(spanish, 'Licencia PRO perpetua + 1 año de actualizaciones incluidas', 'Spanish perpetual license and update policy');
 requireText(spanish, 'renovación opcional después de 12 meses', 'Spanish optional renewal policy');
 requireText(spanish, '15 de marzo de 2027', 'Spanish Early Adopter window');
+const macBundleCheckoutUrl = parsePolarCheckoutUrl(process.env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE);
+if (macBundleCheckoutUrl) {
+  requireText(english, 'data-mac-bundle', 'English bundle callout');
+  requireText(spanish, 'data-mac-bundle', 'Spanish bundle callout');
+  requireText(english, `href="${macBundleCheckoutUrl}"`, 'English bundle checkout URL');
+  requireText(spanish, `href="${macBundleCheckoutUrl}"`, 'Spanish bundle checkout URL');
+  requireText(english, 'Mac Local-First Suite', 'English bundle title');
+  requireText(spanish, 'Suite Mac Local-First', 'Spanish bundle title');
+  requireText(english, '<del class="pro-bundle-was">$79</del>', 'English bundle regular price');
+  requireText(spanish, '<del class="pro-bundle-was">$79</del>', 'Spanish bundle regular price');
+} else {
+  requireAbsent(english, 'data-mac-bundle', 'English unconfigured bundle callout');
+  requireAbsent(spanish, 'data-mac-bundle', 'Spanish unconfigured bundle callout');
+  requireAbsent(english, 'Mac Local-First Suite', 'English unconfigured bundle title');
+  requireAbsent(spanish, 'Suite Mac Local-First', 'Spanish unconfigured bundle title');
+}
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
 requireText(spanish, 'macOS 15+ en Apple silicon', 'Spanish deployment floor');
 requireAbsent(english, '2026 launch period', 'Stale English pricing window');
@@ -130,8 +149,39 @@ requireAbsent(readme, '160+ languages', 'README stale language catalog claim');
 requireAbsent(siteScript, 'data-i18n', 'No runtime translation pass');
 requireAbsent(siteScript, 'document.documentElement.lang =', 'Locale is determined by the route');
 requireAbsent(siteScript, 'raw.githubusercontent.com', 'Static release highlights');
-requireText(headers, "connect-src 'self' https://api.github.com;", 'Website connection policy');
+requireText(headers, "connect-src 'self' https://api.github.com https://updates.johnny4young.dev;", 'Website connection policy');
+requireText(headers, "script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com;", 'Website script policy');
+requireText(headers, 'frame-src https://challenges.cloudflare.com;', 'Website frame policy');
+requireText(headers, 'Content-Type: application/rss+xml; charset=utf-8', 'RSS MIME header');
 requireAbsent(headers, 'raw.githubusercontent.com', 'Website connection policy');
+const siteWideHeaders = headers.split(/\n\s*\n/).find((block) => block.startsWith('/*\n')) ?? '';
+requireText(siteWideHeaders, 'Permissions-Policy:', 'Site-wide Permissions-Policy');
+requireText(rss, '<?xml version="1.0" encoding="UTF-8"?>', 'RSS XML declaration');
+requireText(rss, '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">', 'RSS 2.0 root element');
+requireText(rss, 'href="https://vitrineframe.app/rss.xml"', 'RSS atom self link');
+const firstRssTitle = rss.match(/<item>[\s\S]*?<title>([^<]+)<\/title>/)?.[1];
+if (firstRssTitle !== `Vitrine ${version}`) {
+  throw new Error(`RSS latest release sync: expected Vitrine ${version}, found ${firstRssTitle}`);
+}
+if (/<title>[^<]*Unreleased[^<]*<\/title>/i.test(rss)) {
+  throw new Error('RSS excludes Unreleased: found Unreleased item title');
+}
+for (const [html, label] of [[english, 'English'], [spanish, 'Spanish'], [cli, 'English CLI'], [spanishCli, 'Spanish CLI']]) {
+  requireText(html, '<link rel="alternate" type="application/rss+xml" title="Vitrine Releases" href="/rss.xml">', `${label} RSS autodiscovery link`);
+  if (!/<footer\b[\s\S]*?<a\b[^>]*\bhref="\/rss\.xml"/.test(html)) {
+    throw new Error(`${label} RSS footer link: missing <a href="/rss.xml"> inside <footer>`);
+  }
+  requireText(html, 'src="/scripts/newsletter.js"', `${label} newsletter script`);
+  requireAbsent(html, 'challenges.cloudflare.com', `${label} must lazy-load Turnstile on interaction`);
+}
+requireText(english, 'data-product="vitrine"', 'English newsletter product');
+requireText(english, 'data-lang="en"', 'English newsletter locale');
+requireText(english, 'Also notify me when new apps launch', 'English newsletter cross-promo');
+requireText(english, '>Subscribe</button>', 'English newsletter submit');
+requireText(spanish, 'data-product="vitrine"', 'Spanish newsletter product');
+requireText(spanish, 'data-lang="es"', 'Spanish newsletter locale');
+requireText(spanish, 'También avísame cuando lance nuevas apps', 'Spanish newsletter cross-promo');
+requireText(spanish, '>Suscribirme</button>', 'Spanish newsletter submit');
 requireAbsent(download, 'src="/scripts/site.js"', 'Download route');
 for (const [html, label] of [[english, 'English'], [spanish, 'Spanish'], [download, 'Download route']]) {
   requireText(html, "from '/scripts/release.js'", `${label} release lookup`);
@@ -144,6 +194,12 @@ try {
   Function(siteScript);
 } catch (error) {
   throw new Error(`site.js must parse as valid JavaScript: ${error.message}`);
+}
+
+try {
+  Function(newsletterScript);
+} catch (error) {
+  throw new Error(`newsletter.js must parse as valid JavaScript: ${error.message}`);
 }
 
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
@@ -187,6 +243,8 @@ requireAbsent(raySo, '(⌘⇧S)', 'Ray.so comparison page');
 requireAbsent(spanishRaySo, '(⌘⇧S)', 'Spanish Ray.so comparison page');
 
 for (const required of [
+  'rss.xml',
+  'scripts/newsletter.js',
   'sitemap-index.xml',
   'sitemap-0.xml',
   'es.html',
