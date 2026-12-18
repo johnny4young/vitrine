@@ -216,34 +216,25 @@ CI is a release gate, not just a compile check.
 - **Documentation-only pull requests.** `scripts/classify-ci-changes.sh` reads the
   pull request's changed files. When every one sits under `docs/`, `site/`,
   `.design-sync/` or the issue templates, or is a root Markdown file or `LICENSE`, the
-  build, UI and visual-tour jobs are skipped and `Documentation checks` runs
-  `make test` instead, because app, CLI and repository suites read those files. The
-  classifier lists both sides of a rename, so a move into `docs/` still counts as an
-  app change. Pushes, schedules and manual runs skip the classification and run every
-  gate, and a failed classification runs them too.
+  macOS build job is skipped and `Static checks (Linux)` qualifies the change without
+  spending macOS runners (`Documentation checks` remains runnable on manual dispatch).
+  The classifier lists both sides of a rename, so a move into `docs/` still counts as an
+  app change. Manual runs skip the classification and run every gate, and a failed
+  classification runs `Build & test` too.
   The classifier needs only Bash 3.2 or later and Git. Run `make ci-changes-check`
   for its synthetic Git fixtures, including renames, deletions, quoted paths and errors.
-- **Pushes to `main` run the build.** A push runs `Build & test` and the Linux checks; the
-  UI suite and the visual tour run there only for a commit that changes `project.yml`,
-  because a release tags the version bump and its gate reads that commit's own checks. A
-  squash merge of a pull request that was up to date with `main` lands the exact tree its CI
-  tested, so the `Reuse pull request evidence` job (`scripts/ci-reuse-pr-evidence.py`) skips
-  the build too when the push added that single merge commit, its tree equals the pull
-  request head's, and the newest `Static checks (Linux)` and `Build & test · Tahoe 26` runs
-  on that head succeeded, read with the release gate's rules. A version bump never reuses,
-  any other doubt or an API error runs the build, and scheduled and manual runs never
-  reuse.
+- **Pushes to `main` skip macOS.** A push runs `Static checks (Linux)` only, because the
+  merged pull request already ran `Build & test · Tahoe 26`. Manual `workflow_dispatch`
+  runs every macOS gate on demand (`Build & test`, `UI tests`, `Visual tour`, and
+  `Documentation checks`).
 - **`.xcresult` on failure.** The build and test steps pass `RESULT_BUNDLE=…` to
   `make`, and on any failure CI uploads the resulting `.xcresult` bundles (plus the
   golden-diff and launch-gallery artifacts) so a failure can be triaged offline
   without re-running CI.
-- **Nightly full run.** A scheduled run (daily at 08:00 UTC, also available via
-  *Run workflow*) runs every gate, including the whole UI suite and the visual tour, which
-  pull requests and pushes run only in part. It also catches drift:
-  GitHub rolls the explicit image and its bundled Xcode/SDKs on its own cadence, which
-  can break the build with no code change. `nightly-report.yml` opens or updates a
-  `nightly-failure` issue when that run fails and closes it when one passes, so a UI
-  regression a pull request's selection missed surfaces within a day.
+- **On-demand full run.** A manual *Run workflow* (`workflow_dispatch`, no daily cron
+  schedule) runs every gate, including the whole UI suite and the visual tour, and
+  catches toolchain/image drift when GitHub rolls the explicit image and its bundled
+  Xcode/SDKs. Locally, run `make check-pr`, `make test-ui`, and `make test-visual`.
 - **Pinned release tooling and dependency inventory.** CI downloads XcodeGen's official
   universal release archive, verifies its pinned SHA-256 digest, and installs it into a
   runner-local prefix instead of depending on Homebrew's moving formula. A weekly workflow
@@ -252,9 +243,9 @@ CI is a release gate, not just a compile check.
   DMG and checksum.
 - **Focused sanitizer early warning.** `sanitizers.yml` runs Address Sanitizer over
   bounded input/parser/allocation logic and Thread Sanitizer over cancellation and
-  waiter lifecycles every week or on manual dispatch. It deliberately excludes the
-  full AppKit/WebKit UI host, retains each `.xcresult`, and is **non-required** while
-  hosted-runner stability is established.
+  waiter lifecycles on manual `workflow_dispatch` (no weekly cron schedule) or locally via
+  `make test-asan` / `make test-tsan`. It deliberately excludes the full AppKit/WebKit UI
+  host, retains each `.xcresult`, and is **non-required**.
 - **The release workflow refuses to publish an unvetted build.** `release.yml` runs
   `verify`, which requires this CI to have passed on the tagged commit, builds the signed,
   notarized DMG, and re-downloads it onto an independent QA runner (`candidate-qa`) before
@@ -300,7 +291,7 @@ An unreleased future macOS major is not silently claimed as supported. Add its e
 runner label to both matrices, obtain a green build/UI/visual run, and update this table
 before calling that runtime certified.
 
-The separate **Xcode 27 preview** workflow is a weekly/manual, non-required early-warning
+The separate **Xcode 27 preview** workflow is a manual (`workflow_dispatch`, no cron), non-required early-warning
 lane on GitHub's `xcode-27` preview image. That image pairs the preview Xcode/SDK with a
 host macOS that GitHub has changed during the preview, so each run records the exact host
 in its job summary. The lane runs lint, a Debug build, and unit tests only. The image cannot
@@ -345,9 +336,9 @@ These are focused test-host runs, not replacements for `make test`, XCUITest, me
 journeys, or clean-Mac qualification. Address Sanitizer covers parsers, terminal state,
 render budgets, bounded file input, redaction, and private-host rules. Thread Sanitizer
 covers debouncing, callback-to-async waiters, cancellation, and repeated Web snapshot
-journey orchestration. The hosted workflow runs only on its weekly/manual triggers, so
+journey orchestration. The hosted workflow runs only on manual `workflow_dispatch`, so
 it cannot accidentally become a pull-request branch-protection requirement. Promote a
-sanitizer lane to required CI only after at least four consecutive scheduled runs on the
+sanitizer lane to required CI only after at least four consecutive clean runs on the
 same runner family complete without infrastructure-only flakes; expand its focused suite
 when new non-UI concurrent or allocation-heavy components land.
 

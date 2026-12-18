@@ -37,10 +37,11 @@ Guidance for AI agents and contributors. Keep it short; only non-obvious rules l
 
 ## CI
 
+- PR CI runs Linux static checks plus `Build & test · Tahoe 26` only on code-changing PRs; `push: main` skips macOS, and there are no scheduled macOS crons. Run UI tests (`make test-ui`), visual tour (`make test-visual`), sanitizers (`make test-asan`, `make test-tsan`), and controlled WebKit checks (`make test-web-capture`) locally or via manual `workflow_dispatch`.
 - **Probes share five macOS runners with every repository on the account.** A temporary
   or diagnostic workflow, or a dispatch used as one, always sets `timeout-minutes`; one
   that fans out (a matrix, repeated runs) also sets `strategy.max-parallel: 2`. Run it
-  between 07:00 and 11:00 UTC when it can wait. Nightly, release and full-suite runs are
+  between 07:00 and 11:00 UTC when it can wait. Release and full-suite runs are
   not probes.
 
 ## Prose & language
@@ -66,6 +67,7 @@ Guidance for AI agents and contributors. Keep it short; only non-obvious rules l
 
 ## Verifying a change
 
-- `make build` for a headless Debug build.
+- `make check-pr` for the local pre-PR gate (`make lint` + `make test`).
+- `make build` for a headless Debug build; `make test-ui` / `make test-visual` locally when UI or visual-tour behavior changes.
 - For UI behavior, run from Xcode (▶︎) and confirm the menu-bar icon appears with no
   Dock icon (`LSUIElement`).
