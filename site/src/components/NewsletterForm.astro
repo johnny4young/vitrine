@@ -25,6 +25,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim(
   data-msg-turnstile-pending={labels.updatesTurnstilePending}
   data-msg-unavailable={labels.updatesUnavailable}
   data-msg-error={labels.updatesError}
+  data-msg-rate-limited={labels.updatesRateLimited}
   data-rss-label={labels.rss}
   aria-labelledby="updates-heading"
   novalidate
@@ -47,6 +48,7 @@ const turnstileSiteKey = (import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '').trim(
     />
     <button type="submit" class="btn btn-primary">{labels.updatesSubmit}</button>
   </div>
+  <p id="updates-disclosure" class="updates-note">{labels.updatesDisclosure}</p>
   <div class="updates-option">
     <input id="updates-cross-promo" name="crossPromo" type="checkbox" />
     <label for="updates-cross-promo">{labels.updatesCrossPromo}</label>

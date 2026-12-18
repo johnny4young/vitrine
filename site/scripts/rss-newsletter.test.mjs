@@ -101,6 +101,12 @@ test('newsletter form renders in EN and ES without third-party scripts on initia
     assert.ok(form.includes(expected.heading));
     assert.ok(form.includes(expected.crossPromo));
     assert.ok(form.includes(`>${expected.submit}</button>`));
+    const disclosure = form.match(/<p\b[^>]*id="updates-disclosure"[^>]*>([\s\S]*?)<\/p>/);
+    assert.ok(disclosure, `${locale}: missing signup disclosure`);
+    assert.ok(form.indexOf('id="updates-disclosure"') > form.indexOf('id="updates-email"'), `${locale}: disclosure sits under the field`);
+    const facts = [/updates\.johnny4young\.dev/, /Cloudflare Turnstile/, /\b48\b/, /Cloudflare D1/, /Resend/, /updates@johnny4young\.dev/,
+      locale === 'es' ? /confirmaci[oó]n/i : /confirm/i, locale === 'es' ? /cancelar la suscripci[oó]n/i : /unsubscribe/i];
+    for (const fact of facts) assert.match(disclosure[1], fact, `${locale}: disclosure must state ${fact}`);
     assert.ok(!html.includes('challenges.cloudflare.com'), `${locale}: must not load Turnstile on initial page load`);
     assert.ok(html.includes('href="/rss.xml"'), `${locale}: footer RSS link missing`);
   }
@@ -176,6 +182,7 @@ function createNewsletterEnv({ siteKey = '', fetchImpl = null, turnstileToken = 
       msgTurnstilePending: es.updatesTurnstilePending,
       msgUnavailable: es.updatesUnavailable,
       msgError: es.updatesError,
+      msgRateLimited: es.updatesRateLimited,
       rssLabel: 'RSS',
     },
     querySelector(selector) {
@@ -314,4 +321,28 @@ test('newsletter.js offers RSS instead of an empty check when Turnstile cannot l
   assert.equal(env.statusEl.attributes['data-state'], 'error');
   assert.equal(env.statusEl.children[0].textContent, `${es.updatesError} `);
   assert.ok(env.statusEl.children.some((node) => node.tagName === 'A' && node.href === '/rss.xml'));
+});
+
+test('newsletter.js explains the Worker errors a reader can act on', async () => {
+  const cases = [
+    [400, { ok: false, error: 'invalid_email' }, es.updatesInvalidEmail],
+    [400, { ok: false, error: 'turnstile_failed' }, es.updatesTurnstilePending],
+    [429, { ok: false, error: 'rate_limited' }, es.updatesRateLimited],
+    [502, { ok: false, error: 'email_delivery_failed' }, `${es.updatesError} `],
+  ];
+  for (const [status, body, expected] of cases) {
+    const env = createNewsletterEnv({
+      siteKey: '0x4AAAAAA_test_key',
+      fetchImpl: async () => ({ ok: false, status, json: async () => body }),
+    });
+    env.form.emit('focusin');
+    await new Promise((resolve) => setImmediate(resolve));
+    env.emailInput.value = 'reader@example.com';
+    env.form.emit('submit', { preventDefault() {} });
+    for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setImmediate(resolve));
+    const shown = env.statusEl.children.length ? env.statusEl.children[0].textContent : env.statusEl.textContent;
+    assert.ok(expected, `${body.error}: missing copy`);
+    assert.equal(shown, expected, body.error);
+    assert.equal(env.statusEl.attributes['data-state'], 'error', body.error);
+  }
 });

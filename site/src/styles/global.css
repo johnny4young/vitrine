@@ -372,6 +372,7 @@
   body.vitrine-dark .updates-fields input[type="email"][aria-invalid="true"] { border-color: #ff6b6b; }
   .updates-fields button[type="submit"] { flex: none; white-space: nowrap; }
   .updates-fields button[type="submit"]:disabled { opacity: 0.65; cursor: progress; }
+  .updates-note { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
   .updates-option { display: inline-flex; align-items: center; gap: 8px; width: fit-content; }
   .updates-option input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); cursor: pointer; flex: none; }
   .updates-option label { font-size: 13.5px; color: var(--text-secondary); cursor: pointer; }

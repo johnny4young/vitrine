@@ -209,7 +209,19 @@
           setStatusText(statusEl, form.dataset.msgSuccess || '', 'success');
           return;
         }
-        showError();
+        return response.json().catch(function () { return {}; }).then(function (body) {
+          var code = body && body.error;
+          if (code === 'invalid_email') {
+            emailInput.setAttribute('aria-invalid', 'true');
+            setStatusText(statusEl, form.dataset.msgInvalidEmail || '', 'error');
+          } else if (code === 'turnstile_failed') {
+            setStatusText(statusEl, form.dataset.msgTurnstilePending || '', 'error');
+          } else if (response.status === 429) {
+            setStatusText(statusEl, form.dataset.msgRateLimited || '', 'error');
+          } else {
+            showError();
+          }
+        });
       }).catch(showError).finally(function () {
         submitting = false;
         submitButton.disabled = false;
