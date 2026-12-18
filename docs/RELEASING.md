@@ -1011,10 +1011,11 @@ the previous release, so version equality is not release provenance.
 
   The allowed paths are `site/`, `docs/`, `.github/` (except `.github/actions/`),
   `.claude/`, `.design-sync/`, `qa/`, the test targets, `scripts/` (except `build-dmg.sh`,
-  `fetch-*`, and the `*.env` dependency pins), `Makefile`, and top-level Markdown and
-  config files other than `CHANGELOG.md`. Any other path blocks, including `project.yml`,
-  `CHANGELOG.md`, `packaging/`, and every app, CLI, and helper source tree. Production then
-  stays unchanged until the next release.
+  `fetch-*`, and the `*.env` dependency pins), `Makefile`, `LICENSE`, `.gitignore`,
+  `.swift-format`, `ruff.toml`, and top-level Markdown other than `CHANGELOG.md`. Any other
+  path blocks, including `project.yml`, `Package.swift`, `CHANGELOG.md`, `packaging/`, and
+  every app, CLI, and helper source tree. Production then stays unchanged until the next
+  release.
 
 The push path fails closed. An unpublished, superseded, or unfinished release, or a run
 behind `main`, validates only. A failed GitHub API call (other than a 404), a missing or
