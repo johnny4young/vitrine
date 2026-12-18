@@ -13,8 +13,7 @@ struct GeneralSettingsView: View {
     @Bindable var recents: RecentsStore
     @State private var launchAtLogin = LaunchAtLoginModel()
     @State private var showResetConfirmation = false
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @ChromeSurfaceResolution private var surface
 
     /// Where the `vitrine` CLI is currently linked, if anywhere.
     @State private var cliInstalledAt: URL?
@@ -252,9 +251,8 @@ struct GeneralSettingsView: View {
 
     /// Explains when macOS accessibility keeps glass surfaces solid.
     private var surfaceAppearanceCaption: Text? {
-        guard settings.surfaceAppearance == .glass,
-            reduceTransparency || contrast == .increased
-        else { return nil }
+        let resolved = _surface.resolve(preference: settings.surfaceAppearance)
+        guard resolved.preference == .glass, resolved.usesSolidSurfaces else { return nil }
         return Text("System accessibility keeps surfaces solid")
     }
 

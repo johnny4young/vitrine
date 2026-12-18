@@ -229,13 +229,14 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
         AnyView(
             content(undoManager)
                 .environment(\.surfaceAppearance, surfaceAppearance)
-                .onExitCommand { coordinator.close() })
+                .onExitCommand { [weak coordinator] in coordinator?.close() })
     }
 
     static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
         coordinator.onClose = nil
         coordinator.isPresented = false
         coordinator.close()
+        coordinator.clearReferences()
     }
 
     final class Coordinator: NSObject, NSPopoverDelegate {
@@ -246,12 +247,23 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
         var onClose: (() -> Void)?
         var isPresented = false
 
-        func close() { popover?.close() }
+        func close() {
+            guard let popover else { return }
+            if popover.isShown {
+                popover.close()
+            } else {
+                clearReferences()
+            }
+        }
 
-        func popoverDidClose(_ notification: Notification) {
+        func clearReferences() {
             popover = nil
             hosting = nil
             lastSurfaceAppearance = nil
+        }
+
+        func popoverDidClose(_ notification: Notification) {
+            clearReferences()
             onClose?()
         }
     }

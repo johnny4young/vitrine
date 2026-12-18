@@ -26,7 +26,7 @@ struct ChromeSurfaceResolution: DynamicProperty {
 }
 
 /// Chrome roles that switch between translucent glass and solid flat surfaces.
-enum ChromeSurfaceRole {
+enum ChromeSurfaceRole: CaseIterable {
     case panel
     case bar
     case raised
@@ -51,6 +51,19 @@ enum ChromeSurfaceRole {
         case .brandGlass: Brand.Surface.glass
         case .toolbarPill, .popover: nil
         }
+    }
+
+    func backgroundStyle(usesSolidSurfaces: Bool) -> AnyShapeStyle {
+        if usesSolidSurfaces {
+            return AnyShapeStyle(solidColor)
+        }
+        if let material = glassMaterial {
+            return AnyShapeStyle(material)
+        }
+        if self == .toolbarPill {
+            return AnyShapeStyle(VitrineTokens.Surface.stage.opacity(0.6))
+        }
+        return AnyShapeStyle(Color.clear)
     }
 }
 
@@ -83,15 +96,8 @@ private struct ChromeSurfaceModifier: ViewModifier {
     @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
-        if _surface.resolve(preference: appearance).usesSolidSurfaces {
-            content.background(role.solidColor)
-        } else if let material = role.glassMaterial {
-            content.background(material)
-        } else if role == .toolbarPill {
-            content.background(VitrineTokens.Surface.stage.opacity(0.6))
-        } else {
-            content
-        }
+        let usesSolid = _surface.resolve(preference: appearance).usesSolidSurfaces
+        content.background(role.backgroundStyle(usesSolidSurfaces: usesSolid))
     }
 }
 
@@ -102,15 +108,8 @@ private struct ChromeShapeSurfaceModifier<S: Shape>: ViewModifier {
     @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
-        if _surface.resolve(preference: appearance).usesSolidSurfaces {
-            content.background(role.solidColor, in: shape)
-        } else if let material = role.glassMaterial {
-            content.background(material, in: shape)
-        } else if role == .toolbarPill {
-            content.background(VitrineTokens.Surface.stage.opacity(0.6), in: shape)
-        } else {
-            content
-        }
+        let usesSolid = _surface.resolve(preference: appearance).usesSolidSurfaces
+        content.background(role.backgroundStyle(usesSolidSurfaces: usesSolid), in: shape)
     }
 }
 
@@ -120,10 +119,10 @@ private struct ChromePresentationSurfaceModifier: ViewModifier {
     @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
-        if _surface.resolve(preference: appearance).usesSolidSurfaces {
-            content.presentationBackground(fill)
-        } else {
-            content
+        content.background {
+            if _surface.resolve(preference: appearance).usesSolidSurfaces {
+                Color.clear.presentationBackground(fill)
+            }
         }
     }
 }

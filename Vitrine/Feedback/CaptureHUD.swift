@@ -135,9 +135,10 @@ struct CaptureHUDView: View {
 final class CaptureHUDController {
     static let shared = CaptureHUDController()
 
-    private var panel: NSPanel?
+    private(set) var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
     private let postAnnouncement: @MainActor (Announcement) -> Void
+    private let makePanel: @MainActor () -> NSPanel
     private let surfaceAppearance: @MainActor () -> SurfaceAppearance
 
     /// What VoiceOver hears for one feedback value. The panel never becomes key, so
@@ -149,11 +150,13 @@ final class CaptureHUDController {
 
     init(
         postAnnouncement: @escaping @MainActor (Announcement) -> Void = CaptureHUDController.post,
+        makePanel: @escaping @MainActor () -> NSPanel = CaptureHUDController.makePanel,
         surfaceAppearance: @escaping @MainActor () -> SurfaceAppearance = {
             AppEnvironment.shared.appSettings.surfaceAppearance
         }
     ) {
         self.postAnnouncement = postAnnouncement
+        self.makePanel = makePanel
         self.surfaceAppearance = surfaceAppearance
     }
 
@@ -237,11 +240,7 @@ final class CaptureHUDController {
     /// app — the whole point of a no-UI quick capture.
     private func reusablePanel() -> NSPanel {
         if let panel { return panel }
-        let panel = NSPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false)
+        let panel = makePanel()
         panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.hidesOnDeactivate = false
@@ -253,6 +252,14 @@ final class CaptureHUDController {
         panel.setAccessibilityIdentifier("capture-hud-window")
         self.panel = panel
         return panel
+    }
+
+    static func makePanel() -> NSPanel {
+        NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
     }
 
     /// Anchors the panel just under the menu bar at the trailing edge of the

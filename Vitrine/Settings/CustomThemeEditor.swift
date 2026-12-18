@@ -179,6 +179,7 @@ struct CustomThemeEditor: View {
         .padding()
         .frame(width: 460)
         .frame(minHeight: 520)
+        .chromePresentationSurface(VitrineTokens.Surface.window)
         .accessibilityIdentifier("custom-theme-editor")
         // Debounced live preview: coalesce rapid color-well edits into one render
         // after a short quiet window; run once on appear for the initial thumbnail.

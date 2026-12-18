@@ -64,17 +64,12 @@ struct SurfaceAppearanceSettingsTests {
                 DiagnosticsBundle.SettingLine(key: "surfaceAppearance", value: "solid")))
     }
 
-    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    @Test(arguments: [
+        NSAppearance.Name.aqua, .darkAqua,
+        .accessibilityHighContrastAqua, .accessibilityHighContrastDarkAqua,
+    ])
     func solidChromeRolesAreOpaqueAndMeetAAInLightAndDark(_ name: NSAppearance.Name) throws {
         let appearance = try #require(NSAppearance(named: name))
-        let roles: [(String, ChromeSurfaceRole)] = [
-            ("panel", .panel),
-            ("bar", .bar),
-            ("raised", .raised),
-            ("brandGlass", .brandGlass),
-            ("toolbarPill", .toolbarPill),
-            ("popover", .popover),
-        ]
         let texts: [(String, Color)] = [
             ("primary", VitrineTokens.Text.primary),
             ("secondary", VitrineTokens.Text.secondary),
@@ -84,7 +79,8 @@ struct SurfaceAppearanceSettingsTests {
         ]
 
         appearance.performAsCurrentDrawingAppearance {
-            for (roleName, role) in roles {
+            for role in ChromeSurfaceRole.allCases {
+                let roleName = String(describing: role)
                 let bg = NSColor(role.solidColor).usingColorSpace(.sRGB)
                 #expect(bg?.alphaComponent == 1, "\(roleName) must be opaque in \(name.rawValue)")
 
@@ -159,11 +155,24 @@ struct SurfaceAppearanceSettingsTests {
         let solid = try renderStage(appearance: .solid)
         let glass = try renderStage(appearance: .glass)
 
-        // Solid stage is uniform across top and corner; glass stage lights the top center.
+        // Solid stage is uniform across top and corner; glass stage lights the top center
+        // unless host accessibility overrides glass surfaces to solid.
         let solidTopCenter = try #require(solid.colorAt(x: 120, y: 12))
         let solidCorner = try #require(solid.colorAt(x: 8, y: 170))
         #expect(solidTopCenter == solidCorner)
-        #expect(solid.tiffRepresentation != glass.tiffRepresentation)
+
+        let hostForcesSolid =
+            NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
+            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
+        let glassTopCenter = try #require(glass.colorAt(x: 120, y: 12))
+        let glassCorner = try #require(glass.colorAt(x: 8, y: 170))
+        if hostForcesSolid {
+            #expect(glassTopCenter == glassCorner)
+        } else {
+            #expect(glassTopCenter != glassCorner)
+            #expect(
+                try #require(solid.tiffRepresentation) != (try #require(glass.tiffRepresentation)))
+        }
     }
 
     @Test func generalSettingsExposesSurfaceAppearancePicker() throws {
@@ -188,12 +197,16 @@ struct SurfaceAppearanceSettingsTests {
         var hudReads = 0
         let hudController = CaptureHUDController(
             postAnnouncement: { _ in },
+            makePanel: { OffscreenPanel() },
             surfaceAppearance: {
                 hudReads += 1
                 return .solid
             })
+        defer { hudController.dismiss() }
         hudController.present(Notifier.confirmation("Copied"), animate: false)
-        hudController.dismiss()
+        let hudHosting = try #require(
+            hudController.panel?.contentViewController as? NSHostingController<CaptureHUDView>)
+        #expect(hudHosting.rootView.surfaceAppearance == .solid)
         #expect(hudReads == 1)
 
         let rep = try #require(
@@ -208,10 +221,10 @@ struct SurfaceAppearanceSettingsTests {
             makePanel: { OffscreenPanel() },
             surfaceAppearance: { .solid })
         copyController.holdsUntilDismissed = true
+        defer { copyController.dismiss() }
         copyController.present(CopyPreview.Item(png: image, reopen: {}))
         let hosting = try #require(
             copyController.panel?.contentViewController as? NSHostingController<CopyPreviewView>)
         #expect(hosting.rootView.surfaceAppearance == .solid)
-        copyController.dismiss()
     }
 }
