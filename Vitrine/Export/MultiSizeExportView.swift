@@ -266,11 +266,7 @@ struct MultiSizeExportView: View {
             let layout = SizeWallLayout.make(
                 sizes: Self.presets.compactMap(\.sizing.fixedSize), in: bounds)
             ZStack(alignment: .topLeading) {
-                WallBackdrop(
-                    isLit: StageLighting.isLit(
-                        surfaceAppearance: surface.preference,
-                        reduceTransparency: surface.reduceTransparency,
-                        increasedContrast: surface.increasedContrast))
+                WallBackdrop(isLit: surface.usesStageLighting)
                 ForEach(layout.rails, id: \.self) { rail in
                     Rectangle()
                         .fill(light.floorLine)

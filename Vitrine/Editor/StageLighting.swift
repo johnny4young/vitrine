@@ -90,11 +90,7 @@ struct StageLighting: View {
 
     var body: some View {
         Group {
-            if Self.isLit(
-                surfaceAppearance: surface.preference,
-                reduceTransparency: surface.reduceTransparency,
-                increasedContrast: surface.increasedContrast)
-            {
+            if surface.usesStageLighting {
                 lit
             } else {
                 VitrineTokens.Surface.stage
@@ -102,22 +98,6 @@ struct StageLighting: View {
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-
-    nonisolated static func isLit(
-        surfaceAppearance: SurfaceAppearance, reduceTransparency: Bool, increasedContrast: Bool
-    ) -> Bool {
-        ResolvedSurfaceAppearance(
-            preference: surfaceAppearance,
-            reduceTransparency: reduceTransparency,
-            increasedContrast: increasedContrast
-        ).usesStageLighting
-    }
-
-    nonisolated static func isLit(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
-        isLit(
-            surfaceAppearance: .fallback, reduceTransparency: reduceTransparency,
-            increasedContrast: increasedContrast)
     }
 
     private var lit: some View {

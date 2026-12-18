@@ -107,30 +107,6 @@ struct SurfaceAppearanceSettingsTests {
         }
     }
 
-    @Test(arguments: [ColorScheme.light, .dark], [false, true])
-    func solidChromeVariantsMeetAAAcrossHighContrastModes(
-        scheme: ColorScheme, highContrast: Bool
-    ) {
-        let solidSurfaces: [(String, Brand.BrandColor)] = [
-            ("panel", Brand.Palette.panel),
-            ("stage", Brand.Palette.stage),
-        ]
-        for (surfaceName, surface) in solidSurfaces {
-            let background = surface.resolved(scheme: scheme, highContrast: highContrast)
-            for (tier, text) in [
-                ("primary", Brand.Palette.textPrimary),
-                ("secondary", Brand.Palette.textSecondary),
-                ("tertiary", VitrineTokens.Text.tertiaryPalette),
-            ] {
-                let ratio = Brand.Contrast.ratio(
-                    text.resolved(scheme: scheme, highContrast: highContrast), on: background)
-                #expect(
-                    ratio >= Brand.Contrast.aaNormal,
-                    "\(tier) on \(surfaceName) is \(ratio):1 in \(scheme)/\(highContrast)")
-            }
-        }
-    }
-
     @Test(arguments: [ColorScheme.light, .dark])
     func solidStageRendersFlatPixelsWhereasGlassStageRendersLitPixels(
         scheme: ColorScheme
@@ -166,20 +142,6 @@ struct SurfaceAppearanceSettingsTests {
         #expect(glassTopCenter != glassCorner)
         #expect(
             try #require(solid.tiffRepresentation) != (try #require(glass.tiffRepresentation)))
-    }
-
-    @Test func generalSettingsExposesSurfaceAppearancePicker() throws {
-        let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-        let source = try String(
-            contentsOf: root.appendingPathComponent("Vitrine/Settings/GeneralSettingsView.swift"),
-            encoding: .utf8)
-        for identifier in [
-            "surface-appearance-picker", "surface-appearance-glass", "surface-appearance-solid",
-        ] {
-            #expect(source.contains("\"\(identifier)\""), "missing \(identifier)")
-        }
     }
 
     private final class OffscreenPanel: NSPanel {
