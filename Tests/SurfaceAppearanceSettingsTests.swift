@@ -155,24 +155,17 @@ struct SurfaceAppearanceSettingsTests {
         let solid = try renderStage(appearance: .solid)
         let glass = try renderStage(appearance: .glass)
 
-        // Solid stage is uniform across top and corner; glass stage lights the top center
-        // unless host accessibility overrides glass surfaces to solid.
+        // Solid stage is uniform across top and corner; glass stage lights the top center.
+        // ImageRenderer uses a fresh SwiftUI environment independent of host Reduce Transparency.
         let solidTopCenter = try #require(solid.colorAt(x: 120, y: 12))
         let solidCorner = try #require(solid.colorAt(x: 8, y: 170))
         #expect(solidTopCenter == solidCorner)
 
-        let hostForcesSolid =
-            NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
         let glassTopCenter = try #require(glass.colorAt(x: 120, y: 12))
         let glassCorner = try #require(glass.colorAt(x: 8, y: 170))
-        if hostForcesSolid {
-            #expect(glassTopCenter == glassCorner)
-        } else {
-            #expect(glassTopCenter != glassCorner)
-            #expect(
-                try #require(solid.tiffRepresentation) != (try #require(glass.tiffRepresentation)))
-        }
+        #expect(glassTopCenter != glassCorner)
+        #expect(
+            try #require(solid.tiffRepresentation) != (try #require(glass.tiffRepresentation)))
     }
 
     @Test func generalSettingsExposesSurfaceAppearancePicker() throws {
