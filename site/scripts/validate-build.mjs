@@ -1,4 +1,5 @@
 import { validateLocalizedHomes, validateLanguageLinks } from './localization-contract.mjs';
+import { parsePolarCheckoutUrl } from '../src/lib/checkout.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -83,6 +84,9 @@ requireText(english, `"softwareVersion":"${version}"`, 'Project version sync');
 requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
 requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
+requireText(english, 'Native Swift ·', 'English native Swift positioning');
+requireText(english, 'local rendering, zero cloud uploads', 'English scoped zero cloud uploads claim');
+requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
 requireText(english, 'id="bench"', 'Style bench');
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
@@ -107,8 +111,44 @@ requireText(spanish, 'No hay una prueba que caduque', 'Spanish no-expiry evaluat
 requireText(spanish, 'Licencia PRO perpetua + 1 año de actualizaciones incluidas', 'Spanish perpetual license and update policy');
 requireText(spanish, 'renovación opcional después de 12 meses', 'Spanish optional renewal policy');
 requireText(spanish, '15 de marzo de 2027', 'Spanish Early Adopter window');
+const macBundleCheckoutUrl = parsePolarCheckoutUrl(process.env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE);
+if (macBundleCheckoutUrl) {
+  requireText(english, 'data-mac-bundle', 'English bundle callout');
+  requireText(spanish, 'data-mac-bundle', 'Spanish bundle callout');
+  requireText(english, `href="${macBundleCheckoutUrl}"`, 'English bundle checkout URL');
+  requireText(spanish, `href="${macBundleCheckoutUrl}"`, 'Spanish bundle checkout URL');
+  requireText(english, 'Mac Local-First Suite', 'English bundle title');
+  requireText(spanish, 'Suite Mac Local-First', 'Spanish bundle title');
+  requireText(english, '<del class="pro-bundle-was">$79</del>', 'English bundle regular price');
+  requireText(spanish, '<del class="pro-bundle-was">$79</del>', 'Spanish bundle regular price');
+} else {
+  requireAbsent(english, 'data-mac-bundle', 'English unconfigured bundle callout');
+  requireAbsent(spanish, 'data-mac-bundle', 'Spanish unconfigured bundle callout');
+  requireAbsent(english, 'Mac Local-First Suite', 'English unconfigured bundle title');
+  requireAbsent(spanish, 'Suite Mac Local-First', 'Spanish unconfigured bundle title');
+}
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
 requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
+requireText(spanish, 'Swift nativo ·', 'Spanish native Swift positioning');
+requireText(spanish, 'renderizado local, sin envíos a la nube', 'Spanish scoped zero cloud uploads claim');
+requireAbsent(spanish, '&amp;amp;', 'Spanish double-escaped entity');
+for (const [html, label, format, fallback] of [
+  [english, 'English', '{size} DMG', 'Signed DMG'],
+  [spanish, 'Spanish', 'DMG de {size}', 'DMG firmado'],
+]) {
+  const hooks = [...html.matchAll(/<b\b[^>]*\bdata-dmg-size\b[^>]*>([^<]+)<\/b>/g)];
+  if (hooks.length !== 2) {
+    throw new Error(`${label} DMG size hooks: expected 2, found ${hooks.length}`);
+  }
+  for (const [tag, text] of hooks) {
+    if (!tag.includes(`data-dmg-format="${format}"`) || !format.includes('{size}')) {
+      throw new Error(`${label} DMG size hook missing format template ${format}: ${tag}`);
+    }
+    if (text !== fallback) {
+      throw new Error(`${label} DMG size fallback mismatch: expected ${fallback}, found ${text}`);
+    }
+  }
+}
 requireAbsent(english, '2026 launch period', 'Stale English pricing window');
 requireAbsent(spanish, 'periodo de lanzamiento de 2026', 'Stale Spanish pricing window');
 requireAbsent(english, 'Early bird · 2026 only', 'Stale English pricing badge');

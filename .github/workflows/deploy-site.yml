@@ -37,6 +37,7 @@ jobs:
     timeout-minutes: 15
     env:
       PUBLIC_POLAR_CHECKOUT_PRO: ${{ vars.PUBLIC_POLAR_CHECKOUT_PRO }}
+      PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE: ${{ vars.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE }}
       PUBLIC_TURNSTILE_SITE_KEY: ${{ vars.PUBLIC_TURNSTILE_SITE_KEY }}
     defaults:
       run:
