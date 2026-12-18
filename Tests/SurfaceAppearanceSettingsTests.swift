@@ -119,6 +119,40 @@ struct SurfaceAppearanceSettingsTests {
             try #require(solid.tiffRepresentation) != (try #require(glass.tiffRepresentation)))
     }
 
+    private func pixel(_ view: some View, x: Int, y: Int) throws -> NSColor {
+        let renderer = ImageRenderer(content: view)
+        renderer.scale = 1
+        let rep = NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
+        return try #require(rep.colorAt(x: x, y: y))
+    }
+
+    /// Popovers ignore `presentationBackground`, so the solid fill must sit on the content.
+    @Test func solidPresentationSurfaceFillsItsContent() throws {
+        func corner(_ appearance: SurfaceAppearance) throws -> NSColor {
+            try pixel(
+                Color.clear.frame(width: 20, height: 20)
+                    .chromePresentationSurface(.red)
+                    .environment(\.surfaceAppearance, appearance),
+                x: 2, y: 2)
+        }
+        #expect(try corner(.solid).alphaComponent == 1)
+        #expect(try corner(.glass).alphaComponent == 0)
+    }
+
+    /// The HUD panel sits outside every window tree, so its own root carries the setting.
+    @Test func captureHUDCarriesTheSurfaceSettingToItsChrome() throws {
+        func card(_ appearance: SurfaceAppearance) throws -> NSColor {
+            try pixel(
+                CaptureHUDView(
+                    feedback: Notifier.confirmation("Copied"), animate: false,
+                    surfaceAppearance: appearance
+                ) { _ in },
+                x: 4, y: 12)
+        }
+        #expect(try card(.solid).alphaComponent == 1)
+        #expect(try card(.solid) != (try card(.glass)))
+    }
+
     private final class OffscreenPanel: NSPanel {
         override func orderFrontRegardless() {}
     }

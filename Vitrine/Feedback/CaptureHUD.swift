@@ -51,7 +51,7 @@ struct CaptureHUDView: View {
     let feedback: Notifier.CaptureFeedback
     /// Whether decorative entrance animation is allowed (off under Reduce Motion).
     let animate: Bool
-    var surfaceAppearance: SurfaceAppearance? = nil
+    var surfaceAppearance: SurfaceAppearance = .fallback
     /// Invoked when the user clicks a recovery action; the presenter dismisses the
     /// HUD and runs the corresponding handler.
     let onAction: (Notifier.RecoveryAction) -> Void
@@ -94,10 +94,7 @@ struct CaptureHUDView: View {
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
         .frame(maxWidth: 360, alignment: .leading)
-        .chromeSurface(
-            .brandGlass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg),
-            appearance: surfaceAppearance
-        )
+        .chromeSurface(.brandGlass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
         .overlay(
             RoundedRectangle(cornerRadius: Brand.Radius.lg)
                 .strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
@@ -115,6 +112,8 @@ struct CaptureHUDView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(feedback.spokenMessage)
         .accessibilityIdentifier("capture-hud")
+        // The panel hosts this view outside any window tree, so it carries the setting.
+        .environment(\.surfaceAppearance, surfaceAppearance)
     }
 
     private var iconColor: Color {

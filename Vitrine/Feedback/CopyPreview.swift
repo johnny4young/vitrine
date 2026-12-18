@@ -271,7 +271,7 @@ struct CopyPreviewView: View {
     let size: CGSize
     let animate: Bool
     let events: CopyPreviewController.Events
-    var surfaceAppearance: SurfaceAppearance? = nil
+    var surfaceAppearance: SurfaceAppearance = .fallback
 
     @ChromeSurfaceResolution private var resolvedSurface
     @State private var shown = false
@@ -301,7 +301,7 @@ struct CopyPreviewView: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(Brand.Palette.textPrimary.color)
                         .frame(width: 20, height: 20)
-                        .chromeSurface(.brandGlass, in: Circle(), appearance: surfaceAppearance)
+                        .chromeSurface(.brandGlass, in: Circle())
                         .overlay {
                             if usesSolidSurfaces {
                                 Circle().strokeBorder(
@@ -325,6 +325,8 @@ struct CopyPreviewView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("copy-preview")
+            // The panel hosts this view outside any window tree, so it carries the setting.
+            .environment(\.surfaceAppearance, surfaceAppearance)
     }
 }
 

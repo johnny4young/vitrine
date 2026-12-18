@@ -219,7 +219,7 @@ struct DiagnosticsSettingsSnapshot: Equatable {
     var treatURLsAsScreenshot: Bool
     var recentLanguageCount: Int
     var schemaVersion: Int
-    var surfaceAppearance: String = SurfaceAppearance.fallback.rawValue
+    var surfaceAppearance: String
 
     /// Sorted, redacted key/value lines. Every value here is an enum name, a number,
     /// or a boolean — none of it is user-entered free text.

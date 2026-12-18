@@ -69,61 +69,55 @@ enum ChromeSurfaceRole: CaseIterable {
 
 extension View {
     /// Applies a chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
-    func chromeSurface(
-        _ role: ChromeSurfaceRole, appearance: SurfaceAppearance? = nil
-    ) -> some View {
-        modifier(ChromeSurfaceModifier(role: role, appearance: appearance))
+    func chromeSurface(_ role: ChromeSurfaceRole) -> some View {
+        modifier(ChromeSurfaceModifier(role: role))
     }
 
     /// Applies a shaped chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
-    func chromeSurface<S: Shape>(
-        _ role: ChromeSurfaceRole, in shape: S, appearance: SurfaceAppearance? = nil
-    ) -> some View {
-        modifier(ChromeShapeSurfaceModifier(role: role, shape: shape, appearance: appearance))
+    func chromeSurface<S: Shape>(_ role: ChromeSurfaceRole, in shape: S) -> some View {
+        modifier(ChromeShapeSurfaceModifier(role: role, shape: shape))
     }
 
-    /// Keeps sheet and popover containers opaque when solid surfaces are active.
-    func chromePresentationSurface(
-        _ fill: Color, appearance: SurfaceAppearance? = nil
-    ) -> some View {
-        modifier(ChromePresentationSurfaceModifier(fill: fill, appearance: appearance))
+    /// Keeps sheet and popover content opaque when solid surfaces are active.
+    func chromePresentationSurface(_ fill: Color) -> some View {
+        modifier(ChromePresentationSurfaceModifier(fill: fill))
     }
 }
 
 private struct ChromeSurfaceModifier: ViewModifier {
     let role: ChromeSurfaceRole
-    let appearance: SurfaceAppearance?
     @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
-        let usesSolid = _surface.resolve(preference: appearance).usesSolidSurfaces
-        content.background(role.backgroundStyle(usesSolidSurfaces: usesSolid))
+        content.background(role.backgroundStyle(usesSolidSurfaces: surface.usesSolidSurfaces))
     }
 }
 
 private struct ChromeShapeSurfaceModifier<S: Shape>: ViewModifier {
     let role: ChromeSurfaceRole
     let shape: S
-    let appearance: SurfaceAppearance?
     @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
-        let usesSolid = _surface.resolve(preference: appearance).usesSolidSurfaces
-        content.background(role.backgroundStyle(usesSolidSurfaces: usesSolid), in: shape)
+        content.background(
+            role.backgroundStyle(usesSolidSurfaces: surface.usesSolidSurfaces), in: shape)
     }
 }
 
 private struct ChromePresentationSurfaceModifier: ViewModifier {
     let fill: Color
-    let appearance: SurfaceAppearance?
     @ChromeSurfaceResolution private var surface
 
+    // `presentationBackground` only covers sheets; a popover needs the fill on its content.
     func body(content: Content) -> some View {
-        content.background {
-            if _surface.resolve(preference: appearance).usesSolidSurfaces {
-                Color.clear.presentationBackground(fill)
+        let isSolid = surface.usesSolidSurfaces
+        content
+            .background(isSolid ? fill : .clear)
+            .background {
+                if isSolid {
+                    Color.clear.presentationBackground(fill)
+                }
             }
-        }
     }
 }
 

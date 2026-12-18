@@ -169,7 +169,7 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
     let onClose: () -> Void
     @ViewBuilder let content: (UndoManager?) -> Content
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> DockPopoverCoordinator { DockPopoverCoordinator() }
 
     /// Never the hit view, so a click reaches the button in front of it.
     final class AnchorView: NSView {
@@ -223,7 +223,7 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
 
     private func makeRootView(
         undoManager: UndoManager?,
-        coordinator: Coordinator,
+        coordinator: DockPopoverCoordinator,
         surfaceAppearance: SurfaceAppearance
     ) -> AnyView {
         AnyView(
@@ -232,40 +232,36 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
                 .onExitCommand { [weak coordinator] in coordinator?.close() })
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+    static func dismantleNSView(_ view: NSView, coordinator: DockPopoverCoordinator) {
         coordinator.onClose = nil
         coordinator.isPresented = false
         coordinator.close()
         coordinator.clearReferences()
     }
+}
 
-    final class Coordinator: NSObject, NSPopoverDelegate {
-        var popover: NSPopover?
-        var hosting: NSHostingController<AnyView>?
-        var surfaceAppearance: SurfaceAppearance = .fallback
-        var lastSurfaceAppearance: SurfaceAppearance?
-        var onClose: (() -> Void)?
-        var isPresented = false
+/// Owns the dock's open popover until AppKit reports it closed, so a re-render during the
+/// close animation cannot orphan it and a late close from a replaced popover is ignored.
+final class DockPopoverCoordinator: NSObject, NSPopoverDelegate {
+    var popover: NSPopover?
+    var hosting: NSHostingController<AnyView>?
+    var surfaceAppearance: SurfaceAppearance = .fallback
+    var lastSurfaceAppearance: SurfaceAppearance?
+    var onClose: (() -> Void)?
+    var isPresented = false
 
-        func close() {
-            guard let popover else { return }
-            if popover.isShown {
-                popover.close()
-            } else {
-                clearReferences()
-            }
-        }
+    func close() { popover?.close() }
 
-        func clearReferences() {
-            popover = nil
-            hosting = nil
-            lastSurfaceAppearance = nil
-        }
+    func clearReferences() {
+        popover = nil
+        hosting = nil
+        lastSurfaceAppearance = nil
+    }
 
-        func popoverDidClose(_ notification: Notification) {
-            clearReferences()
-            onClose?()
-        }
+    func popoverDidClose(_ notification: Notification) {
+        guard let closed = notification.object as? NSPopover, closed === popover else { return }
+        clearReferences()
+        onClose?()
     }
 }
 

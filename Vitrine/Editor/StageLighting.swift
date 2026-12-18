@@ -75,8 +75,8 @@ struct StageTint: Equatable {
 
 /// The editor's lit case: a dark wall, one light from the top, a floor line under the card
 /// and a short reflection, all gradients behind the stage. Stage chrome, so no export,
-/// share link or CLI render draws it. Reduce Transparency and Increase Contrast show the
-/// flat stage instead.
+/// share link or CLI render draws it. Reduce Transparency, Increase Contrast and Solid
+/// surfaces show the flat stage instead.
 struct StageLighting: View {
     let geometry: PreviewCardGeometry
     /// The card's fit area, above the caption.
