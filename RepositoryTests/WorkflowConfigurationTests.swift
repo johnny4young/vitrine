@@ -1089,9 +1089,17 @@ struct WorkflowConfigurationTests {
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
         let decision = try Self.text("scripts", "site-deploy-decision.sh")
         #expect(
-            site.contains("../scripts/site-deploy-decision.sh --project ../project.yml")
+            site.contains(
+                "\"${decision}/scripts/site-deploy-decision.sh\" --project ../project.yml")
                 && decision.contains("/project-version.sh\" --project \"$project\""),
             "the site deploy must read the version through the shared script")
+        // A redeployed release tag may predate the decision script, so it runs from this workflow.
+        #expect(
+            site.contains(
+                "git -C .. archive \"${GITHUB_WORKFLOW_SHA}\" scripts/site-deploy-decision.sh scripts/project-version.sh"
+            ),
+            "the site deploy must run the decision from the workflow's commit, not the checked-out tag"
+        )
 
         let makefile = try Self.text("Makefile")
         #expect(

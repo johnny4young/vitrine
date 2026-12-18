@@ -1005,8 +1005,8 @@ the previous release, so version equality is not release provenance.
   - `v<MARKETING_VERSION>` is the latest published stable release.
   - That tag's release workflow run succeeded, so QA, distribution, and the release's own
     site deploy have finished.
-  - `HEAD` is still the tip of `main`, so a re-run or queued run cannot roll production
-    back.
+  - `HEAD` is still the tip of `main`, so a re-run or queued push run cannot roll
+    production back.
   - `git diff` against the tag touches nothing that ships.
 
   The allowed paths are `site/`, `docs/`, `.github/` (except `.github/actions/`),
@@ -1022,7 +1022,10 @@ behind `main`, validates only. A failed GitHub API call (other than a 404), a mi
 lightweight tag, a shallow checkout, an unreadable `origin`, or a failed diff fails the
 job. The step summary names the path taken. When production stays unchanged, it lists
 the paths that blocked it. Push and release deploys use separate concurrency groups, so
-a queued push run never replaces a queued release deploy.
+a queued push run never replaces a queued release deploy. A re-run or dispatch of a
+release deploy republishes that tag's site, replacing newer copy a push deployed until
+the next push to `main` that changes `site/`. The release path runs the decision script
+from the workflow's commit, so a tag that predates the script can still be redeployed.
 This lets release-preparation merges exercise the complete site without announcing an
 artifact that users cannot download yet.
 
