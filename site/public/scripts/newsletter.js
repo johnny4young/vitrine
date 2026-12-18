@@ -74,10 +74,10 @@
     if (!emailInput || !submitButton || !statusEl) return;
 
     var siteKey = (form.dataset.turnstileSiteKey || '').trim();
-    var endpoint = form.dataset.endpoint || 'https://updates.johnny4young.dev/api/subscribe';
-    var product = form.dataset.product || 'vitrine';
-    var lang = form.dataset.lang || 'en';
-    var source = form.dataset.source || 'site';
+    var endpoint = form.dataset.endpoint;
+    var product = form.dataset.product;
+    var lang = form.dataset.lang;
+    var source = form.dataset.source;
     var submitLabel = submitButton.textContent;
 
     var widgetId = null;

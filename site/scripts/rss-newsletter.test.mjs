@@ -65,6 +65,8 @@ test('RSS builder fails closed on empty or unreleased-only changelogs and escape
   const xml = buildRssXml(sample);
   assert.ok(xml.includes('&lt;tag&gt; &amp; &quot;quotes&quot; and &apos;apostrophes&apos;'));
   assert.ok(!xml.includes('Draft entry'));
+  // Readers render descriptions as HTML, so sections and bullets need real markup.
+  assert.ok(xml.includes('<description><![CDATA[<h3>Fixed</h3><ul><li>Escaped &lt;tag&gt;'));
 });
 
 test('newsletter form renders in EN and ES without third-party scripts on initial load', () => {
@@ -75,6 +77,7 @@ test('newsletter form renders in EN and ES without third-party scripts on initia
     const formMatch = html.match(/<form\b[^>]*data-newsletter-form[\s\S]*?<\/form>/);
     assert.ok(formMatch, `${locale}: newsletter form must render statically`);
     const form = formMatch[0];
+    assert.match(form, /^<form\b[^>]*\bmethod="post"/, `${locale}: a submit before JS loads must not put the email in the URL`);
     assert.ok(form.includes('data-endpoint="https://updates.johnny4young.dev/api/subscribe"'));
     assert.ok(form.includes('data-product="vitrine"'));
     assert.ok(form.includes(`data-lang="${locale}"`));
@@ -89,6 +92,10 @@ test('newsletter form renders in EN and ES without third-party scripts on initia
     assert.ok(!html.includes('challenges.cloudflare.com'), `${locale}: must not load Turnstile on initial page load`);
     assert.ok(html.includes('href="/rss.xml"'), `${locale}: footer RSS link missing`);
   }
+});
+
+test('newsletter.js reads its endpoint and payload fields only from the form', () => {
+  assert.doesNotMatch(newsletterJs, /updates\.johnny4young\.dev|'vitrine'/);
 });
 
 test('newsletter and footer styles contain no left accent bars', () => {

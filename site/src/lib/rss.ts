@@ -148,20 +148,21 @@ export function parseChangelog(markdown: string): ChangelogRelease[] {
 
 export function formatReleaseDescription(release: ChangelogRelease): string {
   if (release.bullets.length === 0) {
-    return `Vitrine ${release.version} release.`;
+    return `<p>Vitrine ${escapeXml(release.version)} release.</p>`;
   }
 
-  const lines: string[] = [];
-  let lastSection = '';
+  let html = '';
+  let lastSection: string | null = null;
   for (const bullet of release.bullets) {
-    if (bullet.section && bullet.section !== lastSection) {
-      if (lines.length > 0) lines.push('');
-      lines.push(bullet.section);
+    if (bullet.section !== lastSection) {
+      if (lastSection !== null) html += '</ul>';
+      if (bullet.section) html += `<h3>${escapeXml(bullet.section)}</h3>`;
+      html += '<ul>';
       lastSection = bullet.section;
     }
-    lines.push(`- ${bullet.text}`);
+    html += `<li>${escapeXml(bullet.text)}</li>`;
   }
-  return lines.join('\n');
+  return `${html}</ul>`;
 }
 
 export function buildRssXml(releases: ChangelogRelease[]): string {
@@ -174,14 +175,14 @@ export function buildRssXml(releases: ChangelogRelease[]): string {
       const title = escapeXml(`Vitrine ${release.version}`);
       const link = escapeXml(release.link);
       const pubDate = escapeXml(release.pubDate);
-      const description = escapeXml(formatReleaseDescription(release));
+      const description = formatReleaseDescription(release);
       return [
         '    <item>',
         `      <title>${title}</title>`,
         `      <link>${link}</link>`,
         `      <guid isPermaLink="true">${link}</guid>`,
         `      <pubDate>${pubDate}</pubDate>`,
-        `      <description>${description}</description>`,
+        `      <description><![CDATA[${description}]]></description>`,
         '    </item>',
       ].join('\n');
     })
