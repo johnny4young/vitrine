@@ -100,67 +100,67 @@ struct CustomThemeEditor: View {
         VStack(alignment: .leading, spacing: Brand.Spacing.md) {
             Text(draft.editingID == nil ? "New Custom Theme" : "Edit Custom Theme")
                 .font(.headline)
+                .foregroundStyle(VitrineTokens.Text.primary)
+                .accessibilityAddTraits(.isHeader)
 
-            // The form and preview scroll; the title above and the action row below
-            // stay pinned so Cancel/Save are always reachable. This mirrors the
-            // AboutSettingsView fix (a ScrollView with a minHeight) so the editor
-            // grows and scrolls at large Dynamic Type sizes instead of clipping the
-            // controls or the action buttons.
+            // The controls and preview share one ScrollView; the title above and the action row
+            // below stay pinned so Cancel/Save are always reachable at large Dynamic Type sizes.
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.md) {
-                    Form {
-                        TextField("Name", text: $draft.name)
+                    TokenGroup {
+                        TokenRow(label: Text("Name")) {
+                            TokenTextField(
+                                prompt: Text(verbatim: "My Theme"), text: $draft.name, width: 220
+                            )
+                            .accessibilityLabel("Name")
                             .accessibilityIdentifier("custom-theme-name-field")
-
-                        Section("Base") {
-                            ColorPicker(
-                                "Background", selection: $draft.background, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-background")
-                            ColorPicker(
-                                "Foreground", selection: $draft.foreground, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-foreground")
-                        }
-                        Section("Syntax") {
-                            ColorPicker(
-                                "Keywords", selection: $draft.keyword, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-keyword")
-                            ColorPicker("Strings", selection: $draft.string, supportsOpacity: false)
-                                .accessibilityIdentifier("custom-theme-color-string")
-                            ColorPicker(
-                                "Comments", selection: $draft.comment, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-comment")
-                            ColorPicker("Numbers", selection: $draft.number, supportsOpacity: false)
-                                .accessibilityIdentifier("custom-theme-color-number")
-                            ColorPicker("Types", selection: $draft.type, supportsOpacity: false)
-                                .accessibilityIdentifier("custom-theme-color-type")
-                            ColorPicker(
-                                "Functions", selection: $draft.function, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-function")
-                            ColorPicker(
-                                "Variables", selection: $draft.variable, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-variable")
-                            ColorPicker(
-                                "Attributes", selection: $draft.attribute, supportsOpacity: false
-                            )
-                            .accessibilityIdentifier("custom-theme-color-attribute")
                         }
                     }
-                    .formStyle(.grouped)
-                    .frame(minHeight: 280)
 
-                    Text("Preview")
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                    previewImage
-                        .frame(maxWidth: .infinity)
-                        .frame(minHeight: 160)
+                    TokenGroup(title: Text("Base")) {
+                        colorRow(
+                            "Background", selection: $draft.background,
+                            identifier: "custom-theme-color-background")
+                        colorRow(
+                            "Foreground", selection: $draft.foreground,
+                            identifier: "custom-theme-color-foreground")
+                    }
+
+                    TokenGroup(title: Text("Syntax")) {
+                        colorRow(
+                            "Keywords", selection: $draft.keyword,
+                            identifier: "custom-theme-color-keyword")
+                        colorRow(
+                            "Strings", selection: $draft.string,
+                            identifier: "custom-theme-color-string")
+                        colorRow(
+                            "Comments", selection: $draft.comment,
+                            identifier: "custom-theme-color-comment")
+                        colorRow(
+                            "Numbers", selection: $draft.number,
+                            identifier: "custom-theme-color-number")
+                        colorRow(
+                            "Types", selection: $draft.type,
+                            identifier: "custom-theme-color-type")
+                        colorRow(
+                            "Functions", selection: $draft.function,
+                            identifier: "custom-theme-color-function")
+                        colorRow(
+                            "Variables", selection: $draft.variable,
+                            identifier: "custom-theme-color-variable")
+                        colorRow(
+                            "Attributes", selection: $draft.attribute,
+                            identifier: "custom-theme-color-attribute")
+                    }
+
+                    TokenGroup(title: Text("Preview")) {
+                        previewImage
+                            .frame(maxWidth: .infinity)
+                            .frame(minHeight: 160)
+                            .padding(.vertical, VitrineTokens.Spacing.xs)
+                    }
                 }
+                .padding(.trailing, 2)
             }
 
             HStack {
@@ -179,6 +179,10 @@ struct CustomThemeEditor: View {
         .padding()
         .frame(width: 460)
         .frame(minHeight: 520)
+        .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
+        .tint(VitrineTokens.Accent.systemText)
+        .onExitCommand(perform: onCancel)
         .accessibilityIdentifier("custom-theme-editor")
         // Debounced live preview: coalesce rapid color-well edits into one render
         // after a short quiet window; run once on appear for the initial thumbnail.
@@ -186,6 +190,17 @@ struct CustomThemeEditor: View {
             try? await Task.sleep(for: .milliseconds(120))
             guard !Task.isCancelled else { return }
             renderedImage = renderCurrentPreview()
+        }
+    }
+
+    private func colorRow(
+        _ title: LocalizedStringKey, selection: Binding<Color>, identifier: String
+    ) -> some View {
+        TokenRow(label: Text(title)) {
+            ColorPicker(title, selection: selection, supportsOpacity: false)
+                .labelsHidden()
+                .accessibilityLabel(title)
+                .accessibilityIdentifier(identifier)
         }
     }
 
@@ -197,13 +212,20 @@ struct CustomThemeEditor: View {
                 .resizable()
                 .scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                        .allowsHitTesting(false)
+                )
+                .accessibilityLabel("Theme preview")
+                .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("custom-theme-preview")
         } else {
             RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous)
                 .fill(draft.background)
                 .overlay(
                     RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous)
-                        .strokeBorder(Brand.Palette.border.color)
+                        .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
                 )
                 .overlay(
                     Text("Preview unavailable")
@@ -216,6 +238,8 @@ struct CustomThemeEditor: View {
                         // this background, so it stays legible for any draft palette.
                         .foregroundStyle(draft.foreground)
                 )
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("Preview unavailable")
                 .accessibilityIdentifier("custom-theme-preview-unavailable")
         }
     }

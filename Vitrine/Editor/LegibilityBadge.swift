@@ -91,12 +91,14 @@ struct LegibilityBadge: View {
                 .fixedSize()
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             .help("Low code contrast")
             .accessibilityLabel("Low code contrast")
             .accessibilityValue(Text(verbatim: ratio))
             .accessibilityIdentifier("theme-legibility-badge")
             .popover(isPresented: $isShowingDetails, arrowEdge: .leading) {
                 details(report)
+                    .chromePresentationSurface(.popover)
                     .task(id: report) {
                         var config = settings.style
                         config.code = model.stagedCode ?? ""

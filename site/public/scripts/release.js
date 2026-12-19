@@ -11,6 +11,15 @@ function repositoryURL(value, path) {
   }
 }
 
+// Decimal MB/KB matches Finder and Safari Downloads on macOS.
+export function formatDownloadSize(bytes) {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return null;
+  if (bytes >= 999_950_000) return `${(bytes / 1_000_000_000).toFixed(1).replace(/\.0$/, '')} GB`;
+  if (bytes >= 999_500) return `${(bytes / 1_000_000).toFixed(1).replace(/\.0$/, '')} MB`;
+  if (bytes >= 999.5) return `${Math.round(bytes / 1_000)} KB`;
+  return `${Math.max(1, Math.round(bytes))} B`;
+}
+
 // Never infer a downloadable version from source metadata or a draft release.
 export function publishedDownload(release) {
   if (!release || release.draft !== false || release.prerelease !== false
@@ -20,9 +29,33 @@ export function publishedDownload(release) {
   if (!page) return null;
   const asset = Array.isArray(release.assets) ? release.assets.find((candidate) =>
     candidate?.name === `Vitrine-${tag.slice(1)}.dmg` && candidate.state === 'uploaded'
-    && candidate.size > 0 && repositoryURL(candidate.browser_download_url,
+    && typeof candidate.size === 'number' && Number.isFinite(candidate.size) && candidate.size > 0
+    && repositoryURL(candidate.browser_download_url,
       `${repository}/releases/download/${tag}/${candidate.name}`)) : null;
-  return { version: tag, url: asset?.browser_download_url ?? page };
+  return {
+    version: tag,
+    url: asset?.browser_download_url ?? page,
+    size: asset?.size ?? null,
+  };
+}
+
+export function applyPublishedDownload(root, download) {
+  if (!root || !download) return;
+  const { version, url, size } = download;
+  if (version) {
+    root.querySelectorAll('[data-version]').forEach((element) => { element.textContent = version; });
+  }
+  if (url) {
+    root.querySelectorAll('[data-download]').forEach((element) => { element.href = url; });
+  }
+  const formatted = formatDownloadSize(size);
+  if (!formatted) return;
+  root.querySelectorAll('[data-dmg-size]').forEach((element) => {
+    const template = element.dataset?.dmgFormat;
+    element.textContent = template?.includes('{size}')
+      ? template.replace('{size}', formatted)
+      : formatted;
+  });
 }
 
 export async function fetchPublishedDownload() {

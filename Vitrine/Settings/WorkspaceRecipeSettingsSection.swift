@@ -35,6 +35,7 @@ struct WorkspaceRecipeSettingsSection: View {
                 .help(
                     "Associations stay on this Mac as security-scoped bookmarks. Recipe files remain portable and path-free."
                 )
+                .accessibilityLabel("Workspace recipe association")
                 .accessibilityIdentifier("workspace-recipe-picker")
             }
 

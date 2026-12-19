@@ -341,29 +341,23 @@ struct WorkflowConfigurationTests {
         #expect(changes.contains("if: github.event_name == 'pull_request'"))
         #expect(changes.contains("--event pull_request --base HEAD^1"))
         #expect(changes.contains("fetch-depth: 2"))
-        // A failed or missing classification runs the gates instead of skipping them.
-        let failOpen =
-            "!cancelled() && needs.changes.outputs.app != 'false' && needs.reuse.outputs.reuse != 'true'"
-        let conditions = [
-            "build": "",
-            "ui-test":
-                " && (github.event_name != 'push' || needs.reuse.outputs.version_bump != 'false')",
-            "visual-tour":
-                " && ((github.event_name == 'pull_request' && needs.changes.outputs.visual != 'false')"
-                + " || (github.event_name == 'push' && needs.reuse.outputs.version_bump != 'false')"
-                + " || (github.event_name != 'pull_request' && github.event_name != 'push'))",
-        ]
-        for (name, extra) in conditions {
+        let manualOnly =
+            "\n    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}\n"
+        let buildCondition =
+            "\n    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
+            + " || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}\n"
+        let build = try Self.job("build", in: ci)
+        #expect(build.contains("needs: [changes, reuse]"))
+        #expect(
+            build.contains(buildCondition),
+            "build must run only on code-changing PRs and manual dispatch")
+        for name in ["ui-test", "visual-tour"] {
             let job = try Self.job(name, in: ci)
-            #expect(
-                job.contains("needs: [changes, reuse]"),
-                "\(name) must wait for the classification")
-            #expect(
-                job.contains("\n    if: ${{ \(failOpen)\(extra) }}\n"), "\(name) must fail open")
+            #expect(job.contains("needs: [changes, reuse]"))
+            #expect(job.contains(manualOnly), "\(name) must run only on manual dispatch")
         }
-        // App, CLI and repository suites all read documentation, so every unit suite runs.
         let docs = try Self.job("docs-checks", in: ci)
-        #expect(docs.contains("if: ${{ needs.changes.outputs.app == 'false' }}"))
+        #expect(docs.contains(manualOnly))
         #expect(docs.contains("make test RESULT_BUNDLE="))
 
         let make = try Self.makefile()
@@ -403,7 +397,8 @@ struct WorkflowConfigurationTests {
                 try Self.text("UITests", $0).contains("class \(testClass): XCTestCase")
             }, "no UITests file declares \(testClass)")
         #expect(try Self.text("UITests", owner).contains("func \(test)()"))
-        #expect(workflow.contains("      - 'UITests/\(owner)'"))
+        #expect(workflow.contains("workflow_dispatch:"))
+        #expect(!workflow.contains("\n  pull_request:"))
         #expect(!workflow.contains("UITests/VitrineUITests.swift"))
         #expect(
             try Self.text("scripts", "test-web-capture.py").contains("\"\(testClass)/\(test)()\""),
@@ -728,32 +723,10 @@ struct WorkflowConfigurationTests {
     /// Pull requests run a UI selection and skip the visual tour unless they touch it, and a
     /// push runs both only for a version bump, so a daily scheduled run executes everything
     /// and its result reaches one tracking issue.
-    @Test func ciRunsEverythingNightlyAndReportsTheResult() throws {
+    @Test func ciRunsOnDemandWithoutDailyCronSchedule() throws {
         let ci = try Self.ci()
-        #expect(ci.contains("schedule:"), "CI must declare a schedule trigger")
-        let cronLine = try #require(
-            ci.components(separatedBy: .newlines).first { $0.contains("cron:") },
-            "CI schedule must specify a cron expression")
-        let quoted = try #require(
-            cronLine.split(separator: "\"").dropFirst().first.map(String.init),
-            "cron expression must be quoted")
-        let fields = quoted.split(separator: " ").map(String.init)
-        #expect(fields.count == 5, "cron must have five fields, got: \(quoted)")
-        #expect(
-            fields[2] == "*" && fields[3] == "*" && fields[4] == "*",
-            "the full run must happen every day, got: \(quoted)")
-
-        let report = try Self.text(".github", "workflows", "nightly-report.yml")
-        #expect(report.contains("workflow_run:") && report.contains("workflows: [CI]"))
-        #expect(report.contains("github.event.workflow_run.event == 'schedule'"))
-        #expect(report.contains("issues: write"))
-        #expect(
-            report.contains("group: nightly-report-${{ github.event.workflow_run.event }}"),
-            "a pull request's report run must not displace the nightly's")
-        #expect(
-            report.contains(#"!contains(fromJSON('["skipped", "neutral", "stale"]')"#),
-            "every nightly that did not pass, including a startup failure, is reported")
-        #expect(!report.contains("actions/checkout"), "the report never runs repository code")
+        #expect(!ci.contains("\n  schedule:"), "CI must not declare a cron schedule trigger")
+        #expect(ci.contains("\n  workflow_dispatch:"), "CI must support manual dispatch")
         #expect(!ci.contains("issues: write"), "CI itself stays read-only")
     }
 
@@ -773,15 +746,15 @@ struct WorkflowConfigurationTests {
         #expect(ui.contains("UI_TESTS: ${{ needs.changes.outputs.ui_tests }}"))
         #expect(ui.contains(#"TEST_UI_ONLY="${UI_TESTS}""#))
         #expect(ui.contains("::notice title=UI test selection::"))
-        #expect(ui.contains("needs.reuse.outputs.version_bump != 'false'"))
         #expect(
             ui.contains(
                 "if: ${{ needs.changes.outputs.ui_tests == '' || contains(needs.changes.outputs.ui_tests, 'DocumentationExportUITests') }}"
             ), "a selection that includes the documentation journey still exports its evidence")
 
         let tour = try Self.job("visual-tour", in: ci)
-        #expect(tour.contains("needs.changes.outputs.visual != 'false'"))
-        #expect(tour.contains("needs.reuse.outputs.version_bump != 'false'"))
+        #expect(
+            tour.contains(
+                "if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}"))
 
         let reuse = try Self.job("reuse", in: ci)
         #expect(reuse.contains("version_bump: ${{ steps.bump.outputs.version_bump }}"))
@@ -812,10 +785,10 @@ struct WorkflowConfigurationTests {
         }
     }
 
-    @Test func xcode27PreviewIsWeeklyManualAndNeverARequiredRuntimeClaim() throws {
+    @Test func xcode27PreviewIsManualAndNeverARequiredRuntimeClaim() throws {
         let workflow = try Self.xcode27Preview()
         #expect(workflow.contains("runs-on: xcode-27"))
-        #expect(workflow.contains("schedule:"))
+        #expect(!workflow.contains("\n  schedule:"))
         #expect(workflow.contains("workflow_dispatch:"))
         #expect(!workflow.contains("\n  pull_request:"))
         #expect(!workflow.contains("\n  push:"))
@@ -889,7 +862,7 @@ struct WorkflowConfigurationTests {
         let uiStart = try #require(make.range(of: "\n## build-ui-tests:"))
         let sanitizerLanes = String(make[sanitizerStart.lowerBound..<uiStart.lowerBound])
 
-        #expect(workflow.contains("schedule:"))
+        #expect(!workflow.contains("\n  schedule:"))
         #expect(workflow.contains("workflow_dispatch:"))
         #expect(!workflow.contains("\n  pull_request:"))
         #expect(!workflow.contains("\n  push:"))

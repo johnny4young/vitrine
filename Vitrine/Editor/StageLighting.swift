@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
 
 /// Where the card, its floor and its caption sit on the stage, shared by the lighting and
@@ -74,8 +75,8 @@ struct StageTint: Equatable {
 
 /// The editor's lit case: a dark wall, one light from the top, a floor line under the card
 /// and a short reflection, all gradients behind the stage. Stage chrome, so no export,
-/// share link or CLI render draws it. Reduce Transparency and Increase Contrast show the
-/// flat stage instead.
+/// share link or CLI render draws it. Reduce Transparency, Increase Contrast and Solid
+/// surfaces show the flat stage instead, with a solid strip for the copy signal.
 struct StageLighting: View {
     let geometry: PreviewCardGeometry
     /// The card's fit area, above the caption.
@@ -85,25 +86,28 @@ struct StageLighting: View {
     let confirmation: CopyConfirmation
 
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.colorSchemeContrast) private var contrast
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ChromeSurfaceResolution private var surface
 
     var body: some View {
         Group {
-            if Self.isLit(
-                reduceTransparency: reduceTransparency, increasedContrast: contrast == .increased)
-            {
+            if surface.usesStageLighting {
                 lit
             } else {
                 VitrineTokens.Surface.stage
+                    .overlay(alignment: .top) {
+                        FlatStageLamp(width: lampWidth, confirmation: confirmation)
+                    }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    nonisolated static func isLit(reduceTransparency: Bool, increasedContrast: Bool) -> Bool {
-        !reduceTransparency && !increasedContrast
+    private var lampWidth: CGFloat {
+        let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
+        let floorY = card.map { $0.maxY + StageLayout.floorOffset } ?? stageSize.height
+        return StageLayout.cone(cardWidth: card?.width ?? stageSize.width / 2, floorY: floorY)
+            .lampWidth
     }
 
     private var lit: some View {
@@ -239,6 +243,21 @@ private struct StageLamp: View {
     }
 }
 
+/// The flat stage's copy signal: the lamp's strip in solid accent, shown only while copied.
+private struct FlatStageLamp: View {
+    let width: CGFloat
+    let confirmation: CopyConfirmation
+
+    var body: some View {
+        let isCopied = confirmation.isShowing
+        UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4)
+            .fill(VitrineTokens.Accent.system)
+            .frame(width: width, height: 4)
+            .opacity(isCopied ? 1 : 0)
+            .motionSensitiveAnimation(.easeOut(duration: 0.32), value: isCopied)
+    }
+}
+
 /// A trapezoid from a centered top edge `lampWidth` wide to a bottom edge `baseWidth` wide.
 nonisolated struct ConeShape: Shape {
     let lampWidth: CGFloat
@@ -290,17 +309,14 @@ struct WallBackdrop: View {
 private struct LitWallCard: ViewModifier {
     let radius: CGFloat
     let coneStrength: Double
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorSchemeContrast) private var contrast
+    @ChromeSurfaceResolution private var surface
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
         content
             .background {
                 WallBackdrop(
-                    isLit: StageLighting.isLit(
-                        reduceTransparency: reduceTransparency,
-                        increasedContrast: contrast == .increased),
+                    isLit: surface.usesStageLighting,
                     coneStrength: coneStrength)
             }
             .clipShape(shape)

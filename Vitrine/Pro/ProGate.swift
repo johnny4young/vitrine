@@ -40,6 +40,7 @@ private struct ProGateModifier: ViewModifier {
             }
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: VitrineTokens.Radius.control, padding: 2)
         .accessibilityValue(entitlements.proRequirementValue(for: feature))
         .sheet(isPresented: $showingPaywall) {
             PaywallSheet(feature: feature, entitlements: entitlements)
@@ -118,6 +119,7 @@ struct PaywallSheet: View {
                     .foregroundStyle(VitrineTokens.Text.secondary)
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             .keyboardShortcut(.cancelAction)
             .accessibilityIdentifier("pro-dismiss-button")
 
@@ -140,6 +142,7 @@ struct PaywallSheet: View {
         .padding(28)
         .frame(width: 380)
         .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .onChange(of: entitlements.isPro) {
             #if VITRINE_DIRECT_DOWNLOAD
                 if activation.dismissesOnUnlock(isPro: entitlements.isPro) { dismiss() }

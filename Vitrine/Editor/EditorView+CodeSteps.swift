@@ -124,6 +124,7 @@ extension EditorView {
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 8, padding: 2)
         .help(
             codeStepsAvailable
                 ? "Add the current code as a step."
@@ -158,6 +159,7 @@ extension EditorView {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 2)
             .help(
                 !codeStepsAvailable
                     ? Text(verbatim: StepsVideoExportView.message(for: .unavailable))
@@ -176,6 +178,7 @@ extension EditorView {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 2)
             .help("Remove Step")
             .accessibilityLabel("Remove Step")
             .accessibilityIdentifier("code-step-remove")

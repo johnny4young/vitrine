@@ -101,6 +101,7 @@ struct WebSnapshotEditorView: View {
             // The disclosure card already pads itself (Brand.Spacing.xl) over its own
             // background; no extra outer padding, which would double the inset.
         }
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
     }
 
     var hasResult: Bool { model.renderedAsset != nil }

@@ -1,4 +1,5 @@
 ---
+import NewsletterForm from '~/components/NewsletterForm.astro';
 import ResponsiveImage from '~/components/ResponsiveImage.astro';
 import { content, type Locale } from '~/i18n/content';
 
@@ -13,6 +14,9 @@ const labels = content[locale].ui;
 ---
 
 <footer>
+  <div class="wrap footer-updates">
+    <NewsletterForm locale={locale} />
+  </div>
   <div class="wrap">
     <a class="brand" href={`${home}#top`}><ResponsiveImage src="/vitrine-icon.png" alt="" sizes="24px" width={24} height={24} />Vitrine</a>
     <div class="flinks">
@@ -22,6 +26,7 @@ const labels = content[locale].ui;
       <a class="flink" href={locale === 'es' ? '/es/compare/ray-so' : '/compare/ray-so'}>vs Ray.so</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine">GitHub</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/CHANGELOG.md">{labels.changelog}</a>
+      <a class="flink" href="/rss.xml">{labels.rss}</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/docs/PERMISSIONS.md">{labels.privacy}</a>
       <a class="flink" href="https://github.com/johnny4young/vitrine/blob/main/LICENSE">{labels.license}</a>
     </div>

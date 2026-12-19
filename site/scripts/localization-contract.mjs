@@ -20,11 +20,26 @@ export function messages(html) {
   return found;
 }
 
+const BASE_MESSAGE_COUNT = 100;
+const BUNDLE_MESSAGE_KEYS = [
+  'pro.bundle.cta',
+  'pro.bundle.desc',
+  'pro.bundle.title',
+  'pro.bundle.window',
+];
+
 export function validateLocalizedHomes(english, spanish) {
   const en = messages(english);
   const es = messages(spanish);
-  assert.equal(en.size, 99, 'Every expected marketing message must render');
+  const hasBundle = BUNDLE_MESSAGE_KEYS.some((key) => en.has(key) || es.has(key));
+  const expectedCount = BASE_MESSAGE_COUNT + (hasBundle ? BUNDLE_MESSAGE_KEYS.length : 0);
+  assert.equal(en.size, expectedCount, 'Every expected marketing message must render');
   assert.deepEqual([...en.keys()].sort(), [...es.keys()].sort(), 'EN/ES message inventory differs');
+  if (hasBundle) {
+    for (const key of BUNDLE_MESSAGE_KEYS) {
+      assert.ok(en.has(key) && es.has(key), `Missing bundle translation key ${key}`);
+    }
+  }
   const invariant = new Set(['term.eyebrow', 'story4.t1', 'story5.t1']);
   for (const [key, value] of en) {
     assert.ok(value.trim() && es.get(key).trim(), `${key}: empty rendered content`);
@@ -37,7 +52,7 @@ export function validateLocalizedHomes(english, spanish) {
     assert.ok(html.includes('href="/download"'), 'No-JS download fallback is missing');
     assert.ok(html.includes('$19.99'), 'Current checkout price changed');
     assert.ok(html.includes('brew install --cask johnny4young/tap/vitrine'));
-    assert.equal([...html.matchAll(/\bdata-copy="/g)].length, 99, 'Duplicated marketing message');
+    assert.equal([...html.matchAll(/\bdata-copy="/g)].length, expectedCount, 'Duplicated marketing message');
   }
 }
 

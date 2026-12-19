@@ -40,7 +40,8 @@ extension DiagnosticsSettingsSnapshot {
         hotkeyAction: "quickCapture",
         treatURLsAsScreenshot: false,
         recentLanguageCount: 3,
-        schemaVersion: 2
+        schemaVersion: 2,
+        surfaceAppearance: "solid"
     )
 }
 

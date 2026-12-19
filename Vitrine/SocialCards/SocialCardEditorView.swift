@@ -45,6 +45,7 @@ struct SocialCardEditorView: View {
         .frame(minWidth: 860, minHeight: 560)
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
     }
 
     private var card: SocialCardModel { settings.socialCard }
@@ -89,7 +90,7 @@ struct SocialCardEditorView: View {
         .padding(.trailing, VitrineTokens.Spacing.md)
         // Clears the traffic lights, which overlay the leading edge of the band.
         .padding(.leading, 86)
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -304,7 +305,7 @@ private struct SocialCardInspector: View {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -351,6 +352,7 @@ private struct SocialCardInspector: View {
                 text: $settings.socialCard.codeExcerpt,
                 placeholder: String(localized: "Paste a code excerpt…"), height: 96
             )
+            .accessibilityLabel("Code excerpt")
             .accessibilityIdentifier("social-card-excerpt-editor")
             Button("Use editor code") { useEditorCode(undoManager) }
                 .help("Copy the code from the frontmost editor window into this card")
@@ -488,6 +490,7 @@ private struct SocialCardInspector: View {
         identifier: String
     ) -> some View {
         InspectorTextField(prompt: Text(prompt), text: optional(keyPath))
+            .accessibilityLabel(Text(prompt))
             .accessibilityIdentifier(identifier)
     }
 }

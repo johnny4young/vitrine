@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
 
 /// A short-lived, in-app heads-up display anchored near the menu bar that
@@ -50,6 +51,7 @@ struct CaptureHUDView: View {
     let feedback: Notifier.CaptureFeedback
     /// Whether decorative entrance animation is allowed (off under Reduce Motion).
     let animate: Bool
+    var surfaceAppearance: SurfaceAppearance = .fallback
     /// Invoked when the user clicks a recovery action; the presenter dismisses the
     /// HUD and runs the corresponding handler.
     let onAction: (Notifier.RecoveryAction) -> Void
@@ -92,7 +94,7 @@ struct CaptureHUDView: View {
         .padding(.horizontal, Brand.Spacing.md)
         .padding(.vertical, Brand.Spacing.sm)
         .frame(maxWidth: 360, alignment: .leading)
-        .background(Brand.Surface.glass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
+        .chromeSurface(.brandGlass, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
         .overlay(
             RoundedRectangle(cornerRadius: Brand.Radius.lg)
                 .strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
@@ -110,6 +112,8 @@ struct CaptureHUDView: View {
         .accessibilityElement(children: .combine)
         .accessibilityLabel(feedback.spokenMessage)
         .accessibilityIdentifier("capture-hud")
+        // The panel hosts this view outside any window tree, so it carries the setting.
+        .environment(\.surfaceAppearance, surfaceAppearance)
     }
 
     private var iconColor: Color {
@@ -130,9 +134,11 @@ struct CaptureHUDView: View {
 final class CaptureHUDController {
     static let shared = CaptureHUDController()
 
-    private var panel: NSPanel?
+    private(set) var panel: NSPanel?
     private var dismissTask: Task<Void, Never>?
     private let postAnnouncement: @MainActor (Announcement) -> Void
+    private let makePanel: @MainActor () -> NSPanel
+    private let surfaceAppearance: @MainActor () -> SurfaceAppearance
 
     /// What VoiceOver hears for one feedback value. The panel never becomes key, so
     /// without an announcement a hotkey capture is silent to VoiceOver users.
@@ -141,9 +147,16 @@ final class CaptureHUDController {
         let isUrgent: Bool
     }
 
-    init(postAnnouncement: @escaping @MainActor (Announcement) -> Void = CaptureHUDController.post)
-    {
+    init(
+        postAnnouncement: @escaping @MainActor (Announcement) -> Void = CaptureHUDController.post,
+        makePanel: @escaping @MainActor () -> NSPanel = CaptureHUDController.makePanel,
+        surfaceAppearance: @escaping @MainActor () -> SurfaceAppearance = {
+            AppEnvironment.shared.appSettings.surfaceAppearance
+        }
+    ) {
         self.postAnnouncement = postAnnouncement
+        self.makePanel = makePanel
+        self.surfaceAppearance = surfaceAppearance
     }
 
     static func announcement(for feedback: Notifier.CaptureFeedback) -> Announcement {
@@ -173,8 +186,9 @@ final class CaptureHUDController {
             ?? CaptureHUD.shouldAnimate(
                 reduceMotion: CaptureHUD.reduceMotionEnabled)
 
-        let root = CaptureHUDView(feedback: feedback, animate: shouldAnimate) {
-            [weak self] action in
+        let root = CaptureHUDView(
+            feedback: feedback, animate: shouldAnimate, surfaceAppearance: surfaceAppearance()
+        ) { [weak self] action in
             onAction(action)
             self?.dismiss()
         }
@@ -225,11 +239,7 @@ final class CaptureHUDController {
     /// app — the whole point of a no-UI quick capture.
     private func reusablePanel() -> NSPanel {
         if let panel { return panel }
-        let panel = NSPanel(
-            contentRect: .zero,
-            styleMask: [.borderless, .nonactivatingPanel],
-            backing: .buffered,
-            defer: false)
+        let panel = makePanel()
         panel.isFloatingPanel = true
         panel.level = .statusBar
         panel.hidesOnDeactivate = false
@@ -241,6 +251,14 @@ final class CaptureHUDController {
         panel.setAccessibilityIdentifier("capture-hud-window")
         self.panel = panel
         return panel
+    }
+
+    static func makePanel() -> NSPanel {
+        NSPanel(
+            contentRect: .zero,
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false)
     }
 
     /// Anchors the panel just under the menu bar at the trailing edge of the

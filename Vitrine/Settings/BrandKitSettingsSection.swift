@@ -59,10 +59,12 @@ struct BrandKitSettingsSection: View {
             }
             TokenRow(label: Text("Handle")) {
                 TokenTextField(prompt: Text(verbatim: "@jane"), text: handle)
+                    .accessibilityLabel("Handle")
                     .accessibilityIdentifier("brand-kit-handle-field")
             }
             TokenRow(label: Text("Project")) {
                 TokenTextField(prompt: Text(verbatim: "vitrine"), text: project)
+                    .accessibilityLabel("Project")
                     .accessibilityIdentifier("brand-kit-project-field")
             }
             TokenRow(
@@ -70,6 +72,7 @@ struct BrandKitSettingsSection: View {
                 caption: Text("Adds a scannable QR chip to the mark. Generated on-device.")
             ) {
                 TokenTextField(prompt: Text(verbatim: "https://example.com/you"), text: linkURL)
+                    .accessibilityLabel("Link")
                     .accessibilityIdentifier("brand-kit-link-field")
             }
             TokenRow(label: Text("Accent"), caption: Text("Tints the mark's text")) {
@@ -79,10 +82,13 @@ struct BrandKitSettingsSection: View {
                         Button("Reset") { brandKit.brandKit.accent = nil }
                             .buttonStyle(.plain)
                             .foregroundStyle(VitrineTokens.Accent.systemText)
+                            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
+                            .accessibilityLabel("Reset brand accent color")
                             .accessibilityIdentifier("brand-kit-accent-reset")
                     }
                     ColorPicker("Accent", selection: accent, supportsOpacity: false)
                         .labelsHidden()
+                        .accessibilityLabel("Brand accent color")
                         .accessibilityIdentifier("brand-kit-accent-picker")
                 }
             }
@@ -101,6 +107,7 @@ struct BrandKitSettingsSection: View {
                 }
                 .labelsHidden()
                 .fixedSize()
+                .accessibilityLabel("Placement")
                 .accessibilityIdentifier("brand-kit-placement-picker")
             }
         }
@@ -116,12 +123,20 @@ struct BrandKitSettingsSection: View {
                     .scaledToFit()
                     .frame(width: 26, height: 26)
                     .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 5, style: .continuous)
+                            .strokeBorder(
+                                VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    )
+                    .accessibilityHidden(true)
                 Button("Remove") {
                     brandKit.removeLogo()
                     logoImportFailed = false
                 }
                 .buttonStyle(.plain)
                 .foregroundStyle(VitrineTokens.Text.secondary)
+                .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
+                .accessibilityLabel("Remove logo")
                 .accessibilityIdentifier("brand-kit-remove-logo-button")
             }
             Button(action: pickLogo) {
@@ -157,6 +172,7 @@ struct BrandKitSettingsSection: View {
                 HStack(spacing: 6) {
                     Image(systemName: "crown.fill")
                         .foregroundStyle(VitrineTokens.Accent.systemText)
+                        .accessibilityHidden(true)
                     Text("Brand Kit")
                         .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
                         .foregroundStyle(VitrineTokens.Text.primary)

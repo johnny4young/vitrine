@@ -140,6 +140,43 @@ struct SettingsPaneBehaviorTests {
         }
     }
 
+    @Test func settingsAndEditorControlsExposeAccessibilityMetadataAndFocusRings() throws {
+        let rootSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "Settings", "SettingsRootView.swift"),
+            encoding: .utf8)
+        #expect(rootSource.contains(".accessibilityLabel(\"Settings sections\")"))
+        #expect(rootSource.contains(".accessibilityAddTraits(.isHeader)"))
+        #expect(rootSource.contains(".plainFocusRing("))
+
+        let brandSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "Settings", "BrandKitSettingsSection.swift"),
+            encoding: .utf8)
+        for label in [
+            "Handle", "Project", "Link", "Reset brand accent color", "Brand accent color",
+            "Remove logo",
+        ] {
+            #expect(brandSource.contains(".accessibilityLabel(\"\(label)\")"), "missing \(label)")
+        }
+
+        let generalSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "Settings", "GeneralSettingsView.swift"),
+            encoding: .utf8)
+        #expect(generalSource.contains(".accessibilityLabel(\"Copy command-line tool command\")"))
+        #expect(generalSource.contains(".accessibilityLabel(\"Copy shell integration command\")"))
+
+        let chipSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "DesignSystem", "ThemeChips.swift"),
+            encoding: .utf8)
+        #expect(chipSource.contains(".tokenFieldChrome(isFocused: isFocused, cornerRadius: 7)"))
+
+        let codeFieldSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "DesignSystem", "InspectorFields.swift"),
+            encoding: .utf8)
+        #expect(
+            codeFieldSource.contains(
+                "isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border"))
+    }
+
     private static func catalog() throws -> [String: Any] {
         let data = try Data(
             contentsOf: repoFile("Vitrine", "Resources", "Localizable.xcstrings"))

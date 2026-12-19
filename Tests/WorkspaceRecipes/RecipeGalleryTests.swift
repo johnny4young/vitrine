@@ -230,6 +230,41 @@ struct RecipeGalleryTests {
         #expect(model.images[association.id] == nil)
     }
 
+    @Test func accessibilitySummaryFormatsFolderRelationsAndStatusWithoutMiddleDots() {
+        let recipe = WorkspaceRecipe(
+            name: "PR review",
+            style: StyleSnapshot(themeID: Theme.githubDark.id, background: .gradient(.night)),
+            output: .init(destinationPresetID: "docs", scale: 2, format: .png))
+        let overridingCard = RecipeGalleryModel.Card(
+            id: UUID(), workspaceName: "docs", recipeFilename: "docs.vitrine-recipe.json",
+            recipe: recipe, overrides: "Root", nested: [])
+        let parentCard = RecipeGalleryModel.Card(
+            id: UUID(), workspaceName: "Root", recipeFilename: "root.vitrine-recipe.json",
+            recipe: recipe, overrides: nil, nested: ["Docs"])
+        let missingCard = RecipeGalleryModel.Card(
+            id: UUID(), workspaceName: "broken", recipeFilename: "missing.vitrine-recipe.json",
+            recipe: nil)
+
+        let overridingSummary = RecipeGalleryModel.accessibilitySummary(for: overridingCard)
+        #expect(overridingSummary.contains("PR review"))
+        #expect(overridingSummary.contains("docs"))
+        #expect(overridingSummary.contains("Root"))
+        #expect(!overridingSummary.contains("·"))
+
+        let parentSummary = RecipeGalleryModel.accessibilitySummary(for: parentCard)
+        #expect(parentSummary.contains("PR review"))
+        #expect(parentSummary.contains("Root"))
+        #expect(parentSummary.contains("Docs"))
+        #expect(!parentSummary.contains("·"))
+
+        let missingSummary = RecipeGalleryModel.accessibilitySummary(for: missingCard)
+        #expect(missingSummary.contains("missing.vitrine-recipe.json"))
+        #expect(missingSummary.contains("broken"))
+        #expect(missingSummary.contains(String(localized: "Recipe unavailable")))
+        #expect(!missingSummary.contains("·"))
+        #expect(!missingSummary.contains("nil"))
+    }
+
     private static func pixel() -> CGImage? {
         CGContext(
             data: nil, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,

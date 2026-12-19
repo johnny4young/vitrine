@@ -18,7 +18,7 @@ extension WebSnapshotEditorView {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -60,6 +60,7 @@ extension WebSnapshotEditorView {
                             .frame(width: 240, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(VitrineTokens.Spacing.sm)
+                            .chromePresentationSurface(.popover)
                             .accessibilityIdentifier("web-snapshot-url-unavailable-note")
                         }
                 }
@@ -77,6 +78,7 @@ extension WebSnapshotEditorView {
                     prompt: Text(verbatim: "https://example.com"), text: $model.urlText,
                     onSubmit: attemptCapture, disablesAutocorrection: true
                 )
+                .accessibilityLabel("URL")
                 .accessibilityIdentifier("web-snapshot-url-field")
                 signInRow
             }
@@ -85,6 +87,7 @@ extension WebSnapshotEditorView {
                 InspectorCodeField(
                     text: $model.htmlText, placeholder: "<h1>Hello</h1>", height: 160
                 )
+                .accessibilityLabel("HTML")
                 .accessibilityIdentifier("web-snapshot-html-editor")
             }
         }

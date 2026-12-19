@@ -171,7 +171,7 @@ struct RecipeAppliedBar: View {
         .popover(isPresented: $isShowingChanges, arrowEdge: .bottom) {
             RecipeChangesView(applied: applied, style: settings.style, changes: changes)
                 // Opaque, so the chips keep their contrast over a bright card.
-                .presentationBackground(VitrineTokens.Surface.panel)
+                .chromePresentationSurface(.popover, glassFill: VitrineTokens.Surface.panel)
         }
         // The bar's state outlives it, so the next recipe must not open the popover.
         .onDisappear { isShowingChanges = false }
@@ -202,7 +202,7 @@ struct RecipeAppliedBar: View {
                     showsFolder: showsFolder)
             }
             .buttonStyle(.plain)
-            .modifier(PlainFocusRing())
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 2)
             .help("Show what changed since the recipe")
             .accessibilityLabel(Text("\(applied.name) recipe"))
             .accessibilityValue(Text(verbatim: spoken))
@@ -514,21 +514,5 @@ enum RecipeFieldText {
 
     private static func off(_ bundle: Bundle) -> String {
         String(localized: "recipe.value.off", defaultValue: "Off", bundle: bundle)
-    }
-}
-
-/// Plain buttons draw no focus ring, so this one shows Full Keyboard Access where it is.
-private struct PlainFocusRing: ViewModifier {
-    @FocusState private var isFocused: Bool
-
-    func body(content: Content) -> some View {
-        content
-            .focused($isFocused)
-            .overlay {
-                RoundedRectangle(cornerRadius: VitrineTokens.Radius.sm, style: .continuous)
-                    .inset(by: -2)
-                    .stroke(isFocused ? VitrineTokens.Line.focusRing : .clear, lineWidth: 2)
-                    .allowsHitTesting(false)
-            }
     }
 }

@@ -1,5 +1,131 @@
 import SwiftUI
+import VitrineDomain
 import VitrineRendering
+
+extension EnvironmentValues {
+    @Entry var surfaceAppearance: SurfaceAppearance = .fallback
+}
+
+/// Resolves effective chrome behavior from the per-app preference and macOS accessibility.
+@propertyWrapper
+struct ChromeSurfaceResolution: DynamicProperty {
+    @Environment(\.surfaceAppearance) private var preference
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.colorSchemeContrast) private var contrast
+
+    var wrappedValue: ResolvedSurfaceAppearance {
+        resolve(preference: nil)
+    }
+
+    func resolve(preference override: SurfaceAppearance?) -> ResolvedSurfaceAppearance {
+        ResolvedSurfaceAppearance(
+            preference: override ?? preference,
+            reduceTransparency: reduceTransparency,
+            increasedContrast: contrast == .increased)
+    }
+}
+
+/// Chrome roles that switch between translucent glass and solid flat surfaces.
+enum ChromeSurfaceRole: CaseIterable {
+    /// Side panes and toolbar bands beside the stage.
+    case pane
+    case bar
+    case raised
+    case brandGlass
+    case toolbarPill
+    case popover
+    case sheet
+
+    var solidColor: Color {
+        switch self {
+        case .pane, .bar, .raised, .brandGlass, .toolbarPill, .popover:
+            VitrineTokens.Surface.solidChrome
+        case .sheet: VitrineTokens.Surface.window
+        }
+    }
+
+    var glassMaterial: Material? {
+        switch self {
+        case .pane: .ultraThinMaterial
+        case .bar: .bar
+        case .raised: .regularMaterial
+        case .brandGlass: Brand.Surface.glass
+        case .toolbarPill, .popover, .sheet: nil
+        }
+    }
+
+    func backgroundStyle(usesSolidSurfaces: Bool) -> AnyShapeStyle {
+        if usesSolidSurfaces {
+            return AnyShapeStyle(solidColor)
+        }
+        if let material = glassMaterial {
+            return AnyShapeStyle(material)
+        }
+        if self == .toolbarPill {
+            return AnyShapeStyle(VitrineTokens.Surface.stage.opacity(0.6))
+        }
+        return AnyShapeStyle(Color.clear)
+    }
+}
+
+extension View {
+    /// Applies a chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
+    func chromeSurface(_ role: ChromeSurfaceRole) -> some View {
+        modifier(ChromeSurfaceModifier(role: role))
+    }
+
+    /// Applies a shaped chrome surface that honors both the app's Glass/Solid toggle and system accessibility.
+    func chromeSurface<S: Shape>(_ role: ChromeSurfaceRole, in shape: S) -> some View {
+        modifier(ChromeShapeSurfaceModifier(role: role, shape: shape))
+    }
+
+    /// Keeps sheet and popover content opaque when solid surfaces are active, and under
+    /// glass too when `glassFill` is given.
+    func chromePresentationSurface(
+        _ role: ChromeSurfaceRole, glassFill: Color? = nil
+    ) -> some View {
+        modifier(
+            ChromePresentationSurfaceModifier(solidFill: role.solidColor, glassFill: glassFill))
+    }
+}
+
+private struct ChromeSurfaceModifier: ViewModifier {
+    let role: ChromeSurfaceRole
+    @ChromeSurfaceResolution private var surface
+
+    func body(content: Content) -> some View {
+        content.background(role.backgroundStyle(usesSolidSurfaces: surface.usesSolidSurfaces))
+    }
+}
+
+private struct ChromeShapeSurfaceModifier<S: Shape>: ViewModifier {
+    let role: ChromeSurfaceRole
+    let shape: S
+    @ChromeSurfaceResolution private var surface
+
+    func body(content: Content) -> some View {
+        content.background(
+            role.backgroundStyle(usesSolidSurfaces: surface.usesSolidSurfaces), in: shape)
+    }
+}
+
+private struct ChromePresentationSurfaceModifier: ViewModifier {
+    let solidFill: Color
+    let glassFill: Color?
+    @ChromeSurfaceResolution private var surface
+
+    // The content fill keeps a popover opaque where `presentationBackground` does not reach.
+    func body(content: Content) -> some View {
+        let fill = surface.usesSolidSurfaces ? solidFill : glassFill
+        content
+            .background(fill ?? .clear)
+            .background {
+                if let fill {
+                    Color.clear.presentationBackground(fill)
+                }
+            }
+    }
+}
 
 // The shared chrome components of the current designed surfaces.
 // Every visual value here resolves through `VitrineTokens`; the shapes and
@@ -22,6 +148,7 @@ struct TokenGroupLabel: View {
             .foregroundStyle(isProminent ? VitrineTokens.Text.primary : VitrineTokens.Text.tertiary)
             .textCase(.uppercase)
             .tracking(VitrineTokens.FontSize.caption * 0.07)
+            .accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -101,6 +228,7 @@ struct TokenRow<Content: View>: View {
                             .foregroundStyle(VitrineTokens.Text.tertiary)
                     }
                     .buttonStyle(.plain)
+                    .plainFocusRing(Circle(), padding: 2)
                     .accessibilityLabel("More information")
                     .accessibilityValue(label ?? Text(verbatim: ""))
                     .accessibilityHint(caption)
@@ -110,6 +238,7 @@ struct TokenRow<Content: View>: View {
                             .frame(width: 260, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(VitrineTokens.Spacing.sm)
+                            .chromePresentationSurface(.popover)
                     }
                 }
                 Spacer(minLength: VitrineTokens.Spacing.sm)
@@ -150,8 +279,14 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
     /// address individual segments independently of their localized titles.
     var optionIdentifiers: [String]? = nil
     @FocusState private var isFocused: Bool
+    @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.layoutDirection) private var layoutDirection
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var hasSelectedOption: Bool {
+        options.contains { $0.value == selection }
+    }
 
     var body: some View {
         track
@@ -160,12 +295,25 @@ struct TokenSegmentedPicker<Value: Hashable>: View {
                 RoundedRectangle(cornerRadius: 999, style: .continuous)
                     .fill(VitrineTokens.Chrome.segmentTrack)
             )
+            .overlay {
+                if isFocused && !hasSelectedOption {
+                    // When selection belongs to a sibling row (split pickers), ring the track.
+                    RoundedRectangle(cornerRadius: 999, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.focusRing, lineWidth: Brand.Stroke.focus)
+                        .padding(-1)
+                        .allowsHitTesting(false)
+                } else if contrast == .increased {
+                    RoundedRectangle(cornerRadius: 999, style: .continuous)
+                        .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                        .allowsHitTesting(false)
+                }
+            }
             // Contained before the focus modifiers, or the first segment reports the whole
             // track as its frame and a click at that frame's center misses it.
             .accessibilityElement(children: .contain)
             // One key-view stop that follows the system keyboard-navigation setting, so a
             // mouse click never takes focus from the editor, like a native segmented control.
-            .focusable(interactions: .activate)
+            .focusable(isEnabled, interactions: .activate)
             .focusEffectDisabled()
             .focused($isFocused)
             .onKeyPress(.leftArrow) {
@@ -297,25 +445,25 @@ struct TokenTextField: View {
 
 extension View {
     /// The token field's fill, hairline border, and the accent focus ring and glow while editing.
-    func tokenFieldChrome(isFocused: Bool, isInvalid: Bool = false) -> some View {
-        background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .fill(VitrineTokens.Chrome.fieldFill)
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .strokeBorder(
+    func tokenFieldChrome(
+        isFocused: Bool, isInvalid: Bool = false, cornerRadius: CGFloat = 8
+    ) -> some View {
+        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        return background(shape.fill(VitrineTokens.Chrome.fieldFill))
+            .overlay(
+                shape.strokeBorder(
                     isInvalid
                         ? VitrineTokens.Accent.destructiveText
                         : isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border,
                     lineWidth: isFocused || isInvalid ? Brand.Stroke.focus : Brand.Stroke.hairline
                 )
-        )
-        .background(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .inset(by: -1.5)
-                .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
-        )
+                .allowsHitTesting(false)
+            )
+            .background(
+                shape
+                    .inset(by: -1.5)
+                    .stroke(isFocused ? VitrineTokens.Line.focusGlow : .clear, lineWidth: 3)
+            )
     }
 }
 
@@ -445,7 +593,7 @@ struct ChipScroll<Content: View>: View {
     @ViewBuilder var content: Content
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @ChromeSurfaceResolution private var surface
 
     @State private var model = ChipScrollModel()
 
@@ -508,6 +656,7 @@ struct ChipScroll<Content: View>: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Circle(), padding: 2)
         .help(label)
         .accessibilityLabel(label)
         .accessibilityIdentifier("\(name)-chip-scroll-button")
@@ -524,7 +673,7 @@ struct ChipScroll<Content: View>: View {
 
     @ViewBuilder
     private func edgeMask(fades: Bool, from start: UnitPoint, to end: UnitPoint) -> some View {
-        if fades && !reduceTransparency {
+        if fades && surface.fadesScrollEdges {
             LinearGradient(colors: [.clear, .black], startPoint: start, endPoint: end)
                 .frame(width: ChipScrollExtent.fadeWidth)
         } else {

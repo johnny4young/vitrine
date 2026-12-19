@@ -17,7 +17,7 @@ extension EditorView {
             codeColumnSource
             codeColumnFooter
         }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -470,6 +470,7 @@ extension EditorView {
                 .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 8, padding: 2)
         .help("Tidy the code: re-indent JSON, or strip the indentation shared by every line.")
         .accessibilityLabel(VitrineCommand.formatCode.accessibilityLabel)
         .accessibilityIdentifier("format-button")
@@ -861,7 +862,7 @@ extension EditorView {
                     Label("Drop to load", systemImage: "square.and.arrow.down")
                         .font(.headline)
                         .padding(Brand.Spacing.sm)
-                        .background(.regularMaterial, in: Capsule())
+                        .chromeSurface(.raised, in: Capsule())
                 }
                 .padding(Brand.Spacing.xs)
                 .allowsHitTesting(false)

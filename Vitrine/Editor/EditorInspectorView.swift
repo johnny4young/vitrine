@@ -63,6 +63,7 @@ struct EditorInspectorView: View {
             section(pane)
                 .padding(VitrineTokens.Spacing.md)
                 .frame(width: EditorLayout.inspectorMaxWidth)
+                .chromeSurface(.popover)
                 .tint(VitrineTokens.Accent.systemText)
         } else {
             column
@@ -175,6 +176,11 @@ struct EditorInspectorView: View {
                                         )
                                         .frame(width: 90)
                                         .accessibilityLabel("Wrap width")
+                                        .accessibilityValue(
+                                            Text(
+                                                "\(settings.style.wrapColumns ?? SettingsDefaults.wrapColumns) columns"
+                                            )
+                                        )
                                         .accessibilityIdentifier("wrap-columns-slider")
                                         Text(
                                             verbatim:
@@ -187,6 +193,7 @@ struct EditorInspectorView: View {
                                         )
                                         .foregroundStyle(VitrineTokens.Text.tertiary)
                                         .frame(width: 26, alignment: .trailing)
+                                        .accessibilityHidden(true)
                                     }
                                 }
                             }
@@ -283,7 +290,7 @@ struct EditorInspectorView: View {
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { privacyFooter }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -309,7 +316,7 @@ struct EditorInspectorView: View {
             .padding(.vertical, VitrineTokens.Spacing.xs)
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(.bar)
+            .chromeSurface(.bar)
             .overlay(alignment: .top) {
                 Rectangle().fill(VitrineTokens.Line.border).frame(height: Brand.Stroke.hairline)
             }
@@ -733,6 +740,7 @@ private struct WindowTitleSuggestionButton: View {
                     .foregroundStyle(VitrineTokens.Accent.systemText)
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
             .help(Text("Suggest a title: \(suggestion)"))
             .accessibilityLabel("Suggest a title")
             .accessibilityIdentifier("window-title-suggest-button")
