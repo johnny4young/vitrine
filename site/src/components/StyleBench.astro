@@ -51,8 +51,8 @@ const { copy } = Astro.props;
           </div>
           <p class="ctl-label" id="surfaces-label">{copy.ui.surfaceAppearance}</p>
           <div class="chips" id="surfaces" role="group" aria-labelledby="surfaces-label">
-            <button class="chip" data-surface="glass" aria-pressed="true">{copy.ui.glass}</button>
-            <button class="chip" data-surface="solid" aria-pressed="false">{copy.ui.solid}</button>
+            <button class="chip" data-surface="glass" aria-pressed="false">{copy.ui.glass}</button>
+            <button class="chip" data-surface="solid" aria-pressed="true">{copy.ui.solid}</button>
           </div>
           <p class="bench-note" data-copy="bench.note" set:html={copy.home["bench.note"]}></p>
         </div>

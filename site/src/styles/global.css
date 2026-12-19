@@ -167,11 +167,11 @@
   .hero .meta, .install .meta { margin: 14px 0 0; font-size: 13px; color: var(--text-tertiary); }
   .hero .meta b, .install .meta b { color: var(--text-primary); font-weight: var(--weight-medium); }
 
-  /* Surface appearance, as in the app: Glass by default, Solid on request or when the
-     system asks for less transparency or more contrast. Only showcased windows change. */
-  body { --glass-mix: 84%; --glass-blur: blur(18px) saturate(150%); }
-  body.vitrine-solid { --glass-mix: 100%; --glass-blur: none; }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { body { --glass-mix: 100%; --glass-blur: none; } }
+  /* Surface appearance, as in the app: Solid until a visitor picks Glass, and Solid
+     whenever the system asks for less transparency or more contrast. Only showcased windows change. */
+  body { --glass-mix: 100%; --glass-blur: none; }
+  body.vitrine-glass { --glass-mix: 84%; --glass-blur: blur(18px) saturate(150%); }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { body.vitrine-glass { --glass-mix: 100%; --glass-blur: none; } }
 
   /* salon wall of exported works */
   .salon { position: relative; margin-top: 4px; padding: 38px 0 28px; overflow: hidden; }

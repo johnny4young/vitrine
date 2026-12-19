@@ -11,7 +11,7 @@ function luminance(hex) {
 }
 
 const css = await readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8');
-const glassMix = Number(css.match(/body \{ --glass-mix: (\d+)%;/)[1]) / 100;
+const glassMix = Number(css.match(/body\.vitrine-glass \{ --glass-mix: (\d+)%;/)[1]) / 100;
 // Glass lets the stage show through the card; check it over the lightest and darkest stage.
 const overStage = (hex, stage) => '#' + hex.slice(1).match(/../g)
   .map((value) => Math.round(parseInt(value, 16) * glassMix + stage * (1 - glassMix)).toString(16).padStart(2, '0')).join('');

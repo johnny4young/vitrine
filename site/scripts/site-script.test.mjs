@@ -76,19 +76,19 @@ test('rejected video.play() resets paused state so the toggle stays on Play', as
   assert.equal(videoButton.attributes['aria-label'], 'Play video');
 });
 
-test('surface appearance defaults to Glass and remembers Solid', () => {
+test('surface appearance stays Solid until Glass is picked, then remembers it', () => {
   const storage = {};
   const bench = loadSiteScript({ storage });
   const pressed = () => bench.surfaces.map((chip) => chip.attributes['aria-pressed']);
-  assert.equal(bench.body.classList.contains('vitrine-solid'), false);
-  assert.deepEqual(pressed(), ['true', 'false']);
-
-  bench.click('surfaces', bench.surfaces[1]);
-  assert.equal(bench.body.classList.contains('vitrine-solid'), true);
+  assert.equal(bench.body.classList.contains('vitrine-glass'), false);
   assert.deepEqual(pressed(), ['false', 'true']);
-  assert.equal(storage['vitrine-landing-surface'], 'solid');
+
+  bench.click('surfaces', bench.surfaces[0]);
+  assert.equal(bench.body.classList.contains('vitrine-glass'), true);
+  assert.deepEqual(pressed(), ['true', 'false']);
+  assert.equal(storage['vitrine-landing-surface'], 'glass');
 
   const reloaded = loadSiteScript({ storage });
-  assert.equal(reloaded.body.classList.contains('vitrine-solid'), true);
-  assert.deepEqual(reloaded.surfaces.map((chip) => chip.attributes['aria-pressed']), ['false', 'true']);
+  assert.equal(reloaded.body.classList.contains('vitrine-glass'), true);
+  assert.deepEqual(reloaded.surfaces.map((chip) => chip.attributes['aria-pressed']), ['true', 'false']);
 });

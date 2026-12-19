@@ -33,10 +33,11 @@ test('video toggle overrides the global focus ring for contrast over media', () 
   assert.doesNotMatch(rule.body, /var\(--focus-ring\)/);
 });
 
-test('Solid surfaces replace glass on request and under Reduce Transparency or Increase Contrast', () => {
+test('Windows stay Solid until Glass is picked, and under Reduce Transparency or Increase Contrast', () => {
   const solid = /\{\s*--glass-mix:\s*100%;\s*--glass-blur:\s*none;\s*\}/;
-  assert.match(css, new RegExp(String.raw`body\.vitrine-solid\s*` + solid.source));
-  assert.match(css, new RegExp(String.raw`@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*body\s*` + solid.source));
+  assert.match(css, new RegExp(String.raw`\n  body\s*` + solid.source));
+  assert.match(css, /body\.vitrine-glass\s*\{\s*--glass-mix:\s*\d+%;\s*--glass-blur:\s*blur\(/);
+  assert.match(css, new RegExp(String.raw`@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*body\.vitrine-glass\s*` + solid.source));
   for (const selector of ['.frame .win', '.bench-card']) {
     const rule = rules(css).find((r) => r.selector === selector);
     assert.match(rule.body, /var\(--glass-mix\)/, `${selector} ignores the surface appearance`);
