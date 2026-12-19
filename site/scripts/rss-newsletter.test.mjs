@@ -3,7 +3,8 @@ import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
 import { content } from '../src/i18n/content.ts';
-import { buildRssXml, parseChangelog } from '../src/lib/rss.ts';
+import { releasedVersion } from '../src/lib/project.ts';
+import { buildRssXml, parseChangelog, releasedOnly } from '../src/lib/rss.ts';
 
 const es = content.es.ui;
 
@@ -31,7 +32,7 @@ test('dist/rss.xml is valid RSS 2.0 with real released changelog entries', () =>
   assert.equal(items.length, 20, 'The feed carries the 20 most recent releases');
 
   const titles = items.map((item) => item.match(/<title>([^<]+)<\/title>/)?.[1]);
-  assert.equal(titles[0], `Vitrine ${parseChangelog(changelog)[0].version}`);
+  assert.equal(titles[0], `Vitrine ${releasedOnly(parseChangelog(changelog), releasedVersion)[0].version}`);
 
   for (const item of items) {
     const pubDate = item.match(/<pubDate>([^<]+)<\/pubDate>/)?.[1];

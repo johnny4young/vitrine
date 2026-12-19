@@ -1,29 +1,19 @@
 name: Deploy site
 
+# Production follows main's tip. Every push re-decides, so a site change never waits behind
+# a commit elsewhere; the release calls it after distribution to show the new version.
 on:
   push:
     branches: [main]
-    paths:
-      - "site/**"
-      - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
-    inputs:
-      release_ref:
-        description: "Published stable tag whose exact website source should deploy"
-        required: true
-        type: string
   workflow_call:
-    inputs:
-      release_ref:
-        description: "Published stable tag whose exact website source should deploy"
-        required: true
-        type: string
 
 permissions:
   contents: read
 
+# A pending push run must never cancel the release's call, which would fail the release run.
 concurrency:
-  group: deploy-site
+  group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -41,8 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ inputs.release_ref || github.sha }}
-          fetch-depth: 0
+          ref: main
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
@@ -76,62 +65,29 @@ jobs:
             }
           ' "$RUNNER_TEMP/npm-audit.json"
 
+      # The newest public release, not project.yml, sets the version, highlights and RSS the
+      # build shows, so highlights written for an unreleased version stay hidden.
+      - name: Resolve the newest public release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          ../scripts/site-deploy-decision.sh --released-version >> "$GITHUB_ENV"
+
       - name: Validate
         run: npm test
 
-      # Main may contain unreleased website copy while project.yml still names the
-      # previous stable version. Version equality alone therefore proves nothing about
-      # provenance: pushes validate only, and production accepts an explicit stable tag
-      # whose checked-out commit is exactly that tag's commit. The release workflow calls
-      # this reusable workflow only after published-artifact QA and distribution succeed.
-      - name: Verify exact website release provenance
-        id: release
+      # Right before the upload: main's tip, and no release published since the build.
+      - name: Decide whether production may deploy
+        id: decide
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_REF: ${{ inputs.release_ref }}
         run: |
           set -euo pipefail
-          # The script fails closed with a precise reason (missing key, or a version
-          # the release tag guard would refuse), and `set -e` stops here, so there is
-          # no empty-value branch left to write.
-          VERSION="$(../scripts/project-version.sh --project ../project.yml)"
-
-          if [ -z "${REQUESTED_REF}" ]; then
-            echo "published=false" >> "$GITHUB_OUTPUT"
-            {
-              echo "### Source validated; production unchanged"
-              echo ""
-              echo "Pushes to main never deploy because main may contain unreleased copy."
-              echo "Production accepts only an explicit published stable tag."
-            } >> "$GITHUB_STEP_SUMMARY"
-            exit 0
-          fi
-
-          if [ "${REQUESTED_REF}" != "v${VERSION}" ]; then
-            echo "::error::Requested website ref ${REQUESTED_REF} does not match MARKETING_VERSION v${VERSION}."
-            exit 1
-          fi
-          if [ "$(git cat-file -t "${REQUESTED_REF}" 2>/dev/null || true)" != "tag" ]; then
-            echo "::error::Website deployment requires the annotated tag ${REQUESTED_REF}."
-            exit 1
-          fi
-          TAG_COMMIT="$(git rev-list -n 1 "${REQUESTED_REF}")"
-          HEAD_COMMIT="$(git rev-parse HEAD)"
-          if [ "${HEAD_COMMIT}" != "${TAG_COMMIT}" ]; then
-            echo "::error::Checked-out website commit ${HEAD_COMMIT} does not match ${REQUESTED_REF} at ${TAG_COMMIT}."
-            exit 1
-          fi
-
-          PUBLISHED_TAG="$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/v${VERSION}" \
-            --jq 'select(.draft == false and .prerelease == false) | .tag_name' 2>/dev/null || true)"
-          if [ "${PUBLISHED_TAG}" != "v${VERSION}" ]; then
-            echo "::error::Website tag v${VERSION} has no matching published stable GitHub Release."
-            exit 1
-          fi
-          echo "published=true" >> "$GITHUB_OUTPUT"
+          ../scripts/site-deploy-decision.sh >> "$GITHUB_OUTPUT"
 
       - name: Deploy to Cloudflare Pages
-        if: steps.release.outputs.published == 'true'
+        if: steps.decide.outputs.deploy == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

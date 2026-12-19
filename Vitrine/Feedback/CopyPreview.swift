@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import SwiftUI
 import UniformTypeIdentifiers
+import VitrineDomain
 import VitrineRendering
 
 /// A floating preview of the image just copied, like the macOS screenshot thumbnail:
@@ -270,11 +271,15 @@ struct CopyPreviewView: View {
     let size: CGSize
     let animate: Bool
     let events: CopyPreviewController.Events
+    var surfaceAppearance: SurfaceAppearance = .fallback
 
+    @ChromeSurfaceResolution private var resolvedSurface
     @State private var shown = false
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Brand.Radius.md)
+        let usesSolidSurfaces = _resolvedSurface.resolve(preference: surfaceAppearance)
+            .usesSolidSurfaces
         Image(decorative: image, scale: 1)
             .resizable()
             .frame(width: size.width, height: size.height)
@@ -296,7 +301,13 @@ struct CopyPreviewView: View {
                         .font(.system(size: 9, weight: .bold))
                         .foregroundStyle(Brand.Palette.textPrimary.color)
                         .frame(width: 20, height: 20)
-                        .background(Brand.Surface.glass, in: Circle())
+                        .chromeSurface(.brandGlass, in: Circle())
+                        .overlay {
+                            if usesSolidSurfaces {
+                                Circle().strokeBorder(
+                                    Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
+                            }
+                        }
                 }
                 .buttonStyle(.plain)
                 .offset(x: -Brand.Spacing.xs, y: -Brand.Spacing.xs)
@@ -314,6 +325,8 @@ struct CopyPreviewView: View {
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("copy-preview")
+            // The panel hosts this view outside any window tree, so it carries the setting.
+            .environment(\.surfaceAppearance, surfaceAppearance)
     }
 }
 
@@ -343,13 +356,18 @@ final class CopyPreviewController {
     private var dismissTask: Task<Void, Never>?
     private let postAnnouncement: @MainActor (String) -> Void
     private let makePanel: @MainActor () -> NSPanel
+    private let surfaceAppearance: @MainActor () -> SurfaceAppearance
 
     init(
         postAnnouncement: @escaping @MainActor (String) -> Void = CopyPreviewController.post,
-        makePanel: @escaping @MainActor () -> NSPanel = CopyPreviewController.makePanel
+        makePanel: @escaping @MainActor () -> NSPanel = CopyPreviewController.makePanel,
+        surfaceAppearance: @escaping @MainActor () -> SurfaceAppearance = {
+            AppEnvironment.shared.appSettings.surfaceAppearance
+        }
     ) {
         self.postAnnouncement = postAnnouncement
         self.makePanel = makePanel
+        self.surfaceAppearance = surfaceAppearance
     }
 
     func present(_ item: CopyPreview.Item) {
@@ -366,7 +384,8 @@ final class CopyPreviewController {
         let root = CopyPreviewView(
             png: item.png, image: image, size: displaySize,
             animate: CaptureHUD.shouldAnimate(reduceMotion: CaptureHUD.reduceMotionEnabled),
-            events: events(for: generation))
+            events: events(for: generation),
+            surfaceAppearance: surfaceAppearance())
         let hosting = NSHostingController(rootView: root)
         // The panel's one-shot size stays authoritative, as for the capture HUD.
         hosting.sizingOptions = []

@@ -13,6 +13,7 @@ struct DocumentationExportSheet: View {
     /// The folder picker and Finder reveal, shared with the other batch exports.
     var batchExport: BatchExportPresentation = .live
     @Environment(\.dismiss) private var dismiss
+    @ChromeSurfaceResolution private var surface
     @State private var representations: Set<DocumentationRepresentation> = [.markdown]
     @State private var name = ""
     @State private var writing = false
@@ -62,6 +63,11 @@ struct DocumentationExportSheet: View {
             }
         }
         .padding(24).frame(width: 430)
+        .background(
+            surface.usesSolidSurfaces
+                ? AnyShapeStyle(VitrineTokens.Surface.window) : AnyShapeStyle(.clear)
+        )
+        .chromePresentationSurface(.sheet)
         .onAppear { name = SuggestedFilename.basename(for: config) + "-documentation" }
         .onDisappear { operation?.cancel() }
     }

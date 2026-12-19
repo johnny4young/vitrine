@@ -63,7 +63,8 @@ struct WebPrivacyDisclosureView: View {
         // past the card's rounded background. The range lets the card breathe to 460 pt
         // when it needs to while height grows freely with the content.
         .frame(minWidth: 360, idealWidth: 420, maxWidth: 460)
-        .background(Brand.Surface.raised, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
+        .chromeSurface(.raised, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
+        .chromePresentationSurface(.sheet)
         .overlay(
             RoundedRectangle(cornerRadius: Brand.Radius.lg)
                 .strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)

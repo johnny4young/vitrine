@@ -1,7 +1,7 @@
 ---
 import type { SiteCopy } from '~/i18n/content';
 import { parsePolarCheckoutUrl } from '~/lib/checkout';
-import { currentVersion } from '~/lib/project';
+import { currentVersion, showReleaseHighlights } from '~/lib/project';
 
 interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
@@ -21,6 +21,7 @@ if (releaseVersion !== currentVersion) {
 ---
 
 <!-- ============ CHANGELOG ============ -->
+{showReleaseHighlights && (
 <section id="whats-new" style="padding-top:0">
   <div class="wrap">
     <span class="eyebrow" data-copy="cl.eyebrow" set:html={copy.home["cl.eyebrow"]}></span>
@@ -39,6 +40,7 @@ if (releaseVersion !== currentVersion) {
     </article>
   </div>
 </section>
+)}
 
 <!-- ============ PRO ============ -->
 <section id="pro" style="padding-top:0">

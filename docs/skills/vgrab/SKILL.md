@@ -11,7 +11,7 @@ description: >-
 
 Use Vitrine's local CLI or `vitrine mcp` server to turn live terminal commands and
 full-screen TUI screens into sharp PNG screenshots for documentation, changelogs, and
-pull requests — entirely offline on macOS 15+.
+pull requests — entirely offline on macOS 26+.
 
 Unlike tools that require recording inside `tmux` and running `tmux capture-pane`,
 Vitrine runs the command inside a real pseudo-terminal and reconstructs the final frame
@@ -19,7 +19,7 @@ with `libghostty-vt` in one command.
 
 ## Prerequisites
 
-- macOS 15+ with the direct-download or Homebrew `vitrine` CLI on `PATH`
+- macOS 26+ with the direct-download or Homebrew `vitrine` CLI on `PATH`
   (`command -v vitrine`).
 - **Free:** `vitrine run`, `vgrab`, `vpane`, `vghostty`, `vitrine render --edit`, and
   `vitrine mcp` `render_terminal` to clipboard.

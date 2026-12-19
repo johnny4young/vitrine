@@ -51,30 +51,43 @@ struct PlatformSupportContractTests {
         }
     }
 
-    @Test func publicDocumentationAndWebsiteAgreeOnTheSequoiaFloor() throws {
-        let readme = try Self.text("README.md")
-        #expect(readme.contains("platform-macOS%2015%2B"))
-        #expect(!readme.contains("platform-macOS%2026%2B"))
-
+    @Test func engineeringDocumentsAgreeOnTheSequoiaFloor() throws {
         let expected: [(String, String)] = [
-            ("README.md", "macOS **15.0+** (Sequoia or later) on Apple silicon"),
             ("CONTRIBUTING.md", "macOS 15+ on Apple silicon"),
             ("docs/PROJECT.md", "deployment floor is macOS 15 Sequoia"),
             ("docs/ARCHITECTURE.md", "public binary floor is macOS 15 Sequoia"),
             ("docs/APP-STORE.md", "15.0 (Sequoia)"),
             ("docs/RELEASING.md", "macOS 15.0 Sequoia"),
-            ("site/src/i18n/content.ts", "macOS 15+ on Apple silicon"),
-            ("site/src/i18n/comparisons.ts", "macOS 15+ (Apple silicon)"),
-            (
-                "site/src/layouts/BaseLayout.astro",
-                "operatingSystem: 'macOS 15 Sequoia or later'"
-            ),
         ]
 
         for (path, phrase) in expected {
             #expect(try Self.text(path).contains(phrase), "\(path) must contain \(phrase)")
         }
-        #expect(!(try Self.text("site/src/i18n/comparisons.ts")).contains("macOS 26"))
+    }
+
+    /// Every push to `main` deploys the site, and the README is what visitors read there, so
+    /// both describe the floor of the download that is public. The release-prep pull request
+    /// that first ships the Sequoia build flips these phrases together with this test.
+    @Test func publicCopyKeepsTheShippedFloorUntilReleasePrep() throws {
+        let readme = try Self.text("README.md")
+        #expect(readme.contains("platform-macOS%2026%2B"))
+        #expect(!readme.contains("platform-macOS%2015%2B"))
+
+        let expected: [(String, String)] = [
+            ("README.md", "macOS **26.0+** (Tahoe or later) on Apple silicon"),
+            ("site/src/i18n/content.ts", "macOS 26+"),
+            ("site/src/layouts/BaseLayout.astro", "operatingSystem: 'macOS 26 Tahoe or later'"),
+            ("docs/FIRST-CAPTURE.md", "runs on macOS 26 or later"),
+            ("docs/skills/vgrab/SKILL.md", "macOS 26+"),
+        ]
+        for (path, phrase) in expected {
+            #expect(try Self.text(path).contains(phrase), "\(path) must contain \(phrase)")
+        }
+
+        let releasing = try Self.text("docs/RELEASING.md")
+        #expect(
+            releasing.contains("The public floor copy"),
+            "RELEASING.md must tell release prep to move the public floor copy")
     }
 
     private static func text(_ path: String) throws -> String {

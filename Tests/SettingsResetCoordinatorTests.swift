@@ -23,6 +23,7 @@ struct SettingsResetCoordinatorTests {
         #expect(workspaceRecipes.associations == [association])
 
         settings.treatURLsAsScreenshot = true
+        settings.surfaceAppearance = .solid
         presets.savePreset(named: "Temporary", from: settings.config)
         themes.addTheme(
             named: "Temporary",
@@ -47,6 +48,7 @@ struct SettingsResetCoordinatorTests {
         #expect(closedSignIn)
 
         #expect(!settings.treatURLsAsScreenshot)
+        #expect(settings.surfaceAppearance == .glass)
         #expect(settings.config == SnapshotConfig())
         #expect(presets.userPresets.isEmpty)
         #expect(themes.customThemes.isEmpty)

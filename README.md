@@ -14,7 +14,7 @@ pasted HTML, entirely on your Mac.
 
 [![Website](https://img.shields.io/badge/website-vitrineframe.app-6E56CF.svg)](https://vitrineframe.app)
 [![License: FSL-1.1-MIT](https://img.shields.io/badge/License-FSL--1.1--MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-macOS%2015%2B-black?logo=apple)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
 [![Version](https://img.shields.io/badge/version-v2.3.0-blue.svg)](#status)
 
@@ -93,8 +93,8 @@ For Free/PRO and direct-download/App Store differences, see the
 
 ## Install
 
-Requires macOS **15.0+** (Sequoia or later) on Apple silicon (on-device `FoundationModels` alt-text drafting and ImageIO AVIF encoding activate on macOS 26 Tahoe and newer; macOS 15 uses the local heuristic alt-text drafter and PNG/PDF/HEIC export). Vitrine 1.3.0 is the last
-release for Intel Macs; it stays on the
+Requires macOS **26.0+** (Tahoe or later) on Apple silicon. Vitrine 1.3.0 is the last
+release for macOS 15 Sequoia and Intel Macs; it stays on the
 [Releases page](https://github.com/johnny4young/vitrine/releases/tag/v1.3.0), and those
 Macs are not offered newer updates. **Homebrew and the signed, notarized DMG are
 the canonical distribution channels.** Those builds update through Sparkle. An optional
@@ -482,7 +482,7 @@ entitlement-by-entitlement audit table for each distribution channel is in
 
 ## Requirements
 
-- macOS **15.0+** (Sequoia or later) on Apple silicon
+- macOS **26.0+** (Tahoe or later) on Apple silicon
 - **Xcode 26+**
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), installed from the verified
   release asset with `./scripts/install-xcodegen.sh` — the `.xcodeproj` is generated,
@@ -863,9 +863,8 @@ also ships an in-app **What's New**.
 
 Bumping the version in source does not publish an app. Homebrew, the Sparkle appcast,
 and GitHub Release artifacts change through the separately authorized promotion of
-qualified candidate bytes. The website validates every change on main but deploys to
-production only from a published stable tag, so its source-feature descriptions are not
-proof of availability in a downloadable binary.
+qualified candidate bytes. The website deploys from main without waiting for a release,
+so its feature descriptions are not proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
 not part of the v2.3.0 release line.
 

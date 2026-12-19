@@ -41,8 +41,8 @@ export const comparisons: ComparisonEntry[] = [
     ),
     headline: both('Vitrine vs Carbon', 'Vitrine vs Carbon'),
     lead: both(
-      'Carbon popularized browser-based code images. Vitrine brings the workflow native to macOS 15+ with menu-bar capture, real terminal emulation, split Git diffs, and a local CLI that never touches the network.',
-      'Carbon popularizó las imágenes de código desde el navegador. Vitrine lleva el flujo de forma nativa a macOS 15+ con captura desde la barra de menú, emulación real de terminal, diffs divididos de Git y una CLI local sin red.',
+      'Carbon popularized browser-based code images. Vitrine brings the workflow native to macOS 26 with menu-bar capture, real terminal emulation, split Git diffs, and a local CLI that never touches the network.',
+      'Carbon popularizó las imágenes de código desde el navegador. Vitrine lleva el flujo de forma nativa a macOS 26 con captura desde la barra de menú, emulación real de terminal, diffs divididos de Git y una CLI local sin red.',
     ),
     bestForVitrine: [
       both(
@@ -71,7 +71,7 @@ export const comparisons: ComparisonEntry[] = [
     rows: [
       {
         feature: both('Runtime & platform', 'Plataforma y ejecución'),
-        vitrine: both('Native Swift 6 / SwiftUI app for macOS 15+ (Apple silicon)', 'App nativa Swift 6 / SwiftUI para macOS 15+ (Apple silicon)'),
+        vitrine: both('Native Swift 6 / SwiftUI app for macOS 26+ (Apple silicon)', 'App nativa Swift 6 / SwiftUI para macOS 26+ (Apple silicon)'),
         competitor: both('Web app (requires a browser)', 'Aplicación web (requiere navegador)'),
       },
       {
@@ -159,7 +159,7 @@ export const comparisons: ComparisonEntry[] = [
       },
       {
         feature: both('Platform support', 'Soporte de plataformas'),
-        vitrine: both('macOS 15+ (Apple silicon)', 'macOS 15+ (Apple silicon)'),
+        vitrine: both('macOS 26+ (Apple silicon)', 'macOS 26+ (Apple silicon)'),
         competitor: both('macOS, Linux, and Windows', 'macOS, Linux y Windows'),
       },
     ],

@@ -219,6 +219,7 @@ struct DiagnosticsSettingsSnapshot: Equatable {
     var treatURLsAsScreenshot: Bool
     var recentLanguageCount: Int
     var schemaVersion: Int
+    var surfaceAppearance: String
 
     /// Sorted, redacted key/value lines. Every value here is an enum name, a number,
     /// or a boolean — none of it is user-entered free text.
@@ -245,6 +246,7 @@ struct DiagnosticsSettingsSnapshot: Equatable {
             ("treatURLsAsScreenshot", String(treatURLsAsScreenshot)),
             ("recentLanguageCount", String(recentLanguageCount)),
             ("settingsSchemaVersion", String(schemaVersion)),
+            ("surfaceAppearance", surfaceAppearance),
         ]
         return
             pairs

@@ -13,6 +13,7 @@ struct GeneralSettingsView: View {
     @Bindable var recents: RecentsStore
     @State private var launchAtLogin = LaunchAtLoginModel()
     @State private var showResetConfirmation = false
+    @ChromeSurfaceResolution private var surface
 
     /// Where the `vitrine` CLI is currently linked, if anywhere.
     @State private var cliInstalledAt: URL?
@@ -57,6 +58,26 @@ struct GeneralSettingsView: View {
             }
 
             TokenGroup(title: Text("App")) {
+                TokenRow(
+                    label: Text("Surface appearance"),
+                    caption: surfaceAppearanceCaption
+                ) {
+                    TokenSegmentedPicker(
+                        options: [
+                            (SurfaceAppearance.glass, Text("Glass")),
+                            (SurfaceAppearance.solid, Text("Solid")),
+                        ],
+                        selection: $settings.surfaceAppearance,
+                        optionIdentifiers: [
+                            "surface-appearance-glass",
+                            "surface-appearance-solid",
+                        ]
+                    )
+                    .help("Choose translucent glass chrome or flat solid surfaces across Vitrine.")
+                    .accessibilityLabel("Surface appearance")
+                    .accessibilityIdentifier("surface-appearance-picker")
+                }
+
                 TokenRow(
                     label: Text("App language"),
                     caption: Text("Vitrine reopens in the selected language next launch")
@@ -228,6 +249,13 @@ struct GeneralSettingsView: View {
                 "This cannot be undone. Your recent languages, saved presets, custom themes, workspace recipe associations, Brand Kit, and working social card are also cleared."
             )
         }
+    }
+
+    /// Explains when macOS accessibility keeps glass surfaces solid.
+    private var surfaceAppearanceCaption: Text? {
+        let resolved = _surface.resolve(preference: settings.surfaceAppearance)
+        guard resolved.preference == .glass, resolved.usesSolidSurfaces else { return nil }
+        return Text("System accessibility keeps surfaces solid")
     }
 
     // MARK: - History

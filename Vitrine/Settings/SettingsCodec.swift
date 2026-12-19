@@ -67,6 +67,7 @@ enum SettingsCodec {
         static let hotkeyAction = "hotkeyAction"
         static let acknowledgedMacOSHotkey = "acknowledgedMacOSHotkey"
         static let appLanguage = "appLanguage"
+        static let surfaceAppearance = "surfaceAppearance"
         static let treatURLs = "treatURLsAsScreenshot"
         static let reindentOnPaste = "reindentOnPaste"
         /// Web URL-capture viewport/wait settings. All additive keys with
@@ -139,7 +140,7 @@ enum SettingsCodec {
             exportScale, exportFormat,
             colorProfile, richClipboard, textSidecar, concealClipboard, embedEditableProject,
             askToOpenEmbeddedProjects, copyAltText, hotkeyAction,
-            acknowledgedMacOSHotkey, appLanguage,
+            acknowledgedMacOSHotkey, appLanguage, surfaceAppearance,
             treatURLs,
             reindentOnPaste,
             webViewportKind, webViewports, webCustomViewportWidth, webCustomViewportHeight,
@@ -354,6 +355,11 @@ enum SettingsCodec {
             return SettingsDefaults.exportScale
         }
         return SettingsDefaults.clampExportScale(value)
+    }
+
+    /// Reads the per-app chrome surface preference, falling back to `.glass` when absent or invalid.
+    static func readSurfaceAppearance(from defaults: UserDefaults) -> SurfaceAppearance {
+        SurfaceAppearance.resolve(defaults.string(forKey: Keys.surfaceAppearance))
     }
 
     // MARK: - Writes

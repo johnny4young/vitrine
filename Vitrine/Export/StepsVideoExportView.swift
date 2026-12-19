@@ -123,6 +123,7 @@ struct StepsVideoExportView: View {
         .padding(.vertical, 28)
         .frame(width: Self.width)
         .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("steps-video-sheet")
         .task(id: PreviewKey(baseConfig, fixedSize: fixedSize)) {

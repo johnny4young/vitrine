@@ -77,6 +77,7 @@ jobs:
           python3 scripts/ci-reuse-pr-evidence.py --commit "${GITHUB_SHA}" --before "${BEFORE}" \
             --required "Static checks (Linux)" \
             --required "Build & test · Tahoe 26" \
+            --required "Build & test · Sequoia 15" \
             2> "${RUNNER_TEMP}/reuse.log" >> "${GITHUB_OUTPUT}"
           { echo "### Pull request evidence"; echo '```'; cat "${RUNNER_TEMP}/reuse.log"; echo '```'; } \
             | tee -a "${GITHUB_STEP_SUMMARY}"

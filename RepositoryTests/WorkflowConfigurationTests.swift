@@ -454,7 +454,10 @@ struct WorkflowConfigurationTests {
             try reuse.matches(of: Regex(#"--required "([^"]+)""#))
                 .compactMap { $0.output[1].substring }.map(String.init))
         // A push runs only these unless it bumps the version, so they are what it can reuse.
-        #expect(required == ["Static checks (Linux)", "Build & test · Tahoe 26"])
+        #expect(
+            required == [
+                "Static checks (Linux)", "Build & test · Tahoe 26", "Build & test · Sequoia 15",
+            ])
         #expect(required.isSubset(of: try Self.ciCheckNames()))
 
         let script = try Self.text("scripts", "ci-reuse-pr-evidence.py")
@@ -1116,10 +1119,15 @@ struct WorkflowConfigurationTests {
             release.components(separatedBy: "./scripts/project-version.sh").count - 1 == 1,
             "the release version guard must call scripts/project-version.sh")
 
+        // The site shows the newest public release, so main's unreleased bump never leaks.
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
+        let resolve = try #require(
+            site.range(
+                of: "../scripts/site-deploy-decision.sh --released-version >> \"$GITHUB_ENV\""))
+        let validate = try #require(site.range(of: "run: npm test"))
         #expect(
-            site.contains("../scripts/project-version.sh --project ../project.yml"),
-            "the site deploy must read the version through the shared script")
+            resolve.upperBound < validate.lowerBound,
+            "the site build must take its version from the newest public release")
 
         let makefile = try Self.text("Makefile")
         #expect(
@@ -1142,28 +1150,27 @@ struct WorkflowConfigurationTests {
             "the marketing site must refresh only after published QA and distribution")
         #expect(
             job.contains("uses: ./.github/workflows/deploy-site.yml")
-                && job.contains("release_ref: ${{ github.ref_name }}"),
-            "the release must deploy the exact tagged ref through the validated Cloudflare workflow"
-        )
-        #expect(
-            deploySite.contains("workflow_call:")
-                && deploySite.contains("release_ref:")
-                && deploySite.contains("required: true"),
-            "deploy-site.yml must require an explicit release ref from reusable and manual callers"
-        )
+                && deploySite.contains("workflow_call:") && !deploySite.contains("release_ref"),
+            "the release must refresh the site through the validated Cloudflare workflow")
+        // The decision itself is exercised by `make site-deploy-check`; this pins the wiring.
         #expect(
             !deploySite.contains("\n  release:")
-                && deploySite.contains("ref: ${{ inputs.release_ref || github.sha }}")
-                && deploySite.contains("fetch-depth: 0")
-                && deploySite.contains("Verify exact website release provenance")
-                && deploySite.contains("Pushes to main never deploy")
-                && deploySite.contains("git cat-file -t \"${REQUESTED_REF}\"")
-                && deploySite.contains("TAG_COMMIT=\"$(git rev-list -n 1")
-                && deploySite.contains("HEAD_COMMIT=\"$(git rev-parse HEAD)\"")
-                && deploySite.contains("releases/tags/v${VERSION}")
-                && deploySite.contains("if: steps.release.outputs.published == 'true'"),
-            "main pushes must only validate, while production requires exact annotated-tag and stable-release provenance"
+                && !deploySite.contains("paths:")
+                && deploySite.contains("ref: main\n")
+                && deploySite.contains(
+                    "id: decide\n        env:\n          GH_TOKEN: ${{ github.token }}")
+                && deploySite.contains("if: steps.decide.outputs.deploy == 'true'"),
+            "every main push must re-decide, and production must deploy only main's tip"
         )
+        #expect(
+            deploySite.contains(
+                "group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}"),
+            "a pending push run must not cancel the release's site refresh")
+        let make = try Self.makefile()
+        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        #expect(
+            lint.split(separator: " ").contains("site-deploy-check"),
+            "lint must run the website deploy decision's self-test")
         #expect(
             deploySite.contains("Cloudflare Pages secrets are required")
                 && !deploySite.contains("secrets not configured; skipping site deployment"),
@@ -1274,7 +1281,7 @@ struct WorkflowConfigurationTests {
             verify.matches(of: requiredPattern).compactMap { $0.output[1].substring }
                 .map(String.init))
         let defined = try Self.ciCheckNames()
-        #expect(defined.count == 4, "ci.yml should define four checks, found \(defined)")
+        #expect(defined.count == 5, "ci.yml should define five checks, found \(defined)")
         #expect(
             gated == defined,
             "the release gate must require exactly ci.yml's checks: gated \(gated), defined \(defined)"
@@ -1308,7 +1315,7 @@ struct WorkflowConfigurationTests {
         var names: Set<String> = []
         // `docs-checks` replaces the macOS gates on documentation-only pull requests and is
         // skipped on every push, so the release gate cannot require it.
-        for jobKey in ["checks", "build", "ui-test", "visual-tour"] {
+        for jobKey in ["checks", "build", "build-sequoia", "ui-test", "visual-tour"] {
             let job = try Self.job(jobKey, in: ci)
             let nameLine = try #require(
                 job.split(separator: "\n").first { $0.hasPrefix("    name: ") },
