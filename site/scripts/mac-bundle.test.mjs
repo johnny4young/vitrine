@@ -20,13 +20,16 @@ const [globalCss, deployWorkflow] = await Promise.all([
   readFile(new URL('../../.github/workflows/deploy-site.yml', import.meta.url), 'utf8'),
 ]);
 
-async function buildIntoTempDir(bundleEnv) {
+async function buildIntoTempDir(bundleEnv, proEnv) {
   const outDir = await mkdtemp(join(tmpdir(), 'vitrine-site-bundle-'));
   const env = { ...process.env };
   if (bundleEnv === undefined) {
     delete env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE;
   } else {
     env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE = bundleEnv;
+  }
+  if (proEnv !== undefined) {
+    env.PUBLIC_POLAR_CHECKOUT_PRO = proEnv;
   }
   try {
     await execFileAsync(process.execPath, [astroBin, 'build', '--outDir', outDir], {
@@ -171,5 +174,14 @@ test('build with valid PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE renders the bilingual bu
     assert.ok(bundle.includes(`href="${TEST_BUNDLE_URL}"`), `${locale}: missing exact Polar checkout URL`);
     assert.ok(bundle.includes(`>${expected.cta}</a>`), `${locale}: missing localized bundle CTA`);
     assert.doesNotMatch(bundle, /border-left|border-inline-start/i, `${locale}: bundle markup must not inline a left accent bar`);
+  }
+});
+
+test('build rejects non-Polar PUBLIC_POLAR_CHECKOUT_PRO in both Pro CTA and JSON-LD', async () => {
+  const { english, spanish } = await buildIntoTempDir(undefined, 'https://example.com/not-polar');
+  validateLocalizedHomes(english, spanish);
+  for (const [html, locale] of [[english, 'en'], [spanish, 'es']]) {
+    assert.doesNotMatch(html, /example\.com\/not-polar/, `${locale}: non-Polar Pro URL must be rejected`);
+    assert.ok(html.includes('"url":"https://vitrineframe.app/#pro"'), `${locale}: JSON-LD offer must fall back to #pro`);
   }
 });

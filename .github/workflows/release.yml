@@ -182,11 +182,15 @@ jobs:
               missing+=("${name}")
             fi
           done
-          for name in VITRINE_POLAR_CHECKOUT_URL PUBLIC_POLAR_CHECKOUT_PRO; do
-            if [ -n "${!name:-}" ] && [[ "${!name}" != https://* ]]; then
-              missing+=("${name} (must be https://)")
-            fi
-          done
+          if [ -n "${VITRINE_POLAR_CHECKOUT_URL:-}" ] && [[ "${VITRINE_POLAR_CHECKOUT_URL}" != https://* ]]; then
+            missing+=("VITRINE_POLAR_CHECKOUT_URL (must be https://)")
+          fi
+          # The website drops any other value and sends its Buy button to the download page.
+          polar_checkout_pattern='^https://buy\.polar\.sh/+[^[:space:]/?#][^[:space:]]*$'
+          if [ -n "${PUBLIC_POLAR_CHECKOUT_PRO:-}" ] \
+            && ! [[ "${PUBLIC_POLAR_CHECKOUT_PRO}" =~ ${polar_checkout_pattern} ]]; then
+            missing+=("PUBLIC_POLAR_CHECKOUT_PRO (must be an https://buy.polar.sh/ checkout link)")
+          fi
 
           api_key_complete=false
           if [ -n "${MACOS_NOTARY_KEY_ID:-}" ] \

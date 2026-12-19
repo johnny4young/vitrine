@@ -1,5 +1,6 @@
 ---
 import type { SiteMetadata } from '~/i18n/content';
+import { parsePolarCheckoutUrl } from '~/lib/checkout';
 import { releasedVersion } from '~/lib/project';
 import '~/styles/global.css';
 
@@ -21,10 +22,9 @@ const {
 const canonical = new URL(path, Astro.site);
 const alternateEnglish = new URL(alternatePath || '/', Astro.site);
 const alternateSpanish = new URL(`/es${alternatePath}`, Astro.site);
-const rawPolarCheckout = (import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO ?? '').trim();
-const polarCheckoutOfferUrl = rawPolarCheckout.startsWith('https://')
-  ? rawPolarCheckout
-  : 'https://vitrineframe.app/#pro';
+const polarCheckoutOfferUrl =
+  parsePolarCheckoutUrl(import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO?.trim() ?? '') ||
+  'https://vitrineframe.app/#pro';
 
 const productSchema = {
   '@context': 'https://schema.org',

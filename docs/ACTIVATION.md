@@ -87,7 +87,9 @@ repo. Tip: keep it in your login Keychain and export it in the build step, e.g.
 
 `release.yml` reads the three public Polar values from repository **variables** with the same
 names, plus `PUBLIC_POLAR_CHECKOUT_PRO`, the checkout link the website's Buy button uses. Its
-preflight fails when any is missing or either link is not `https://`.
+preflight fails when any is missing, when `VITRINE_POLAR_CHECKOUT_URL` is not `https://`, or when
+`PUBLIC_POLAR_CHECKOUT_PRO` is not an `https://buy.polar.sh/` link (the website drops any other
+value).
 
 ## Step 4 — Polar product contract
 

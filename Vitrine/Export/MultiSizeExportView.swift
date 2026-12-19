@@ -835,6 +835,7 @@ private struct OwnCropTag: View {
             .contentShape(Rectangle().inset(by: -4))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 5, padding: 2)
         .fixedSize()
         .help(Text("Own crop. Click to use the shared crop."))
         .accessibilityLabel(Text("Use the shared crop for \(name)"))

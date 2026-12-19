@@ -63,8 +63,17 @@ hold the detail behind each step.
    `cd site && npm test`; when a visual change landed, also `make gallery` and review the
    diff. Squash-merge it once CI is green and the author approves. **Its squash commit on
    `main` is the release commit.**
-3. **Prove the release commit.** It changes `project.yml`, so its push run executes every
-   gate. The tag run requires these five checks to have succeeded on that exact commit:
+3. **Prove the release commit.** A normal push to `main` runs only `Static checks (Linux)`
+   and skips the macOS lanes, so trigger the full CI suite on `main` right after merging
+   the release preparation pull request:
+
+   ```bash
+   gh workflow run ci.yml --ref main
+   ```
+
+   (`ci.yml` has no dispatch inputs.) Dispatch it while `main` still points at the release
+   commit: the run's checks attach to the commit it executes. The tag run requires all five
+   checks to have succeeded on `${RELEASE_COMMIT}`:
 
    ```bash
    gh api "repos/johnny4young/vitrine/commits/${RELEASE_COMMIT}/check-runs?per_page=100" \
@@ -72,9 +81,6 @@ hold the detail behind each step.
    # Static checks (Linux), Build & test · Tahoe 26, Build & test · Sequoia 15,
    # UI tests · Tahoe 26, Visual tour · Tahoe 26
    ```
-
-   If a macOS check reports `skipped`, run `gh workflow run ci.yml --ref main` (the
-   workflow has no dispatch inputs) and wait for it to pass on that commit.
 4. **Check the prerequisites.** `gh secret list --repo johnny4young/vitrine` must list the
    names in *Credentials (repository secrets)*: `MACOS_CERTIFICATE_P12`,
    `MACOS_CERTIFICATE_PASSWORD`, `MACOS_CODE_SIGN_IDENTITY`, `MACOS_NOTARY_TEAM_ID`, the
@@ -85,7 +91,7 @@ hold the detail behind each step.
    their values. `gh variable list --repo johnny4young/vitrine` must list the public Polar
    settings `VITRINE_POLAR_ORGANIZATION_ID`, `VITRINE_POLAR_BENEFIT_ID`,
    `VITRINE_POLAR_CHECKOUT_URL` and `PUBLIC_POLAR_CHECKOUT_PRO` (the website's checkout
-   link). `gh auth status` must have write access to this repository. Where the original
+   link, an `https://buy.polar.sh/` URL). `gh auth status` must have write access to this repository. Where the original
    Developer ID `.p12` and App Store Connect key are kept, and when the certificate
    expires: ask the author.
 5. **Tag the release commit** once the author explicitly approves. Pushing a `vX.Y.Z` tag

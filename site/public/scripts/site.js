@@ -1,25 +1,3 @@
-/* localStorage is blocked in some sandboxed preview iframes — reading/writing it
-     there throws, which would abort the whole script. Wrap it so a blocked store is
-     a no-op, never fatal. */
-  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
-  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
-  /* appearance toggle */
-  (function () {
-    var KEY = "vitrine-landing-b-appearance";
-    var light = document.getElementById("set-light"), dark = document.getElementById("set-dark");
-    function apply(mode) {
-      var isDark = mode === "dark";
-      document.body.classList.toggle("vitrine-dark", isDark);
-      light.classList.toggle("active", !isDark);
-      dark.classList.toggle("active", isDark);
-      light.setAttribute("aria-pressed", String(!isDark));
-      dark.setAttribute("aria-pressed", String(isDark));
-    }
-    apply(lsGet(KEY) || "light");
-    light.onclick = function () { lsSet(KEY, "light"); apply("light"); };
-    dark.onclick = function () { lsSet(KEY, "dark"); apply("dark"); };
-  })();
-
   /* ---------- style bench ---------- */
   (function () {
     var stage = document.getElementById("stage");

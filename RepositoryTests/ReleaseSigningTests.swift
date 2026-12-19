@@ -357,8 +357,8 @@ struct ReleaseSigningTests {
             #expect(preflight.contains("\(name): ${{ vars.\(name) }}"))
             #expect(preflight.contains("            \(name)"), "preflight must require \(name)")
         }
-        #expect(
-            preflight.contains("for name in VITRINE_POLAR_CHECKOUT_URL PUBLIC_POLAR_CHECKOUT_PRO"))
+        #expect(preflight.contains("\"${VITRINE_POLAR_CHECKOUT_URL}\" != https://*"))
+        #expect(preflight.contains("\"${PUBLIC_POLAR_CHECKOUT_PRO}\" =~ ${polar_checkout_pattern}"))
     }
 
     // MARK: - Contract: stapling succeeds for the app and/or DMG
