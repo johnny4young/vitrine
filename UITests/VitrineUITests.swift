@@ -216,9 +216,7 @@ final class VitrineUITests: XCTestCase {
         let header = element("inspector-disclosure-header", in: app)
         assertExists(header, in: app)
         // The Terminal section can push Header below the fold on a small display.
-        if !header.isHittable {
-            element("editor-inspector", in: app).scroll(byDeltaX: 0, deltaY: -800)
-        }
+        revealInInspector("inspector-disclosure-header", in: app)
         header.click()
         assertExists(element("terminal-context-label-0", in: app), in: app, timeout: 3)
         assertExists(element("terminal-context-label-1-remove", in: app), in: app)
@@ -311,9 +309,7 @@ final class VitrineUITests: XCTestCase {
         // Opening the last section scrolls the column to its end, past the Canvas section.
         let disclosure = element("inspector-disclosure-presets", in: app)
         let inspector = element("editor-inspector", in: app)
-        for _ in 0..<5 where !disclosure.isHittable {
-            inspector.swipeUp()
-        }
+        revealInInspector("inspector-disclosure-presets", in: app)
         disclosure.click()
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 3)
         let chromeToggle = element("window-chrome-toggle", in: app)
@@ -695,12 +691,8 @@ final class VitrineUITests: XCTestCase {
         let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-showcase"])
         defer { app.terminate() }
 
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
 
         assertExists(element("diff-stats-toggle", in: app), in: app, timeout: 3)
@@ -725,12 +717,8 @@ final class VitrineUITests: XCTestCase {
             arguments: VitrineLaunchArguments.editor + ["--demo-showcase", "--demo-diff-blur"])
         defer { app.terminate() }
 
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
 
         assertExists(element("diff-view-locked-note", in: app), in: app, timeout: 3)
@@ -749,16 +737,10 @@ final class VitrineUITests: XCTestCase {
             arguments: VitrineLaunchArguments.editor + ["--demo-showcase", "--demo-diff-hunks"])
         defer { app.terminate() }
 
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
-        for _ in 0..<5 where !waitForHittableElement("diff-hunk-toggle-2", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        revealInInspector("diff-hunk-toggle-2", in: app)
 
         assertExists(element("diff-line-numbers-picker", in: app), in: app)
         XCTAssertTrue(element("diff-line-numbers-rows", in: app).isSelected)
@@ -796,15 +778,9 @@ final class VitrineUITests: XCTestCase {
         // The first hunk is now the only one shown, so neither list can uncheck it.
         XCTAssertTrue(stageFirst.wait(for: \.isEnabled, toEqual: false, timeout: 3))
 
-        let inspector = element("editor-inspector", in: app)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
-        for _ in 0..<5 where !waitForHittableElement("diff-hunk-toggle-2", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        revealInInspector("diff-hunk-toggle-2", in: app)
         let inspectorSecond = element("diff-hunk-toggle-2", in: app)
         assertExists(inspectorSecond, in: app)
         XCTAssertEqual(inspectorSecond.value as? Int, 0)
@@ -829,16 +805,10 @@ final class VitrineUITests: XCTestCase {
         let app = launch(arguments: VitrineLaunchArguments.editor + ["--demo-showcase"])
         defer { app.terminate() }
 
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
-        for _ in 0..<5 where !waitForHittableElement("diff-comment-button", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        revealInInspector("diff-comment-button", in: app)
 
         let comment = element("diff-comment-button", in: app)
         assertExists(comment, in: app)
@@ -924,17 +894,10 @@ final class VitrineUITests: XCTestCase {
             arguments: VitrineLaunchArguments.editor + ["--demo-showcase", "--demo-diff-source"])
         defer { app.terminate() }
 
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
-        for _ in 0..<5
-        where !waitForHittableElement("diff-source-share-toggle", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        revealInInspector("diff-source-share-toggle", in: app)
 
         assertExists(element("diff-source-chip", in: app), in: app)
         assertExists(element("diff-source-summary", in: app), in: app)
@@ -1287,6 +1250,7 @@ final class VitrineUITests: XCTestCase {
         assertExists(element("code-selection-highlight", in: app), in: app)
         redact.click()
 
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
         let field = element("highlight-lines-field", in: app)
         assertExists(field, in: app, timeout: 3)
@@ -1587,13 +1551,10 @@ final class VitrineUITests: XCTestCase {
         defer { app.terminate() }
 
         let recipe = element("preset-folder-recipe", in: app)
-        let inspector = element("editor-inspector", in: app)
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 8)
         // The recipe tile appears only once its file loads, so wait instead of reading it.
-        for _ in 0..<5
-        where !waitForHittableElement("preset-folder-recipe", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(recipe, in: app, timeout: 5)
+        revealInInspector("preset-folder-recipe", in: app)
         assertHittable("preset-folder-recipe", in: app, "The folder's recipe must be reachable")
         assertExists(element("preset-thumbnail-builtin.sunset", in: app), in: app)
         recipe.click()
@@ -1622,11 +1583,7 @@ final class VitrineUITests: XCTestCase {
         assertExists(disclosure, in: app)
         XCTAssertFalse(element("inspector-preset-thumbnails", in: app).exists)
 
-        // The section sits last, so scroll to it before opening it.
-        let inspector = element("editor-inspector", in: app)
-        for _ in 0..<5 where !disclosure.isHittable {
-            inspector.swipeUp()
-        }
+        revealInInspector("inspector-disclosure-presets", in: app)
         disclosure.click()
         assertExists(element("inspector-preset-thumbnails", in: app), in: app, timeout: 3)
         assertHittable(
@@ -3227,12 +3184,8 @@ final class VitrineUITests: XCTestCase {
         let preview = element("copy-preview-image", in: app)
         assertExists(preview, in: app, timeout: 5)
         preview.click()
-        let inspector = element("editor-inspector", in: app)
-        assertExists(inspector, in: app, timeout: 8)
-        for _ in 0..<5
-        where !waitForHittableElement("inspector-disclosure-lines", in: app, timeout: 1) {
-            inspector.swipeUp()
-        }
+        assertExists(element("editor-inspector", in: app), in: app, timeout: 8)
+        revealInInspector("inspector-disclosure-lines", in: app)
         element("inspector-disclosure-lines", in: app).click()
         let cover = element("redaction-cover-bar", in: app)
         assertExists(cover, in: app, timeout: 3)
