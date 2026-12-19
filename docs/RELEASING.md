@@ -71,8 +71,9 @@ hold the detail behind each step.
    gh workflow run ci.yml --ref main
    ```
 
-   (`ci.yml` has no dispatch inputs.) The tag run requires all five checks to have
-   succeeded on `${RELEASE_COMMIT}`:
+   (`ci.yml` has no dispatch inputs.) Dispatch it while `main` still points at the release
+   commit: the run's checks attach to the commit it executes. The tag run requires all five
+   checks to have succeeded on `${RELEASE_COMMIT}`:
 
    ```bash
    gh api "repos/johnny4young/vitrine/commits/${RELEASE_COMMIT}/check-runs?per_page=100" \
