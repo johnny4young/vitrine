@@ -91,7 +91,7 @@ hold the detail behind each step.
    their values. `gh variable list --repo johnny4young/vitrine` must list the public Polar
    settings `VITRINE_POLAR_ORGANIZATION_ID`, `VITRINE_POLAR_BENEFIT_ID`,
    `VITRINE_POLAR_CHECKOUT_URL` and `PUBLIC_POLAR_CHECKOUT_PRO` (the website's checkout
-   link). `gh auth status` must have write access to this repository. Where the original
+   link, an `https://buy.polar.sh/` URL). `gh auth status` must have write access to this repository. Where the original
    Developer ID `.p12` and App Store Connect key are kept, and when the certificate
    expires: ask the author.
 5. **Tag the release commit** once the author explicitly approves. Pushing a `vX.Y.Z` tag
