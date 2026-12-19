@@ -28,11 +28,17 @@ const BUNDLE_MESSAGE_KEYS = [
   'pro.bundle.window',
 ];
 
+// Release highlights render only once their version is public.
+const HIGHLIGHT_MESSAGE_KEYS = ['cl.eyebrow', 'cl.title', 'cl.lead', 'cl.version', 'cl.headline', 'cl.h1', 'cl.h2', 'cl.h3', 'cl.h4', 'cl.more'];
+
 export function validateLocalizedHomes(english, spanish) {
   const en = messages(english);
   const es = messages(spanish);
   const hasBundle = BUNDLE_MESSAGE_KEYS.some((key) => en.has(key) || es.has(key));
-  const expectedCount = BASE_MESSAGE_COUNT + (hasBundle ? BUNDLE_MESSAGE_KEYS.length : 0);
+  const hasHighlights = HIGHLIGHT_MESSAGE_KEYS.some((key) => en.has(key) || es.has(key));
+  const expectedCount = BASE_MESSAGE_COUNT
+    + (hasBundle ? BUNDLE_MESSAGE_KEYS.length : 0)
+    - (hasHighlights ? 0 : HIGHLIGHT_MESSAGE_KEYS.length);
   assert.equal(en.size, expectedCount, 'Every expected marketing message must render');
   assert.deepEqual([...en.keys()].sort(), [...es.keys()].sort(), 'EN/ES message inventory differs');
   if (hasBundle) {

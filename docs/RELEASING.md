@@ -48,7 +48,8 @@ hold the detail behind each step.
      `Vitrine/Resources/Localizable.xcstrings` (see *Release notes* below).
    - The website highlights: `cl.headline` and `cl.h1`–`cl.h4` in both language blocks of
      `site/src/i18n/content.ts`, plus the first highlight that
-     `site/scripts/validate-build.mjs` pins in English and Spanish.
+     `site/scripts/validate-build.mjs` pins in English and Spanish. Production hides them
+     until the release is public.
    - Docs that compare current source with the previous download (the `git grep` under
      *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
@@ -984,19 +985,34 @@ signed update path is rejected rather than published in a degraded state. The st
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
-<https://vitrineframe.app>) through `deploy-site.yml`. Every trigger validates the site,
-but a push to `main` **never** changes production: `main` can contain unreleased copy while
-`MARKETING_VERSION` still names the previous release, so version equality is not release
-provenance. Production accepts only an explicit annotated tag whose checked-out commit,
-marketing version, and stable published GitHub Release all agree. This lets ordinary and
-release-preparation merges exercise the complete site without announcing an artifact that
-users cannot download yet.
+<https://vitrineframe.app>) through `deploy-site.yml`. The site does not wait for a
+release: every push to `main`, a manual dispatch, and the release workflow validate the
+site and then deploy `main`'s tip. Site copy may describe work that has not shipped yet.
 
-After public-artifact QA and downstream distribution, the release workflow passes the
-tagged ref to the reusable deploy, which checks out that exact ref rather than mutable
-`main`. That direct call is deliberate: a release created with `GITHUB_TOKEN` does not
-emit another workflow run, and an independent release event would bypass the required
-ordering. A manual recovery deployment must supply the same published stable tag. The
+The site's version comes from the newest published release, not from `project.yml`.
+[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) reads
+`releases/latest` and passes it to the build as `SITE_RELEASED_VERSION`; local and
+pull-request builds fall back to `project.yml`. The structured-data `softwareVersion` and
+the RSS feed use that version and older `CHANGELOG.md` sections only. The homepage "What's
+new" section and its navigation link render only when the release highlights in
+`Commercial.astro` name that version, so highlights written by a version bump stay hidden
+until the release is public.
+
+The same script keeps production unchanged when the run's commit is no longer `main`'s
+tip, so a re-run or queued run cannot roll production back; the run for the newer commit
+owns production. A failed GitHub API call, a missing or malformed latest release, or an
+unreadable `origin` fails the job rather than deploying. Push and release deploys use
+separate concurrency groups, so a queued push run never cancels the release's call.
+
+The GitHub Release is public from the `publish` job, before published QA and distribution
+finish. A push to `main` in that window shows the new version and its highlights, as the
+download button, which reads the latest release in the browser, already does. This window
+is accepted.
+
+After public-artifact QA and downstream distribution, the release workflow calls the
+reusable deploy, which redeploys `main` so the new version and its highlights appear. That
+direct call is deliberate: a release created with `GITHUB_TOKEN` does not emit another
+workflow run, and an independent release event would bypass the required ordering. The
 locked local Wrangler dependency consumes the `CLOUDFLARE_API_TOKEN` /
 `CLOUDFLARE_ACCOUNT_ID` secrets; an eligible production deployment fails rather than
 silently skipping when either credential is absent.

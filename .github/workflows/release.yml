@@ -740,6 +740,4 @@ jobs:
     name: Refresh the marketing site
     needs: distribute
     uses: ./.github/workflows/deploy-site.yml
-    with:
-      release_ref: ${{ github.ref_name }}
     secrets: inherit

@@ -1,3 +1,5 @@
+import { compareVersions } from './version.ts';
+
 export interface ChangelogBullet {
   section: string;
   text: string;
@@ -172,6 +174,11 @@ export function formatReleaseDescription(release: ChangelogRelease): string {
     html += `<li>${escapeXml(bullet.text)}</li>`;
   }
   return `${html}</ul>`;
+}
+
+// A dated section lands with its version bump, before that release is public.
+export function releasedOnly(releases: ChangelogRelease[], releasedVersion: string): ChangelogRelease[] {
+  return releases.filter((release) => compareVersions(release.version, releasedVersion) <= 0);
 }
 
 export function buildRssXml(releases: ChangelogRelease[]): string {
