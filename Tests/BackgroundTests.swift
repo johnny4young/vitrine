@@ -2,6 +2,7 @@ import AppKit
 import CoreGraphics
 import ImageIO
 import SwiftUI
+import Synchronization
 import Testing
 import UniformTypeIdentifiers
 import VitrineDomain
@@ -66,7 +67,7 @@ struct BackgroundTests {
 
     /// An `HTTPURLResponse` (typed as `URLResponse`) for stubbing the download
     /// loader with a given status and optional content type.
-    private static func httpResponse(
+    private nonisolated static func httpResponse(
         for url: URL, status: Int = 200, mime: String? = "image/png"
     ) -> URLResponse {
         var headers: [String: String] = [:]
@@ -682,32 +683,32 @@ struct BackgroundTests {
             // A non-http(s) URL is refused before any fetch, so the field can never be
             // used to read a local file path.
             let store = Self.tempStore()
-            var didLoad = false
+            let didLoad = Mutex(false)
             await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
                 _ = try await store.importImage(downloadedFrom: URL(string: "file:///etc/passwd")!)
                 {
                     _ in
-                    didLoad = true
+                    didLoad.withLock { $0 = true }
                     return (Data(), Self.httpResponse(for: URL(string: "file:///x")!))
                 }
             }
-            #expect(!didLoad)
+            #expect(!didLoad.withLock { $0 })
         }
 
         @Test func downloadRejectsPrivateInitialHostBeforeLoading() async {
             // The image URL field cannot be used as an SSRF gadget for loopback/link-local
             // targets; the loader is never invoked for a refused host.
             let store = Self.tempStore()
-            var didLoad = false
+            let didLoad = Mutex(false)
             await #expect(throws: BackgroundImageStore.ImportError.downloadFailed) {
                 _ = try await store.importImage(
                     downloadedFrom: URL(string: "http://169.254.169.254/latest/meta-data.png")!
                 ) { url in
-                    didLoad = true
+                    didLoad.withLock { $0 = true }
                     return (Data(), Self.httpResponse(for: url))
                 }
             }
-            #expect(!didLoad)
+            #expect(!didLoad.withLock { $0 })
         }
 
         @Test func downloadRejectsPrivateFinalResponseURL() async throws {
