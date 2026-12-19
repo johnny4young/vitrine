@@ -163,6 +163,13 @@ enum VitrineTokens {
             dark: Color(hex: "#22232B")
         )
         static let card = cardPalette.color
+        /// Solid chrome over the stage, lifted off it in every appearance.
+        static let solidChromePalette = Brand.BrandColor(
+            light: Color(hex: "#FFFFFF"),
+            dark: Color(hex: "#22232B"),
+            lightHighContrast: Color(hex: "#E4E5EA")
+        )
+        static let solidChrome = solidChromePalette.color
         /// `--surface-inset` — grouped-list inset fill.
         static let insetPalette = Brand.BrandColor(
             light: Color(hex: "#F4F5F7"),

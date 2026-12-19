@@ -188,6 +188,24 @@ struct ChromeContrastTests {
         }
     }
 
+    /// Solid chrome stays off the stage and keeps labels readable in every appearance.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func solidChromeSeparatesFromTheStageAndCarriesLabels(scheme: ColorScheme, highContrast: Bool) {
+        let chrome = VitrineTokens.Surface.solidChromePalette.resolved(
+            scheme: scheme, highContrast: highContrast)
+        let stage = Brand.Palette.stage.resolved(scheme: scheme, highContrast: highContrast)
+        let separation = Brand.Contrast.ratio(chrome, on: stage)
+        #expect(separation >= 1.1, "\(separation):1 off the stage in \(scheme), \(highContrast)")
+        for palette in [
+            Brand.Palette.textPrimary, Brand.Palette.textSecondary,
+            VitrineTokens.Text.tertiaryPalette,
+        ] {
+            let ratio = Brand.Contrast.ratio(
+                palette.resolved(scheme: scheme, highContrast: highContrast), on: chrome)
+            #expect(ratio >= Brand.Contrast.aaNormal, "\(ratio):1 in \(scheme), \(highContrast)")
+        }
+    }
+
     /// Check glyphs sit beside their words on the stage, so they need the 3:1 of a graphic.
     @Test(arguments: [ColorScheme.light, .dark], [false, true])
     func checkGlyphsReadOnTheStage(scheme: ColorScheme, highContrast: Bool) {

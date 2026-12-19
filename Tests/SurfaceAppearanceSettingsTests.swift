@@ -73,12 +73,14 @@ struct SurfaceAppearanceSettingsTests {
                 #expect(bg?.alphaComponent == 1, "\(role) must be opaque in \(name.rawValue)")
             }
 
-            // Solid inspector/toolbar panels and raised cards stay visually distinct from the stage.
-            let stage = NSColor(VitrineTokens.Surface.stage).usingColorSpace(.sRGB)
-            let panel = NSColor(ChromeSurfaceRole.panel.solidColor).usingColorSpace(.sRGB)
-            let card = NSColor(ChromeSurfaceRole.raised.solidColor).usingColorSpace(.sRGB)
-            #expect(panel != nil && stage != nil && panel != stage)
-            #expect(card != nil && stage != nil && card != stage)
+            // Chrome that sits on the stage stays visibly off it.
+            for role in ChromeSurfaceRole.allCases where role != .popover {
+                let separation = Brand.Contrast.ratio(
+                    role.solidColor, on: VitrineTokens.Surface.stage)
+                #expect(
+                    separation >= 1.1,
+                    "\(role) is \(separation):1 off the stage in \(name.rawValue)")
+            }
         }
     }
 
@@ -151,6 +153,25 @@ struct SurfaceAppearanceSettingsTests {
         }
         #expect(try card(.solid).alphaComponent == 1)
         #expect(try card(.solid) != (try card(.glass)))
+    }
+
+    /// The flat stage still answers a copy, with a solid strip where the lamp hangs.
+    @Test func flatStageShowsTheCopySignalOnlyWhileCopied() throws {
+        func topCenter(copied: Bool) throws -> NSColor {
+            let confirmation = CopyConfirmation()
+            if copied { confirmation.record(.copied) }
+            return try pixel(
+                StageLighting(
+                    geometry: PreviewCardGeometry(),
+                    stageSize: CGSize(width: 240, height: 180),
+                    tint: nil,
+                    confirmation: confirmation
+                )
+                .frame(width: 240, height: 180)
+                .environment(\.surfaceAppearance, .solid),
+                x: 120, y: 1)
+        }
+        #expect(try topCenter(copied: true) != (try topCenter(copied: false)))
     }
 
     private final class OffscreenPanel: NSPanel {

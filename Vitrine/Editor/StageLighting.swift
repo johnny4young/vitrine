@@ -76,7 +76,7 @@ struct StageTint: Equatable {
 /// The editor's lit case: a dark wall, one light from the top, a floor line under the card
 /// and a short reflection, all gradients behind the stage. Stage chrome, so no export,
 /// share link or CLI render draws it. Reduce Transparency, Increase Contrast and Solid
-/// surfaces show the flat stage instead.
+/// surfaces show the flat stage instead, with a solid strip for the copy signal.
 struct StageLighting: View {
     let geometry: PreviewCardGeometry
     /// The card's fit area, above the caption.
@@ -94,10 +94,20 @@ struct StageLighting: View {
                 lit
             } else {
                 VitrineTokens.Surface.stage
+                    .overlay(alignment: .top) {
+                        FlatStageLamp(width: lampWidth, confirmation: confirmation)
+                    }
             }
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    private var lampWidth: CGFloat {
+        let card = StageLayout.cardFrame(card: geometry.size, in: stageSize)
+        let floorY = card.map { $0.maxY + StageLayout.floorOffset } ?? stageSize.height
+        return StageLayout.cone(cardWidth: card?.width ?? stageSize.width / 2, floorY: floorY)
+            .lampWidth
     }
 
     private var lit: some View {
@@ -230,6 +240,21 @@ private struct StageLamp: View {
         .frame(width: width, height: cone.length)
         .opacity(isCopied ? 1 : Self.restingLevel)
         .motionSensitiveAnimation(.easeOut(duration: 0.32), value: isCopied)
+    }
+}
+
+/// The flat stage's copy signal: the lamp's strip in solid accent, shown only while copied.
+private struct FlatStageLamp: View {
+    let width: CGFloat
+    let confirmation: CopyConfirmation
+
+    var body: some View {
+        let isCopied = confirmation.isShowing
+        UnevenRoundedRectangle(bottomLeadingRadius: 4, bottomTrailingRadius: 4)
+            .fill(VitrineTokens.Accent.system)
+            .frame(width: width, height: 4)
+            .opacity(isCopied ? 1 : 0)
+            .motionSensitiveAnimation(.easeOut(duration: 0.32), value: isCopied)
     }
 }
 

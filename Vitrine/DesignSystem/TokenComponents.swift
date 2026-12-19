@@ -36,9 +36,7 @@ enum ChromeSurfaceRole: CaseIterable {
 
     var solidColor: Color {
         switch self {
-        case .panel, .bar: VitrineTokens.Surface.panel
-        case .raised, .brandGlass: VitrineTokens.Surface.card
-        case .toolbarPill: VitrineTokens.Surface.stage
+        case .panel, .bar, .raised, .brandGlass, .toolbarPill: VitrineTokens.Surface.solidChrome
         case .popover: VitrineTokens.Surface.window
         }
     }
