@@ -84,22 +84,18 @@ the first-run quick-start owns that — and is skippable. See
 [`docs/RELEASING.md`](RELEASING.md) for how release notes are authored as part of
 the release checklist.
 
-### Version 2.3.0
+### Version 2.4.0
 
-The current source bundle's newest note is **Terminal video, on-device alt text, wider preflight**:
+The current source bundle's newest note is **macOS 15 Sequoia, Solid or Glass, sharper Light Mode**:
 
-- asciinema `.cast` (v2 and v3) terminal recordings export as MP4 or GIF video from the editor or
-  CLI with automatic per-frame secret redaction;
-- alternative text can be drafted on device with FoundationModels and a deterministic local
-  fallback, screened for secrets before and after drafting;
-- `SecretScanner` recognizes more provider tokens (GitLab, npm, PyPI, Hugging Face, SendGrid,
-  DigitalOcean, 1Password) and Slack, Discord, and Teams webhook URLs;
-- Shortcuts, macOS Services, MCP, Recents, code steps, and `.cast` exports check for unredacted
-  secrets and personal data before content leaves your Mac;
-- direct-download PRO licenses activate through Polar with perpetual ownership plus one year of
-  included updates under FSL-1.1-MIT; and
-- reopening from Spotlight or Finder opens the editor, Web Snapshot sign-in honors first-use
-  disclosure, Sparkle updates to 2.11.0, and Settings refreshes live.
+- Vitrine now supports macOS 15 Sequoia and later on Apple silicon, with automatic fallbacks for
+  macOS 26-only capabilities like FoundationModels alt text and AVIF export;
+- Settings ▸ General adds a per-app Surface appearance toggle between translucent Glass and flat
+  Solid chrome while honoring macOS Reduce Transparency and Increase Contrast;
+- Light Mode and Increased Contrast surfaces, text wells, and borders are sharper across Settings,
+  `CustomThemeEditor`, and the workspace recipe gallery; and
+- keyboard focus rings cover plain-styled buttons across Settings, Recents, and Multi-size Export,
+  segmented picker focus is fixed, and VoiceOver labels, headers, and slider values are complete.
 
 The Releases page remains the authority for what is publicly downloadable; preparing these
-bundled notes in source does not publish or deploy version 2.3.0.
+bundled notes in source does not publish or deploy version 2.4.0.
