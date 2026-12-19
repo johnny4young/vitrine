@@ -863,9 +863,8 @@ also ships an in-app **What's New**.
 
 Bumping the version in source does not publish an app. Homebrew, the Sparkle appcast,
 and GitHub Release artifacts change through the separately authorized promotion of
-qualified candidate bytes. The website validates every change on main but deploys to
-production only from a published stable tag, so its source-feature descriptions are not
-proof of availability in a downloadable binary.
+qualified candidate bytes. The website deploys from main without waiting for a release,
+so its feature descriptions are not proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
 not part of the v2.3.0 release line.
 

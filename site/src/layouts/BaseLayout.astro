@@ -1,6 +1,6 @@
 ---
 import type { SiteMetadata } from '~/i18n/content';
-import { currentVersion } from '~/lib/project';
+import { releasedVersion } from '~/lib/project';
 import '~/styles/global.css';
 
 interface Props {
@@ -36,7 +36,7 @@ const productSchema = {
   description: copy.meta.description,
   url: canonical.href,
   downloadUrl: 'https://vitrineframe.app/download',
-  softwareVersion: currentVersion,
+  softwareVersion: releasedVersion,
   offers: [
     {
       '@type': 'Offer',

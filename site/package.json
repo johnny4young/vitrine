@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "postbuild": "node scripts/validate-build.mjs && node --test scripts/*.test.mjs",
+    "postbuild": "node scripts/validate-build.mjs && node --test --test-concurrency=1 scripts/*.test.mjs",
     "preview": "astro preview",
     "check": "astro check",
     "test": "npm run images && astro check && astro build && npm run postbuild",
