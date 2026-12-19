@@ -12,6 +12,8 @@ can never drift.
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-19
+
 ### Added
 
 - Per-app **Surface appearance** setting (Settings ▸ General) to switch between translucent
@@ -27,7 +29,11 @@ can never drift.
 
 ### Fixed
 
-- Polished Light Mode and Increased Contrast surfaces, text wells, and borders across Settings, `CustomThemeEditor`, and the workspace recipe gallery, added focus rings across plain-styled buttons, fixed keyboard focus on split and disabled `TokenSegmentedPicker` controls, and completed VoiceOver labels, headers, and slider values across Settings and editor inspectors.
+- Polished Light Mode and Increased Contrast surfaces, text wells, and borders across Settings,
+  `CustomThemeEditor`, and the workspace recipe gallery, added focus rings across plain-styled
+  buttons (including Recents Gallery cards and Multi-size Export crop reset), fixed keyboard focus
+  on split and disabled `TokenSegmentedPicker` controls, and completed VoiceOver labels, headers,
+  and slider values across Settings and editor inspectors.
 
 ## [2.3.0] - 2026-12-15
 
@@ -2220,7 +2226,8 @@ accumulated since 0.6.0.
 - Private by design: fully local rendering, with no account, no network, and no
   screen-recording or Accessibility permission.
 
-[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.3.0...HEAD
+[Unreleased]: https://github.com/johnny4young/vitrine/compare/v2.4.0...HEAD
+[2.4.0]: https://github.com/johnny4young/vitrine/compare/v2.3.0...v2.4.0
 [2.3.0]: https://github.com/johnny4young/vitrine/compare/v2.2.0...v2.3.0
 [2.2.0]: https://github.com/johnny4young/vitrine/compare/v2.1.0...v2.2.0
 [2.1.0]: https://github.com/johnny4young/vitrine/compare/v2.0.0...v2.1.0

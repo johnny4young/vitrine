@@ -20853,6 +20853,105 @@
           }
         }
       }
+    },
+    "macOS 15 Sequoia, Solid or Glass, sharper Light Mode" : {
+      "comment" : "What's New 2.4.0 headline",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "macOS 15 Sequoia, Sólido o Cristal y Modo Claro más nítido"
+          }
+        }
+      }
+    },
+    "Runs on macOS 15 Sequoia." : {
+      "comment" : "What's New 2.4.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funciona en macOS 15 Sequoia."
+          }
+        }
+      }
+    },
+    "Vitrine now supports macOS 15 Sequoia and later on Apple silicon, with automatic fallbacks for macOS 26-only capabilities like FoundationModels alt text and AVIF export." : {
+      "comment" : "What's New 2.4.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vitrine ahora es compatible con macOS 15 Sequoia y posteriores en Apple silicon, con respaldos automáticos para funciones exclusivas de macOS 26 como texto alternativo con FoundationModels y exportación AVIF."
+          }
+        }
+      }
+    },
+    "Solid or Glass surface appearance." : {
+      "comment" : "What's New 2.4.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superficies Sólido o Cristal."
+          }
+        }
+      }
+    },
+    "Choose translucent Glass or flat Solid chrome in Settings ▸ General across toolbars, inspectors, stage overlays, HUD panels, and export sheets, while honoring macOS Reduce Transparency and Increase Contrast." : {
+      "comment" : "What's New 2.4.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige cristal translúcido o sólido plano en Ajustes ▸ General para barras de herramientas, inspectores, paneles del lienzo, HUD y hojas de exportación, respetando Reducir transparencia y Aumentar contraste."
+          }
+        }
+      }
+    },
+    "Sharper Light Mode contrast." : {
+      "comment" : "What's New 2.4.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mejor contraste en Modo Claro."
+          }
+        }
+      }
+    },
+    "Refined Daylight and Increased Contrast surfaces, text wells, and borders across Settings, CustomThemeEditor, and the workspace recipe gallery for clearer legibility." : {
+      "comment" : "What's New 2.4.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Superficies, campos de texto y bordes pulidos en Modo Claro y Contraste aumentado en Ajustes, CustomThemeEditor y la galería de recetas del espacio de trabajo para una lectura más nítida."
+          }
+        }
+      }
+    },
+    "Complete keyboard focus and VoiceOver." : {
+      "comment" : "What's New 2.4.0 highlight lead",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Foco de teclado y VoiceOver."
+          }
+        }
+      }
+    },
+    "Added keyboard focus rings across plain-styled controls in Settings, Recents, and Multi-size Export, fixed segmented picker focus, and completed VoiceOver labels, headers, and slider values." : {
+      "comment" : "What's New 2.4.0 highlight body",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anillos de foco de teclado en botones planos de Ajustes, Recientes y Exportación multitamaño, foco corregido en selectores segmentados y etiquetas, encabezados y valores de deslizadores completos para VoiceOver."
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

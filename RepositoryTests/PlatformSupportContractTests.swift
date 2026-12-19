@@ -65,20 +65,21 @@ struct PlatformSupportContractTests {
         }
     }
 
-    /// Every push to `main` deploys the site, and the README is what visitors read there, so
-    /// both describe the floor of the download that is public. The release-prep pull request
-    /// that first ships the Sequoia build flips these phrases together with this test.
-    @Test func publicCopyKeepsTheShippedFloorUntilReleasePrep() throws {
+    /// Public copy across README, website, and onboarding/agent docs agrees on the
+    /// shipped macOS 15 Sequoia floor.
+    @Test func publicCopyMatchesTheSequoiaFloor() throws {
         let readme = try Self.text("README.md")
-        #expect(readme.contains("platform-macOS%2026%2B"))
-        #expect(!readme.contains("platform-macOS%2015%2B"))
+        #expect(readme.contains("platform-macOS%2015%2B"))
+        #expect(!readme.contains("platform-macOS%2026%2B"))
 
         let expected: [(String, String)] = [
-            ("README.md", "macOS **26.0+** (Tahoe or later) on Apple silicon"),
-            ("site/src/i18n/content.ts", "macOS 26+"),
-            ("site/src/layouts/BaseLayout.astro", "operatingSystem: 'macOS 26 Tahoe or later'"),
-            ("docs/FIRST-CAPTURE.md", "runs on macOS 26 or later"),
-            ("docs/skills/vgrab/SKILL.md", "macOS 26+"),
+            ("README.md", "macOS **15.0+** (Sequoia or later) on Apple silicon"),
+            ("site/src/i18n/content.ts", "macOS 15+"),
+            ("site/src/i18n/comparisons.ts", "macOS 15+"),
+            ("site/src/layouts/BaseLayout.astro", "operatingSystem: 'macOS 15 Sequoia or later'"),
+            ("docs/FIRST-CAPTURE.md", "runs on macOS 15 or later"),
+            ("docs/AGENT-COOKBOOK.md", "macOS 15 or later"),
+            ("docs/skills/vgrab/SKILL.md", "macOS 15+"),
         ]
         for (path, phrase) in expected {
             #expect(try Self.text(path).contains(phrase), "\(path) must contain \(phrase)")

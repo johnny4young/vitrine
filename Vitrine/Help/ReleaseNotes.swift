@@ -57,6 +57,27 @@ enum ReleaseNotes {
     /// "What's New" list both assume index `0` is newest.
     static let all: [ReleaseNote] = [
         ReleaseNote(
+            version: "2.4.0",
+            headline: "macOS 15 Sequoia, Solid or Glass, sharper Light Mode",
+            ledHighlights: [
+                "Runs on macOS 15 Sequoia.":
+                    "Vitrine now supports macOS 15 Sequoia and later on Apple silicon, with "
+                    + "automatic fallbacks for macOS 26-only capabilities like FoundationModels "
+                    + "alt text and AVIF export.",
+                "Solid or Glass surface appearance.":
+                    "Choose translucent Glass or flat Solid chrome in Settings ▸ General across "
+                    + "toolbars, inspectors, stage overlays, HUD panels, and export sheets, while "
+                    + "honoring macOS Reduce Transparency and Increase Contrast.",
+                "Sharper Light Mode contrast.":
+                    "Refined Daylight and Increased Contrast surfaces, text wells, and borders "
+                    + "across Settings, CustomThemeEditor, and the workspace recipe gallery for "
+                    + "clearer legibility.",
+                "Complete keyboard focus and VoiceOver.":
+                    "Added keyboard focus rings across plain-styled controls in Settings, Recents, "
+                    + "and Multi-size Export, fixed segmented picker focus, and completed "
+                    + "VoiceOver labels, headers, and slider values.",
+            ]),
+        ReleaseNote(
             version: "2.3.0",
             headline: "Terminal video, on-device alt text, wider preflight",
             ledHighlights: [

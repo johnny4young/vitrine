@@ -14,9 +14,9 @@ pasted HTML, entirely on your Mac.
 
 [![Website](https://img.shields.io/badge/website-vitrineframe.app-6E56CF.svg)](https://vitrineframe.app)
 [![License: FSL-1.1-MIT](https://img.shields.io/badge/License-FSL--1.1--MIT-blue.svg)](LICENSE)
-[![Platform](https://img.shields.io/badge/platform-macOS%2026%2B-black?logo=apple)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-macOS%2015%2B-black?logo=apple)](#requirements)
 [![Swift 6](https://img.shields.io/badge/Swift-6-orange.svg?logo=swift)](https://swift.org)
-[![Version](https://img.shields.io/badge/version-v2.3.0-blue.svg)](#status)
+[![Version](https://img.shields.io/badge/version-v2.4.0-blue.svg)](#status)
 
 | `vgrab htop` | `vgrab lazygit` | `vgrab nvim` |
 | --- | --- | --- |
@@ -93,9 +93,9 @@ For Free/PRO and direct-download/App Store differences, see the
 
 ## Install
 
-Requires macOS **26.0+** (Tahoe or later) on Apple silicon. Vitrine 1.3.0 is the last
-release for macOS 15 Sequoia and Intel Macs; it stays on the
-[Releases page](https://github.com/johnny4young/vitrine/releases/tag/v1.3.0), and those
+Requires macOS **15.0+** (Sequoia or later) on Apple silicon. Vitrine 1.3.0 is the last
+release for Intel Macs; it stays on the
+[Releases page](https://github.com/johnny4young/vitrine/releases/tag/v1.3.0), and Intel
 Macs are not offered newer updates. **Homebrew and the signed, notarized DMG are
 the canonical distribution channels.** Those builds update through Sparkle. An optional
 App Store build is a secondary GUI-only channel, uses StoreKit for PRO, omits the CLI,
@@ -482,7 +482,7 @@ entitlement-by-entitlement audit table for each distribution channel is in
 
 ## Requirements
 
-- macOS **26.0+** (Tahoe or later) on Apple silicon
+- macOS **15.0+** (Sequoia or later) on Apple silicon
 - **Xcode 26+**
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), installed from the verified
   release asset with `./scripts/install-xcodegen.sh` — the `.xcodeproj` is generated,
@@ -849,7 +849,7 @@ in [`docs/`](docs/):
 ## Status
 
 **Feature descriptions in this README cover current source, including Unreleased changes.**
-**v2.3.0 (build 43) remains the version identifier in source.** Public artifacts are published only
+**v2.4.0 (build 44) remains the version identifier in source.** Public artifacts are published only
 through the vetted release workflow; the [Releases page](https://github.com/johnny4young/vitrine/releases)
 is the source of truth for the newest downloadable version. Everything under
 [Features](#features) is driven by one design-token system
@@ -866,7 +866,7 @@ and GitHub Release artifacts change through the separately authorized promotion 
 qualified candidate bytes. The website deploys from main without waiting for a release,
 so its feature descriptions are not proof of availability in a downloadable binary.
 Anything added under **Unreleased** in the changelog belongs to a future build and is
-not part of the v2.3.0 release line.
+not part of the v2.4.0 release line.
 
 Two explicit product boundaries — no arbitrary screen/window capture and no dependency
 on a hosted web-render service — are documented in

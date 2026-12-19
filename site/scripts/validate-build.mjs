@@ -84,9 +84,9 @@ requireText(spanishCli, 'Problemas frecuentes y soluciones', 'Spanish CLI troubl
 requireText(english, 'application/ld+json', 'English structured data');
 requireText(spanish, 'application/ld+json', 'Spanish structured data');
 requireText(english, `"softwareVersion":"${released}"`, 'Released version sync');
-requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
+requireText(english, '"operatingSystem":"macOS 15 Sequoia or later"', 'Sequoia metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
-requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
+requireText(english, 'macOS 15+ on Apple silicon', 'English deployment floor');
 requireText(english, 'Native Swift ·', 'English native Swift positioning');
 requireText(english, 'local rendering, zero cloud uploads', 'English scoped zero cloud uploads claim');
 requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
@@ -96,8 +96,8 @@ requireText(english, 'id="responsive"', 'Responsive board');
 if (released === version) {
   requireText(english, 'id="whats-new"', 'Changelog section');
   requireText(english, `data-release-version="${version}"`, 'Release highlights version sync');
-  requireText(english, 'Export .cast recordings as video.', 'Release highlight');
-  requireText(spanish, 'Exporta grabaciones .cast en video.', 'Spanish release highlight');
+  requireText(english, 'Runs on macOS 15 Sequoia.', 'Release highlight');
+  requireText(spanish, 'Funciona en macOS 15 Sequoia.', 'Spanish release highlight');
 } else {
   requireAbsent(english, 'whats-new', 'Unreleased highlights section');
   requireAbsent(spanish, 'whats-new', 'Spanish unreleased highlights section');
@@ -136,7 +136,7 @@ if (macBundleCheckoutUrl) {
   requireAbsent(spanish, 'Suite Mac Local-First', 'Spanish unconfigured bundle title');
 }
 requireText(spanish, 'son los canales canónicos', 'Spanish canonical distribution policy');
-requireText(spanish, 'macOS 26+ en Apple silicon', 'Spanish deployment floor');
+requireText(spanish, 'macOS 15+ en Apple silicon', 'Spanish deployment floor');
 requireText(spanish, 'Swift nativo ·', 'Spanish native Swift positioning');
 requireText(spanish, 'renderizado local, sin envíos a la nube', 'Spanish scoped zero cloud uploads claim');
 requireAbsent(spanish, '&amp;amp;', 'Spanish double-escaped entity');
@@ -161,8 +161,8 @@ requireAbsent(english, '2026 launch period', 'Stale English pricing window');
 requireAbsent(spanish, 'periodo de lanzamiento de 2026', 'Stale Spanish pricing window');
 requireAbsent(english, 'Early bird · 2026 only', 'Stale English pricing badge');
 requireAbsent(spanish, 'Lanzamiento · solo 2026', 'Stale Spanish pricing badge');
-requireAbsent(english, 'macOS 15+', 'Stale English deployment floor');
-requireAbsent(spanish, 'macOS 15+', 'Stale Spanish deployment floor');
+requireAbsent(english, 'macOS 26+', 'Stale English deployment floor');
+requireAbsent(spanish, 'macOS 26+', 'Stale Spanish deployment floor');
 requireAbsent(english, '160+ languages', 'Stale language catalog claim');
 requireAbsent(spanish, '160+ lenguajes', 'Stale Spanish language catalog claim');
 requireAbsent(english, 'fully local', 'Overbroad local-rendering claim');

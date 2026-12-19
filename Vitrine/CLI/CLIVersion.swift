@@ -26,8 +26,8 @@ nonisolated enum CLIVersion {
     }
 
     static let publicCommandName = "vitrine"
-    static let fallbackMarketingVersion = "2.3.0"
-    static let fallbackBuildNumber = "43"
+    static let fallbackMarketingVersion = "2.4.0"
+    static let fallbackBuildNumber = "44"
 
     static let usage = """
         vitrine --version [--json]
