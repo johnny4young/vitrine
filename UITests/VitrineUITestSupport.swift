@@ -70,18 +70,27 @@ extension XCTestCase {
     /// Scrolls the inspector until `identifier` sits inside its visible area. A control the
     /// scroll view clips still reports hittable, and a click there lands on the footer.
     @MainActor
-    func revealInInspector(_ identifier: String, in app: XCUIApplication) {
+    func revealInInspector(
+        _ identifier: String,
+        in app: XCUIApplication,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
         let scroll = element("editor-inspector", in: app)
             .children(matching: .scrollView).firstMatch
         let target = element(identifier, in: app)
-        XCTAssertTrue(scroll.waitForExistence(timeout: 3) && target.waitForExistence(timeout: 3))
+        XCTAssertTrue(
+            scroll.waitForExistence(timeout: 3) && target.waitForExistence(timeout: 3),
+            file: file, line: line)
         for _ in 0..<8 {
             let visible = scroll.frame.insetBy(dx: 0, dy: 2)
             if target.frame.minY >= visible.minY, target.frame.maxY <= visible.maxY { return }
             if target.frame.maxY > visible.maxY { scroll.swipeUp() } else { scroll.swipeDown() }
             Thread.sleep(forTimeInterval: 0.3)
         }
-        XCTFail("\(identifier) stays outside the inspector's visible area: \(target.frame)")
+        XCTFail(
+            "\(identifier) stays outside the inspector's visible area: \(target.frame)",
+            file: file, line: line)
     }
 
     /// Every AX element carrying `identifier`, resolved fresh on each call.
