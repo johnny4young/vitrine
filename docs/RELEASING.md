@@ -984,50 +984,29 @@ signed update path is rejected rather than published in a degraded state. The st
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
-<https://vitrineframe.app>) through `deploy-site.yml`. Every trigger validates the site.
-`main` can contain copy for unreleased app features while `MARKETING_VERSION` still names
-the previous release, so version equality is not release provenance.
-[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) decides instead:
+<https://vitrineframe.app>) through `deploy-site.yml`. The site does not wait for a
+release: every push to `main`, a manual dispatch, and the release workflow validate the
+site and then deploy `main`'s tip. Site copy may describe work that has not shipped yet.
+[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) keeps production
+unchanged only in two cases:
 
-- **Release tag** (the release workflow or a manual dispatch): production deploys only when
-  the annotated tag, its checked-out commit, the marketing version, and a stable published
-  GitHub Release all agree.
-- **Push to `main`**: production deploys from `HEAD` only when all of these hold:
-  - `v<MARKETING_VERSION>` is the latest published stable release.
-  - That tag's release workflow run succeeded, so QA, distribution, and the release's own
-    site deploy have finished.
-  - `HEAD` is still the tip of `main`, so a re-run or queued push run cannot roll
-    production back.
-  - `git diff` against the tag touches nothing that ships.
+- `v<MARKETING_VERSION>` is not yet a published stable GitHub Release. The site's version,
+  release highlights, and RSS feed all follow `project.yml`, so a merged version bump
+  stays off production until its release is public.
+- The run's commit is no longer `main`'s tip, so a re-run or queued run cannot roll
+  production back. The run for the newer commit owns production.
 
-  The allowed paths are `site/`, `docs/`, `.github/` (except `.github/actions/`),
-  `.claude/`, `.design-sync/`, `qa/`, the test targets, `scripts/` (except `build-dmg.sh`,
-  `fetch-*`, and the `*.env` dependency pins), `Makefile`, `LICENSE`, `.gitignore`,
-  `.swift-format`, `ruff.toml`, and top-level Markdown other than `CHANGELOG.md`. Any other
-  path blocks, including `project.yml`, `Package.swift`, `CHANGELOG.md`, `packaging/`, and
-  every app, CLI, and helper source tree. Production then stays unchanged until the next
-  release.
+A failed GitHub API call (other than a 404) or an unreadable `origin` fails the job rather
+than deploying. The step summary names the path taken. Push and release deploys use
+separate concurrency groups, so a queued push run never cancels the release's call.
 
-The push path fails closed. An unpublished, superseded, or unfinished release, or a run
-behind `main`, validates only. A failed GitHub API call (other than a 404), a missing or
-lightweight tag, a shallow checkout, an unreadable `origin`, or a failed diff fails the
-job. The step summary names the path taken. When production stays unchanged, it lists
-the paths that blocked it. Push and release deploys use separate concurrency groups, so
-a queued push run never replaces a queued release deploy. A re-run or dispatch of a
-release deploy republishes that tag's site, replacing newer copy a push deployed until
-the next push to `main` that changes `site/`. The release path runs the decision script
-from the workflow's commit, so a tag that predates the script can still be redeployed.
-This lets release-preparation merges exercise the complete site without announcing an
-artifact that users cannot download yet.
-
-After public-artifact QA and downstream distribution, the release workflow passes the
-tagged ref to the reusable deploy, which checks out that exact ref rather than mutable
-`main`. That direct call is deliberate: a release created with `GITHUB_TOKEN` does not
-emit another workflow run, and an independent release event would bypass the required
-ordering. A manual recovery deployment must supply the same published stable tag. The
-locked local Wrangler dependency consumes the `CLOUDFLARE_API_TOKEN` /
-`CLOUDFLARE_ACCOUNT_ID` secrets; an eligible production deployment fails rather than
-silently skipping when either credential is absent.
+After public-artifact QA and downstream distribution, the release workflow calls the
+reusable deploy, which publishes the now-released version from `main`. That direct call is
+deliberate: a release created with `GITHUB_TOKEN` does not emit another workflow run, and
+an independent release event would bypass the required ordering. The locked local
+Wrangler dependency consumes the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets;
+an eligible production deployment fails rather than silently skipping when either
+credential is absent.
 
 GitHub Pages serves only the appcast plus a redirect stub from the legacy
 `johnny4young.github.io/vitrine/` URL to the custom domain. The Cloudflare Pages project is

@@ -1089,17 +1089,9 @@ struct WorkflowConfigurationTests {
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
         let decision = try Self.text("scripts", "site-deploy-decision.sh")
         #expect(
-            site.contains(
-                "\"${decision}/scripts/site-deploy-decision.sh\" --project ../project.yml")
+            site.contains("../scripts/site-deploy-decision.sh --project ../project.yml")
                 && decision.contains("/project-version.sh\" --project \"$project\""),
             "the site deploy must read the version through the shared script")
-        // A redeployed release tag may predate the decision script, so it runs from this workflow.
-        #expect(
-            site.contains(
-                "git -C .. archive \"${GITHUB_WORKFLOW_SHA}\" scripts/site-deploy-decision.sh scripts/project-version.sh"
-            ),
-            "the site deploy must run the decision from the workflow's commit, not the checked-out tag"
-        )
 
         let makefile = try Self.text("Makefile")
         #expect(
@@ -1122,35 +1114,21 @@ struct WorkflowConfigurationTests {
             "the marketing site must refresh only after published QA and distribution")
         #expect(
             job.contains("uses: ./.github/workflows/deploy-site.yml")
-                && job.contains("release_ref: ${{ github.ref_name }}"),
-            "the release must deploy the exact tagged ref through the validated Cloudflare workflow"
-        )
-        #expect(
-            deploySite.contains("workflow_call:")
-                && deploySite.contains("release_ref:")
-                && deploySite.contains("required: true"),
-            "deploy-site.yml must require an explicit release ref from reusable and manual callers"
-        )
+                && deploySite.contains("workflow_call:") && !deploySite.contains("release_ref"),
+            "the release must refresh the site through the validated Cloudflare workflow")
         // The decision itself is exercised by `make site-deploy-check`; this pins the wiring.
         #expect(
             !deploySite.contains("\n  release:")
-                && deploySite.contains("ref: ${{ inputs.release_ref || github.sha }}")
-                && deploySite.contains("fetch-depth: 0")
-                && deploySite.contains("Verify website release provenance")
-                && deploySite.contains(
-                    "--release-ref=\"${REQUESTED_REF}\" --event=\"${GITHUB_EVENT_NAME}\" --ref=\"${GITHUB_REF}\""
-                )
+                && !deploySite.contains("paths:")
+                && deploySite.contains("ref: main\n")
+                && deploySite.contains("Decide whether production may deploy")
                 && deploySite.contains("if: steps.release.outputs.published == 'true'"),
-            "production must deploy only on the provenance script's decision for the checked-out commit"
+            "every main push must re-decide, and production must deploy only main's tip"
         )
-        // The push path reads the release run; a reusable workflow gets no more than its caller.
-        #expect(
-            deploySite.contains("  actions: read\n") && job.contains("      actions: read\n"),
-            "both the site deploy and the release job that calls it must grant actions: read")
         #expect(
             deploySite.contains(
-                "group: deploy-site-${{ inputs.release_ref && 'release' || 'main' }}"),
-            "a pending push run must not replace a pending release deploy")
+                "group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}"),
+            "a pending push run must not cancel the release's site refresh")
         let make = try Self.makefile()
         let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
         #expect(

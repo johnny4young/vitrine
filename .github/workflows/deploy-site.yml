@@ -1,33 +1,19 @@
 name: Deploy site
 
+# Production follows main's tip. Every push re-decides, so a site change never waits behind
+# a commit elsewhere; the release calls it once a bumped version is public.
 on:
   push:
     branches: [main]
-    paths:
-      - "site/**"
-      - ".github/workflows/deploy-site.yml"
   workflow_dispatch:
-    inputs:
-      release_ref:
-        description: "Published stable tag whose exact website source should deploy"
-        required: true
-        type: string
   workflow_call:
-    inputs:
-      release_ref:
-        description: "Published stable tag whose exact website source should deploy"
-        required: true
-        type: string
 
-# actions: read lets a push confirm the release run finished before it deploys.
 permissions:
-  actions: read
   contents: read
 
-# A pending push run must never replace a pending release deploy. Splitting the group is
-# safe because a push deploys only after the release run, and its deploy, succeeded.
+# A pending push run must never cancel the release's call, which would fail the release run.
 concurrency:
-  group: deploy-site-${{ inputs.release_ref && 'release' || 'main' }}
+  group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}
   cancel-in-progress: false
 
 jobs:
@@ -45,8 +31,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          ref: ${{ inputs.release_ref || github.sha }}
-          fetch-depth: 0
+          ref: main
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
@@ -83,24 +68,15 @@ jobs:
       - name: Validate
         run: npm test
 
-      # A release tag deploys only from its exact commit. A push to main deploys only from
-      # main's tip, after the latest release run succeeded, and while every app and CLI path
-      # matches that tag, because main may carry copy for unreleased features.
-      - name: Verify website release provenance
+      # The static version, release highlights and RSS follow project.yml, so production waits
+      # only while a bumped version is unpublished, and only main's tip ever deploys.
+      - name: Decide whether production may deploy
         id: release
         env:
           GH_TOKEN: ${{ github.token }}
-          REQUESTED_REF: ${{ inputs.release_ref }}
         run: |
           set -euo pipefail
-          # Run the decision from this workflow's commit: a redeployed tag may predate it.
-          decision="${RUNNER_TEMP}/site-deploy-decision"
-          mkdir -p "${decision}"
-          git -C .. archive "${GITHUB_WORKFLOW_SHA}" scripts/site-deploy-decision.sh scripts/project-version.sh \
-            | tar -x -C "${decision}"
-          "${decision}/scripts/site-deploy-decision.sh" --project ../project.yml \
-            --release-ref="${REQUESTED_REF}" --event="${GITHUB_EVENT_NAME}" --ref="${GITHUB_REF}" \
-            >> "$GITHUB_OUTPUT"
+          ../scripts/site-deploy-decision.sh --project ../project.yml >> "$GITHUB_OUTPUT"
 
       - name: Deploy to Cloudflare Pages
         if: steps.release.outputs.published == 'true'
