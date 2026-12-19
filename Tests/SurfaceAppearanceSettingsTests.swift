@@ -153,6 +153,20 @@ struct SurfaceAppearanceSettingsTests {
         #expect(try corner(.glass).alphaComponent == 0)
     }
 
+    /// An always-opaque popover keeps its own fill under glass and the shared one under solid.
+    @Test func glassFilledPopoverIsOpaqueInBothModes() throws {
+        func corner(_ appearance: SurfaceAppearance) throws -> NSColor {
+            try pixel(
+                Color.clear.frame(width: 20, height: 20)
+                    .chromePresentationSurface(.popover, glassFill: .red)
+                    .environment(\.surfaceAppearance, appearance),
+                x: 2, y: 2)
+        }
+        let glass = try #require(try corner(.glass).usingColorSpace(.sRGB))
+        #expect(glass.alphaComponent == 1 && glass.redComponent > glass.greenComponent)
+        #expect(try corner(.solid).alphaComponent == 1)
+    }
+
     /// The HUD panel sits outside every window tree, so its own root carries the setting.
     @Test func captureHUDCarriesTheSurfaceSettingToItsChrome() throws {
         func card(_ appearance: SurfaceAppearance) throws -> NSColor {

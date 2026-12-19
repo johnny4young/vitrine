@@ -79,9 +79,13 @@ extension View {
         modifier(ChromeShapeSurfaceModifier(role: role, shape: shape))
     }
 
-    /// Keeps sheet and popover content opaque when solid surfaces are active.
-    func chromePresentationSurface(_ role: ChromeSurfaceRole) -> some View {
-        modifier(ChromePresentationSurfaceModifier(fill: role.solidColor))
+    /// Keeps sheet and popover content opaque when solid surfaces are active, and under
+    /// glass too when `glassFill` is given.
+    func chromePresentationSurface(
+        _ role: ChromeSurfaceRole, glassFill: Color? = nil
+    ) -> some View {
+        modifier(
+            ChromePresentationSurfaceModifier(solidFill: role.solidColor, glassFill: glassFill))
     }
 }
 
@@ -106,16 +110,17 @@ private struct ChromeShapeSurfaceModifier<S: Shape>: ViewModifier {
 }
 
 private struct ChromePresentationSurfaceModifier: ViewModifier {
-    let fill: Color
+    let solidFill: Color
+    let glassFill: Color?
     @ChromeSurfaceResolution private var surface
 
-    // `presentationBackground` only covers sheets; a popover needs the fill on its content.
+    // The content fill keeps a popover opaque where `presentationBackground` does not reach.
     func body(content: Content) -> some View {
-        let isSolid = surface.usesSolidSurfaces
+        let fill = surface.usesSolidSurfaces ? solidFill : glassFill
         content
-            .background(isSolid ? fill : .clear)
+            .background(fill ?? .clear)
             .background {
-                if isSolid {
+                if let fill {
                     Color.clear.presentationBackground(fill)
                 }
             }
