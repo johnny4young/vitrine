@@ -171,7 +171,7 @@ struct RecipeAppliedBar: View {
         .popover(isPresented: $isShowingChanges, arrowEdge: .bottom) {
             RecipeChangesView(applied: applied, style: settings.style, changes: changes)
                 // Opaque, so the chips keep their contrast over a bright card.
-                .presentationBackground(VitrineTokens.Surface.panel)
+                .chromePresentationSurface(.popover, glassFill: VitrineTokens.Surface.panel)
         }
         // The bar's state outlives it, so the next recipe must not open the popover.
         .onDisappear { isShowingChanges = false }

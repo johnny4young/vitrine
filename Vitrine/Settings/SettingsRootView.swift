@@ -30,6 +30,7 @@ struct SettingsRootView: View {
         .frame(maxHeight: .infinity)
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, environment.appSettings.surfaceAppearance)
     }
 
     // MARK: - Sidebar

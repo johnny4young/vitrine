@@ -39,6 +39,7 @@ struct ComparisonBoardEditorView: View {
         .frame(minWidth: 860, minHeight: 560)
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .task(id: draft.previewKey(profile: settings.export.colorProfile)) {
             await preview.refresh(
                 isValid: draft.isValid,
@@ -99,7 +100,7 @@ struct ComparisonBoardEditorView: View {
         .padding(.vertical, 10)
         .padding(.trailing, VitrineTokens.Spacing.md)
         .padding(.leading, 86)
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -331,7 +332,7 @@ struct ComparisonBoardEditorView: View {
             }
             .padding(VitrineTokens.Spacing.lg)
         }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

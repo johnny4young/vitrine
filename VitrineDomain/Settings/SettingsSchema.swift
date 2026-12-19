@@ -61,7 +61,9 @@ public enum SettingsSchema {
     /// - `12`: adds the default-off loopback URL-capture preference
     ///   (`webAllowsLoopbackCapture`). Older stores read the secure default, so this
     ///   step only advances the version.
-    public static let current = 12
+    /// - `13`: adds the per-app surface appearance preference (`surfaceAppearance`).
+    ///   Older stores read the default (`glass`), so this step only advances the version.
+    public static let current = 13
 
     /// The `UserDefaults` key that stores the persisted schema version.
     public static let versionKey = "settingsSchemaVersion"
@@ -194,6 +196,9 @@ public enum SettingsSchema {
         // v11 → v12: adds the loopback-only URL-capture opt-in. It is an additive
         // boolean key with a documented default (false), so no transform is needed.
         Migration(from: 11, to: 12) { _ in },
+        // v12 → v13: adds the per-app surface appearance preference. Additive string
+        // key with a documented default (.glass), so no transform is needed.
+        Migration(from: 12, to: 13) { _ in },
     ]
 
     /// Whether the store holds any key this app is known to write. Used to tell a

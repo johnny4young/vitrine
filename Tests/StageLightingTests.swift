@@ -6,12 +6,6 @@ import VitrineRendering
 
 @Suite("Stage lighting")
 struct StageLightingTests {
-    @Test func reduceTransparencyOrIncreaseContrastShowTheFlatStage() {
-        #expect(StageLighting.isLit(reduceTransparency: false, increasedContrast: false))
-        #expect(!StageLighting.isLit(reduceTransparency: true, increasedContrast: false))
-        #expect(!StageLighting.isLit(reduceTransparency: false, increasedContrast: true))
-    }
-
     @Test func cardFrameIsTheFittedCardCenteredOnTheStage() {
         let stage = CGSize(width: 800, height: 600)
         #expect(

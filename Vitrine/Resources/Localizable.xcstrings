@@ -20656,6 +20656,50 @@
         }
       }
     },
+    "Surface appearance" : {
+      "comment" : "Settings General pane: per-app glass vs solid surface appearance label.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apariencia de superficie"
+          }
+        }
+      }
+    },
+    "Glass" : {
+      "comment" : "Surface appearance option: translucent glass and stage lighting.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cristal"
+          }
+        }
+      }
+    },
+    "Choose translucent glass chrome or flat solid surfaces across Vitrine." : {
+      "comment" : "Settings General pane: tooltip for surface appearance picker.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige una interfaz translúcida tipo cristal o superficies sólidas y planas en Vitrine."
+          }
+        }
+      }
+    },
+    "System accessibility keeps surfaces solid" : {
+      "comment" : "Settings General pane: note shown when macOS Reduce Transparency or Increase Contrast overrides Glass.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La accesibilidad del sistema mantiene las superficies sólidas"
+          }
+        }
+      }
+    },
     "Settings sections" : {
       "comment" : "VoiceOver container label for the Settings navigation sidebar.",
       "localizations" : {

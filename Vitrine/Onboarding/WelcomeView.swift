@@ -92,6 +92,7 @@ struct WelcomeView: View {
         .frame(minHeight: 360, idealHeight: 770)
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .accessibilityContainerIdentifier("welcome-view")
         // Help and Settings have their own recorders; re-read when returning here.
         .onReceive(

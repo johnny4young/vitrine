@@ -60,6 +60,7 @@ struct CanvasDock: View {
     let magicBackground: MagicBackgroundModel
     let presentFramePaywall: () -> Void
 
+    @Environment(\.surfaceAppearance) private var surfaceAppearance
     @State private var openPane: InspectorPane?
     @State private var lastClose: DockPopoverClose?
 
@@ -76,7 +77,10 @@ struct CanvasDock: View {
                         now: ProcessInfo.processInfo.systemUptime)
                 }
                 .background {
-                    DockPopoverAnchor(isPresented: openPane == pane) {
+                    DockPopoverAnchor(
+                        isPresented: openPane == pane,
+                        surfaceAppearance: surfaceAppearance
+                    ) {
                         lastClose = DockPopoverClose(
                             pane: pane, uptime: ProcessInfo.processInfo.systemUptime)
                         if openPane == pane { openPane = nil }
@@ -96,7 +100,7 @@ struct CanvasDock: View {
             }
         }
         .padding(5)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .chromeSurface(.raised, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
@@ -161,10 +165,11 @@ struct DockPopoverClose: Equatable {
 /// window, Escape, or an explicit close.
 private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
     let isPresented: Bool
+    let surfaceAppearance: SurfaceAppearance
     let onClose: () -> Void
     @ViewBuilder let content: (UndoManager?) -> Content
 
-    func makeCoordinator() -> Coordinator { Coordinator() }
+    func makeCoordinator() -> DockPopoverCoordinator { DockPopoverCoordinator() }
 
     /// Never the hit view, so a click reaches the button in front of it.
     final class AnchorView: NSView {
@@ -177,44 +182,86 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
         let coordinator = context.coordinator
         coordinator.onClose = onClose
         coordinator.isPresented = isPresented
+        coordinator.surfaceAppearance = surfaceAppearance
         guard isPresented else { return coordinator.close() }
-        guard coordinator.popover == nil else { return }
+        if coordinator.popover != nil {
+            if coordinator.lastSurfaceAppearance != surfaceAppearance,
+                let window = view.window
+            {
+                coordinator.hosting?.rootView = makeRootView(
+                    undoManager: window.undoManager,
+                    coordinator: coordinator,
+                    surfaceAppearance: surfaceAppearance)
+                coordinator.lastSurfaceAppearance = surfaceAppearance
+            }
+            return
+        }
         // On the next turn, once the anchor is laid out in its window.
-        Task { [weak view, content] in
+        Task { [weak view] in
             guard let view, let window = view.window, coordinator.isPresented,
                 coordinator.popover == nil
             else { return }
+            let currentAppearance = coordinator.surfaceAppearance
             let hosting = NSHostingController(
-                rootView: content(window.undoManager).onExitCommand { coordinator.close() })
+                rootView: makeRootView(
+                    undoManager: window.undoManager,
+                    coordinator: coordinator,
+                    surfaceAppearance: currentAppearance))
             hosting.sizingOptions = .preferredContentSize
             let popover = NSPopover()
             popover.behavior = .semitransient
             popover.contentViewController = hosting
             popover.delegate = coordinator
             coordinator.popover = popover
+            coordinator.hosting = hosting
+            coordinator.lastSurfaceAppearance = currentAppearance
             popover.show(relativeTo: view.bounds, of: view, preferredEdge: .maxY)
             // Keyboard focus follows, so Tab reaches the section and Escape closes it.
             hosting.view.window?.makeKey()
         }
     }
 
-    static func dismantleNSView(_ view: NSView, coordinator: Coordinator) {
+    private func makeRootView(
+        undoManager: UndoManager?,
+        coordinator: DockPopoverCoordinator,
+        surfaceAppearance: SurfaceAppearance
+    ) -> AnyView {
+        AnyView(
+            content(undoManager)
+                .environment(\.surfaceAppearance, surfaceAppearance)
+                .onExitCommand { [weak coordinator] in coordinator?.close() })
+    }
+
+    static func dismantleNSView(_ view: NSView, coordinator: DockPopoverCoordinator) {
         coordinator.onClose = nil
         coordinator.isPresented = false
         coordinator.close()
+        coordinator.clearReferences()
+    }
+}
+
+/// Owns the dock's open popover until AppKit reports it closed, so a re-render during the
+/// close animation cannot orphan it and a late close from a replaced popover is ignored.
+final class DockPopoverCoordinator: NSObject, NSPopoverDelegate {
+    var popover: NSPopover?
+    var hosting: NSHostingController<AnyView>?
+    var surfaceAppearance: SurfaceAppearance = .fallback
+    var lastSurfaceAppearance: SurfaceAppearance?
+    var onClose: (() -> Void)?
+    var isPresented = false
+
+    func close() { popover?.close() }
+
+    func clearReferences() {
+        popover = nil
+        hosting = nil
+        lastSurfaceAppearance = nil
     }
 
-    final class Coordinator: NSObject, NSPopoverDelegate {
-        var popover: NSPopover?
-        var onClose: (() -> Void)?
-        var isPresented = false
-
-        func close() { popover?.close() }
-
-        func popoverDidClose(_ notification: Notification) {
-            popover = nil
-            onClose?()
-        }
+    func popoverDidClose(_ notification: Notification) {
+        guard let closed = notification.object as? NSPopover, closed === popover else { return }
+        clearReferences()
+        onClose?()
     }
 }
 
@@ -286,7 +333,7 @@ struct CanvasModeButton: View {
                 : VitrineCommand.toggleCanvasMode.systemImageName,
             action: toggle
         )
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .chromeSurface(.raised, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
         .help(Text(verbatim: "\(title) (⇧⌘F)"))
         .accessibilityLabel(Text(verbatim: title))
         .accessibilityIdentifier("canvas-mode-button")

@@ -232,6 +232,7 @@ struct EditorView: View {
     var body: some View {
         withDialogs(withEvents(editorLayout))
             .tint(VitrineTokens.Accent.systemText)
+            .environment(\.surfaceAppearance, environment.appSettings.surfaceAppearance)
     }
 
     /// The editor's columns and window-level chrome.

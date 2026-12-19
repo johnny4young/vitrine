@@ -74,8 +74,12 @@ enum ExportPreflightPrompt {
         return prepared.redactedLineRanges.isEmpty ? config.code : prepared.sidecarText
     }
 
-    static func makePanel(_ model: ExportPreflightModel) -> NSPanel {
-        let hosting = NSHostingController(rootView: ExportPreflightView(model: model))
+    static func makePanel(
+        _ model: ExportPreflightModel,
+        surfaceAppearance: SurfaceAppearance = AppEnvironment.shared.appSettings.surfaceAppearance
+    ) -> NSPanel {
+        let hosting = NSHostingController(
+            rootView: ExportPreflightView(model: model, surfaceAppearance: surfaceAppearance))
         // Sized once below; the default options re-measure on every update.
         hosting.sizingOptions = []
         let panel = Panel(
@@ -284,6 +288,7 @@ final class ExportPreflightModel {
 /// cover style and the three ways out.
 struct ExportPreflightView: View {
     let model: ExportPreflightModel
+    var surfaceAppearance: SurfaceAppearance = .fallback
 
     /// Rows past this many scroll, so the sheet never outgrows a small screen.
     private static let visibleRows = 6
@@ -304,6 +309,7 @@ struct ExportPreflightView: View {
         }
         .frame(width: ExportPreflightPrompt.width)
         .background(VitrineTokens.Surface.card)
+        .environment(\.surfaceAppearance, surfaceAppearance)
         .tint(VitrineTokens.Accent.systemText)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("export-preflight")

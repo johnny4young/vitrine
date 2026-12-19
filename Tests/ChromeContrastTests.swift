@@ -142,6 +142,7 @@ struct ChromeContrastTests {
             ]
             let surfaces = [
                 ("window", VitrineTokens.Surface.window),
+                ("panel", VitrineTokens.Surface.panel),
                 ("card", VitrineTokens.Surface.card),
                 ("inset", VitrineTokens.Surface.inset),
                 ("row", VitrineTokens.Surface.row),
@@ -184,6 +185,24 @@ struct ChromeContrastTests {
                     #expect(high >= normal)
                 }
             }
+        }
+    }
+
+    /// Solid chrome stays off the stage and keeps labels readable in every appearance.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func solidChromeSeparatesFromTheStageAndCarriesLabels(scheme: ColorScheme, highContrast: Bool) {
+        let chrome = VitrineTokens.Surface.solidChromePalette.resolved(
+            scheme: scheme, highContrast: highContrast)
+        let stage = Brand.Palette.stage.resolved(scheme: scheme, highContrast: highContrast)
+        let separation = Brand.Contrast.ratio(chrome, on: stage)
+        #expect(separation >= 1.1, "\(separation):1 off the stage in \(scheme), \(highContrast)")
+        for palette in [
+            Brand.Palette.textPrimary, Brand.Palette.textSecondary,
+            VitrineTokens.Text.tertiaryPalette,
+        ] {
+            let ratio = Brand.Contrast.ratio(
+                palette.resolved(scheme: scheme, highContrast: highContrast), on: chrome)
+            #expect(ratio >= Brand.Contrast.aaNormal, "\(ratio):1 in \(scheme), \(highContrast)")
         }
     }
 

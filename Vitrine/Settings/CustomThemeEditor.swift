@@ -180,6 +180,7 @@ struct CustomThemeEditor: View {
         .frame(width: 460)
         .frame(minHeight: 520)
         .background(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .tint(VitrineTokens.Accent.systemText)
         .onExitCommand(perform: onCancel)
         .accessibilityIdentifier("custom-theme-editor")

@@ -17,7 +17,7 @@ extension EditorView {
             codeColumnSource
             codeColumnFooter
         }
-        .background(.ultraThinMaterial)
+        .chromeSurface(.pane)
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -862,7 +862,7 @@ extension EditorView {
                     Label("Drop to load", systemImage: "square.and.arrow.down")
                         .font(.headline)
                         .padding(Brand.Spacing.sm)
-                        .background(.regularMaterial, in: Capsule())
+                        .chromeSurface(.raised, in: Capsule())
                 }
                 .padding(Brand.Spacing.xs)
                 .allowsHitTesting(false)

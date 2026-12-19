@@ -56,6 +56,8 @@ struct MenuBarContent: View {
         // Controls follow the user's macOS accent; `Color.accentColor` is the app's
         // brand asset in this repo, so use the token that reads the system accent.
         .tint(VitrineTokens.Accent.systemText)
+        .chromeSurface(.popover)
+        .environment(\.surfaceAppearance, settings.surfaceAppearance)
         .accessibilityContainerIdentifier("menubar-panel")
         .onExitCommand {
             dismiss()

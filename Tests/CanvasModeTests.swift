@@ -126,6 +126,29 @@ struct CanvasModeTests {
                 afterPressing: .canvas, open: nil, lastClose: closed, now: 102) == .canvas)
     }
 
+    /// A popover still closing keeps its slot, and only its own close notification frees it.
+    @Test func aClosingDockPopoverKeepsItsSlotUntilItsOwnCloseArrives() {
+        let coordinator = DockPopoverCoordinator()
+        var closes = 0
+        coordinator.onClose = { closes += 1 }
+        let open = NSPopover()
+        coordinator.popover = open
+
+        coordinator.close()
+        coordinator.close()
+        #expect(coordinator.popover === open)
+
+        coordinator.popoverDidClose(
+            Notification(name: NSPopover.didCloseNotification, object: NSPopover()))
+        #expect(coordinator.popover === open)
+        #expect(closes == 0)
+
+        coordinator.popoverDidClose(
+            Notification(name: NSPopover.didCloseNotification, object: open))
+        #expect(coordinator.popover == nil)
+        #expect(closes == 1)
+    }
+
     /// Collapsing keeps the text view alive at its column width, so its text, wrap and
     /// undo survive, but hides it from the key-view loop so typing cannot reach it.
     @Test func collapsingTheColumnsKeepsTheCodeEditorAndDropsItsFocus() throws {
