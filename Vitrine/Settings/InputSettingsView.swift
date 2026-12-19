@@ -73,6 +73,8 @@ struct WebCaptureConsentRow: View {
             }
             .buttonStyle(.plain)
             .foregroundStyle(VitrineTokens.Accent.systemText)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 3)
+            .accessibilityLabel("Revoke network capture consent")
             .accessibilityIdentifier("web-capture-revoke-consent-button")
         } else {
             Text("Not used yet")
@@ -223,6 +225,8 @@ struct WebCaptureControls: View {
                 Button("Clear All Web Data", role: .destructive) {
                     confirmsClearingSessions = true
                 }
+                .buttonStyle(.bordered)
+                .tint(VitrineTokens.Accent.destructiveText)
                 .disabled(isClearingSessions)
                 .accessibilityHint(
                     "Removes website data saved by Vitrine; it does not end server-side sessions."
@@ -416,6 +420,7 @@ struct WebCaptureControls: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Capsule(), padding: 2)
         .accessibilityLabel(viewportSegmentLabel(for: kind))
         .accessibilityValue(viewportSizeLabel(for: kind) ?? "")
         .accessibilityAddTraits(isOn ? [.isSelected] : [])

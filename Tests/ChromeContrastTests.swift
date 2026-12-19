@@ -293,11 +293,139 @@ struct ChromeContrastTests {
         #expect(Brand.Contrast.ratio(label, on: fill) >= 4.5)
     }
 
+    /// Composite chrome tiles, sidebars, and text wells must preserve AA text contrast
+    /// across all appearances, including Light Mode and Increased Contrast.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func chromeLabelsMeetAAOnSettingsTilesAndFieldWells(
+        scheme: ColorScheme, highContrast: Bool
+    ) {
+        let window = NSColor(
+            VitrineTokens.Surface.windowPalette.resolved(scheme: scheme, highContrast: highContrast)
+        )
+        let tile = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.tilePalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let sidebar = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.sidebarPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let field = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.fieldFillPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: tile)
+
+        for (name, surface) in [("tile", tile), ("sidebar", sidebar), ("field", field)] {
+            for (tier, text) in [
+                ("primary", Brand.Palette.textPrimary),
+                ("secondary", Brand.Palette.textSecondary),
+                ("tertiary", VitrineTokens.Text.tertiaryPalette),
+            ] {
+                let ratio = Brand.Contrast.ratio(
+                    text.resolved(scheme: scheme, highContrast: highContrast),
+                    on: Color(nsColor: surface))
+                #expect(
+                    ratio >= Brand.Contrast.aaNormal,
+                    "\(tier) on \(name) is \(ratio):1 in \(scheme)/\(highContrast)")
+            }
+        }
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func secondaryTextReadsOnSegmentTrackInAllAppearances(
+        scheme: ColorScheme, highContrast: Bool
+    ) {
+        let window = NSColor(
+            VitrineTokens.Surface.windowPalette.resolved(scheme: scheme, highContrast: highContrast)
+        )
+        let tile = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.tilePalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: window)
+        let track = VitrineTokens.Accent.composite(
+            NSColor(
+                VitrineTokens.Chrome.segmentTrackPalette.resolved(
+                    scheme: scheme, highContrast: highContrast)),
+            over: tile)
+        let ratio = Brand.Contrast.ratio(
+            Brand.Palette.textSecondary.resolved(scheme: scheme, highContrast: highContrast),
+            on: Color(nsColor: track))
+        #expect(
+            ratio >= Brand.Contrast.aaNormal,
+            "secondary on segment track is \(ratio):1 in \(scheme)/\(highContrast)")
+    }
+
+    @Test(arguments: [ColorScheme.light, .dark])
+    func highContrastStrengthensSeparatorsTilesTracksAndFields(_ scheme: ColorScheme) throws {
+        for (name, palette) in [
+            ("separator", VitrineTokens.Line.separatorPalette),
+            ("tile", VitrineTokens.Chrome.tilePalette),
+            ("sidebar", VitrineTokens.Chrome.sidebarPalette),
+            ("segmentTrack", VitrineTokens.Chrome.segmentTrackPalette),
+            ("fieldFill", VitrineTokens.Chrome.fieldFillPalette),
+            ("border", Brand.Palette.border),
+        ] {
+            let base = try #require(
+                NSColor(palette.resolved(scheme: scheme, highContrast: false))
+                    .usingColorSpace(.sRGB))
+            let high = try #require(
+                NSColor(palette.resolved(scheme: scheme, highContrast: true))
+                    .usingColorSpace(.sRGB))
+            #expect(
+                high.alphaComponent > base.alphaComponent,
+                "\(name) high-contrast alpha did not increase in \(scheme)")
+        }
+    }
+
+    /// The inset well must stay distinguishable from the cards and rows around it.
+    @Test(arguments: [ColorScheme.light, .dark], [false, true])
+    func insetStaysDistinctFromCardsAndRows(scheme: ColorScheme, highContrast: Bool) {
+        let inset = VitrineTokens.Surface.insetPalette.resolved(
+            scheme: scheme, highContrast: highContrast)
+        for (name, palette) in [
+            ("card", VitrineTokens.Surface.cardPalette), ("row", VitrineTokens.Surface.rowPalette),
+        ] {
+            let raised = palette.resolved(scheme: scheme, highContrast: highContrast)
+            #expect(
+                Brand.Contrast.ratio(inset, on: raised) > 1.03,
+                "inset matches \(name) in \(scheme)/\(highContrast)")
+        }
+    }
+
 }
 
 @MainActor
 @Suite("Paywall composition")
 struct PaywallCompositionTests {
+    private struct StaticProvider: EntitlementProvider {
+        let cachedIsPro: Bool
+        func currentIsPro() async -> Bool { cachedIsPro }
+    }
+
+    private func clickCenter(of view: NSView, in window: NSWindow) throws {
+        let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+            window.sendEvent(
+                try #require(
+                    NSEvent.mouseEvent(
+                        with: type, location: point, modifierFlags: [],
+                        timestamp: ProcessInfo.processInfo.systemUptime,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0,
+                        clickCount: 1, pressure: 1)))
+        }
+    }
+
+    private func waitUntil(_ predicate: () -> Bool) async {
+        let deadline = ContinuousClock.now + .seconds(2)
+        while !predicate(), ContinuousClock.now < deadline {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
     /// Evaluates the body that holds the buy control, which adopts the accent fill.
     @Test func paywallComposesAtItsFixedWidth() {
         let host = NSHostingView(
@@ -306,5 +434,54 @@ struct PaywallCompositionTests {
         host.layoutSubtreeIfNeeded()
         #expect(host.fittingSize.width == 380)
         #expect(host.fittingSize.height > 0)
+    }
+
+    @Test func proGatedControlRunsActionOnlyWhenUnlockedAndComposesInBothStates() async throws {
+        let locked = Entitlements(provider: StaticProvider(cachedIsPro: false))
+        let unlocked = Entitlements(provider: StaticProvider(cachedIsPro: true))
+        var lockedCalls = 0
+        var unlockedCalls = 0
+
+        let lockedHost = NSHostingView(
+            rootView: Text(verbatim: "Use Brand Kit")
+                .padding(8)
+                .proGated(.brandKit, entitlements: locked) { lockedCalls += 1 })
+        let unlockedHost = NSHostingView(
+            rootView: Text(verbatim: "Use Brand Kit")
+                .padding(8)
+                .proGated(.brandKit, entitlements: unlocked) { unlockedCalls += 1 })
+
+        lockedHost.layoutSubtreeIfNeeded()
+        unlockedHost.layoutSubtreeIfNeeded()
+        #expect(lockedHost.fittingSize.width > 0)
+        #expect(lockedHost.fittingSize.height > 0)
+        #expect(unlockedHost.fittingSize.width > 0)
+        #expect(unlockedHost.fittingSize.height > 0)
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 120), styleMask: [.titled],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        defer {
+            for sheet in window.sheets { window.endSheet(sheet) }
+            window.orderOut(nil)
+        }
+
+        unlockedHost.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
+        window.contentView = unlockedHost
+        window.orderFrontRegardless()
+        unlockedHost.layoutSubtreeIfNeeded()
+        try clickCenter(of: unlockedHost, in: window)
+        await waitUntil { unlockedCalls > 0 }
+        #expect(unlockedCalls == 1)
+        #expect(window.sheets.isEmpty)
+
+        lockedHost.frame = NSRect(x: 0, y: 0, width: 240, height: 60)
+        window.contentView = lockedHost
+        lockedHost.layoutSubtreeIfNeeded()
+        try clickCenter(of: lockedHost, in: window)
+        await waitUntil { !window.sheets.isEmpty }
+        #expect(lockedCalls == 0)
+        #expect(window.sheets.count == 1)
     }
 }

@@ -54,10 +54,71 @@ extension View {
         .selectionRing(
             isSelected, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
     }
+
+    /// Adds a keyboard focus ring around controls styled with `.plain`, which drop
+    /// macOS's native focus outline.
+    func plainFocusRing<S: InsettableShape>(
+        _ shape: S, padding: CGFloat = 2, glow: Bool = false
+    ) -> some View {
+        modifier(PlainFocusRing(shape: shape, padding: padding, glow: glow))
+    }
+
+    func plainFocusRing(
+        cornerRadius: CGFloat = VitrineTokens.Radius.control,
+        padding: CGFloat = 2, glow: Bool = false
+    ) -> some View {
+        plainFocusRing(
+            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous),
+            padding: padding, glow: glow)
+    }
+}
+
+private struct PlainFocusRing<S: InsettableShape>: ViewModifier {
+    let shape: S
+    let padding: CGFloat
+    let glow: Bool
+
+    func body(content: Content) -> some View {
+        PlainFocusRingHost(shape: shape, padding: padding, glow: glow) {
+            content
+        }
+    }
+}
+
+private struct PlainFocusRingHost<Content: View, S: InsettableShape>: View {
+    let shape: S
+    let padding: CGFloat
+    let glow: Bool
+    @ViewBuilder let content: Content
+
+    @FocusState private var isFocused: Bool
+
+    var body: some View {
+        let focused = isFocused
+        let ringShape = shape.inset(by: -padding)
+        content
+            .focused($isFocused)
+            .overlay {
+                if focused {
+                    ringShape
+                        .strokeBorder(VitrineTokens.Line.focusRing, lineWidth: Brand.Stroke.focus)
+                        .allowsHitTesting(false)
+                }
+            }
+            .background {
+                if glow && focused {
+                    ringShape
+                        .stroke(VitrineTokens.Line.focusGlow, lineWidth: 3)
+                        .allowsHitTesting(false)
+                }
+            }
+    }
 }
 
 /// A button-style toggle whose on state is the selection ink, not the window's accent.
 struct SelectionToggleStyle: ToggleStyle {
+    @Environment(\.colorSchemeContrast) private var contrast
+
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: VitrineTokens.Radius.sm, style: .continuous)
         Button {
@@ -78,9 +139,19 @@ struct SelectionToggleStyle: ToggleStyle {
                             ? VitrineTokens.Chrome.selectionInk
                             : VitrineTokens.Chrome.segmentTrack)
                 )
+                .overlay {
+                    if contrast == .increased && !configuration.isOn {
+                        shape
+                            .strokeBorder(
+                                VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline
+                            )
+                            .allowsHitTesting(false)
+                    }
+                }
                 .contentShape(shape)
         }
         .buttonStyle(.plain)
+        .plainFocusRing(shape, padding: 1.5)
         .accessibilityAddTraits(configuration.isOn ? [.isSelected] : [])
     }
 }

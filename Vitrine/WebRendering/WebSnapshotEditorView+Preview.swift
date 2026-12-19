@@ -132,6 +132,7 @@ extension WebSnapshotEditorView {
             .frame(width: Self.tileSize.width + 2 * SelectionMetrics.outset)
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 2)
         .accessibilityLabel(accessibilityLabel)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityIdentifier(identifier)
@@ -194,6 +195,7 @@ extension WebSnapshotEditorView {
                         VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Capsule(), padding: 2)
         .keyboardShortcut(.cancelAction)
         .accessibilityIdentifier("web-snapshot-cancel-button")
     }
