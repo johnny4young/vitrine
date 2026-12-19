@@ -116,14 +116,30 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
   return { element, themes, langs, timers, click, video, videoButton, mediaQuery, observed, intersect };
 }
 
-// Runs the shipped surface.js against the header's Glass toggle.
+// Runs the shipped surface.js against the header's Light/Dark and Glass/Solid controls.
 export function loadSurfaceScript(storage = {}) {
   const body = stub();
+  const light = stub();
+  const dark = stub();
   const buttons = [stub()];
+  const byId = { 'set-light': light, 'set-dark': dark };
   vm.runInNewContext(surfaceSource, {
-    document: { body, querySelectorAll: () => buttons },
+    document: {
+      body,
+      getElementById: (id) => byId[id] ?? null,
+      querySelectorAll: () => buttons,
+    },
     localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },
   });
   const pressed = () => buttons.map((button) => button.attributes['aria-pressed']);
-  return { body, buttons, pressed, pick: (index) => buttons[index].emit('click') };
+  return {
+    body,
+    light,
+    dark,
+    buttons,
+    pressed,
+    pick: (index) => buttons[index].emit('click'),
+    pickLight: () => light.emit('click'),
+    pickDark: () => dark.emit('click'),
+  };
 }

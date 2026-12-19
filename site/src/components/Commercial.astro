@@ -7,8 +7,9 @@ interface Props { copy: SiteCopy; }
 const { copy } = Astro.props;
 
 const releaseVersion = '2.3.0';
-const rawPolarCheckout = (import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO ?? '').trim();
-const polarCheckoutUrl = rawPolarCheckout.startsWith('https://') ? rawPolarCheckout : '';
+const polarCheckoutUrl = parsePolarCheckoutUrl(
+  import.meta.env.PUBLIC_POLAR_CHECKOUT_PRO?.trim() ?? '',
+);
 const macBundleCheckoutUrl = parsePolarCheckoutUrl(
   import.meta.env.PUBLIC_POLAR_CHECKOUT_MAC_BUNDLE?.trim() ?? '',
 );

@@ -175,6 +175,19 @@ struct SettingsPaneBehaviorTests {
         #expect(
             codeFieldSource.contains(
                 "isFocused ? VitrineTokens.Line.focusRing : VitrineTokens.Line.border"))
+
+        let recentsSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "Recents", "RecentsGalleryView.swift"),
+            encoding: .utf8)
+        #expect(
+            recentsSource.contains(
+                ".plainFocusRing(cornerRadius: VitrineTokens.Radius.md, padding: 2)"))
+        #expect(recentsSource.contains(".plainFocusRing(Circle(), padding: 2)"))
+
+        let multiSizeSource = try String(
+            contentsOf: Self.repoFile("Vitrine", "Export", "MultiSizeExportView.swift"),
+            encoding: .utf8)
+        #expect(multiSizeSource.contains(".plainFocusRing(cornerRadius: 5, padding: 2)"))
     }
 
     private static func catalog() throws -> [String: Any] {

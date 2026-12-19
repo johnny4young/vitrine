@@ -95,3 +95,25 @@ test('surface appearance is Glass until it is turned off, then remembers Solid',
   assert.equal(reloaded.body.classList.contains('vitrine-solid'), false);
   assert.equal(storage['vitrine-landing-surface'], 'glass');
 });
+
+test('header appearance script toggles and persists Light/Dark without site.js or cli-docs.js', () => {
+  const storage = {};
+  const header = loadSurfaceScript(storage);
+  assert.equal(header.body.classList.contains('vitrine-dark'), false);
+  assert.equal(header.light.attributes['aria-pressed'], 'true');
+  assert.equal(header.dark.attributes['aria-pressed'], 'false');
+
+  header.pickDark();
+  assert.equal(header.body.classList.contains('vitrine-dark'), true);
+  assert.equal(header.light.attributes['aria-pressed'], 'false');
+  assert.equal(header.dark.attributes['aria-pressed'], 'true');
+  assert.equal(storage['vitrine-landing-b-appearance'], 'dark');
+
+  const reloaded = loadSurfaceScript(storage);
+  assert.equal(reloaded.body.classList.contains('vitrine-dark'), true);
+  assert.equal(reloaded.dark.attributes['aria-pressed'], 'true');
+
+  reloaded.pickLight();
+  assert.equal(reloaded.body.classList.contains('vitrine-dark'), false);
+  assert.equal(storage['vitrine-landing-b-appearance'], 'light');
+});

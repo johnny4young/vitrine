@@ -48,6 +48,7 @@ const robots = await read('robots.txt');
 const headers = await read('_headers');
 const rss = await read('rss.xml');
 const siteScript = await readFile(new URL('../public/scripts/site.js', import.meta.url), 'utf8');
+const surfaceScript = await readFile(new URL('../public/scripts/surface.js', import.meta.url), 'utf8');
 const newsletterScript = await read('scripts/newsletter.js');
 const projectSpec = await readFile(resolve(process.cwd(), '..', 'project.yml'), 'utf8');
 const readme = await readFile(resolve(process.cwd(), '..', 'README.md'), 'utf8');
@@ -230,6 +231,12 @@ try {
   throw new Error(`newsletter.js must parse as valid JavaScript: ${error.message}`);
 }
 
+try {
+  Function(surfaceScript);
+} catch (error) {
+  throw new Error(`surface.js must parse as valid JavaScript: ${error.message}`);
+}
+
 const packageJson = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
 const dependencyNames = Object.keys({
   ...packageJson.dependencies,
@@ -269,6 +276,8 @@ const raySo = await read('compare/ray-so.html');
 const spanishRaySo = await read('es/compare/ray-so.html');
 requireAbsent(raySo, '(⌘⇧S)', 'Ray.so comparison page');
 requireAbsent(spanishRaySo, '(⌘⇧S)', 'Spanish Ray.so comparison page');
+requireText(raySo, 'src="/scripts/surface.js"', 'Comparison page header appearance script');
+requireText(spanishRaySo, 'src="/scripts/surface.js"', 'Spanish comparison page header appearance script');
 
 for (const required of [
   'rss.xml',

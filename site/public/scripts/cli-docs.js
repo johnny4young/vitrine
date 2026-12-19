@@ -1,29 +1,4 @@
 (function () {
-  function getPreference(key) {
-    try { return localStorage.getItem(key); } catch (_) { return null; }
-  }
-
-  function setPreference(key, value) {
-    try { localStorage.setItem(key, value); } catch (_) { /* Storage is optional. */ }
-  }
-
-  var light = document.getElementById('set-light');
-  var dark = document.getElementById('set-dark');
-  var appearanceKey = 'vitrine-landing-b-appearance';
-
-  function applyAppearance(mode) {
-    var isDark = mode === 'dark';
-    document.body.classList.toggle('vitrine-dark', isDark);
-    light.classList.toggle('active', !isDark);
-    dark.classList.toggle('active', isDark);
-    light.setAttribute('aria-pressed', String(!isDark));
-    dark.setAttribute('aria-pressed', String(isDark));
-  }
-
-  applyAppearance(getPreference(appearanceKey) || 'light');
-  light.addEventListener('click', function () { setPreference(appearanceKey, 'light'); applyAppearance('light'); });
-  dark.addEventListener('click', function () { setPreference(appearanceKey, 'dark'); applyAppearance('dark'); });
-
   document.querySelectorAll('.cli-copy').forEach(function (button) {
     button.addEventListener('click', function () {
       var code = button.parentElement.querySelector('code').textContent;

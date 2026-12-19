@@ -542,6 +542,7 @@ private struct RecentsCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: VitrineTokens.Radius.md, padding: 2)
             .disabled(
                 isSelectingForComparison && comparisonIndex == nil && !canAddToComparison
             )
@@ -648,6 +649,7 @@ private struct RecentsCard: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Circle(), padding: 2)
         .help("Copy rendered image to the clipboard")
         .accessibilityLabel(
             "\(String(localized: "Copy Image")), \(kind.name), \(kind.detail)"
