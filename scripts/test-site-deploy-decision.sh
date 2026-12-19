@@ -67,7 +67,11 @@ change() {
 }
 
 # The site follows main's tip whatever project.yml names, published or not.
+export FAKE_LATEST=v1.2.0 SITE_RELEASED_VERSION=1.2.0
 check 'main at its tip' 0 deploy=true 'Production deploys from main'
+FAKE_LATEST=v1.3.0 check 'release published mid-run' 0 deploy=false 'was published after'
+SITE_RELEASED_VERSION='' check 'no built version' 1 '' 'SITE_RELEASED_VERSION'
+FAKE_API_ERROR='Server Error (HTTP 500)' check 'API failure at deploy' 1 '' 'HTTP 500'
 GITHUB_EVENT_NAME=workflow_dispatch GITHUB_REF=refs/tags/v1.2.0 \
     check 'any trigger deploys main' 0 deploy=true 'Production deploys from main'
 

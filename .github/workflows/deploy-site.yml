@@ -77,8 +77,11 @@ jobs:
       - name: Validate
         run: npm test
 
+      # Right before the upload: main's tip, and no release published since the build.
       - name: Decide whether production may deploy
         id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           ../scripts/site-deploy-decision.sh >> "$GITHUB_OUTPUT"

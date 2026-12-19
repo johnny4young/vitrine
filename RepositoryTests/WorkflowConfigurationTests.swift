@@ -1124,7 +1124,8 @@ struct WorkflowConfigurationTests {
             !deploySite.contains("\n  release:")
                 && !deploySite.contains("paths:")
                 && deploySite.contains("ref: main\n")
-                && deploySite.contains("Decide whether production may deploy")
+                && deploySite.contains(
+                    "id: decide\n        env:\n          GH_TOKEN: ${{ github.token }}")
                 && deploySite.contains("if: steps.decide.outputs.deploy == 'true'"),
             "every main push must re-decide, and production must deploy only main's tip"
         )

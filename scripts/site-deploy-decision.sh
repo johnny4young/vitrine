@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Decide what the website deploy may publish; never deploys anything itself.
 # stdout is one GitHub Actions line: deploy=true|false, or SITE_RELEASED_VERSION=X.Y.Z with
-# --released-version. Diagnostics belong on stderr.
+# --released-version. The deploy decision reads SITE_RELEASED_VERSION. Diagnostics go to stderr.
 set -euo pipefail
 
 usage() {
-    printf 'usage: site-deploy-decision.sh [--released-version --repository OWNER/REPO]\n       site-deploy-decision.sh --self-test\n'
+    printf 'usage: site-deploy-decision.sh [--released-version] [--repository OWNER/REPO]\n       site-deploy-decision.sh --self-test\n'
 }
 
 argument_error() {
@@ -40,16 +40,24 @@ if "$self_test"; then
     exec "$BASH" "$(dirname "${BASH_SOURCE[0]}")/test-site-deploy-decision.sh"
 fi
 
-# The newest public release, not project.yml, sets the site's version, highlights and RSS.
-if "$released_version"; then
-    [ -n "$repository" ] || argument_error
+[ -n "$repository" ] || argument_error
+
+latest_release() {
+    local tag
     tag="$(gh api "repos/${repository}/releases/latest" --jq '.tag_name')" \
         || fail "Could not read the latest published release of ${repository}."
     [[ "$tag" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
         || fail "The latest published release tag '${tag}' is not vX.Y.Z."
-    printf 'SITE_RELEASED_VERSION=%s\n' "${tag#v}"
+    printf '%s\n' "${tag#v}"
+}
+
+# The newest public release, not project.yml, sets the site's version, highlights and RSS.
+if "$released_version"; then
+    released="$(latest_release)"
+    printf 'SITE_RELEASED_VERSION=%s\n' "$released"
     exit 0
 fi
+[ -n "${SITE_RELEASED_VERSION:-}" ] || fail "SITE_RELEASED_VERSION names the version this build shows."
 
 summarize() {
     printf '%s\n' "$@" >&2
@@ -64,6 +72,14 @@ main_commit="${main_line%%[[:space:]]*}"
 if [ "$main_commit" != "$head_commit" ]; then
     summarize "### Source validated; production unchanged" "" \
         "main has moved to ${main_commit:0:12}; the run for that commit owns production."
+    printf 'deploy=false\n'
+    exit 0
+fi
+# A release published mid-run must not be overwritten by a build of the previous one.
+latest="$(latest_release)"
+if [ "$latest" != "$SITE_RELEASED_VERSION" ]; then
+    summarize "### Source validated; production unchanged" "" \
+        "Release ${latest} was published after this build of ${SITE_RELEASED_VERSION}; the release deploys it."
     printf 'deploy=false\n'
     exit 0
 fi
