@@ -37,10 +37,8 @@ const labels = content[locale].ui;
       <div class="appearance" role="group" aria-label={labels.appearance}>
         <button id="set-light" class="active" aria-label={labels.light} aria-pressed="true" title={labels.light}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.2"></circle><path d="M12 2.5v2.4M12 19.1v2.4M4.6 4.6l1.7 1.7M17.7 17.7l1.7 1.7M2.5 12h2.4M19.1 12h2.4M4.6 19.4l1.7-1.7M17.7 6.3l1.7-1.7"></path></svg></button>
         <button id="set-dark" aria-label={labels.dark} aria-pressed="false" title={labels.dark}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.2A8 8 0 0 1 9.8 4 7.2 7.2 0 1 0 20 14.2Z"></path></svg></button>
-      </div>
-      <div class="appearance" role="group" aria-label={labels.surfaceAppearance}>
-        <button data-surface="glass" aria-label={labels.glass} aria-pressed="false" title={labels.glass}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="12.5" height="12.5" rx="3"></rect><path d="M9.5 4h7.5A3 3 0 0 1 20 7v7.5"></path></svg></button>
-        <button data-surface="solid" class="active" aria-label={labels.solid} aria-pressed="true" title={labels.solid}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="4.5" width="15" height="15" rx="3.5" fill="currentColor"></rect></svg></button>
+        <span class="appearance-sep" aria-hidden="true"></span>
+        <button data-surface-toggle class="active" aria-label={labels.glass} aria-pressed="true" title={labels.glass}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="6" width="12.5" height="12.5" rx="3"></rect><path d="M9.5 4h7.5A3 3 0 0 1 20 7v7.5"></path></svg></button>
       </div>
       <a class="btn btn-primary" data-download href="/download" style="padding:8px 14px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v11M7.5 10l4.5 4.5L16.5 10M5 19.5h14"></path></svg><span>{labels.download}</span></a>
     </div>

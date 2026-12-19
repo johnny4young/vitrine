@@ -76,18 +76,22 @@ test('rejected video.play() resets paused state so the toggle stays on Play', as
   assert.equal(videoButton.attributes['aria-label'], 'Play video');
 });
 
-test('surface appearance stays Solid until Glass is picked, then remembers it', () => {
+test('surface appearance is Glass until it is turned off, then remembers Solid', () => {
   const storage = {};
   const header = loadSurfaceScript(storage);
-  assert.equal(header.body.classList.contains('vitrine-glass'), false);
-  assert.deepEqual(header.pressed(), ['false', 'true']);
+  assert.equal(header.body.classList.contains('vitrine-solid'), false);
+  assert.deepEqual(header.pressed(), ['true']);
 
   header.pick(0);
-  assert.equal(header.body.classList.contains('vitrine-glass'), true);
-  assert.deepEqual(header.pressed(), ['true', 'false']);
-  assert.equal(storage['vitrine-landing-surface'], 'glass');
+  assert.equal(header.body.classList.contains('vitrine-solid'), true);
+  assert.deepEqual(header.pressed(), ['false']);
+  assert.equal(storage['vitrine-landing-surface'], 'solid');
 
   const reloaded = loadSurfaceScript(storage);
-  assert.equal(reloaded.body.classList.contains('vitrine-glass'), true);
-  assert.deepEqual(reloaded.pressed(), ['true', 'false']);
+  assert.equal(reloaded.body.classList.contains('vitrine-solid'), true);
+  assert.deepEqual(reloaded.pressed(), ['false']);
+
+  reloaded.pick(0);
+  assert.equal(reloaded.body.classList.contains('vitrine-solid'), false);
+  assert.equal(storage['vitrine-landing-surface'], 'glass');
 });

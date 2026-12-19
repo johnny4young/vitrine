@@ -116,10 +116,10 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
   return { element, themes, langs, timers, click, video, videoButton, mediaQuery, observed, intersect };
 }
 
-// Runs the shipped surface.js against the header's Glass and Solid buttons.
+// Runs the shipped surface.js against the header's Glass toggle.
 export function loadSurfaceScript(storage = {}) {
   const body = stub();
-  const buttons = ['glass', 'solid'].map((surface) => stub({ surface }));
+  const buttons = [stub()];
   vm.runInNewContext(surfaceSource, {
     document: { body, querySelectorAll: () => buttons },
     localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },

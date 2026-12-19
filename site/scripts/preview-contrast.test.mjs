@@ -27,7 +27,7 @@ for (const theme of ['one-dark', 'one-light', 'dracula']) {
 
 const css = await readFile(new URL('../src/styles/global.css', import.meta.url), 'utf8');
 const tokens = (name) => [...css.matchAll(new RegExp(String.raw`--${name}:\s*(#[\da-f]{6})`, 'gi'))].map((m) => m[1]);
-const chromeMix = Number(css.match(/body\.vitrine-glass \{ --chrome-mix: (\d+)%;/)[1]) / 100;
+const chromeMix = Number(css.match(/\n  body \{ --chrome-mix: (\d+)%;/)[1]) / 100;
 const over = (hex, backdrop) => '#' + hex.slice(1).match(/../g)
   .map((v) => Math.round(parseInt(v, 16) * chromeMix + backdrop * (1 - chromeMix)).toString(16).padStart(2, '0')).join('');
 const contrast = (a, b) => { const [x, y] = [luminance(a), luminance(b)]; return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };

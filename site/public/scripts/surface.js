@@ -1,23 +1,24 @@
-/* Surface appearance mirrors the app setting: the site chrome stays Solid until a
-   visitor picks Glass. Storage can be blocked in sandboxed previews, so it is optional. */
+/* Surface appearance mirrors the app setting: Glass chrome by default, Solid once a
+   visitor turns Glass off. Storage can be blocked in sandboxed previews, so it is optional. */
 (function () {
   var KEY = "vitrine-landing-surface";
-  var buttons = Array.prototype.slice.call(document.querySelectorAll("[data-surface]"));
+  var toggles = Array.prototype.slice.call(document.querySelectorAll("[data-surface-toggle]"));
   function apply(surface) {
-    document.body.classList.toggle("vitrine-glass", surface === "glass");
-    buttons.forEach(function (b) {
-      var pressed = b.dataset.surface === surface;
-      b.classList.toggle("active", pressed);
-      b.setAttribute("aria-pressed", String(pressed));
+    var glass = surface !== "solid";
+    document.body.classList.toggle("vitrine-solid", !glass);
+    toggles.forEach(function (b) {
+      b.classList.toggle("active", glass);
+      b.setAttribute("aria-pressed", String(glass));
     });
   }
   var stored = null;
   try { stored = localStorage.getItem(KEY); } catch (e) { /* ignore */ }
-  apply(stored === "glass" ? "glass" : "solid");
-  buttons.forEach(function (b) {
+  apply(stored === "solid" ? "solid" : "glass");
+  toggles.forEach(function (b) {
     b.addEventListener("click", function () {
-      try { localStorage.setItem(KEY, b.dataset.surface); } catch (e) { /* ignore */ }
-      apply(b.dataset.surface);
+      var next = document.body.classList.contains("vitrine-solid") ? "glass" : "solid";
+      try { localStorage.setItem(KEY, next); } catch (e) { /* ignore */ }
+      apply(next);
     });
   });
 })();
