@@ -3,71 +3,21 @@
      a no-op, never fatal. */
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* ignore */ } }
-  /* appearance & surface switchers */
+  /* appearance toggle */
   (function () {
     var KEY = "vitrine-landing-b-appearance";
-    var SURFACE_KEY = "vitrine-landing-surface";
-    var schemeButtons = Array.from(document.querySelectorAll("[data-scheme]"));
     var light = document.getElementById("set-light"), dark = document.getElementById("set-dark");
-    if (light && schemeButtons.indexOf(light) === -1) { light.dataset.scheme = "light"; schemeButtons.push(light); }
-    if (dark && schemeButtons.indexOf(dark) === -1) { dark.dataset.scheme = "dark"; schemeButtons.push(dark); }
-    var surfaceButtons = Array.from(document.querySelectorAll("[data-surface]"));
-    var metaScheme = document.querySelector('meta[name="color-scheme"]');
-
-    function bindPreference(options) {
-      function apply(raw) {
-        var next = raw === options.activeValue ? options.activeValue : options.defaultValue;
-        var active = next === options.activeValue;
-        document.body.classList.toggle(options.bodyClass, active);
-        if (options.onApply) options.onApply(next);
-        options.buttons.forEach(function (button) {
-          var pressed = button.dataset[options.attr] === next;
-          button.classList.toggle("active", pressed);
-          button.setAttribute("aria-pressed", String(pressed));
-        });
-      }
-      apply(lsGet(options.storageKey) || options.defaultValue);
-      options.buttons.forEach(function (button) {
-        button.addEventListener("click", function () {
-          var next = button.dataset[options.attr] === options.activeValue ? options.activeValue : options.defaultValue;
-          lsSet(options.storageKey, next);
-          apply(next);
-        });
-      });
-      return apply;
+    function apply(mode) {
+      var isDark = mode === "dark";
+      document.body.classList.toggle("vitrine-dark", isDark);
+      light.classList.toggle("active", !isDark);
+      dark.classList.toggle("active", isDark);
+      light.setAttribute("aria-pressed", String(!isDark));
+      dark.setAttribute("aria-pressed", String(isDark));
     }
-
-    var applyScheme = bindPreference({
-      buttons: schemeButtons,
-      attr: "scheme",
-      storageKey: KEY,
-      defaultValue: "light",
-      activeValue: "dark",
-      bodyClass: "vitrine-dark",
-      onApply: function (next) {
-        if (metaScheme && metaScheme.tagName === "META") metaScheme.setAttribute("content", next);
-      },
-    });
-    var applySurface = bindPreference({
-      buttons: surfaceButtons,
-      attr: "surface",
-      storageKey: SURFACE_KEY,
-      defaultValue: "glass",
-      activeValue: "solid",
-      bodyClass: "vitrine-solid",
-    });
-
-    if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
-      window.addEventListener("storage", function (event) {
-        if (event.key === KEY || event.key === null) applyScheme(event.key === null ? (lsGet(KEY) || "light") : (event.newValue || "light"));
-        if (event.key === SURFACE_KEY || event.key === null) applySurface(event.key === null ? (lsGet(SURFACE_KEY) || "glass") : (event.newValue || "glass"));
-      });
-      window.addEventListener("pageshow", function (event) {
-        if (!event.persisted) return;
-        applyScheme(lsGet(KEY) || "light");
-        applySurface(lsGet(SURFACE_KEY) || "glass");
-      });
-    }
+    apply(lsGet(KEY) || "light");
+    light.onclick = function () { lsSet(KEY, "light"); apply("light"); };
+    dark.onclick = function () { lsSet(KEY, "dark"); apply("dark"); };
   })();
 
   /* ---------- style bench ---------- */
@@ -94,7 +44,7 @@
 
     function paintTheme(name) {
       var th = THEMES[name];
-      card.style.background = th.bg;
+      card.style.setProperty("--card-bg", th.bg);
       codeEl.style.color = th.fg;
       nameEl.style.color = th.fg;
       codeEl.style.setProperty("--ck", th.k);
@@ -123,6 +73,18 @@
       var b = e.target.closest(".chip"); if (!b) return;
       press(this, b); paintSnippet(b.dataset.lang);
     });
+    /* Surface appearance mirrors the app setting: Glass by default, Solid on request. */
+    var SURFACE_KEY = "vitrine-landing-surface";
+    var surfaces = document.getElementById("surfaces");
+    function paintSurface(surface) {
+      document.body.classList.toggle("vitrine-solid", surface === "solid");
+      surfaces.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.surface === surface)); });
+    }
+    surfaces.addEventListener("click", function (e) {
+      var b = e.target.closest(".chip"); if (!b) return;
+      lsSet(SURFACE_KEY, b.dataset.surface); paintSurface(b.dataset.surface);
+    });
+    paintSurface(lsGet(SURFACE_KEY) === "solid" ? "solid" : "glass");
     paintTheme("one-dark");
   })();
 

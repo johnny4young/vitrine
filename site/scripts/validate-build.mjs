@@ -88,32 +88,6 @@ requireText(english, 'Native Swift ·', 'English native Swift positioning');
 requireText(english, 'local rendering, zero cloud uploads', 'English scoped zero cloud uploads claim');
 requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
 requireText(english, 'id="bench"', 'Style bench');
-requireText(english, 'id="appearance-switcher"', 'Hero appearance switcher');
-requireText(spanish, 'id="appearance-switcher"', 'Spanish hero appearance switcher');
-requireText(english, 'id="surfaces"', 'Style bench surface switcher');
-requireText(spanish, 'id="surfaces"', 'Spanish style bench surface switcher');
-for (const [html, label] of [[english, 'English'], [spanish, 'Spanish']]) {
-  requireText(html, '<meta name="color-scheme" content="light">', `${label} color-scheme meta`);
-  for (const attr of ['data-scheme="light"', 'data-scheme="dark"', 'data-surface="solid"', 'data-surface="glass"']) {
-    const count = [...html.matchAll(new RegExp(attr.replace(/"/g, '\\"'), 'g'))].length;
-    if (count !== 2) {
-      throw new Error(`${label} switcher ${attr}: expected 2 occurrences, found ${count}`);
-    }
-  }
-  const salonTag = html.match(/<div\b[^>]*\bclass="[^"]*\bsalon\b[^"]*"[^>]*>/);
-  if (!salonTag) {
-    throw new Error(`${label}: missing .salon wrapper`);
-  }
-  if (/\baria-hidden\s*=\s*"true"/i.test(salonTag[0])) {
-    throw new Error(`${label}: appearance switcher must not sit inside aria-hidden`);
-  }
-}
-for (const label of ['>Light<', '>Dark<', '>Solid<', '>Glass<']) {
-  requireText(english, label, `English appearance label ${label}`);
-}
-for (const label of ['>Claro<', '>Oscuro<', '>Sólido<', '>Cristal<']) {
-  requireText(spanish, label, `Spanish appearance label ${label}`);
-}
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
 requireText(english, 'id="whats-new"', 'Changelog section');
@@ -288,14 +262,6 @@ const raySo = await read('compare/ray-so.html');
 const spanishRaySo = await read('es/compare/ray-so.html');
 requireAbsent(raySo, '(⌘⇧S)', 'Ray.so comparison page');
 requireAbsent(spanishRaySo, '(⌘⇧S)', 'Spanish Ray.so comparison page');
-requireText(raySo, 'src="/scripts/appearance.js"', 'Compare page appearance script');
-requireText(spanishRaySo, 'src="/scripts/appearance.js"', 'Spanish compare page appearance script');
-const appearanceScript = await read('scripts/appearance.js');
-try {
-  Function(appearanceScript);
-} catch (error) {
-  throw new Error(`appearance.js must parse as valid JavaScript: ${error.message}`);
-}
 
 for (const required of [
   'rss.xml',

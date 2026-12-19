@@ -76,100 +76,19 @@ test('rejected video.play() resets paused state so the toggle stays on Play', as
   assert.equal(videoButton.attributes['aria-label'], 'Play video');
 });
 
-test('appearance and surface switchers default to Light and Glass and toggle in one click', () => {
-  const site = loadSiteScript();
-  const [headerLight, headerDark, heroLight, heroDark] = site.schemeButtons;
-  const [heroSolid, heroGlass, benchSolid, benchGlass] = site.surfaceButtons;
+test('surface appearance defaults to Glass and remembers Solid', () => {
+  const storage = {};
+  const bench = loadSiteScript({ storage });
+  const pressed = () => bench.surfaces.map((chip) => chip.attributes['aria-pressed']);
+  assert.equal(bench.body.classList.contains('vitrine-solid'), false);
+  assert.deepEqual(pressed(), ['true', 'false']);
 
-  assert.equal(site.body.classList.contains('vitrine-dark'), false);
-  assert.equal(site.body.classList.contains('vitrine-solid'), false);
-  assert.equal(site.metaScheme.attributes.content, 'light');
-  assert.equal(heroLight.attributes['aria-pressed'], 'true');
-  assert.equal(heroDark.attributes['aria-pressed'], 'false');
-  assert.equal(heroGlass.attributes['aria-pressed'], 'true');
-  assert.equal(heroSolid.attributes['aria-pressed'], 'false');
-  assert.equal(benchGlass.attributes['aria-pressed'], 'true');
+  bench.click('surfaces', bench.surfaces[1]);
+  assert.equal(bench.body.classList.contains('vitrine-solid'), true);
+  assert.deepEqual(pressed(), ['false', 'true']);
+  assert.equal(storage['vitrine-landing-surface'], 'solid');
 
-  heroDark.emit('click');
-  assert.equal(site.body.classList.contains('vitrine-dark'), true);
-  assert.equal(site.metaScheme.attributes.content, 'dark');
-  assert.equal(site.storage.get('vitrine-landing-b-appearance'), 'dark');
-  assert.equal(headerDark.attributes['aria-pressed'], 'true');
-  assert.equal(headerLight.attributes['aria-pressed'], 'false');
-  assert.equal(heroDark.attributes['aria-pressed'], 'true');
-  assert.equal(heroDark.classList.contains('active'), true);
-
-  heroSolid.emit('click');
-  assert.equal(site.body.classList.contains('vitrine-solid'), true);
-  assert.equal(site.storage.get('vitrine-landing-surface'), 'solid');
-  assert.equal(heroSolid.attributes['aria-pressed'], 'true');
-  assert.equal(benchSolid.attributes['aria-pressed'], 'true');
-  assert.equal(heroGlass.attributes['aria-pressed'], 'false');
-  assert.equal(benchGlass.attributes['aria-pressed'], 'false');
-
-  benchGlass.emit('click');
-  assert.equal(site.body.classList.contains('vitrine-solid'), false);
-  assert.equal(site.storage.get('vitrine-landing-surface'), 'glass');
-  assert.equal(heroGlass.attributes['aria-pressed'], 'true');
-  assert.equal(benchGlass.attributes['aria-pressed'], 'true');
-
-  headerLight.emit('click');
-  assert.equal(site.body.classList.contains('vitrine-dark'), false);
-  assert.equal(site.metaScheme.attributes.content, 'light');
-  assert.equal(heroLight.attributes['aria-pressed'], 'true');
-});
-
-test('appearance and surface switchers restore stored values, sync storage events, and tolerate blocked storage', () => {
-  const restored = loadSiteScript({
-    initialStorage: {
-      'vitrine-landing-b-appearance': 'dark',
-      'vitrine-landing-surface': 'solid',
-    },
-  });
-  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
-  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
-  assert.equal(restored.metaScheme.attributes.content, 'dark');
-  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'true');
-  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'true');
-
-  restored.emitStorage('unrelated-key', 'dark');
-  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
-  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
-
-  restored.emitStorage('vitrine-landing-b-appearance', 'light');
-  restored.emitStorage('vitrine-landing-surface', 'glass');
-  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
-  assert.equal(restored.body.classList.contains('vitrine-solid'), false);
-  assert.equal(restored.metaScheme.attributes.content, 'light');
-  assert.equal(restored.schemeButtons[0].attributes['aria-pressed'], 'true');
-  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'false');
-  assert.equal(restored.surfaceButtons[1].attributes['aria-pressed'], 'true');
-  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'false');
-
-  // localStorage.clear() emits key === null and resets both preferences to defaults.
-  restored.schemeButtons[3].emit('click');
-  restored.surfaceButtons[0].emit('click');
-  restored.storage.clear();
-  restored.emitStorage(null, null);
-  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
-  assert.equal(restored.body.classList.contains('vitrine-solid'), false);
-  assert.equal(restored.metaScheme.attributes.content, 'light');
-
-  // BFCache restore re-reads stored preferences when persisted is true.
-  restored.storage.set('vitrine-landing-b-appearance', 'dark');
-  restored.storage.set('vitrine-landing-surface', 'solid');
-  restored.emitPageShow(false);
-  assert.equal(restored.body.classList.contains('vitrine-dark'), false);
-  restored.emitPageShow(true);
-  assert.equal(restored.body.classList.contains('vitrine-dark'), true);
-  assert.equal(restored.body.classList.contains('vitrine-solid'), true);
-  assert.equal(restored.metaScheme.attributes.content, 'dark');
-  assert.equal(restored.schemeButtons[3].attributes['aria-pressed'], 'true');
-  assert.equal(restored.surfaceButtons[0].attributes['aria-pressed'], 'true');
-
-  const blocked = loadSiteScript({ throwStorage: true });
-  blocked.schemeButtons[3].emit('click');
-  blocked.surfaceButtons[0].emit('click');
-  assert.equal(blocked.body.classList.contains('vitrine-dark'), true);
-  assert.equal(blocked.body.classList.contains('vitrine-solid'), true);
+  const reloaded = loadSiteScript({ storage });
+  assert.equal(reloaded.body.classList.contains('vitrine-solid'), true);
+  assert.deepEqual(reloaded.surfaces.map((chip) => chip.attributes['aria-pressed']), ['false', 'true']);
 });

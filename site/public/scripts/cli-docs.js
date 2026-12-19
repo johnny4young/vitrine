@@ -10,40 +10,19 @@
   var light = document.getElementById('set-light');
   var dark = document.getElementById('set-dark');
   var appearanceKey = 'vitrine-landing-b-appearance';
-  var surfaceKey = 'vitrine-landing-surface';
-  var metaScheme = document.querySelector('meta[name="color-scheme"]');
 
   function applyAppearance(mode) {
     var isDark = mode === 'dark';
     document.body.classList.toggle('vitrine-dark', isDark);
-    if (metaScheme && metaScheme.tagName === 'META') metaScheme.setAttribute('content', isDark ? 'dark' : 'light');
-    if (light) {
-      light.classList.toggle('active', !isDark);
-      light.setAttribute('aria-pressed', String(!isDark));
-    }
-    if (dark) {
-      dark.classList.toggle('active', isDark);
-      dark.setAttribute('aria-pressed', String(isDark));
-    }
-  }
-
-  function applySurface(surface) {
-    document.body.classList.toggle('vitrine-solid', surface === 'solid');
+    light.classList.toggle('active', !isDark);
+    dark.classList.toggle('active', isDark);
+    light.setAttribute('aria-pressed', String(!isDark));
+    dark.setAttribute('aria-pressed', String(isDark));
   }
 
   applyAppearance(getPreference(appearanceKey) || 'light');
-  applySurface(getPreference(surfaceKey) || 'glass');
-  if (light) light.addEventListener('click', function () { setPreference(appearanceKey, 'light'); applyAppearance('light'); });
-  if (dark) dark.addEventListener('click', function () { setPreference(appearanceKey, 'dark'); applyAppearance('dark'); });
-  window.addEventListener('storage', function (event) {
-    if (event.key === appearanceKey || event.key === null) applyAppearance(event.key === null ? (getPreference(appearanceKey) || 'light') : (event.newValue || 'light'));
-    if (event.key === surfaceKey || event.key === null) applySurface(event.key === null ? (getPreference(surfaceKey) || 'glass') : (event.newValue || 'glass'));
-  });
-  window.addEventListener('pageshow', function (event) {
-    if (!event.persisted) return;
-    applyAppearance(getPreference(appearanceKey) || 'light');
-    applySurface(getPreference(surfaceKey) || 'glass');
-  });
+  light.addEventListener('click', function () { setPreference(appearanceKey, 'light'); applyAppearance('light'); });
+  dark.addEventListener('click', function () { setPreference(appearanceKey, 'dark'); applyAppearance('dark'); });
 
   document.querySelectorAll('.cli-copy').forEach(function (button) {
     button.addEventListener('click', function () {

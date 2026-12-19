@@ -14,7 +14,7 @@ const { copy } = Astro.props;
     <div class="bench">
       <div class="bench-grid">
         <div class="bench-stage" id="stage" style="background:var(--grad-aurora)">
-          <div class="bench-card" id="benchCard" style="background:#1c1d24">
+          <div class="bench-card" id="benchCard" style="--card-bg:#1c1d24">
             <div class="titlebar"><span class="tl" style="background:var(--tl-red)"></span><span class="tl" style="background:var(--tl-yellow)"></span><span class="tl" style="background:var(--tl-green)"></span><span class="fname" id="benchName">Counter.swift</span></div>
 <pre class="code" id="benchCode"><span class="k">import</span> SwiftUI
 
@@ -30,29 +30,29 @@ const { copy } = Astro.props;
         <div class="bench-controls">
           <p class="ctl-label" data-copy="bench.bg" set:html={copy.home["bench.bg"]}></p>
           <div class="swatches" id="swatches">
-            <button type="button" class="swatch" data-grad="var(--grad-aurora)" aria-pressed="true" aria-label="Aurora" title="Aurora" style="background:var(--grad-aurora)"></button>
-            <button type="button" class="swatch" data-grad="var(--grad-ocean)" aria-pressed="false" aria-label="Ocean" title="Ocean" style="background:var(--grad-ocean)"></button>
-            <button type="button" class="swatch" data-grad="var(--grad-sunset)" aria-pressed="false" aria-label="Sunset" title="Sunset" style="background:var(--grad-sunset)"></button>
-            <button type="button" class="swatch" data-grad="var(--grad-forest)" aria-pressed="false" aria-label="Forest" title="Forest" style="background:var(--grad-forest)"></button>
-            <button type="button" class="swatch" data-grad="var(--grad-night)" aria-pressed="false" aria-label="Night" title="Night" style="background:var(--grad-night)"></button>
-            <button type="button" class="swatch" data-grad="var(--grad-carbon)" aria-pressed="false" aria-label="Carbon" title="Carbon" style="background:var(--grad-carbon)"></button>
+            <button class="swatch" data-grad="var(--grad-aurora)" aria-pressed="true" aria-label="Aurora" title="Aurora" style="background:var(--grad-aurora)"></button>
+            <button class="swatch" data-grad="var(--grad-ocean)" aria-pressed="false" aria-label="Ocean" title="Ocean" style="background:var(--grad-ocean)"></button>
+            <button class="swatch" data-grad="var(--grad-sunset)" aria-pressed="false" aria-label="Sunset" title="Sunset" style="background:var(--grad-sunset)"></button>
+            <button class="swatch" data-grad="var(--grad-forest)" aria-pressed="false" aria-label="Forest" title="Forest" style="background:var(--grad-forest)"></button>
+            <button class="swatch" data-grad="var(--grad-night)" aria-pressed="false" aria-label="Night" title="Night" style="background:var(--grad-night)"></button>
+            <button class="swatch" data-grad="var(--grad-carbon)" aria-pressed="false" aria-label="Carbon" title="Carbon" style="background:var(--grad-carbon)"></button>
           </div>
           <p class="ctl-label" data-copy="bench.theme" set:html={copy.home["bench.theme"]}></p>
           <div class="chips" id="themes">
-            <button type="button" class="chip" data-theme="one-dark" aria-pressed="true">One Dark</button>
-            <button type="button" class="chip" data-theme="one-light" aria-pressed="false">One Light</button>
-            <button type="button" class="chip" data-theme="dracula" aria-pressed="false">Dracula</button>
-          </div>
-          <p class="ctl-label">{copy.ui.surface}</p>
-          <div class="chips" id="surfaces" role="group" aria-label={copy.ui.surface}>
-            <button type="button" class="chip" data-surface="solid" aria-pressed="false">{copy.ui.solid}</button>
-            <button type="button" class="chip active" data-surface="glass" aria-pressed="true">{copy.ui.glass}</button>
+            <button class="chip" data-theme="one-dark" aria-pressed="true">One Dark</button>
+            <button class="chip" data-theme="one-light" aria-pressed="false">One Light</button>
+            <button class="chip" data-theme="dracula" aria-pressed="false">Dracula</button>
           </div>
           <p class="ctl-label" data-copy="bench.lang" set:html={copy.home["bench.lang"]}></p>
           <div class="chips" id="langs">
-            <button type="button" class="chip" data-lang="swift" aria-pressed="true">Swift</button>
-            <button type="button" class="chip" data-lang="ts" aria-pressed="false">TypeScript</button>
-            <button type="button" class="chip" data-lang="py" aria-pressed="false">Python</button>
+            <button class="chip" data-lang="swift" aria-pressed="true">Swift</button>
+            <button class="chip" data-lang="ts" aria-pressed="false">TypeScript</button>
+            <button class="chip" data-lang="py" aria-pressed="false">Python</button>
+          </div>
+          <p class="ctl-label" id="surfaces-label">{copy.ui.surfaceAppearance}</p>
+          <div class="chips" id="surfaces" role="group" aria-labelledby="surfaces-label">
+            <button class="chip" data-surface="glass" aria-pressed="true">{copy.ui.glass}</button>
+            <button class="chip" data-surface="solid" aria-pressed="false">{copy.ui.solid}</button>
           </div>
           <p class="bench-note" data-copy="bench.note" set:html={copy.home["bench.note"]}></p>
         </div>

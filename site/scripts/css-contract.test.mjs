@@ -33,22 +33,13 @@ test('video toggle overrides the global focus ring for contrast over media', () 
   assert.doesNotMatch(rule.body, /var\(--focus-ring\)/);
 });
 
-test('glass surfaces retain unprefixed backdrop-filter, honor a11y media, and avoid left accent bars', () => {
-  assert.doesNotMatch(css, /-webkit-backdrop-filter/, 'LightningCSS drops unprefixed backdrop-filter if -webkit-backdrop-filter is authored manually');
-  assert.match(css, /\.appearance-bar\s*\{[^}]*\bbackdrop-filter:\s*var\(--chrome-blur\);/);
-  assert.doesNotMatch(
-    css,
-    /\bborder-(?:left|inline-start)(?:-width)?\s*:[^;{}]*\b(?:[2-5](?:\.\d+)?|6(?:\.0+)?)(?:px|pt)\b/i,
-    'Do not use 2-6px/pt leading accent bars',
-  );
-  // Avoid nested backdrop-filter inside sticky <nav>, which is already a backdrop root.
-  const baseRules = rules(css.slice(0, start));
-  for (const selector of ['.appearance', '.lang']) {
-    const rule = baseRules.find((item) => item.selector === selector);
-    assert.ok(rule, `Expected ${selector} rule`);
-    assert.doesNotMatch(rule.body, /\bbackdrop-filter\s*:/, `${selector} should not nest backdrop-filter inside <nav>`);
+test('Solid surfaces replace glass on request and under Reduce Transparency or Increase Contrast', () => {
+  const solid = /\{\s*--glass-mix:\s*100%;\s*--glass-blur:\s*none;\s*\}/;
+  assert.match(css, new RegExp(String.raw`body\.vitrine-solid\s*` + solid.source));
+  assert.match(css, new RegExp(String.raw`@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*body\s*` + solid.source));
+  for (const selector of ['.frame .win', '.bench-card']) {
+    const rule = rules(css).find((r) => r.selector === selector);
+    assert.match(rule.body, /var\(--glass-mix\)/, `${selector} ignores the surface appearance`);
+    assert.match(rule.body, /backdrop-filter:\s*var\(--glass-blur\)/, `${selector} ignores the surface appearance`);
   }
-  assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?forced-color-adjust:\s*none;/);
-  assert.match(css, /@media\s*\(forced-colors:\s*active\)[\s\S]*?\.tag-pill[\s\S]*?backdrop-filter:\s*none;/);
-  assert.match(css, /@media\s*\(prefers-reduced-transparency:\s*reduce\)[\s\S]*?--chrome-blur:\s*none;/);
 });

@@ -68,7 +68,6 @@ const productSchema = {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#11121a" media="(prefers-color-scheme: dark)" />
     <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)" />
     <title>{copy.meta.title}</title>
@@ -104,18 +103,6 @@ const productSchema = {
     {!noindex && <script is:inline type="application/ld+json" set:html={JSON.stringify(productSchema)} />}
   </head>
   <body>
-    <script is:inline>
-      try {
-        var scheme = localStorage.getItem('vitrine-landing-b-appearance');
-        var surface = localStorage.getItem('vitrine-landing-surface');
-        if (scheme === 'dark') {
-          document.body.classList.add('vitrine-dark');
-          var metaScheme = document.querySelector('meta[name="color-scheme"]');
-          if (metaScheme) metaScheme.setAttribute('content', 'dark');
-        }
-        if (surface === 'solid') document.body.classList.add('vitrine-solid');
-      } catch (_) {}
-    </script>
     <slot />
     {includeMarketingInteractions && <script is:inline src="/scripts/site.js" defer></script>}
   </body>

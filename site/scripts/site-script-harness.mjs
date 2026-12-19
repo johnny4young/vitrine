@@ -6,7 +6,7 @@ const source = await readFile(new URL('../public/scripts/site.js', import.meta.u
 function stub(dataset = {}) {
   const classes = new Set();
   return {
-    dataset, style: { setProperty() {} }, attributes: {}, listeners: {}, textContent: '',
+    dataset, style: { setProperty(key, value) { this[key] = value; } }, attributes: {}, listeners: {}, textContent: '',
     classes,
     classList: {
       toggle(name, force) {
@@ -33,14 +33,7 @@ function stub(dataset = {}) {
 }
 
 // Runs the shipped site.js against a narrow DOM double; it does not prove browser layout.
-export function loadSiteScript({
-  clipboard,
-  reducedMotion = false,
-  videoOptions,
-  withIntersectionObserver = false,
-  initialStorage = {},
-  throwStorage = false,
-} = {}) {
+export function loadSiteScript({ clipboard, reducedMotion = false, storage = {}, videoOptions, withIntersectionObserver = false } = {}) {
   const elements = new Map();
   const timers = [];
   const element = (id) => {
@@ -52,23 +45,8 @@ export function loadSiteScript({
   themes[0].attributes['aria-pressed'] = 'true';
   element('themes').querySelectorAll = () => themes;
   element('langs').querySelectorAll = () => langs;
-
-  const headerLight = element('set-light');
-  headerLight.dataset = { scheme: 'light' };
-
-  const headerDark = element('set-dark');
-  headerDark.dataset = { scheme: 'dark' };
-
-  const heroLight = stub({ scheme: 'light' });
-  const heroDark = stub({ scheme: 'dark' });
-  const heroSolid = stub({ surface: 'solid' });
-  const heroGlass = stub({ surface: 'glass' });
-  const benchSolid = stub({ surface: 'solid' });
-  const benchGlass = stub({ surface: 'glass' });
-
-  const schemeButtons = [headerLight, headerDark, heroLight, heroDark];
-  const surfaceButtons = [heroSolid, heroGlass, benchSolid, benchGlass];
-  const metaScheme = { ...stub(), tagName: 'META', attributes: { name: 'color-scheme', content: '' } };
+  const surfaces = ['glass', 'solid'].map((surface) => stub({ surface }));
+  element('surfaces').querySelectorAll = () => surfaces;
 
   let video = null;
   let videoButton = null;
@@ -111,46 +89,21 @@ export function loadSiteScript({
     },
   };
 
-  const storage = new Map(Object.entries(initialStorage));
-  const windowListeners = {};
   let observerCallback = null;
   const observed = [];
+  const body = stub();
   const context = {
     document: {
-      body: stub(), getElementById: element,
-      querySelectorAll: (selector) => {
-        if (selector === '.video-toggle') return videoButton ? [videoButton] : [];
-        if (selector === '[data-scheme]') return schemeButtons;
-        if (selector === '[data-surface]') return surfaceButtons;
-        return [];
-      },
-      querySelector: (selector) => {
-        if (selector === 'meta[name="color-scheme"]') return metaScheme;
-        return themes.find((chip) => chip.attributes['aria-pressed'] === 'true');
-      },
-    },
-    window: {
-      addEventListener(type, listener) {
-        if (!windowListeners[type]) windowListeners[type] = [];
-        windowListeners[type].push(listener);
-      },
+      body, getElementById: element,
+      querySelectorAll: (selector) => (selector === '.video-toggle' && videoButton ? [videoButton] : []),
+      querySelector: () => themes.find((chip) => chip.attributes['aria-pressed'] === 'true'),
     },
     matchMedia: () => mediaQuery,
     navigator: { clipboard },
+    localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },
     setTimeout: (callback) => timers.push(callback),
     clearTimeout() {},
   };
-  if (throwStorage) {
-    Object.defineProperty(context, 'localStorage', {
-      get() { throw new Error('storage blocked'); },
-      enumerable: true,
-    });
-  } else {
-    context.localStorage = {
-      getItem(key) { return storage.has(key) ? storage.get(key) : null; },
-      setItem(key, value) { storage.set(key, String(value)); },
-    };
-  }
   if (withIntersectionObserver) {
     context.IntersectionObserver = class {
       constructor(callback) { observerCallback = callback; }
@@ -162,15 +115,5 @@ export function loadSiteScript({
   const intersect = (isIntersecting) => {
     if (observerCallback && video) observerCallback([{ target: video, isIntersecting }]);
   };
-  const emitStorage = (key, newValue) => {
-    for (const listener of windowListeners.storage ?? []) listener({ key, newValue });
-  };
-  const emitPageShow = (persisted) => {
-    for (const listener of windowListeners.pageshow ?? []) listener({ persisted });
-  };
-  return {
-    element, body: context.document.body, themes, langs, timers, click,
-    video, videoButton, mediaQuery, observed, intersect,
-    schemeButtons, surfaceButtons, metaScheme, storage, emitStorage, emitPageShow,
-  };
+  return { element, body, themes, langs, surfaces, storage, timers, click, video, videoButton, mediaQuery, observed, intersect };
 }
