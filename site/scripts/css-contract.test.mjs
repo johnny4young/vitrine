@@ -32,3 +32,13 @@ test('video toggle overrides the global focus ring for contrast over media', () 
   assert.match(rule.body, /\bbox-shadow:/);
   assert.doesNotMatch(rule.body, /var\(--focus-ring\)/);
 });
+
+test('site chrome is Glass until Solid is picked, and Solid under Reduce Transparency or Increase Contrast', () => {
+  const solid = /\{\s*--chrome-mix:\s*100%;\s*--chrome-blur:\s*none;\s*\}/;
+  assert.match(css, /\n  body\s*\{\s*--chrome-mix:\s*\d+%;\s*--chrome-blur:[^;]*blur\(/);
+  assert.match(css, new RegExp(String.raw`body\.vitrine-solid\s*` + solid.source));
+  assert.match(css, new RegExp(String.raw`@media \(prefers-reduced-transparency: reduce\), \(prefers-contrast: more\) \{\s*body\s*` + solid.source));
+  const nav = rules(css).find((rule) => rule.selector === 'nav');
+  assert.match(nav.body, /backdrop-filter:\s*var\(--chrome-blur\)/);
+  assert.match(nav.body, /var\(--chrome-mix\)/);
+});

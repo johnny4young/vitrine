@@ -109,8 +109,13 @@
   .btn-ghost:hover { border-color: var(--text-secondary); background: color-mix(in srgb, var(--surface-card) 85%, var(--surface-inset)); }
 
   /* ---------- nav ---------- */
-  nav { position: sticky; top: 0; z-index: 40; backdrop-filter: saturate(150%) blur(16px);
-    background: color-mix(in srgb, var(--window) 78%, transparent); border-bottom: 1px solid var(--border); }
+  /* Surface appearance, as in the app: Glass chrome by default, Solid once a visitor picks
+     it or whenever the system asks for less transparency or more contrast. */
+  body { --chrome-mix: 86%; --chrome-blur: saturate(150%) blur(16px); }
+  body.vitrine-solid { --chrome-mix: 100%; --chrome-blur: none; }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { body { --chrome-mix: 100%; --chrome-blur: none; } }
+  nav { position: sticky; top: 0; z-index: 40; backdrop-filter: var(--chrome-blur);
+    background: color-mix(in srgb, var(--window) var(--chrome-mix), transparent); border-bottom: 1px solid var(--border); }
   nav .wrap { display: flex; align-items: center; gap: 20px; height: 64px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: var(--weight-semibold); font-size: 16px; letter-spacing: -0.01em; flex: none; }
   .brand picture { display: flex; }
@@ -120,12 +125,13 @@
   nav .btn-primary { min-height: 36px; }
   .navlink { color: var(--text-secondary); font-size: 14px; padding: 8px 11px; border-radius: var(--radius-sm); white-space: nowrap; transition: color .15s ease, background .15s ease; }
   .navlink:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
-  .navlink.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  .navlink.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--window)); }
   .appearance { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px; background: var(--surface-card); }
   .appearance button { border: 0; background: transparent; cursor: pointer; color: var(--text-tertiary); width: 28px; height: 26px; border-radius: var(--radius-pill); display: grid; place-items: center; transition: background .15s ease, color .15s ease; }
   .appearance button:hover { color: var(--text-primary); }
   .appearance button svg { width: 15px; height: 15px; }
   .appearance button.active { background: var(--accent); color: var(--accent-contrast); }
+  .appearance-sep { width: 1px; height: 16px; background: var(--border); }
   .lang { display: inline-flex; align-items: center; gap: 3px; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px; background: var(--surface-card); }
   .lang a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; border: 0; background: transparent; cursor: pointer; color: var(--text-tertiary); height: 26px; padding: 0 10px; border-radius: var(--radius-pill); font-family: var(--font-ui); font-size: 12px; font-weight: var(--weight-semibold); letter-spacing: 0.04em; transition: background .15s ease, color .15s ease; }
   .lang a:hover { color: var(--text-primary); }
@@ -133,7 +139,7 @@
   @media (max-width: 1080px) {
     nav .wrap { gap: 12px; }
     nav .links { gap: 4px; }
-    .navlink { padding: 7px 9px; font-size: 13.5px; }
+    .navlink { padding: 7px 8px; font-size: 13.5px; }
   }
   @media (max-width: 900px) { .navlink { display: none; } .navlink.nav-cli { display: inline-flex; } }
   @media (max-width: 560px) {
@@ -149,8 +155,8 @@
     .brand { gap: 7px; font-size: 15px; }
     .brand img { width: 24px; height: 24px; }
     .navlink.nav-cli { padding: 6px 7px; font-size: 13px; }
-    .lang a { min-width: 28px; padding: 0 7px; }
-    .appearance button { width: 28px; }
+    .lang a { min-width: 26px; padding: 0 6px; }
+    .appearance button { width: 26px; }
   }
 
   /* ---------- hero ---------- */

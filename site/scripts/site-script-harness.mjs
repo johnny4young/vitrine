@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../public/scripts/site.js', import.meta.url), 'utf8');
+const surfaceSource = await readFile(new URL('../public/scripts/surface.js', import.meta.url), 'utf8');
 
 function stub(dataset = {}) {
   const classes = new Set();
@@ -113,4 +114,16 @@ export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions,
     if (observerCallback && video) observerCallback([{ target: video, isIntersecting }]);
   };
   return { element, themes, langs, timers, click, video, videoButton, mediaQuery, observed, intersect };
+}
+
+// Runs the shipped surface.js against the header's Glass toggle.
+export function loadSurfaceScript(storage = {}) {
+  const body = stub();
+  const buttons = [stub()];
+  vm.runInNewContext(surfaceSource, {
+    document: { body, querySelectorAll: () => buttons },
+    localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },
+  });
+  const pressed = () => buttons.map((button) => button.attributes['aria-pressed']);
+  return { body, buttons, pressed, pick: (index) => buttons[index].emit('click') };
 }
