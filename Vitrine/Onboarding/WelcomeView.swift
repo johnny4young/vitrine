@@ -18,6 +18,11 @@ import VitrineRendering
 /// Accessibility permission; Direct network features are named separately. This is shown before the
 /// first capture so the user learns it up front.
 struct WelcomeView: View {
+    enum Layout {
+        static let minSize = CGSize(width: 480, height: 360)
+        static let idealSize = CGSize(width: 700, height: 770)
+    }
+
     @Bindable var settings: AppSettings
 
     /// Routes cross-window actions through the AppKit composition boundary.
@@ -85,11 +90,20 @@ struct WelcomeView: View {
         ScrollView(.vertical) {
             welcomeContent
         }
+        // Let the hero wash run flush behind the transparent title bar on macOS 15+.
+        .ignoresSafeArea(.container, edges: .top)
         // Preserve the spacious 700 pt desktop treatment while allowing AppKit to
         // shrink the first-run window on compact displays and in split-screen. A
         // fixed width can put the trailing actions outside the interactive screen.
-        .frame(minWidth: 480, idealWidth: 700, maxWidth: 700)
-        .frame(minHeight: 360, idealHeight: 770)
+        .frame(
+            minWidth: Layout.minSize.width,
+            idealWidth: Layout.idealSize.width,
+            maxWidth: Layout.idealSize.width
+        )
+        .frame(
+            minHeight: Layout.minSize.height,
+            idealHeight: Layout.idealSize.height
+        )
         .background(VitrineTokens.Surface.window)
         .tint(VitrineTokens.Accent.systemText)
         .environment(\.surfaceAppearance, settings.surfaceAppearance)
@@ -120,8 +134,8 @@ struct WelcomeView: View {
             // window edges. That left the step tiles sitting directly on the seam where
             // the wash ends, reading as one touching edge; this is the gap that keeps
             // the two bands distinct.
-            .padding(.top, VitrineTokens.Spacing.lg)
-            .padding(.bottom, VitrineTokens.Spacing.xl)
+            .padding(.top, VitrineTokens.Spacing.md)
+            .padding(.bottom, VitrineTokens.Spacing.lg)
         }
         .onAppear {
             if case .gradient(let preset) = settings.config.background {
@@ -148,9 +162,9 @@ struct WelcomeView: View {
                     .foregroundStyle(VitrineTokens.Text.secondary)
             }
         }
-        .padding(.top, 44)
+        .padding(.top, 38)
         .padding(.horizontal, 40)
-        .padding(.bottom, 30)
+        .padding(.bottom, 22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             ZStack {
@@ -297,7 +311,7 @@ struct WelcomeView: View {
                     // An explicit height (not a max) so the card keeps its size
                     // during the window's ideal-size pass — a max-only frame
                     // collapses to zero when the hosting window measures.
-                    .frame(height: 190)
+                    .frame(height: 170)
                     .clipShape(RoundedRectangle(cornerRadius: Brand.Radius.sm, style: .continuous))
                 Spacer(minLength: 0)
             }
@@ -483,23 +497,7 @@ final class WelcomeWindowController: NSObject, NSWindowDelegate {
     func show(settings: AppSettings) {
         presentedSettings = settings
         if window == nil {
-            let hosting = NSHostingController(
-                rootView: makeRootView(settings: settings))
-            let window = NSWindow(contentViewController: hosting)
-            window.title = String(localized: "Welcome to Vitrine")
-            // No resize/minimize: the quick-start is an adaptive first-run surface,
-            // not a working window. Its content scrolls when the available display is
-            // shorter than the ideal layout. The title bar merges into the
-            // hero so the card reads as one surface; the
-            // hero's 44 pt top padding clears the traffic lights.
-            window.styleMask = [.titled, .closable, .fullSizeContentView]
-            window.titlebarAppearsTransparent = true
-            window.titleVisibility = .hidden
-            window.isReleasedWhenClosed = false
-            window.setAccessibilityIdentifier("welcome-window")
-            window.delegate = self
-            window.center()
-            self.window = window
+            self.window = makeWindow(settings: settings)
         }
         window?.makeKeyAndOrderFront(nil)
         if let window {
@@ -518,6 +516,25 @@ final class WelcomeWindowController: NSObject, NSWindowDelegate {
     /// `show()` can re-present it.
     private func close() {
         window?.close()
+    }
+
+    func makeWindow(settings: AppSettings) -> NSWindow {
+        let hosting = NSHostingController(
+            rootView: makeRootView(settings: settings))
+        // Exclude `.intrinsicContentSize` so macOS 15 does not collapse a non-resizable
+        // ScrollView window down to its minimum frame instead of its ideal desktop size.
+        hosting.sizingOptions = [.minSize, .maxSize]
+        let window = NSWindow(contentViewController: hosting)
+        window.title = String(localized: "Welcome to Vitrine")
+        window.styleMask = [.titled, .closable, .fullSizeContentView]
+        window.titlebarAppearsTransparent = true
+        window.titleVisibility = .hidden
+        window.isReleasedWhenClosed = false
+        window.setAccessibilityIdentifier("welcome-window")
+        window.delegate = self
+        window.setContentSize(WelcomeView.Layout.idealSize)
+        window.center()
+        return window
     }
 
     func makeRootView(settings: AppSettings) -> WelcomeView {

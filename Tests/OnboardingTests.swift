@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import VitrineDomain
 
@@ -158,5 +160,37 @@ struct OnboardingNavigationCompositionTests {
         let code = sourceCodeWithoutLineComments(source)
 
         #expect(!code.contains("EditorWindowController.shared"))
+    }
+}
+
+@MainActor
+@Suite("Onboarding window sizing")
+struct OnboardingWindowSizingTests {
+    @Test func welcomeWindowOpensAtIdealSizeWithoutIntrinsicCollapse() {
+        let settings = AppSettings(defaults: freshDefaults())
+        let controller = WelcomeWindowController(navigation: .noOp)
+
+        let window = controller.makeWindow(settings: settings)
+        let hosting = window.contentViewController as? NSHostingController<WelcomeView>
+
+        #expect(hosting?.sizingOptions == [.minSize, .maxSize])
+        #expect(window.frame.size == WelcomeView.Layout.idealSize)
+    }
+
+    @Test func welcomeWindowClampsToCompactDisplayAndPreservesIdealSizeOnDesktop() {
+        let settings = AppSettings(defaults: freshDefaults())
+        let controller = WelcomeWindowController(navigation: .noOp)
+        let window = controller.makeWindow(settings: settings)
+
+        let desktopVisible = CGRect(x: 0, y: 70, width: 1440, height: 806)
+        let desktopClamped = WindowFrameSolver.clamp(window.frame, into: desktopVisible)
+        #expect(desktopClamped.size == WelcomeView.Layout.idealSize)
+
+        let compactVisible = CGRect(x: 0, y: 0, width: 560, height: 520)
+        let compactClamped = WindowFrameSolver.clamp(window.frame, into: compactVisible)
+        #expect(compactClamped.width <= compactVisible.width)
+        #expect(compactClamped.height <= compactVisible.height)
+        #expect(compactClamped.width >= WelcomeView.Layout.minSize.width)
+        #expect(compactClamped.height >= WelcomeView.Layout.minSize.height)
     }
 }

@@ -12,6 +12,12 @@ can never drift.
 
 ## [Unreleased]
 
+### Fixed
+
+- Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
+  `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
+  the first-run window to its minimum dimensions and clip the bottom controls.
+
 ## [2.4.0] - 2026-12-19
 
 ### Added
