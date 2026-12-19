@@ -290,7 +290,7 @@ struct EditorInspectorView: View {
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { privacyFooter }
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

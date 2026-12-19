@@ -37,6 +37,12 @@ public struct ResolvedSurfaceAppearance: Equatable, Sendable {
         preference == .solid || reduceTransparency || increasedContrast
     }
 
+    /// True when scrolling chip rows fade their clipped edges. The fade masks content rather
+    /// than showing what lies behind the chrome, so only Reduce Transparency turns it off.
+    public var fadesScrollEdges: Bool {
+        !reduceTransparency
+    }
+
     /// True when the editor stage, lit cards, and export wall draw ambient stage lighting.
     public var usesStageLighting: Bool {
         !usesSolidSurfaces

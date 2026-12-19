@@ -410,7 +410,7 @@ private struct StickerSwatchButton: View {
                 }
             }
             .padding(10)
-            .chromePresentationSurface(VitrineTokens.Surface.panel)
+            .chromePresentationSurface(.popover)
         }
     }
 }
@@ -530,7 +530,7 @@ struct ColorSwatchButton: View {
                     .accessibilityIdentifier("annotation-custom-color")
             }
             .padding(10)
-            .chromePresentationSurface(VitrineTokens.Surface.panel)
+            .chromePresentationSurface(.popover)
             .onDisappear(perform: onEditEnded)
         }
     }

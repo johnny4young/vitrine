@@ -100,7 +100,7 @@ struct ComparisonBoardEditorView: View {
         .padding(.vertical, 10)
         .padding(.trailing, VitrineTokens.Spacing.md)
         .padding(.leading, 86)
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -332,7 +332,7 @@ struct ComparisonBoardEditorView: View {
             }
             .padding(VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

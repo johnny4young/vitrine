@@ -124,7 +124,7 @@ struct MultiSizeExportView: View {
         // Narrower than the editor's minimum window, so the sheet never hangs off it.
         .frame(width: 920, height: 640)
         .background(VitrineTokens.Surface.window)
-        .chromePresentationSurface(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         // A plain stack's id would clobber every child's id; `.contain` keeps them.
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("multi-size-export-sheet")

@@ -64,6 +64,18 @@ struct SurfaceAppearanceSettingsTests {
                 DiagnosticsBundle.SettingLine(key: "surfaceAppearance", value: "solid")))
     }
 
+    /// Popovers, panes, bars and the dock share one solid fill; only sheets take the window's.
+    @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
+    func solidPopoversAndPanesShareOneFill(_ name: NSAppearance.Name) throws {
+        let appearance = try #require(NSAppearance(named: name))
+        appearance.performAsCurrentDrawingAppearance {
+            let fill = NSColor(VitrineTokens.Surface.solidChrome).usingColorSpace(.sRGB)
+            for role in ChromeSurfaceRole.allCases where role != .sheet {
+                #expect(NSColor(role.solidColor).usingColorSpace(.sRGB) == fill, "\(role)")
+            }
+        }
+    }
+
     @Test(arguments: [NSAppearance.Name.aqua, .darkAqua])
     func solidChromeRolesAreOpaque(_ name: NSAppearance.Name) throws {
         let appearance = try #require(NSAppearance(named: name))
@@ -74,7 +86,7 @@ struct SurfaceAppearanceSettingsTests {
             }
 
             // Chrome that sits on the stage stays visibly off it.
-            for role in ChromeSurfaceRole.allCases where role != .popover {
+            for role in ChromeSurfaceRole.allCases where role != .sheet {
                 let separation = Brand.Contrast.ratio(
                     role.solidColor, on: VitrineTokens.Surface.stage)
                 #expect(
@@ -133,7 +145,7 @@ struct SurfaceAppearanceSettingsTests {
         func corner(_ appearance: SurfaceAppearance) throws -> NSColor {
             try pixel(
                 Color.clear.frame(width: 20, height: 20)
-                    .chromePresentationSurface(.red)
+                    .chromePresentationSurface(.popover)
                     .environment(\.surfaceAppearance, appearance),
                 x: 2, y: 2)
         }

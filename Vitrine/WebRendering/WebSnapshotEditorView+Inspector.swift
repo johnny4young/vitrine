@@ -18,7 +18,7 @@ extension WebSnapshotEditorView {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -60,7 +60,7 @@ extension WebSnapshotEditorView {
                             .frame(width: 240, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(VitrineTokens.Spacing.sm)
-                            .chromePresentationSurface(VitrineTokens.Surface.panel)
+                            .chromePresentationSurface(.popover)
                             .accessibilityIdentifier("web-snapshot-url-unavailable-note")
                         }
                 }

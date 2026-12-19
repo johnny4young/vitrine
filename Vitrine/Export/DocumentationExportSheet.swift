@@ -67,7 +67,7 @@ struct DocumentationExportSheet: View {
             surface.usesSolidSurfaces
                 ? AnyShapeStyle(VitrineTokens.Surface.window) : AnyShapeStyle(.clear)
         )
-        .chromePresentationSurface(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .onAppear { name = SuggestedFilename.basename(for: config) + "-documentation" }
         .onDisappear { operation?.cancel() }
     }

@@ -142,7 +142,7 @@ struct PaywallSheet: View {
         .padding(28)
         .frame(width: 380)
         .background(VitrineTokens.Surface.window)
-        .chromePresentationSurface(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .onChange(of: entitlements.isPro) {
             #if VITRINE_DIRECT_DOWNLOAD
                 if activation.dismissesOnUnlock(isPro: entitlements.isPro) { dismiss() }

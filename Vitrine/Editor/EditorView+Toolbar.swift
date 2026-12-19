@@ -142,7 +142,7 @@ extension EditorView {
         .padding(.trailing, VitrineTokens.Spacing.md)
         // Clears the traffic lights, which overlay the leading edge of the band.
         .padding(.leading, 86)
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

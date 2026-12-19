@@ -90,7 +90,7 @@ struct SocialCardEditorView: View {
         .padding(.trailing, VitrineTokens.Spacing.md)
         // Clears the traffic lights, which overlay the leading edge of the band.
         .padding(.leading, 86)
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)
@@ -305,7 +305,7 @@ private struct SocialCardInspector: View {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .leading) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

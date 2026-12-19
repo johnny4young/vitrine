@@ -127,6 +127,7 @@ struct RecipeAppliedBar: View {
 
     @Environment(\.undoManager) private var undoManager
     @State private var isShowingChanges = false
+    @ChromeSurfaceResolution private var surface
 
     var body: some View {
         if let applied = Self.applied(in: session, settings: settings) {
@@ -171,7 +172,9 @@ struct RecipeAppliedBar: View {
         .popover(isPresented: $isShowingChanges, arrowEdge: .bottom) {
             RecipeChangesView(applied: applied, style: settings.style, changes: changes)
                 // Opaque, so the chips keep their contrast over a bright card.
-                .presentationBackground(VitrineTokens.Surface.panel)
+                .presentationBackground(
+                    surface.usesSolidSurfaces
+                        ? ChromeSurfaceRole.popover.solidColor : VitrineTokens.Surface.panel)
         }
         // The bar's state outlives it, so the next recipe must not open the popover.
         .onDisappear { isShowingChanges = false }

@@ -33,6 +33,7 @@ struct SurfaceAppearanceTests {
                         preference == .solid || reduceTransparency || increasedContrast
                     #expect(resolved.usesSolidSurfaces == expectedSolid)
                     #expect(resolved.usesStageLighting == !expectedSolid)
+                    #expect(resolved.fadesScrollEdges == !reduceTransparency)
                 }
             }
         }

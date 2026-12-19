@@ -27,27 +27,30 @@ struct ChromeSurfaceResolution: DynamicProperty {
 
 /// Chrome roles that switch between translucent glass and solid flat surfaces.
 enum ChromeSurfaceRole: CaseIterable {
-    case panel
+    /// Side panes and toolbar bands beside the stage.
+    case pane
     case bar
     case raised
     case brandGlass
     case toolbarPill
     case popover
+    case sheet
 
     var solidColor: Color {
         switch self {
-        case .panel, .bar, .raised, .brandGlass, .toolbarPill: VitrineTokens.Surface.solidChrome
-        case .popover: VitrineTokens.Surface.window
+        case .pane, .bar, .raised, .brandGlass, .toolbarPill, .popover:
+            VitrineTokens.Surface.solidChrome
+        case .sheet: VitrineTokens.Surface.window
         }
     }
 
     var glassMaterial: Material? {
         switch self {
-        case .panel: .ultraThinMaterial
+        case .pane: .ultraThinMaterial
         case .bar: .bar
         case .raised: .regularMaterial
         case .brandGlass: Brand.Surface.glass
-        case .toolbarPill, .popover: nil
+        case .toolbarPill, .popover, .sheet: nil
         }
     }
 
@@ -77,8 +80,8 @@ extension View {
     }
 
     /// Keeps sheet and popover content opaque when solid surfaces are active.
-    func chromePresentationSurface(_ fill: Color) -> some View {
-        modifier(ChromePresentationSurfaceModifier(fill: fill))
+    func chromePresentationSurface(_ role: ChromeSurfaceRole) -> some View {
+        modifier(ChromePresentationSurfaceModifier(fill: role.solidColor))
     }
 }
 
@@ -230,7 +233,7 @@ struct TokenRow<Content: View>: View {
                             .frame(width: 260, alignment: .leading)
                             .fixedSize(horizontal: false, vertical: true)
                             .padding(VitrineTokens.Spacing.sm)
-                            .chromePresentationSurface(VitrineTokens.Surface.panel)
+                            .chromePresentationSurface(.popover)
                     }
                 }
                 Spacer(minLength: VitrineTokens.Spacing.sm)
@@ -665,7 +668,7 @@ struct ChipScroll<Content: View>: View {
 
     @ViewBuilder
     private func edgeMask(fades: Bool, from start: UnitPoint, to end: UnitPoint) -> some View {
-        if fades && !surface.usesSolidSurfaces {
+        if fades && surface.fadesScrollEdges {
             LinearGradient(colors: [.clear, .black], startPoint: start, endPoint: end)
                 .frame(width: ChipScrollExtent.fadeWidth)
         } else {

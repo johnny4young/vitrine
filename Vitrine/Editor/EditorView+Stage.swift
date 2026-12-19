@@ -17,7 +17,7 @@ extension EditorView {
             codeColumnSource
             codeColumnFooter
         }
-        .chromeSurface(.panel)
+        .chromeSurface(.pane)
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(VitrineTokens.Line.border)

@@ -64,7 +64,7 @@ struct WebPrivacyDisclosureView: View {
         // when it needs to while height grows freely with the content.
         .frame(minWidth: 360, idealWidth: 420, maxWidth: 460)
         .chromeSurface(.raised, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
-        .chromePresentationSurface(VitrineTokens.Surface.window)
+        .chromePresentationSurface(.sheet)
         .overlay(
             RoundedRectangle(cornerRadius: Brand.Radius.lg)
                 .strokeBorder(Brand.Palette.border.color, lineWidth: Brand.Stroke.hairline)
