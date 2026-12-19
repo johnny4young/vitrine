@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { loadSiteScript } from './site-script-harness.mjs';
+import { loadSiteScript, loadSurfaceScript } from './site-script-harness.mjs';
 
 function copyButton(clipboard) {
   const site = loadSiteScript({ clipboard });
@@ -78,17 +78,16 @@ test('rejected video.play() resets paused state so the toggle stays on Play', as
 
 test('surface appearance stays Solid until Glass is picked, then remembers it', () => {
   const storage = {};
-  const bench = loadSiteScript({ storage });
-  const pressed = () => bench.surfaces.map((chip) => chip.attributes['aria-pressed']);
-  assert.equal(bench.body.classList.contains('vitrine-glass'), false);
-  assert.deepEqual(pressed(), ['false', 'true']);
+  const header = loadSurfaceScript(storage);
+  assert.equal(header.body.classList.contains('vitrine-glass'), false);
+  assert.deepEqual(header.pressed(), ['false', 'true']);
 
-  bench.click('surfaces', bench.surfaces[0]);
-  assert.equal(bench.body.classList.contains('vitrine-glass'), true);
-  assert.deepEqual(pressed(), ['true', 'false']);
+  header.pick(0);
+  assert.equal(header.body.classList.contains('vitrine-glass'), true);
+  assert.deepEqual(header.pressed(), ['true', 'false']);
   assert.equal(storage['vitrine-landing-surface'], 'glass');
 
-  const reloaded = loadSiteScript({ storage });
+  const reloaded = loadSurfaceScript(storage);
   assert.equal(reloaded.body.classList.contains('vitrine-glass'), true);
-  assert.deepEqual(reloaded.surfaces.map((chip) => chip.attributes['aria-pressed']), ['true', 'false']);
+  assert.deepEqual(reloaded.pressed(), ['true', 'false']);
 });

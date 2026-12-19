@@ -14,7 +14,7 @@ const { copy } = Astro.props;
     <div class="bench">
       <div class="bench-grid">
         <div class="bench-stage" id="stage" style="background:var(--grad-aurora)">
-          <div class="bench-card" id="benchCard" style="--card-bg:#1c1d24">
+          <div class="bench-card" id="benchCard" style="background:#1c1d24">
             <div class="titlebar"><span class="tl" style="background:var(--tl-red)"></span><span class="tl" style="background:var(--tl-yellow)"></span><span class="tl" style="background:var(--tl-green)"></span><span class="fname" id="benchName">Counter.swift</span></div>
 <pre class="code" id="benchCode"><span class="k">import</span> SwiftUI
 
@@ -48,11 +48,6 @@ const { copy } = Astro.props;
             <button class="chip" data-lang="swift" aria-pressed="true">Swift</button>
             <button class="chip" data-lang="ts" aria-pressed="false">TypeScript</button>
             <button class="chip" data-lang="py" aria-pressed="false">Python</button>
-          </div>
-          <p class="ctl-label" id="surfaces-label">{copy.ui.surfaceAppearance}</p>
-          <div class="chips" id="surfaces" role="group" aria-labelledby="surfaces-label">
-            <button class="chip" data-surface="glass" aria-pressed="false">{copy.ui.glass}</button>
-            <button class="chip" data-surface="solid" aria-pressed="true">{copy.ui.solid}</button>
           </div>
           <p class="bench-note" data-copy="bench.note" set:html={copy.home["bench.note"]}></p>
         </div>

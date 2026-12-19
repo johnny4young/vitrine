@@ -109,8 +109,13 @@
   .btn-ghost:hover { border-color: var(--text-secondary); background: color-mix(in srgb, var(--surface-card) 85%, var(--surface-inset)); }
 
   /* ---------- nav ---------- */
-  nav { position: sticky; top: 0; z-index: 40; backdrop-filter: saturate(150%) blur(16px);
-    background: color-mix(in srgb, var(--window) 78%, transparent); border-bottom: 1px solid var(--border); }
+  /* Surface appearance, as in the app: the site chrome stays Solid until a visitor picks
+     Glass, and Solid whenever the system asks for less transparency or more contrast. */
+  body { --chrome-mix: 100%; --chrome-blur: none; }
+  body.vitrine-glass { --chrome-mix: 86%; --chrome-blur: saturate(150%) blur(16px); }
+  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { body.vitrine-glass { --chrome-mix: 100%; --chrome-blur: none; } }
+  nav { position: sticky; top: 0; z-index: 40; backdrop-filter: var(--chrome-blur);
+    background: color-mix(in srgb, var(--window) var(--chrome-mix), transparent); border-bottom: 1px solid var(--border); }
   nav .wrap { display: flex; align-items: center; gap: 20px; height: 64px; }
   .brand { display: flex; align-items: center; gap: 10px; font-weight: var(--weight-semibold); font-size: 16px; letter-spacing: -0.01em; flex: none; }
   .brand picture { display: flex; }
@@ -120,7 +125,7 @@
   nav .btn-primary { min-height: 36px; }
   .navlink { color: var(--text-secondary); font-size: 14px; padding: 8px 11px; border-radius: var(--radius-sm); white-space: nowrap; transition: color .15s ease, background .15s ease; }
   .navlink:hover { color: var(--text-primary); background: color-mix(in srgb, var(--text-primary) 7%, transparent); }
-  .navlink.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+  .navlink.active { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--window)); }
   .appearance { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--border); border-radius: var(--radius-pill); padding: 3px; background: var(--surface-card); }
   .appearance button { border: 0; background: transparent; cursor: pointer; color: var(--text-tertiary); width: 28px; height: 26px; border-radius: var(--radius-pill); display: grid; place-items: center; transition: background .15s ease, color .15s ease; }
   .appearance button:hover { color: var(--text-primary); }
@@ -167,19 +172,13 @@
   .hero .meta, .install .meta { margin: 14px 0 0; font-size: 13px; color: var(--text-tertiary); }
   .hero .meta b, .install .meta b { color: var(--text-primary); font-weight: var(--weight-medium); }
 
-  /* Surface appearance, as in the app: Solid until a visitor picks Glass, and Solid
-     whenever the system asks for less transparency or more contrast. Only showcased windows change. */
-  body { --glass-mix: 100%; --glass-blur: none; }
-  body.vitrine-glass { --glass-mix: 84%; --glass-blur: blur(18px) saturate(150%); }
-  @media (prefers-reduced-transparency: reduce), (prefers-contrast: more) { body.vitrine-glass { --glass-mix: 100%; --glass-blur: none; } }
-
   /* salon wall of exported works */
   .salon { position: relative; margin-top: 4px; padding: 38px 0 28px; overflow: hidden; }
   .wallstrip { position: absolute; inset: 52px -40vw 26px; background: var(--wall); border-top: 1px solid var(--separator); border-bottom: 1px solid var(--separator); z-index: 0; }
   .hang { position: relative; z-index: 1; display: flex; justify-content: center; align-items: flex-end; gap: clamp(12px, 2vw, 32px); padding: 0 8px; }
   .frame { flex: none; border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-elevated); background: #1c1d24; border: 1px solid var(--exported-card-border); }
   .frame.work { padding: clamp(14px, 2vw, 26px); border: 0; border-radius: var(--radius-lg); transition: box-shadow .24s ease; }
-  .frame .win { border-radius: var(--radius-card); overflow: hidden; background: color-mix(in srgb, #1c1d24 var(--glass-mix), transparent); backdrop-filter: var(--glass-blur); border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: var(--shadow-elevated); transition: transform .24s ease, box-shadow .24s ease; }
+  .frame .win { border-radius: var(--radius-card); overflow: hidden; background: #1c1d24; border: 1px solid rgba(255, 255, 255, 0.10); box-shadow: var(--shadow-elevated); transition: transform .24s ease, box-shadow .24s ease; }
   .frame.work:hover { box-shadow: 0 24px 52px -14px rgba(10, 12, 22, 0.44), 0 8px 20px rgba(10, 12, 22, 0.22); }
   .frame.work:hover .win { transform: translateY(-4px); }
   .titlebar { display: flex; align-items: center; gap: 7px; padding: 10px 14px; }
@@ -212,7 +211,7 @@
   .bench-grid { display: grid; grid-template-columns: 1.25fr 1fr; }
   @media (max-width: 860px) { .bench-grid { grid-template-columns: 1fr; } }
   .bench-stage { display: grid; place-items: center; padding: clamp(24px, 4.5vw, 58px); transition: background .4s ease; }
-  .bench-card { width: 100%; max-width: 440px; border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-elevated); border: 1px solid rgba(255, 255, 255, 0.12); background: color-mix(in srgb, var(--card-bg) var(--glass-mix), transparent); backdrop-filter: var(--glass-blur); transition: background .3s ease; }
+  .bench-card { width: 100%; max-width: 440px; border-radius: var(--radius-card); overflow: hidden; box-shadow: var(--shadow-elevated); border: 1px solid rgba(255, 255, 255, 0.12); transition: background .3s ease; }
   .bench-controls { display: flex; flex-direction: column; justify-content: center; padding: clamp(24px, 4vw, 40px); border-left: 1px solid var(--border); }
   body.vitrine-dark .bench-controls { border-left-color: var(--separator); }
   @media (max-width: 860px) { .bench-controls { border-left: 0; border-top: 1px solid var(--border); } }

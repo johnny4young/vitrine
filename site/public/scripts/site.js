@@ -44,7 +44,7 @@
 
     function paintTheme(name) {
       var th = THEMES[name];
-      card.style.setProperty("--card-bg", th.bg);
+      card.style.background = th.bg;
       codeEl.style.color = th.fg;
       nameEl.style.color = th.fg;
       codeEl.style.setProperty("--ck", th.k);
@@ -73,18 +73,6 @@
       var b = e.target.closest(".chip"); if (!b) return;
       press(this, b); paintSnippet(b.dataset.lang);
     });
-    /* Surface appearance mirrors the app setting; the site stays Solid until Glass is picked. */
-    var SURFACE_KEY = "vitrine-landing-surface";
-    var surfaces = document.getElementById("surfaces");
-    function paintSurface(surface) {
-      document.body.classList.toggle("vitrine-glass", surface === "glass");
-      surfaces.querySelectorAll(".chip").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.surface === surface)); });
-    }
-    surfaces.addEventListener("click", function (e) {
-      var b = e.target.closest(".chip"); if (!b) return;
-      lsSet(SURFACE_KEY, b.dataset.surface); paintSurface(b.dataset.surface);
-    });
-    paintSurface(lsGet(SURFACE_KEY) === "glass" ? "glass" : "solid");
     paintTheme("one-dark");
   })();
 

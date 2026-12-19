@@ -2,11 +2,12 @@ import { readFile } from 'node:fs/promises';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../public/scripts/site.js', import.meta.url), 'utf8');
+const surfaceSource = await readFile(new URL('../public/scripts/surface.js', import.meta.url), 'utf8');
 
 function stub(dataset = {}) {
   const classes = new Set();
   return {
-    dataset, style: { setProperty(key, value) { this[key] = value; } }, attributes: {}, listeners: {}, textContent: '',
+    dataset, style: { setProperty() {} }, attributes: {}, listeners: {}, textContent: '',
     classes,
     classList: {
       toggle(name, force) {
@@ -33,7 +34,7 @@ function stub(dataset = {}) {
 }
 
 // Runs the shipped site.js against a narrow DOM double; it does not prove browser layout.
-export function loadSiteScript({ clipboard, reducedMotion = false, storage = {}, videoOptions, withIntersectionObserver = false } = {}) {
+export function loadSiteScript({ clipboard, reducedMotion = false, videoOptions, withIntersectionObserver = false } = {}) {
   const elements = new Map();
   const timers = [];
   const element = (id) => {
@@ -45,8 +46,6 @@ export function loadSiteScript({ clipboard, reducedMotion = false, storage = {},
   themes[0].attributes['aria-pressed'] = 'true';
   element('themes').querySelectorAll = () => themes;
   element('langs').querySelectorAll = () => langs;
-  const surfaces = ['glass', 'solid'].map((surface) => stub({ surface }));
-  element('surfaces').querySelectorAll = () => surfaces;
 
   let video = null;
   let videoButton = null;
@@ -91,16 +90,15 @@ export function loadSiteScript({ clipboard, reducedMotion = false, storage = {},
 
   let observerCallback = null;
   const observed = [];
-  const body = stub();
   const context = {
     document: {
-      body, getElementById: element,
+      body: stub(), getElementById: element,
       querySelectorAll: (selector) => (selector === '.video-toggle' && videoButton ? [videoButton] : []),
       querySelector: () => themes.find((chip) => chip.attributes['aria-pressed'] === 'true'),
     },
     matchMedia: () => mediaQuery,
     navigator: { clipboard },
-    localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },
+    localStorage: { getItem: () => null, setItem() {} },
     setTimeout: (callback) => timers.push(callback),
     clearTimeout() {},
   };
@@ -115,5 +113,17 @@ export function loadSiteScript({ clipboard, reducedMotion = false, storage = {},
   const intersect = (isIntersecting) => {
     if (observerCallback && video) observerCallback([{ target: video, isIntersecting }]);
   };
-  return { element, body, themes, langs, surfaces, storage, timers, click, video, videoButton, mediaQuery, observed, intersect };
+  return { element, themes, langs, timers, click, video, videoButton, mediaQuery, observed, intersect };
+}
+
+// Runs the shipped surface.js against the header's Glass and Solid buttons.
+export function loadSurfaceScript(storage = {}) {
+  const body = stub();
+  const buttons = ['glass', 'solid'].map((surface) => stub({ surface }));
+  vm.runInNewContext(surfaceSource, {
+    document: { body, querySelectorAll: () => buttons },
+    localStorage: { getItem: (key) => storage[key] ?? null, setItem(key, value) { storage[key] = value; } },
+  });
+  const pressed = () => buttons.map((button) => button.attributes['aria-pressed']);
+  return { body, buttons, pressed, pick: (index) => buttons[index].emit('click') };
 }
