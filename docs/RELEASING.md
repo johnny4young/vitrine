@@ -48,7 +48,8 @@ hold the detail behind each step.
      `Vitrine/Resources/Localizable.xcstrings` (see *Release notes* below).
    - The website highlights: `cl.headline` and `cl.h1`–`cl.h4` in both language blocks of
      `site/src/i18n/content.ts`, plus the first highlight that
-     `site/scripts/validate-build.mjs` pins in English and Spanish.
+     `site/scripts/validate-build.mjs` pins in English and Spanish. Production hides them
+     until the release is public.
    - Docs that compare current source with the previous download (the `git grep` under
      *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
@@ -987,26 +988,34 @@ and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
 <https://vitrineframe.app>) through `deploy-site.yml`. The site does not wait for a
 release: every push to `main`, a manual dispatch, and the release workflow validate the
 site and then deploy `main`'s tip. Site copy may describe work that has not shipped yet.
-[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) keeps production
-unchanged only in two cases:
 
-- `v<MARKETING_VERSION>` is not yet a published stable GitHub Release. The site's version,
-  release highlights, and RSS feed all follow `project.yml`, so a merged version bump
-  stays off production until its release is public.
-- The run's commit is no longer `main`'s tip, so a re-run or queued run cannot roll
-  production back. The run for the newer commit owns production.
+The site's version comes from the newest published release, not from `project.yml`.
+[`scripts/site-deploy-decision.sh`](../scripts/site-deploy-decision.sh) reads
+`releases/latest` and passes it to the build as `SITE_RELEASED_VERSION`; local and
+pull-request builds fall back to `project.yml`. The structured-data `softwareVersion` and
+the RSS feed use that version and older `CHANGELOG.md` sections only. The homepage "What's
+new" section and its navigation link render only when the release highlights in
+`Commercial.astro` name that version, so highlights written by a version bump stay hidden
+until the release is public.
 
-A failed GitHub API call (other than a 404) or an unreadable `origin` fails the job rather
-than deploying. The step summary names the path taken. Push and release deploys use
+The same script keeps production unchanged when the run's commit is no longer `main`'s
+tip, so a re-run or queued run cannot roll production back; the run for the newer commit
+owns production. A failed GitHub API call, a missing or malformed latest release, or an
+unreadable `origin` fails the job rather than deploying. Push and release deploys use
 separate concurrency groups, so a queued push run never cancels the release's call.
 
+The GitHub Release is public from the `publish` job, before published QA and distribution
+finish. A push to `main` in that window shows the new version and its highlights, as the
+download button, which reads the latest release in the browser, already does. This window
+is accepted.
+
 After public-artifact QA and downstream distribution, the release workflow calls the
-reusable deploy, which publishes the now-released version from `main`. That direct call is
-deliberate: a release created with `GITHUB_TOKEN` does not emit another workflow run, and
-an independent release event would bypass the required ordering. The locked local
-Wrangler dependency consumes the `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID` secrets;
-an eligible production deployment fails rather than silently skipping when either
-credential is absent.
+reusable deploy, which redeploys `main` so the new version and its highlights appear. That
+direct call is deliberate: a release created with `GITHUB_TOKEN` does not emit another
+workflow run, and an independent release event would bypass the required ordering. The
+locked local Wrangler dependency consumes the `CLOUDFLARE_API_TOKEN` /
+`CLOUDFLARE_ACCOUNT_ID` secrets; an eligible production deployment fails rather than
+silently skipping when either credential is absent.
 
 GitHub Pages serves only the appcast plus a redirect stub from the legacy
 `johnny4young.github.io/vitrine/` URL to the custom domain. The Cloudflare Pages project is

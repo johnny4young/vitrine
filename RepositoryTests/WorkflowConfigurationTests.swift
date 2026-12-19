@@ -1086,12 +1086,15 @@ struct WorkflowConfigurationTests {
             release.components(separatedBy: "./scripts/project-version.sh").count - 1 == 1,
             "the release version guard must call scripts/project-version.sh")
 
+        // The site shows the newest public release, so main's unreleased bump never leaks.
         let site = try Self.text(".github", "workflows", "deploy-site.yml")
-        let decision = try Self.text("scripts", "site-deploy-decision.sh")
+        let resolve = try #require(
+            site.range(
+                of: "../scripts/site-deploy-decision.sh --released-version >> \"$GITHUB_ENV\""))
+        let validate = try #require(site.range(of: "run: npm test"))
         #expect(
-            site.contains("../scripts/site-deploy-decision.sh --project ../project.yml")
-                && decision.contains("/project-version.sh\" --project \"$project\""),
-            "the site deploy must read the version through the shared script")
+            resolve.upperBound < validate.lowerBound,
+            "the site build must take its version from the newest public release")
 
         let makefile = try Self.text("Makefile")
         #expect(
@@ -1122,7 +1125,7 @@ struct WorkflowConfigurationTests {
                 && !deploySite.contains("paths:")
                 && deploySite.contains("ref: main\n")
                 && deploySite.contains("Decide whether production may deploy")
-                && deploySite.contains("if: steps.release.outputs.published == 'true'"),
+                && deploySite.contains("if: steps.decide.outputs.deploy == 'true'"),
             "every main push must re-decide, and production must deploy only main's tip"
         )
         #expect(

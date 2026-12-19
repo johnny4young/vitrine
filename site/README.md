@@ -94,8 +94,10 @@ the dependency is patched regardless. No public vulnerability exception is requi
 
 `.github/workflows/deploy-site.yml` builds this package and deploys `dist/` to the
 `vitrine-web` Cloudflare Pages project. Every push to `main`, a manual dispatch, and the
-release workflow deploy `main`'s tip, unless `project.yml` names a version whose release
-is not public yet. See [`docs/RELEASING.md`](../docs/RELEASING.md) for the rule.
+release workflow deploy `main`'s tip. The build takes its version from
+`SITE_RELEASED_VERSION` (the newest published release), or from `project.yml` when unset,
+and hides the "What's new" highlights until they name that version. See
+[`docs/RELEASING.md`](../docs/RELEASING.md) for the rule.
 
 ### Visual accessibility checks
 

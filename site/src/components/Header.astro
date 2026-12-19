@@ -1,6 +1,7 @@
 ---
 import ResponsiveImage from '~/components/ResponsiveImage.astro';
 import { content, type Locale } from '~/i18n/content';
+import { showReleaseHighlights } from '~/lib/project';
 
 interface Props {
   locale?: Locale;
@@ -25,7 +26,7 @@ const labels = content[locale].ui;
     <div class="links">
       <a class="navlink" href={`${home}#bench`}>{labels.bench}</a>
       <a class="navlink" href={`${home}#story`}>{labels.features}</a>
-      <a class="navlink" href={`${home}#whats-new`}>{labels.changelog}</a>
+      {showReleaseHighlights && <a class="navlink" href={`${home}#whats-new`}>{labels.changelog}</a>}
       <a class="navlink" href={`${home}#pro`}>{labels.pricing}</a>
       <a class:list={['navlink', 'nav-cli', { active: page === 'cli' }]} href={cli} aria-current={page === 'cli' ? 'page' : undefined}>CLI</a>
       <a class="navlink" href="https://github.com/johnny4young/vitrine">GitHub</a>

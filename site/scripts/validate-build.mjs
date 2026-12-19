@@ -1,5 +1,6 @@
 import { validateLocalizedHomes, validateLanguageLinks } from './localization-contract.mjs';
 import { parsePolarCheckoutUrl } from '../src/lib/checkout.ts';
+import { resolveReleasedVersion } from '../src/lib/version.ts';
 import { readFile, stat } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
@@ -63,6 +64,7 @@ const version = projectSpec.match(/^\s*MARKETING_VERSION:\s*"?([0-9]+\.[0-9]+\.[
 if (!version) {
   throw new Error('Could not read MARKETING_VERSION from project.yml.');
 }
+const released = resolveReleasedVersion(process.env.SITE_RELEASED_VERSION, version);
 
 requireText(english, '<html lang="en"', 'English route');
 requireText(spanish, '<html lang="es"', 'Spanish route');
@@ -80,7 +82,7 @@ requireText(cli, 'src="/scripts/cli-docs.js"', 'CLI interactions');
 requireText(spanishCli, 'Problemas frecuentes y soluciones', 'Spanish CLI troubleshooting');
 requireText(english, 'application/ld+json', 'English structured data');
 requireText(spanish, 'application/ld+json', 'Spanish structured data');
-requireText(english, `"softwareVersion":"${version}"`, 'Project version sync');
+requireText(english, `"softwareVersion":"${released}"`, 'Released version sync');
 requireText(english, '"operatingSystem":"macOS 26 Tahoe or later"', 'Tahoe metadata floor');
 requireText(english, '"processorRequirements":"Apple silicon"', 'Apple silicon metadata');
 requireText(english, 'macOS 26+ on Apple silicon', 'English deployment floor');
@@ -90,9 +92,15 @@ requireAbsent(english, '&amp;amp;', 'English double-escaped entity');
 requireText(english, 'id="bench"', 'Style bench');
 requireText(english, 'class="salon"', 'Gallery hero');
 requireText(english, 'id="responsive"', 'Responsive board');
-requireText(english, 'id="whats-new"', 'Changelog section');
-requireText(english, `data-release-version="${version}"`, 'Release highlights version sync');
-requireText(english, 'Export .cast recordings as video.', 'Release highlight');
+if (released === version) {
+  requireText(english, 'id="whats-new"', 'Changelog section');
+  requireText(english, `data-release-version="${version}"`, 'Release highlights version sync');
+  requireText(english, 'Export .cast recordings as video.', 'Release highlight');
+  requireText(spanish, 'Exporta grabaciones .cast en video.', 'Spanish release highlight');
+} else {
+  requireAbsent(english, 'whats-new', 'Unreleased highlights section');
+  requireAbsent(spanish, 'whats-new', 'Spanish unreleased highlights section');
+}
 requireText(english, '33 syntax languages', 'Shipped language catalog claim');
 requireText(english, 'DMG installs can enable the CLI from Settings.', 'CLI installation claim');
 requireText(english, 'There is <strong>no expiring trial</strong>', 'No-expiry evaluation policy');
@@ -104,7 +112,6 @@ requireText(english, 'no Vitrine cloud renderer', 'Rendering privacy claim');
 requireText(english, 'Pasted HTML is rendered offline', 'HTML rendering boundary');
 requireText(english, 'src="/scripts/site.js"', 'English interactions');
 requireText(spanish, 'src="/scripts/site.js"', 'Spanish interactions');
-requireText(spanish, 'Exporta grabaciones .cast en video.', 'Spanish release highlight');
 requireText(spanish, '33 lenguajes de sintaxis', 'Spanish language catalog claim');
 requireText(spanish, 'puedes activar la CLI desde Ajustes', 'Spanish CLI installation claim');
 requireText(spanish, 'No hay una prueba que caduque', 'Spanish no-expiry evaluation policy');
@@ -181,8 +188,8 @@ requireText(rss, '<?xml version="1.0" encoding="UTF-8"?>', 'RSS XML declaration'
 requireText(rss, '<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">', 'RSS 2.0 root element');
 requireText(rss, 'href="https://vitrineframe.app/rss.xml"', 'RSS atom self link');
 const firstRssTitle = rss.match(/<item>[\s\S]*?<title>([^<]+)<\/title>/)?.[1];
-if (firstRssTitle !== `Vitrine ${version}`) {
-  throw new Error(`RSS latest release sync: expected Vitrine ${version}, found ${firstRssTitle}`);
+if (firstRssTitle !== `Vitrine ${released}`) {
+  throw new Error(`RSS latest release sync: expected Vitrine ${released}, found ${firstRssTitle}`);
 }
 if (/<title>[^<]*Unreleased[^<]*<\/title>/i.test(rss)) {
   throw new Error('RSS excludes Unreleased: found Unreleased item title');
