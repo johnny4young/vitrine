@@ -65,8 +65,12 @@ struct OpticalMarginsTests {
     @Test func aHuggingCanvasGrowsByTheBalancedInsets() throws {
         let manual = try #require(ExportManager.renderCGImage(config(.manual), scale: 1))
         let balanced = try #require(ExportManager.renderCGImage(config(.balanced), scale: 1))
-        #expect(balanced.width - manual.width == 42 * 2 - 32 * 2)
-        #expect(balanced.height - manual.height == 31 + 53 - 32 * 2)
+        let extraWidth = balanced.width - manual.width
+        let extraHeight = balanced.height - manual.height
+        let balancedWidth: Int = 42 * 2 - 32 * 2
+        let balancedHeight: Int = 31 + 53 - 32 * 2
+        #expect(extraWidth == balancedWidth)
+        #expect(extraHeight == balancedHeight)
     }
 
     @Test func theOpticalCenterPutsLessOfTheFreeSpaceAbove() throws {

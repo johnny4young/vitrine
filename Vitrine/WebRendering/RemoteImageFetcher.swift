@@ -75,7 +75,7 @@
         /// dimensions, and stores it through the same content-addressed container as local files.
         func importImage(
             downloadedFrom url: URL,
-            using load: (URL) async throws -> (Data, URLResponse) = { url in
+            using load: @Sendable (URL) async throws -> (Data, URLResponse) = { url in
                 try await RemoteImageFetcher.loadBoundedRemoteImage(from: url)
             }
         ) async throws -> ImageReference {

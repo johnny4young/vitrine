@@ -161,7 +161,7 @@ struct EditorStateHintsTests {
         let log = ReadLog()
         let monitor = monitor(on: pasteboard, log: log)
 
-        for access: NSPasteboard.AccessBehavior in [.default, .ask, .alwaysDeny] {
+        for access: ClipboardAccessBehavior in [.default, .ask, .alwaysDeny] {
             monitor.refresh(access: access)
             await monitor.inspectionFinished()
             #expect(monitor.clipboard.measuredDescription() == nil)

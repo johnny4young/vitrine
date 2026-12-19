@@ -171,12 +171,7 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
 
     func makeCoordinator() -> DockPopoverCoordinator { DockPopoverCoordinator() }
 
-    /// Never the hit view, so a click reaches the button in front of it.
-    final class AnchorView: NSView {
-        override func hitTest(_ point: NSPoint) -> NSView? { nil }
-    }
-
-    func makeNSView(context: Context) -> NSView { AnchorView() }
+    func makeNSView(context: Context) -> NSView { DockPopoverAnchorView() }
 
     func updateNSView(_ view: NSView, context: Context) {
         let coordinator = context.coordinator
@@ -238,6 +233,13 @@ private struct DockPopoverAnchor<Content: View>: NSViewRepresentable {
         coordinator.close()
         coordinator.clearReferences()
     }
+}
+
+/// Never the hit view, so a click reaches the button in front of it.
+/// Kept non-generic outside `DockPopoverAnchor`: Xcode 26.6's Swift 6.3 optimizer crashes
+/// in `EarlyPerfInliner` on generic `@MainActor` class destructors when targeting macOS 15.
+private final class DockPopoverAnchorView: NSView {
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
 /// Owns the dock's open popover until AppKit reports it closed, so a re-render during the

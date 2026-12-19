@@ -119,6 +119,33 @@ nonisolated struct MenuBarCaptureSummary: Equatable {
     }
 }
 
+/// Mirrors `NSPasteboard.AccessBehavior` so clipboard inspection compiles before macOS 15.4.
+nonisolated enum ClipboardAccessBehavior: Equatable, Sendable {
+    case `default`
+    case ask
+    case alwaysAllow
+    case alwaysDeny
+
+    @available(macOS 15.4, *)
+    init(_ behavior: NSPasteboard.AccessBehavior) {
+        switch behavior {
+        case .default: self = .default
+        case .ask: self = .ask
+        case .alwaysAllow: self = .alwaysAllow
+        case .alwaysDeny: self = .alwaysDeny
+        @unknown default: self = .default
+        }
+    }
+
+    static func current(for pasteboard: NSPasteboard) -> ClipboardAccessBehavior {
+        if #available(macOS 15.4, *) {
+            return ClipboardAccessBehavior(pasteboard.accessBehavior)
+        }
+        // macOS 15.0–15.3 has no pasteboard-access gate, so reading never prompts.
+        return .alwaysAllow
+    }
+}
+
 /// Decides what the panel may learn about the clipboard, and measures it away from the
 /// Swift concurrency pool.
 nonisolated enum ClipboardInspector {
@@ -159,7 +186,7 @@ nonisolated enum ClipboardInspector {
     /// Opening the panel is not a paste, so contents are read only under Always Allow. Other
     /// behaviors get the documented silent pattern check. Marked content gets neither.
     static func inspection(
-        access: NSPasteboard.AccessBehavior, types: [String]
+        access: ClipboardAccessBehavior, types: [String]
     ) -> Inspection {
         guard unreadableMarkers.isDisjoint(with: types) else { return .none }
         return access == .alwaysAllow ? .read : .detectWebURL
@@ -237,6 +264,7 @@ nonisolated enum ClipboardInspector {
     @concurrent static func detectsWebURL(
         on name: NSPasteboard.Name, expecting changeCount: Int
     ) async -> Bool {
+        guard #available(macOS 15.4, *) else { return false }
         let pasteboard = NSPasteboard(name: name)
         let pattern: PartialKeyPath<NSPasteboard.DetectedValues> = \.probableWebURL
         let matches = try? await pasteboard.detectedPatterns(for: [pattern])

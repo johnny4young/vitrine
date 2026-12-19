@@ -50,6 +50,12 @@ hold the detail behind each step.
      `site/src/i18n/content.ts`, plus the first highlight that
      `site/scripts/validate-build.mjs` pins in English and Spanish. Production hides them
      until the release is public.
+   - The public floor copy, only when the deployment floor changed since the last release:
+     `README.md` (badge and *Requirements*), the floor phrases in `site/src/i18n/content.ts`,
+     `site/src/layouts/BaseLayout.astro`, `docs/FIRST-CAPTURE.md`, `docs/AGENT-COOKBOOK.md`
+     and `docs/skills/vgrab/SKILL.md`, the floor checks in `site/scripts/validate-build.mjs`,
+     and the expectations in `PlatformSupportContractTests`. They stay on the shipped floor
+     until this pull request because every push to `main` deploys the site.
    - Docs that compare current source with the previous download (the `git grep` under
      *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
@@ -58,12 +64,13 @@ hold the detail behind each step.
    diff. Squash-merge it once CI is green and the author approves. **Its squash commit on
    `main` is the release commit.**
 3. **Prove the release commit.** It changes `project.yml`, so its push run executes every
-   gate. The tag run requires these four checks to have succeeded on that exact commit:
+   gate. The tag run requires these five checks to have succeeded on that exact commit:
 
    ```bash
    gh api "repos/johnny4young/vitrine/commits/${RELEASE_COMMIT}/check-runs?per_page=100" \
      --jq '.check_runs[] | "\(.name)  \(.conclusion)"'
-   # Static checks (Linux), Build & test · Tahoe 26, UI tests · Tahoe 26, Visual tour · Tahoe 26
+   # Static checks (Linux), Build & test · Tahoe 26, Build & test · Sequoia 15,
+   # UI tests · Tahoe 26, Visual tour · Tahoe 26
    ```
 
    If a macOS check reports `skipped`, run `gh workflow run ci.yml --ref main` (the
@@ -187,9 +194,9 @@ and the EN/ES website copy in `site/src/i18n/` and `site/src/components/CLIDocsP
 CI is a release gate, not just a compile check.
 
 - **`.github/workflows/ci.yml`** runs on every push to `main` and every pull
-  request. Its macOS gates run on `macos-26` (Tahoe), the supported floor, under
-  literal job names: a skipped matrix job reports its unexpanded name, which never
-  satisfies a required check. Before building, each job records the exact image,
+  request. Its macOS gates run on `macos-26` (Tahoe), plus a minimal `macos-15` runtime check, while
+  targeting the `15.0` Sequoia deployment floor, under literal job names: a skipped matrix job reports its unexpanded
+  name, which never satisfies a required check. Before building, each job records the exact image,
   Xcode, and Swift versions into the job summary, so a green or red result is always
   tied to a known environment. CI validates every workflow's YAML, then runs
   `make lint`, `make build-release`, `make test-ci-coverage`, `make perf`, and
@@ -225,7 +232,7 @@ CI is a release gate, not just a compile check.
   The classifier needs only Bash 3.2 or later and Git. Run `make ci-changes-check`
   for its synthetic Git fixtures, including renames, deletions, quoted paths and errors.
 - **Pushes to `main` skip macOS.** A push runs `Static checks (Linux)` only, because the
-  merged pull request already ran `Build & test · Tahoe 26`. Manual `workflow_dispatch`
+  merged pull request already ran `Build & test · Tahoe 26` and `Build & test · Sequoia 15`. Manual `workflow_dispatch`
   runs every macOS gate on demand (`Build & test`, `UI tests`, `Visual tour`, and
   `Documentation checks`).
 - **`.xcresult` on failure.** The build and test steps pass `RESULT_BUNDLE=…` to
@@ -262,16 +269,17 @@ CI is a release gate, not just a compile check.
 ### Supported macOS matrix
 
 `project.yml` remains the source of truth and sets the public deployment target to
-macOS 26.0 Tahoe with `ARCHS: arm64`. Every app-owned target uses that same floor, and the
-Homebrew cask declares `:tahoe` and `arch: :arm64` so unsupported installations fail
+macOS 15.0 Sequoia with `ARCHS: arm64`. Every app-owned target uses that same floor, and the
+Homebrew cask declares `:sequoia` and `arch: :arm64` so unsupported installations fail
 before launch. Sparkle's `generate_appcast` writes the same floor and the `arm64` hardware
 requirement into the appcast, and `scripts/check-appcast-requirements.py` fails the release
-if either is missing, so Sequoia and Intel Macs stay on 1.3.0 instead of being offered an
-update they cannot open. Active runtime certification covers:
+if either is missing, so Intel Macs and macOS releases older than Sequoia stay on 1.3.0
+instead of being offered an update they cannot open. Active runtime certification covers:
 
 | Runtime | GitHub label | Required gates |
 | --- | --- | --- |
 | macOS 26 Tahoe | `macos-26` | Build, unit/integration, performance, golden rendering, full UI suite, strict visual tour |
+| macOS 15 Sequoia | `macos-15` | Debug build and the suites covering the macOS 15 fallbacks (`Build & test · Sequoia 15`) |
 
 It is a standard arm64 GitHub-hosted label. `setup-xcode` selects the newest stable
 Xcode installed on the image, and the workflow logs the resolved versions instead of

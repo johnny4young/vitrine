@@ -175,11 +175,11 @@ struct MenuBarCaptureSummaryTests {
     }
 
     @Test(arguments: [
-        (NSPasteboard.AccessBehavior.default, ClipboardInspector.Inspection.detectWebURL),
+        (ClipboardAccessBehavior.default, ClipboardInspector.Inspection.detectWebURL),
         (.ask, .detectWebURL), (.alwaysDeny, .detectWebURL), (.alwaysAllow, .read),
     ])
     func readingRequiresAlwaysAllow(
-        access: NSPasteboard.AccessBehavior, expected: ClipboardInspector.Inspection
+        access: ClipboardAccessBehavior, expected: ClipboardInspector.Inspection
     ) {
         let types = [NSPasteboard.PasteboardType.string.rawValue]
         #expect(ClipboardInspector.inspection(access: access, types: types) == expected)
@@ -497,6 +497,15 @@ struct MenuBarPanelClipboardTests {
         #expect(state.clipboard == .possibleWebURL)
     }
 
+    @available(macOS 15.4, *)
+    @Test func appKitAccessBehaviorMapsToClipboardAccessBehavior() {
+        #expect(ClipboardAccessBehavior(.default) == .default)
+        #expect(ClipboardAccessBehavior(.ask) == .ask)
+        #expect(ClipboardAccessBehavior(.alwaysAllow) == .alwaysAllow)
+        #expect(ClipboardAccessBehavior(.alwaysDeny) == .alwaysDeny)
+    }
+
+    @available(macOS 15.4, *)
     @Test func detectionRunsOnARealPasteboardAndIgnoresAChangedOne() async {
         let pasteboard = pasteboard()
         defer { pasteboard.releaseGlobally() }

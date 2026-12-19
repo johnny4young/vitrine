@@ -286,7 +286,7 @@ struct WorkflowConfigurationTests {
 
         for (name, job) in [("build", buildJob), ("UI", uiJob), ("visual tour", tourJob)] {
             #expect(job.contains("runs-on: macos-26"), "\(name) job must exercise Tahoe")
-            #expect(!job.contains("macos-15"), "\(name) job must not run below the floor")
+            #expect(!job.contains("macos-14"), "\(name) job must not run below the floor")
             // A skipped matrix job reports its unexpanded name and never satisfies the
             // required check, so the gated jobs carry literal names.
             #expect(!job.contains("strategy:"), "\(name) job must not use a matrix")
@@ -331,6 +331,36 @@ struct WorkflowConfigurationTests {
         for term in ["Tahoe", "macos-26"] {
             #expect(doc.contains(term), "RELEASING.md must document \(term)")
         }
+    }
+
+    // MARK: - Contract: the deployment floor runs its own fallbacks
+
+    /// Every other macOS gate runs on Tahoe, so without this job the macOS 15 fallbacks
+    /// would compile and never execute.
+    @Test func ciExecutesTheSequoiaFallbacksOnTheFloorRuntime() throws {
+        let ci = try Self.ci()
+        let sequoia = try Self.job("build-sequoia", in: ci)
+        let build = try Self.job("build", in: ci)
+
+        #expect(sequoia.contains("\n    name: Build & test · Sequoia 15\n"))
+        #expect(sequoia.contains("\n    runs-on: macos-15\n"))
+        #expect(sequoia.contains("\n    timeout-minutes:"), "a hung runner must not burn minutes")
+        #expect(!sequoia.contains("strategy:"), "the check name must stay literal")
+        let gate = try #require(
+            build.split(separator: "\n").first { $0.hasPrefix("    if: ") },
+            "`build` has no condition")
+        #expect(
+            sequoia.contains("\n\(gate)\n"),
+            "the Sequoia job must run on the same events as Build & test")
+        #expect(sequoia.contains("needs: [changes, reuse]"))
+        #expect(sequoia.contains(Self.toolchainActionReference))
+        #expect(sequoia.contains("spm-cache-prefix: macos-15"))
+        #expect(sequoia.contains("make test RESULT_BUNDLE="))
+        #expect(sequoia.contains(#"TEST_ONLY=""#), "the job runs the fallback suites, not all")
+        for heavy in ["make test-ui", "make test-visual", "make test-goldens", "make perf"] {
+            #expect(!sequoia.contains(heavy), "the Sequoia job stays a minimal check: \(heavy)")
+        }
+        #expect(sequoia.contains("name: xcresults-sequoia-15"))
     }
 
     // MARK: - Contract: documentation-only pull requests skip the macOS app gates
@@ -424,7 +454,10 @@ struct WorkflowConfigurationTests {
             try reuse.matches(of: Regex(#"--required "([^"]+)""#))
                 .compactMap { $0.output[1].substring }.map(String.init))
         // A push runs only these unless it bumps the version, so they are what it can reuse.
-        #expect(required == ["Static checks (Linux)", "Build & test · Tahoe 26"])
+        #expect(
+            required == [
+                "Static checks (Linux)", "Build & test · Tahoe 26", "Build & test · Sequoia 15",
+            ])
         #expect(required.isSubset(of: try Self.ciCheckNames()))
 
         let script = try Self.text("scripts", "ci-reuse-pr-evidence.py")
@@ -1248,7 +1281,7 @@ struct WorkflowConfigurationTests {
             verify.matches(of: requiredPattern).compactMap { $0.output[1].substring }
                 .map(String.init))
         let defined = try Self.ciCheckNames()
-        #expect(defined.count == 4, "ci.yml should define four checks, found \(defined)")
+        #expect(defined.count == 5, "ci.yml should define five checks, found \(defined)")
         #expect(
             gated == defined,
             "the release gate must require exactly ci.yml's checks: gated \(gated), defined \(defined)"
@@ -1282,7 +1315,7 @@ struct WorkflowConfigurationTests {
         var names: Set<String> = []
         // `docs-checks` replaces the macOS gates on documentation-only pull requests and is
         // skipped on every push, so the release gate cannot require it.
-        for jobKey in ["checks", "build", "ui-test", "visual-tour"] {
+        for jobKey in ["checks", "build", "build-sequoia", "ui-test", "visual-tour"] {
             let job = try Self.job(jobKey, in: ci)
             let nameLine = try #require(
                 job.split(separator: "\n").first { $0.hasPrefix("    name: ") },

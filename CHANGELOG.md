@@ -18,6 +18,13 @@ can never drift.
   **Glass** and flat **Solid** chrome surfaces across toolbars, inspectors, stage overlays,
   HUD panels, and export sheets while honoring macOS Reduce Transparency and Increase Contrast.
 
+### Changed
+
+- Lowered the minimum deployment target to macOS 15 Sequoia (`MACOSX_DEPLOYMENT_TARGET = 15.0`)
+  on Apple silicon, guarding `FoundationModels` alt-text drafting and ImageIO AVIF encoding
+  (macOS 26+, falling back to heuristic alt-text and PNG/PDF/HEIC export on macOS 15) and
+  macOS 15.4+ clipboard access/pattern inspection behind availability checks with clean fallbacks.
+
 ### Fixed
 
 - Polished Light Mode and Increased Contrast surfaces, text wells, and borders across Settings, `CustomThemeEditor`, and the workspace recipe gallery, added focus rings across plain-styled buttons, fixed keyboard focus on split and disabled `TokenSegmentedPicker` controls, and completed VoiceOver labels, headers, and slider values across Settings and editor inspectors.

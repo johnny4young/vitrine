@@ -12,7 +12,7 @@ final class ClipboardMonitor {
 
     private struct InspectedClipboard: Equatable {
         let changeCount: Int
-        let access: NSPasteboard.AccessBehavior
+        let access: ClipboardAccessBehavior
         let types: [String]
         let detectsWebURLs: Bool
 
@@ -28,7 +28,7 @@ final class ClipboardMonitor {
     @ObservationIgnored private let watchInterval: Duration
     @ObservationIgnored private let detectsWebURLs: Bool
     @ObservationIgnored private let keepsCaptureText: Bool
-    @ObservationIgnored private let accessOverride: NSPasteboard.AccessBehavior?
+    @ObservationIgnored private let accessOverride: ClipboardAccessBehavior?
     @ObservationIgnored private var inspected: InspectedClipboard?
     /// Whether the text was read for the clipboard inspected, even if too large to keep.
     @ObservationIgnored private var didReadCaptureText = false
@@ -40,7 +40,7 @@ final class ClipboardMonitor {
     init(
         pasteboard: NSPasteboard = .general, reader: ClipboardReader = .live,
         watchInterval: Duration = .seconds(1), detectsWebURLs: Bool = true,
-        keepsCaptureText: Bool = false, access: NSPasteboard.AccessBehavior? = nil
+        keepsCaptureText: Bool = false, access: ClipboardAccessBehavior? = nil
     ) {
         self.pasteboard = pasteboard
         self.reader = reader
@@ -57,7 +57,7 @@ final class ClipboardMonitor {
 
     /// Updates what the pasteboard's types reveal right away, then inspects any text in the
     /// background. A measurement keeps the previous facts on screen until it arrives.
-    func refresh(access: NSPasteboard.AccessBehavior? = nil) {
+    func refresh(access: ClipboardAccessBehavior? = nil) {
         // Writers bump the change count when clearing, before adding types, so a refresh
         // between the two steps must not hide what arrives next.
         let source = currentClipboard(access: access)
@@ -83,10 +83,10 @@ final class ClipboardMonitor {
         if source.inspection != .none { startInspection() }
     }
 
-    private func currentClipboard(access: NSPasteboard.AccessBehavior?) -> InspectedClipboard {
+    private func currentClipboard(access: ClipboardAccessBehavior?) -> InspectedClipboard {
         InspectedClipboard(
             changeCount: pasteboard.changeCount,
-            access: access ?? accessOverride ?? pasteboard.accessBehavior,
+            access: access ?? accessOverride ?? ClipboardAccessBehavior.current(for: pasteboard),
             types: pasteboard.types?.map(\.rawValue) ?? [],
             detectsWebURLs: detectsWebURLs)
     }
@@ -168,7 +168,7 @@ final class ClipboardMonitor {
 
     /// Picks up after `stopWatching()`. An unchanged clipboard keeps its measurement and is
     /// not read again; a changed one drops it, so the old facts never reappear.
-    func resumeWatching(access: NSPasteboard.AccessBehavior? = nil) {
+    func resumeWatching(access: ClipboardAccessBehavior? = nil) {
         if currentClipboard(access: access) != inspected { show(.nothing) }
         refresh(access: access)
         startWatching()

@@ -30,7 +30,7 @@ cask "vitrine" do
   # should not flag user-updated copies as outdated.
   auto_updates true
   depends_on arch: :arm64
-  depends_on macos: :tahoe
+  depends_on macos: :sequoia
 
   app "Vitrine.app"
   # The `vitrine` command-line renderer ships embedded in the app bundle;
