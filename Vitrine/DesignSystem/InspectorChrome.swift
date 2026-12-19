@@ -170,6 +170,7 @@ struct InspectorDisclosure<Content: View, Accessory: View>: View {
                     .font(.system(size: 9, weight: .semibold))
                     .foregroundStyle(VitrineTokens.Text.secondary)
                     .rotationEffect(.degrees(isExpanded ? 90 : 0))
+                    .accessibilityHidden(true)
                 label
                     .font(.system(size: VitrineTokens.FontSize.body, weight: .semibold))
                     .foregroundStyle(VitrineTokens.Text.primary)
@@ -188,6 +189,7 @@ struct InspectorDisclosure<Content: View, Accessory: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: VitrineTokens.Radius.sm, padding: 2)
         .accessibilityValue(isExpanded ? Text("Expanded") : Text("Collapsed"))
         .accessibilityIdentifier(identifier)
     }

@@ -33,6 +33,7 @@ struct FontChip: View {
                 .contentShape(Capsule(style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Capsule(style: .continuous), padding: 2)
         .accessibilityLabel(Text(verbatim: family))
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
     }

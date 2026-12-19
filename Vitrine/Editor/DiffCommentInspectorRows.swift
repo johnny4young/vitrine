@@ -30,6 +30,7 @@ struct DiffCommentInspectorRows: View {
                     .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
             .buttonStyle(.plain)
+            .plainFocusRing(cornerRadius: 6, padding: 2)
             .disabled(!caretRowIsShown)
             .help(VitrineCommand.commentOnLine.accessibilityLabel)
             .accessibilityLabel(VitrineCommand.commentOnLine.accessibilityLabel)

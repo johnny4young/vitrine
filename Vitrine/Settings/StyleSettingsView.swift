@@ -105,6 +105,7 @@ struct StyleSettingsView: View {
                     .resizable()
                     .scaledToFit()
                     .accessibilityLabel("Live preview")
+                    .accessibilityAddTraits(.isImage)
                     .accessibilityIdentifier("settings-style-preview")
                 // Free-placement: drag the brand mark over the preview. The handle maps
                 // the drag to the image's letterboxed content rect, not the frame.
@@ -120,6 +121,11 @@ struct StyleSettingsView: View {
             .frame(maxWidth: .infinity)
             .frame(maxHeight: 150)
             .clipShape(RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Brand.Radius.md, style: .continuous)
+                    .strokeBorder(VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
+                    .allowsHitTesting(false)
+            )
             .help("Live preview of the current style")
             .accessibilityElement(children: .contain)
         } else {
@@ -300,6 +306,11 @@ struct StyleSettingsView: View {
                         )
                         .frame(width: 110)
                         .accessibilityLabel("Wrap width")
+                        .accessibilityValue(
+                            Text(
+                                "\(settings.config.wrapColumns ?? SettingsDefaults.wrapColumns) columns"
+                            )
+                        )
                         .accessibilityIdentifier("wrap-columns-slider")
                         Text(
                             verbatim:
@@ -308,6 +319,7 @@ struct StyleSettingsView: View {
                         .font(.system(size: VitrineTokens.FontSize.caption, design: .monospaced))
                         .foregroundStyle(VitrineTokens.Text.tertiary)
                         .frame(width: 26, alignment: .trailing)
+                        .accessibilityHidden(true)
                     }
                 }
             }

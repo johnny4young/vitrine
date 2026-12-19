@@ -19,6 +19,10 @@ can never drift.
   (macOS 26+, falling back to heuristic alt-text and PNG/PDF/HEIC export on macOS 15) and
   macOS 15.4+ clipboard access/pattern inspection behind availability checks with clean fallbacks.
 
+### Fixed
+
+- Polished Light Mode and Increased Contrast surfaces, text wells, and borders across Settings, `CustomThemeEditor`, and the workspace recipe gallery, added focus rings across plain-styled buttons, fixed keyboard focus on split and disabled `TokenSegmentedPicker` controls, and completed VoiceOver labels, headers, and slider values across Settings and editor inspectors.
+
 ## [2.3.0] - 2026-12-15
 
 ### Added

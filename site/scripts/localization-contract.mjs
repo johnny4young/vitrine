@@ -20,7 +20,7 @@ export function messages(html) {
   return found;
 }
 
-const BASE_MESSAGE_COUNT = 99;
+const BASE_MESSAGE_COUNT = 100;
 const BUNDLE_MESSAGE_KEYS = [
   'pro.bundle.cta',
   'pro.bundle.desc',
