@@ -5,9 +5,9 @@ import Testing
 ///
 /// These tests assert that the committed GitHub Actions workflows, the `Makefile`,
 /// and `docs/RELEASING.md` retain the repository's release requirements,
-/// so a future edit that drops the nightly full run, the release gate, the toolchain
-/// logging, the SPM cache, the `.xcresult` upload, or the UI-test policy fails the
-/// unit suite rather than silently weakening CI.
+/// so a future edit that drops the manual full-suite dispatch, the release gate, the
+/// toolchain logging, the SPM cache, the `.xcresult` upload, or the UI-test policy fails
+/// the unit suite rather than silently weakening CI.
 ///
 /// They read the committed files from the source tree (anchored to this file via
 /// `#filePath`, like `PrivacyManifestTests` / `LocalizationTests`) rather than any
@@ -751,16 +751,20 @@ struct WorkflowConfigurationTests {
         #expect(!lane.contains("test-without-building"))
     }
 
-    // MARK: - Contract: a nightly run covers what pull requests and pushes skip
+    // MARK: - Contract: heavy lanes run on demand without a daily cron schedule
 
-    /// Pull requests run a UI selection and skip the visual tour unless they touch it, and a
-    /// push runs both only for a version bump, so a daily scheduled run executes everything
-    /// and its result reaches one tracking issue.
+    /// Heavy macOS lanes run on manual `workflow_dispatch` rather than a daily cron schedule,
+    /// so CI stays read-only and no orphaned nightly-report workflow runs on every completion.
     @Test func ciRunsOnDemandWithoutDailyCronSchedule() throws {
         let ci = try Self.ci()
         #expect(!ci.contains("\n  schedule:"), "CI must not declare a cron schedule trigger")
         #expect(ci.contains("\n  workflow_dispatch:"), "CI must support manual dispatch")
         #expect(!ci.contains("issues: write"), "CI itself stays read-only")
+        let nightlyReport = Self.repositoryRoot
+            .appendingPathComponent(".github/workflows/nightly-report.yml")
+        #expect(
+            !FileManager.default.fileExists(atPath: nightlyReport.path),
+            "nightly-report.yml must not linger once ci.yml has no schedule trigger")
     }
 
     // MARK: - Contract: pull requests run a UI selection, pushes run the build
