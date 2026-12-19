@@ -667,7 +667,7 @@ jobs:
           set -o pipefail
           touch "${RUNNER_TEMP}/ui-test-started"
           if [ -n "${UI_TESTS}" ]; then
-            echo "::notice title=UI test selection::$(wc -w <<<"${UI_TESTS}" | tr -d ' ') selected UI tests ran; the whole suite runs nightly and on manual runs."
+            echo "::notice title=UI test selection::$(wc -w <<<"${UI_TESTS}" | tr -d ' ') selected UI tests ran; run the workflow manually to execute the full suite."
             { echo "### UI tests selected for this pull request"; for t in ${UI_TESTS}; do echo "- \`${t}\`"; done; } >> "${GITHUB_STEP_SUMMARY}"
           fi
           make test-ui RESULT_BUNDLE="${RUNNER_TEMP}/test-ui.xcresult" TEST_UI_ONLY="${UI_TESTS}" 2>&1 | tee test-ui.log
