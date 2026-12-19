@@ -566,6 +566,40 @@ jobs:
             echo "Comparator correctly reported a mismatch."
           fi
 
+  # Runtime check on the deployment floor. Every other macOS gate runs on Tahoe, so the
+  # macOS 15 fallbacks (FoundationModels availability, pre-15.4 clipboard access, the
+  # 15.4+ pasteboard tests) would otherwise never execute. A Debug build of the app and
+  # the app-hosted suites that cover those paths; no UI tests, tour, goldens or coverage.
+  build-sequoia:
+    name: Build & test · Sequoia 15
+    needs: [changes, reuse]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      - name: Set up macOS toolchain
+        uses: ./.github/actions/setup-macos-toolchain
+        with:
+          summary-title: Toolchain
+          summary-context: "Runtime: Sequoia 15 (macos-15)"
+          spm-cache: "true"
+          spm-cache-prefix: macos-15
+
+      - name: Test the macOS 15 fallbacks
+        run: |
+          make test RESULT_BUNDLE="${RUNNER_TEMP}/sequoia.xcresult" \
+            TEST_ONLY="VitrineTests/MenuBarCaptureSummaryTests VitrineTests/MenuBarPanelClipboardTests VitrineTests/EditorStateHintsTests VitrineTests/AlternativeTextModelDrafterTests"
+
+      - name: Upload .xcresult bundle
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: xcresults-sequoia-15
+          path: ${{ runner.temp }}/sequoia.xcresult
+          if-no-files-found: ignore
+
   # Full XCUITest execution. Compile-only `build-ui-tests`
   # kept UI-test failures invisible on main; this job actually runs the suite on
   # every PR/push. Driving the menu-bar app through XCUIAutomation needs the

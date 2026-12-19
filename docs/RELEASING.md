@@ -186,8 +186,8 @@ and the EN/ES website copy in `site/src/i18n/` and `site/src/components/CLIDocsP
 CI is a release gate, not just a compile check.
 
 - **`.github/workflows/ci.yml`** runs on every push to `main` and every pull
-  request. Its macOS gates run on `macos-26` (Tahoe) while targeting the `15.0` Sequoia
-  deployment floor, under literal job names: a skipped matrix job reports its unexpanded
+  request. Its macOS gates run on `macos-26` (Tahoe), plus a minimal `macos-15` runtime check, while
+  targeting the `15.0` Sequoia deployment floor, under literal job names: a skipped matrix job reports its unexpanded
   name, which never satisfies a required check. Before building, each job records the exact image,
   Xcode, and Swift versions into the job summary, so a green or red result is always
   tied to a known environment. CI validates every workflow's YAML, then runs
@@ -271,6 +271,7 @@ instead of being offered an update they cannot open. Active runtime certificatio
 | Runtime | GitHub label | Required gates |
 | --- | --- | --- |
 | macOS 26 Tahoe | `macos-26` | Build, unit/integration, performance, golden rendering, full UI suite, strict visual tour |
+| macOS 15 Sequoia | `macos-15` | Debug build and the suites covering the macOS 15 fallbacks (`Build & test · Sequoia 15`) |
 
 It is a standard arm64 GitHub-hosted label. `setup-xcode` selects the newest stable
 Xcode installed on the image, and the workflow logs the resolved versions instead of

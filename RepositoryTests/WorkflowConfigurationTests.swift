@@ -333,6 +333,36 @@ struct WorkflowConfigurationTests {
         }
     }
 
+    // MARK: - Contract: the deployment floor runs its own fallbacks
+
+    /// Every other macOS gate runs on Tahoe, so without this job the macOS 15 fallbacks
+    /// would compile and never execute.
+    @Test func ciExecutesTheSequoiaFallbacksOnTheFloorRuntime() throws {
+        let ci = try Self.ci()
+        let sequoia = try Self.job("build-sequoia", in: ci)
+        let build = try Self.job("build", in: ci)
+
+        #expect(sequoia.contains("\n    name: Build & test · Sequoia 15\n"))
+        #expect(sequoia.contains("\n    runs-on: macos-15\n"))
+        #expect(sequoia.contains("\n    timeout-minutes:"), "a hung runner must not burn minutes")
+        #expect(!sequoia.contains("strategy:"), "the check name must stay literal")
+        let gate = try #require(
+            build.split(separator: "\n").first { $0.hasPrefix("    if: ") },
+            "`build` has no condition")
+        #expect(
+            sequoia.contains("\n\(gate)\n"),
+            "the Sequoia job must run on the same events as Build & test")
+        #expect(sequoia.contains("needs: [changes, reuse]"))
+        #expect(sequoia.contains(Self.toolchainActionReference))
+        #expect(sequoia.contains("spm-cache-prefix: macos-15"))
+        #expect(sequoia.contains("make test RESULT_BUNDLE="))
+        #expect(sequoia.contains(#"TEST_ONLY=""#), "the job runs the fallback suites, not all")
+        for heavy in ["make test-ui", "make test-visual", "make test-goldens", "make perf"] {
+            #expect(!sequoia.contains(heavy), "the Sequoia job stays a minimal check: \(heavy)")
+        }
+        #expect(sequoia.contains("name: xcresults-sequoia-15"))
+    }
+
     // MARK: - Contract: documentation-only pull requests skip the macOS app gates
 
     @Test func documentationOnlyPullRequestsKeepTheContractsAndSkipTheAppGates() throws {
