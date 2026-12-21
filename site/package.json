@@ -19,13 +19,13 @@
   },
   "dependencies": {
     "@astrojs/sitemap": "3.7.8",
-    "astro": "7.5.1"
+    "astro": "7.5.2"
   },
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "sharp": "0.35.6",
     "typescript": "6.0.3",
-    "wrangler": "4.173.1"
+    "wrangler": "4.176.0"
   },
   "engines": {
     "node": ">=26.14.0"
