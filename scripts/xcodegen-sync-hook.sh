@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # PostToolUse hook: when project.yml (the XcodeGen source of truth) is edited,
 # regenerate Vitrine.xcodeproj so the generated project never drifts out of sync.
-# Reads the Claude Code hook payload from stdin; never fails the originating call.
+# Reads the Claude Code hook payload from stdin. The edit has already happened, so
+# exit 2 only tells Claude Code that regeneration failed and why.
 set -uo pipefail
 
 payload="$(cat)"
@@ -11,9 +12,11 @@ file="$(printf '%s' "$payload" | jq -r '.tool_input.file_path // empty' 2>/dev/n
 [ "$(basename "$file")" = "project.yml" ] || exit 0
 
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
-command -v xcodegen >/dev/null 2>&1 || exit 0
 
-./scripts/fetch-sparkle.sh >/dev/null 2>&1 || true
-./scripts/fetch-ghostty-vt.sh >/dev/null 2>&1 || true
-xcodegen generate >/dev/null 2>&1 || true
+# `make project` also checks the pinned XcodeGen version.
+if ! out="$(make project 2>&1)"; then
+  echo "Vitrine.xcodeproj was not regenerated:" >&2
+  printf '%s\n' "$out" | tail -5 >&2
+  exit 2
+fi
 exit 0
