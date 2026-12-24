@@ -24,7 +24,7 @@ jobs:
   # unless that CI passed.
   verify:
     name: Verify (tag, version, changelog, and the commit's CI)
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     # The CI wait below stops at 45 minutes; the job cap sits just above it.
     timeout-minutes: 60
     permissions:
@@ -541,7 +541,7 @@ jobs:
   publish:
     name: Publish immutable GitHub release
     needs: [candidate, candidate-qa]
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       actions: read
@@ -677,7 +677,7 @@ jobs:
   distribute:
     name: Publish Homebrew, Sparkle feed, and distribution metadata
     needs: [candidate, published-qa]
-    runs-on: macos-26
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read

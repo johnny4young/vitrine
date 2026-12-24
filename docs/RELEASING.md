@@ -254,11 +254,13 @@ CI is a release gate, not just a compile check.
   notarized DMG, and re-downloads it onto an independent QA runner (`candidate-qa`) before
   publishing the immutable GitHub release. The published bytes pass QA again (`published-qa`)
   before downstream distribution changes.
-- **The release workflow builds on an image the matrix certifies.** Every `release.yml`
-  job runs on the explicit `macos-26` label, the same Tahoe row `ci.yml` gates on, so a
-  shipped DMG is never produced on a toolchain no lane has validated. `xcode-version`
+- **The release workflow builds on an image the matrix certifies.** The Apple build and QA
+  jobs (`candidate`, `candidate-qa`, `published-qa`) run on the explicit `macos-26` label,
+  the same Tahoe row `ci.yml` gates on, so a shipped DMG is never produced on a toolchain
+  no lane has validated, while the orchestration and publication jobs (`verify`, `publish`,
+  `distribute`) run on `ubuntu-latest` so they never hold macOS runners. `xcode-version`
   still resolves to the latest stable release and the image still receives rolling
-  updates, which is why each job records the exact macOS, Xcode, and Swift versions
+  updates, which is why each macOS job records the exact macOS, Xcode, and Swift versions
   into its summary before building.
 
 ### Supported macOS matrix
