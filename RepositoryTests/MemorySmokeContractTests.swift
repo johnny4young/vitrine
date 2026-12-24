@@ -75,9 +75,12 @@ struct MemorySmokeContractTests {
         #expect(makefile.contains("for iterations in 20 50 100"))
         #expect(makefile.contains("--launch-timeout 900 --analysis-timeout 300"))
 
+        let lintScriptsLine = try #require(
+            makefile.components(separatedBy: .newlines).first { $0.hasPrefix("LINT_SCRIPTS :=") })
+        #expect(lintScriptsLine.contains("memory-smoke-check"))
         let lintLine = try #require(
             makefile.components(separatedBy: .newlines).first { $0.hasPrefix("lint:") })
-        #expect(lintLine.contains("memory-smoke-check"))
+        #expect(lintLine.contains("lint-scripts"))
     }
 
     @Test func imageJourneyOwnsItsTaskAndRequiresDebugIsolation() throws {

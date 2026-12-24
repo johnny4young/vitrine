@@ -37,7 +37,7 @@ Guidance for AI agents and contributors. Keep it short; only non-obvious rules l
 
 ## CI
 
-- PR CI runs Linux static checks plus `Build & test · Tahoe 26` and `Build & test · Sequoia 15` only on code-changing PRs; `push: main` skips macOS, and there are no scheduled macOS crons. Run UI tests (`make test-ui`), visual tour (`make test-visual`), sanitizers (`make test-asan`, `make test-tsan`), and controlled WebKit checks (`make test-web-capture`) locally or via manual `workflow_dispatch`.
+- PR CI runs `Static checks (Linux)` (including parallel `make -j4 lint-scripts` and conditional `site/` checks) plus tiered `Build & test · Tahoe 26` (single Debug coverage build on Swift PRs, `make test-repository` via `VitrineRepository` on repository-contract/script PRs, `make build-ui-tests` on `UITests`-only PRs, skipped on docs/site/tooling PRs); `Build & test · Sequoia 15` (`VitrineHostedProbe`) runs on PRs touching macOS 15 availability/fallback surfaces or `project.yml`/`Makefile`/`ci.yml`. `push: main` skips macOS, and there are no scheduled macOS crons. Release build, performance budget, strict goldens, UI tests (`make test-ui`), visual tour (`make test-visual`), sanitizers (`make test-asan`, `make test-tsan`), and controlled WebKit checks (`make test-web-capture`) run locally or via manual `workflow_dispatch`.
 - **Probes share five macOS runners with every repository on the account.** A temporary
   or diagnostic workflow, or a dispatch used as one, always sets `timeout-minutes`; one
   that fans out (a matrix, repeated runs) also sets `strategy.max-parallel: 2`. Run it
