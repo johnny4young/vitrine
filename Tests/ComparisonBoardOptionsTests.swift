@@ -199,8 +199,15 @@ struct ComparisonBoardOptionsTests {
             exported, width: Int(metrics.pointSize.width), height: Int(metrics.pointSize.height))
         #expect(reduced.count == preview.count)
         var total = 0
-        for index in stride(from: 0, to: reduced.count, by: 4) {
-            total += abs(Int(reduced[index]) - Int(preview[index]))
+        reduced.withUnsafeBufferPointer { reducedBuf in
+            preview.withUnsafeBufferPointer { previewBuf in
+                var index = 0
+                let count = reducedBuf.count
+                while index < count {
+                    total += abs(Int(reducedBuf[index]) - Int(previewBuf[index]))
+                    index += 4
+                }
+            }
         }
         let average = Double(total) / Double(reduced.count / 4)
         #expect(average < 1.5, "mean red-channel difference \(average)")
@@ -496,20 +503,37 @@ struct ComparisonBoardOptionsTests {
     /// separates the two.
     private func changedBounds(_ first: CGImage, _ second: CGImage) -> CGRect? {
         let glyphDifference = 48
+        let width = first.width
+        let height = first.height
+        let rowBytes = width * 4
         let a = rgba(first)
         let b = rgba(second)
         var minX = Int.max
         var minY = Int.max
         var maxX = -1
         var maxY = -1
-        for y in 0..<first.height {
-            for x in 0..<first.width {
-                let offset = (y * first.width + x) * 4
-                guard abs(Int(a[offset]) - Int(b[offset])) > glyphDifference else { continue }
-                minX = min(minX, x)
-                minY = min(minY, y)
-                maxX = max(maxX, x)
-                maxY = max(maxY, y)
+        a.withUnsafeBytes { aRaw in
+            b.withUnsafeBytes { bRaw in
+                guard let aBase = aRaw.baseAddress, let bBase = bRaw.baseAddress else { return }
+                let aBytes = aRaw.bindMemory(to: UInt8.self)
+                let bBytes = bRaw.bindMemory(to: UInt8.self)
+                for y in 0..<height {
+                    let rowOffset = y * rowBytes
+                    if memcmp(
+                        aBase.advanced(by: rowOffset), bBase.advanced(by: rowOffset), rowBytes) == 0
+                    {
+                        continue
+                    }
+                    for x in 0..<width {
+                        let offset = rowOffset + x * 4
+                        if abs(Int(aBytes[offset]) - Int(bBytes[offset])) > glyphDifference {
+                            if x < minX { minX = x }
+                            if x > maxX { maxX = x }
+                            if y < minY { minY = y }
+                            if y > maxY { maxY = y }
+                        }
+                    }
+                }
             }
         }
         guard maxX >= 0 else { return nil }

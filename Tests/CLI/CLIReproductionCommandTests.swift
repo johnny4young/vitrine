@@ -57,6 +57,33 @@ struct CLIReproductionCommandTests: CLITestSupport {
             .split(separator: "\0", omittingEmptySubsequences: false).dropLast().map(String.init)
     }
 
+    /// Splits many command lines in one shell invocation to avoid spawning dozens of processes
+    /// while still exercising the real shell's word splitting and quoting rules on every line.
+    private func shellSplitBatch(
+        _ lines: [String], shell: String = "/bin/sh"
+    ) throws -> [[String]] {
+        guard !lines.isEmpty else { return [] }
+        let script = lines.map { "printf '%s\\0' \($0); printf '\\036'" }.joined(separator: "\n")
+        let process = Process()
+        let output = Pipe()
+        process.executableURL = URL(fileURLWithPath: shell)
+        let noConfig =
+            shell.hasSuffix("zsh") ? ["-f"] : shell.hasSuffix("fish") ? ["--no-config"] : []
+        process.arguments = noConfig + ["-c", script]
+        process.standardOutput = output
+        try process.run()
+        let data = output.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        #expect(process.terminationStatus == 0)
+        let records = data.split(separator: 0x1E, omittingEmptySubsequences: false).dropLast()
+        #expect(records.count == lines.count)
+        return records.map { record in
+            String(decoding: record, as: UTF8.self)
+                .split(separator: "\0", omittingEmptySubsequences: false).dropLast().map(
+                    String.init)
+        }
+    }
+
     /// Parses the line as the CLI would and rebuilds the config it renders.
     private func options(from line: String) throws -> CLIOptions {
         let arguments = try shellSplit(line)
@@ -64,13 +91,14 @@ struct CLIReproductionCommandTests: CLITestSupport {
         return try CLIArguments.parse(Array(arguments.dropFirst()))
     }
 
-    private func expectRoundTrip(
+    private func expectParsedRoundTrip(
         _ command: CLIReproductionCommand,
-        recipe: CLIReproductionCommand.RecipeFile? = nil,
+        line: String,
+        arguments: [String],
         sourceLocation: SourceLocation = #_sourceLocation
     ) throws {
-        let line = try line(command.outcome(recipe: recipe))
-        let parsed = try options(from: line)
+        #expect(arguments.first == "vitrine", sourceLocation: sourceLocation)
+        let parsed = try CLIArguments.parse(Array(arguments.dropFirst()))
         let language = try #require(
             parsed.language ?? LanguageDetector.language(forPath: parsed.inputPath),
             sourceLocation: sourceLocation)
@@ -85,6 +113,29 @@ struct CLIReproductionCommandTests: CLITestSupport {
         #expect(parsed.format == command.format, sourceLocation: sourceLocation)
         #expect(parsed.profile == command.profile, sourceLocation: sourceLocation)
         #expect(parsed.fixedSize == parsed.resolvedPreset?.sizing.fixedSize)
+    }
+
+    private func expectRoundTrip(
+        _ command: CLIReproductionCommand,
+        recipe: CLIReproductionCommand.RecipeFile? = nil,
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let line = try line(command.outcome(recipe: recipe))
+        let arguments = try shellSplit(line)
+        try expectParsedRoundTrip(
+            command, line: line, arguments: arguments, sourceLocation: sourceLocation)
+    }
+
+    private func expectRoundTrips(
+        _ commands: [CLIReproductionCommand],
+        sourceLocation: SourceLocation = #_sourceLocation
+    ) throws {
+        let lines = try commands.map { try line($0.outcome()) }
+        let batches = try shellSplitBatch(lines)
+        for (command, (line, arguments)) in zip(commands, zip(lines, batches)) {
+            try expectParsedRoundTrip(
+                command, line: line, arguments: arguments, sourceLocation: sourceLocation)
+        }
     }
 
     private var customTheme: StoredCustomTheme {
@@ -256,13 +307,14 @@ struct CLIReproductionCommandTests: CLITestSupport {
     }
 
     @Test func backgroundsAndCornerWatermarksMapToTheirFlags() throws {
+        var cases: [CLIReproductionCommand] = []
         var style = SnapshotConfig()
         for gradient in GradientPreset.allCases where gradient != .aurora {
             style.background = .gradient(gradient)
-            try expectRoundTrip(command(style))
+            cases.append(command(style))
         }
         style.background = .transparent
-        try expectRoundTrip(command(style))
+        cases.append(command(style))
         style.background = .customGradient(
             CustomGradient(
                 stops: [
@@ -270,38 +322,40 @@ struct CLIReproductionCommandTests: CLITestSupport {
                     GradientStop(color: RGBAColor(hex: "#222222")!, location: 0.5),
                     GradientStop(color: RGBAColor(hex: "#333333")!, location: 1),
                 ], angle: 45))
-        try expectRoundTrip(command(style))
+        cases.append(command(style))
         let meshColors = (1...9).compactMap { RGBAColor(hex: "#\($0)\($0)44AA") }
         style.background = .mesh(try #require(MeshBackground(colors: meshColors)))
         #expect(try line(command(style).outcome()).contains("#1144AAFF,#2244AAFF,"))
-        try expectRoundTrip(command(style))
+        cases.append(command(style))
         for placement in [Watermark.Placement.bottomLeading, .topLeading, .topTrailing] {
-            try expectRoundTrip(
-                command(watermark: Watermark(text: "mark", placement: placement)))
+            cases.append(command(watermark: Watermark(text: "mark", placement: placement)))
         }
+        try expectRoundTrips(cases)
     }
 
     @Test func destinationsThemesAndLanguagesAllReachTheParser() throws {
+        var cases: [CLIReproductionCommand] = []
         for preset in ExportPreset.all {
             var style = SnapshotConfig().styled(
                 presetID: preset.id, themeID: nil, transparent: false)
             style.padding = preset.padding == 40 ? 41 : 40
-            try expectRoundTrip(command(style, preset: preset.id, scale: preset.scale))
-            try expectRoundTrip(command(style, preset: preset.id, scale: preset.scale % 3 + 1))
+            cases.append(command(style, preset: preset.id, scale: preset.scale))
+            cases.append(command(style, preset: preset.id, scale: preset.scale % 3 + 1))
         }
         for theme in Theme.builtIns where theme != SnapshotConfig().theme {
             var style = SnapshotConfig()
             style.theme = theme
-            try expectRoundTrip(command(style))
+            cases.append(command(style))
         }
         for language in Language.allCases {
             var style = SnapshotConfig()
             style.language = language
-            try expectRoundTrip(command(style))
+            cases.append(command(style))
         }
         for format in ExportFormat.allCases {
-            try expectRoundTrip(command(format: format))
+            cases.append(command(format: format))
         }
+        try expectRoundTrips(cases)
     }
 
     @Test func sourceTextNeverReachesTheLineAndRedactionTravelsAsLineNumbers() throws {

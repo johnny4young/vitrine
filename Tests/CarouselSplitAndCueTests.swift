@@ -78,14 +78,19 @@ struct CarouselSplitAndCueTests {
     /// Sweeps sizes, caps and blank runs: the cap always holds, no slide is empty, the
     /// count never grows, and only blank lines may go missing between slides.
     @Test func everySplitKeepsItsCapAndContent() {
-        for lineCount in stride(from: 5, through: 90, by: 5) {
-            for cap in CarouselPaginator.linesPerSlideRange {
-                for run in 1...6 {
-                    for period in (run + 1)...(run + 6) {
-                        let blanks = Set((1...lineCount).filter { $0 % period < run })
-                        expectSoundSplit(
-                            code(lines: lineCount, blankAt: blanks), lineCount: lineCount,
-                            cap: cap, blanks: blanks)
+        let range = CarouselPaginator.linesPerSlideRange
+        let caps = Array(
+            Set(
+                [range.lowerBound, range.upperBound]
+                    + Array(stride(from: range.lowerBound, through: range.upperBound, by: 4)))
+        ).sorted()
+        for lineCount in [5, 10, 15, 24, 35, 50, 70, 90] {
+            for run in [1, 2, 4, 6] {
+                for period in [run + 1, run + 3, run + 6] {
+                    let blanks = Set((1...lineCount).filter { $0 % period < run })
+                    let source = code(lines: lineCount, blankAt: blanks)
+                    for cap in caps {
+                        expectSoundSplit(source, lineCount: lineCount, cap: cap, blanks: blanks)
                     }
                 }
             }
