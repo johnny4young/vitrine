@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Classify a pull request without Python. Unit suites still run for documentation changes.
-# stdout is a GitHub Actions output; diagnostics belong on stderr.
+# Classify a pull request without Python.
+# stdout is GitHub Actions key=value outputs; diagnostics belong on stderr.
 set -euo pipefail
 
 usage() {
@@ -42,25 +42,109 @@ if [ -n "$base" ]; then
     changed="$(git diff --name-only --no-renames "${base}...HEAD")" || exit 1
 fi
 
+is_non_app() {
+    case "$1" in
+        docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
+        .claude/*|.agents/*|.codex/*|\
+        .github/dependabot.yml|.github/CODEOWNERS|.github/FUNDING.yml|\
+        .github/centinela.json|.github/workflows/centinela*.yml|\
+        .github/workflows/deploy-site.yml|.github/workflows/dependency-freshness.yml|\
+        ruff.toml|LICENSE)
+            return 0
+            ;;
+    esac
+    [[ "$1" != */* && "$1" == *.md ]]
+}
+
+is_repo_contract() {
+    case "$1" in
+        .github/workflows/ci.yml|.github/actions/setup-macos-toolchain/*)
+            return 1
+            ;;
+        RepositoryTests/*|.github/workflows/*|.github/actions/*|scripts/*|\
+        Tests/ProjectVersionSupport.swift|Tests/RepositorySubpath.swift)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
+is_sequoia_surface() {
+    case "$1" in
+        \"*|\
+        project.yml|Makefile|\
+        .github/workflows/ci.yml|.github/actions/setup-macos-toolchain/*|\
+        Vitrine/Editor/AlternativeTextModelDrafter.swift|\
+        Vitrine/MenuBar/MenuBarCaptureSummary.swift|\
+        Vitrine/MenuBar/MenuBarPanelState.swift|\
+        Vitrine/MenuBar/ClipboardMonitor.swift|\
+        Tests/MenuBarCaptureSummaryTests.swift|\
+        Tests/EditorStateHintsTests.swift|\
+        Tests/AlternativeTextDraftTests.swift)
+            return 0
+            ;;
+    esac
+    return 1
+}
+
 count=0
-documentation_only=true
+all_non_app=true
+all_repo_contract=true
+all_ui_tests=true
+has_site=false
+has_sequoia=false
+
 while IFS= read -r path; do
     [ -n "$path" ] || continue
     count=$((count + 1))
+
     case "$path" in
-        docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|LICENSE) ;;
-        *)
-            if [[ "$path" != */* && "$path" == *.md ]]; then continue; fi
-            documentation_only=false
-            ;;
+        site/*|\"*) has_site=true ;;
+    esac
+
+    if is_sequoia_surface "$path"; then
+        has_sequoia=true
+    fi
+
+    if is_non_app "$path"; then
+        continue
+    fi
+
+    all_non_app=false
+    if ! is_repo_contract "$path"; then
+        all_repo_contract=false
+    fi
+    case "$path" in
+        UITests/*) ;;
+        *) all_ui_tests=false ;;
     esac
 done <<< "$changed"
 
 app=true
-decision=required
-if [ "$event" = pull_request ] && [ "$count" -gt 0 ] && "$documentation_only"; then
-    app=false
-    decision=skipped
+site=true
+repo_tests_only=false
+ui_tests_only=false
+sequoia=true
+
+if [ "$event" = pull_request ] && [ "$count" -gt 0 ]; then
+    site="$has_site"
+    if "$all_non_app"; then
+        app=false
+        sequoia=false
+    else
+        sequoia="$has_sequoia"
+        if "$all_repo_contract"; then
+            repo_tests_only=true
+        elif "$all_ui_tests"; then
+            ui_tests_only=true
+        fi
+    fi
 fi
-printf '%s changed file(s); app gates %s.\n' "$count" "$decision" >&2
+
+printf '%s changed file(s); app=%s site=%s repo_tests_only=%s ui_tests_only=%s sequoia=%s.\n' \
+    "$count" "$app" "$site" "$repo_tests_only" "$ui_tests_only" "$sequoia" >&2
 printf 'app=%s\n' "$app"
+printf 'site=%s\n' "$site"
+printf 'repo_tests_only=%s\n' "$repo_tests_only"
+printf 'ui_tests_only=%s\n' "$ui_tests_only"
+printf 'sequoia=%s\n' "$sequoia"

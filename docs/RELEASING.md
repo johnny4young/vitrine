@@ -199,48 +199,37 @@ and the EN/ES website copy in `site/src/i18n/` and `site/src/components/CLIDocsP
 
 CI is a release gate, not just a compile check.
 
-- **`.github/workflows/ci.yml`** runs on every push to `main` and every pull
-  request. Its macOS gates run on `macos-26` (Tahoe), plus a minimal `macos-15` runtime check, while
-  targeting the `15.0` Sequoia deployment floor, under literal job names: a skipped matrix job reports its unexpanded
-  name, which never satisfies a required check. Before building, each job records the exact image,
-  Xcode, and Swift versions into the job summary, so a green or red result is always
-  tied to a known environment. CI validates every workflow's YAML, then runs
-  `make lint`, `make build-release`, `make test-ci-coverage`, `make perf`, and
-  `make test-goldens`. There is no separate Debug build: the coverage and performance
-  lanes compile Debug themselves, the upcoming-feature check reads the Release log, and
-  coverage builds in its own DerivedData so it never invalidates the performance lane. The Release lane compiles the arm64 app with optimization, so
-  optimizer-only failures are caught before packaging. The Swift Package Manager
-  download cache is restored between runs (keyed on `project.yml`, the dependency
-  source of truth) to cut build time without risking a stale build. Parallel
-  **`UI tests`** and **`Visual tour`** jobs execute the XCUITest suite (`make test-ui`)
-  and the strict visual evidence tour (`make test-visual`) on the same runtime — see
-  *Running the UI tests* below for when each runs in full.
-  The compiler-log guard (`scripts/check-swift-features.mjs`) uses Node.js built-ins,
-  with no npm dependencies. `make swift-features-check` validates its synthetic logs;
-  those fixtures do not invoke a compiler.
-- **Pull requests run a UI selection.** `scripts/select-ui-tests.py` picks the smoke list
-  in `UITests/SmokeTests.txt` (one journey per primary surface, about three minutes), every
-  UI test whose body the pull request changes, and `ZZDefaultsSuitePurgeUITests`, which must
-  run last. A change to shared UI-test code (`UITests/Robots/`,
-  `UITests/VitrineUITestSupport.swift`, `project.yml`, the `Makefile`, `ci.yml` or the
-  selector) runs the whole suite. The visual tour runs on a pull request only when it
-  touches the tour, its manifest or that shared code. The job summary lists the selection,
-  and a selection that fails runs everything. `UI tests` and `Visual tour` stay required
-  checks: a skipped job with a literal name satisfies them.
-- **Documentation-only pull requests.** `scripts/classify-ci-changes.sh` reads the
-  pull request's changed files. When every one sits under `docs/`, `site/`,
-  `.design-sync/` or the issue templates, or is a root Markdown file or `LICENSE`, the
-  macOS build job is skipped and `Static checks (Linux)` qualifies the change without
-  spending macOS runners (`Documentation checks` remains runnable on manual dispatch).
-  The classifier lists both sides of a rename, so a move into `docs/` still counts as an
-  app change. Manual runs skip the classification and run every gate, and a failed
-  classification runs `Build & test` too.
-  The classifier needs only Bash 3.2 or later and Git. Run `make ci-changes-check`
-  for its synthetic Git fixtures, including renames, deletions, quoted paths and errors.
-- **Pushes to `main` skip macOS.** A push runs `Static checks (Linux)` only, because the
-  merged pull request already ran `Build & test · Tahoe 26` and `Build & test · Sequoia 15`. Manual `workflow_dispatch`
-  runs every macOS gate on demand (`Build & test`, `UI tests`, `Visual tour`, and
-  `Documentation checks`).
+- **`.github/workflows/ci.yml`** runs on every push to `main`, every pull request, and
+  manual `workflow_dispatch`. Its macOS gates run on `macos-26` (Tahoe), plus a focused
+  `macos-15` fallback check (`VitrineHostedProbe`), while targeting the `15.0` Sequoia
+  deployment floor under literal job names: a skipped matrix job reports its unexpanded
+  name, which never satisfies a required check. Before building, each job records the exact
+  image, Xcode, and Swift versions into the job summary, so a green or red result is always
+  tied to a known environment.
+  - **`Static checks (Linux)`** runs shellcheck, ruff, `make -j4 lint-scripts`, workflow
+    YAML validation, `CHANGELOG` version lockstep, String Catalog coverage, `ARCHITECTURE.md`
+    drift checks, golden manifest integrity, and (when `site/` changed or on push/dispatch)
+    static website validation.
+  - **Pull requests use tiered macOS gating.** `scripts/classify-ci-changes.sh` reads the
+    pull request's changed files (Bash 3.2+ and Git only; `make ci-changes-check` tests its
+    fixtures). Non-app PRs (docs, `site/`, `.design-sync/`, `.claude/`, `.agents/`,
+    non-app workflows, root Markdown, `LICENSE`) skip macOS completely. Repository-contract
+    and script-only PRs run `make test-repository` via the hostless `VitrineRepository`
+    scheme. `UITests`-only PRs run `make build-ui-tests`. Regular Swift PRs run
+    `make lint-swift` and a single clean `make test-ci-coverage` build whose log feeds
+    `scripts/check-swift-features.mjs`. `Build & test · Sequoia 15` runs on PRs only when
+    macOS 15 availability/fallback surfaces, `project.yml`, `Makefile`, or `ci.yml` change.
+    The classifier lists both sides of a rename and fails closed on any error.
+  - **Certification dispatch (`workflow_dispatch`) runs every gate.** Manual dispatch runs
+    `make lint-swift`, `make qa-handoff-check`, `make build-release` (feeding
+    `scripts/check-swift-features.mjs`), `make test-ci-coverage`, `make perf`, strict
+    `make test-goldens` on the pinned baseline Xcode, `Build & test · Sequoia 15`, full
+    **`UI tests`** (`make test-ui`), and strict **`Visual tour`** (`make test-visual`).
+    The Swift Package Manager download cache is restored between runs (keyed on
+    `project.yml`) to cut build time without risking a stale build.
+- **Pushes to `main` skip macOS.** A push runs `Static checks (Linux)` only; before tagging
+  a release, run manual `workflow_dispatch` on `main` (`gh workflow run ci.yml --ref main`)
+  so all five checks required by `release.yml` succeed on the tagged commit.
 - **`.xcresult` on failure.** The build and test steps pass `RESULT_BUNDLE=…` to
   `make`, and on any failure CI uploads the resulting `.xcresult` bundles (plus the
   golden-diff and launch-gallery artifacts) so a failure can be triaged offline

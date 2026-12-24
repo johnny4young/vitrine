@@ -675,6 +675,15 @@ schemes:
       targets:
         - VitrineDomainTests
 
+  VitrineRepository:
+    build:
+      targets:
+        VitrineRepositoryTests: [test]
+    test:
+      config: Debug
+      targets:
+        - VitrineRepositoryTests
+
   VitrineUITests:
     build:
       targets:

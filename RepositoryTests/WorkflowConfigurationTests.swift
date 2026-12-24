@@ -336,34 +336,59 @@ struct WorkflowConfigurationTests {
     // MARK: - Contract: the deployment floor runs its own fallbacks
 
     /// Every other macOS gate runs on Tahoe, so without this job the macOS 15 fallbacks
-    /// would compile and never execute.
+    /// would compile and never execute. On pull requests it runs only when macOS 15 fallback
+    /// surfaces or build/CI definitions change, and every certification dispatch runs it.
     @Test func ciExecutesTheSequoiaFallbacksOnTheFloorRuntime() throws {
         let ci = try Self.ci()
         let sequoia = try Self.job("build-sequoia", in: ci)
-        let build = try Self.job("build", in: ci)
 
         #expect(sequoia.contains("\n    name: Build & test · Sequoia 15\n"))
         #expect(sequoia.contains("\n    runs-on: macos-15\n"))
         #expect(sequoia.contains("\n    timeout-minutes:"), "a hung runner must not burn minutes")
         #expect(!sequoia.contains("strategy:"), "the check name must stay literal")
-        let gate = try #require(
-            build.split(separator: "\n").first { $0.hasPrefix("    if: ") },
-            "`build` has no condition")
+        let sequoiaCondition =
+            "\n    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
+            + " || (github.event_name == 'pull_request' && needs.changes.outputs.sequoia != 'false')) }}\n"
         #expect(
-            sequoia.contains("\n\(gate)\n"),
-            "the Sequoia job must run on the same events as Build & test")
-        #expect(sequoia.contains("needs: [changes, reuse]"))
+            sequoia.contains(sequoiaCondition),
+            "the Sequoia job must run on manual dispatch and macOS 15 fallback PRs")
+        #expect(sequoia.contains("needs: changes"))
         #expect(sequoia.contains(Self.toolchainActionReference))
         #expect(sequoia.contains("spm-cache-prefix: macos-15"))
-        #expect(sequoia.contains("make test RESULT_BUNDLE="))
+        #expect(sequoia.contains("make test SCHEME=VitrineHostedProbe RESULT_BUNDLE="))
         #expect(sequoia.contains(#"TEST_ONLY=""#), "the job runs the fallback suites, not all")
         for heavy in ["make test-ui", "make test-visual", "make test-goldens", "make perf"] {
             #expect(!sequoia.contains(heavy), "the Sequoia job stays a minimal check: \(heavy)")
         }
         #expect(sequoia.contains("name: xcresults-sequoia-15"))
+
+        // Every source file with a runtime macOS availability guard must trigger Sequoia in
+        // classify-ci-changes.sh so new macOS 15 fallbacks never bypass the floor check.
+        let classifier = try Self.text("scripts", "classify-ci-changes.sh")
+        for root in [
+            "Vitrine", "VitrineDomain", "VitrineRendering", "VitrineCLI", "VitrineMenuBarHelper",
+        ] {
+            let rootURL = Self.url(root)
+            guard
+                let enumerator = FileManager.default.enumerator(
+                    at: rootURL, includingPropertiesForKeys: [.isRegularFileKey])
+            else { continue }
+            for case let fileURL as URL in enumerator where fileURL.pathExtension == "swift" {
+                let source = try String(contentsOf: fileURL, encoding: .utf8)
+                guard
+                    source.contains("#available(macOS") || source.contains("@available(macOS")
+                else { continue }
+                let relative = fileURL.path.replacingOccurrences(
+                    of: Self.repositoryRoot.path + "/", with: "")
+                #expect(
+                    classifier.contains(relative),
+                    "\(relative) uses a macOS availability check and must be listed in classify-ci-changes.sh's Sequoia triggers"
+                )
+            }
+        }
     }
 
-    // MARK: - Contract: documentation-only pull requests skip the macOS app gates
+    // MARK: - Contract: tiered pull-request gating keeps macOS lean while dispatch stays full
 
     @Test func documentationOnlyPullRequestsKeepTheContractsAndSkipTheAppGates() throws {
         let ci = try Self.ci()
@@ -371,42 +396,60 @@ struct WorkflowConfigurationTests {
         #expect(changes.contains("if: github.event_name == 'pull_request'"))
         #expect(changes.contains("--event pull_request --base HEAD^1"))
         #expect(changes.contains("fetch-depth: 2"))
+        for output in ["app", "site", "repo_tests_only", "ui_tests_only", "sequoia"] {
+            #expect(changes.contains("\(output): ${{ steps.classify.outputs.\(output) }}"))
+        }
+        #expect(!ci.contains("\n  docs-checks:"), "redundant docs-checks job must stay removed")
+        #expect(!ci.contains("\n  reuse:"), "unused reuse job must stay removed")
+
         let manualOnly =
             "\n    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}\n"
         let buildCondition =
             "\n    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch'"
             + " || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}\n"
         let build = try Self.job("build", in: ci)
-        #expect(build.contains("needs: [changes, reuse]"))
+        #expect(build.contains("needs: changes"))
         #expect(
             build.contains(buildCondition),
             "build must run only on code-changing PRs and manual dispatch")
+        #expect(build.contains("make test-repository"))
+        #expect(build.contains("make build-ui-tests"))
+        #expect(build.contains("make lint-swift"))
         for name in ["ui-test", "visual-tour"] {
             let job = try Self.job(name, in: ci)
-            #expect(job.contains("needs: [changes, reuse]"))
             #expect(job.contains(manualOnly), "\(name) must run only on manual dispatch")
         }
-        let docs = try Self.job("docs-checks", in: ci)
-        #expect(docs.contains(manualOnly))
-        #expect(docs.contains("make test RESULT_BUNDLE="))
+
+        let checks = try Self.job("checks", in: ci)
+        #expect(checks.contains("make -j4 lint-scripts"))
+        #expect(checks.contains("steps.classify.outputs.site != 'false'"))
 
         let make = try Self.makefile()
-        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
-        #expect(lint.split(separator: " ").contains("ci-changes-check"))
+        let lintScripts = try Self.lintScriptTargets(in: make)
+        #expect(lintScripts.contains("ci-changes-check"))
+        #expect(make.contains("REPOSITORY_SCHEME := VitrineRepository"))
+        #expect(make.contains("-scheme $(REPOSITORY_SCHEME)"))
+
+        let project = try Self.text("project.yml")
+        #expect(project.contains("  VitrineRepository:\n"))
     }
 
-    /// The Release log is the one the upcoming-feature check reads, and the instrumented
-    /// coverage build keeps its own DerivedData away from the performance lane's.
+    /// Release builds feed the upcoming-feature check on certification dispatches; pull
+    /// requests feed the same check from their single clean coverage build so PRs avoid a
+    /// second cold build.
     @Test func releaseLogFeedsTheFeatureCheckAndCoverageBuildsApart() throws {
         let build = try Self.job("build", in: Self.ci())
         #expect(!build.contains("make build "), "no separate Debug build")
         let release = try #require(build.range(of: "make build-release"))
+        let coverage = try #require(build.range(of: "make test-ci-coverage"))
         let features = try #require(build.range(of: "scripts/check-swift-features.mjs"))
-        #expect(release.lowerBound < features.lowerBound)
+        #expect(release.lowerBound < coverage.lowerBound)
+        #expect(coverage.lowerBound < features.lowerBound)
         #expect(build.contains(#"2>&1 | tee "${RUNNER_TEMP}/build.log""#))
         #expect(build.contains(#"COVERAGE_DERIVED_DATA="${RUNNER_TEMP}/coverage-derived-data""#))
         #expect(
-            try Self.makefile().contains("ENABLE_APP_SANDBOX=NO $(COVERAGE_DERIVED_DATA_FLAG)"))
+            try Self.makefile().contains(
+                "ENABLE_APP_SANDBOX=NO $(XCODEBUILD_EXTRA_FLAGS)"))
     }
 
     // MARK: - Contract: the WebKit workflow follows the UI case it runs
@@ -435,46 +478,15 @@ struct WorkflowConfigurationTests {
             "the receipt check must expect the same case")
     }
 
-    // MARK: - Contract: a push to main reuses the evidence of the pull request it merges
+    // MARK: - Contract: pushes to main skip macOS and releases certify via workflow_dispatch
 
-    /// A squash merge of an up-to-date pull request lands the tree its CI already tested, so
-    /// a push skips the macOS gates only when the decision script proves that. The script
-    /// requires the same checks as the release gate, and a version bump always runs them,
-    /// because the release gate reads the tagged commit's own checks.
-    @Test func pushesReuseTheirPullRequestsEvidenceOnlyWhenProven() throws {
-        let ci = try Self.ci()
-        let reuse = try Self.job("reuse", in: ci)
-        #expect(reuse.contains("if: github.event_name == 'push'"))
-        #expect(reuse.contains("fetch-depth: 2"))
-        for permission in ["contents: read", "checks: read", "pull-requests: read"] {
-            #expect(reuse.contains(permission), "the decision reads with `\(permission)`")
-        }
-        #expect(reuse.contains(#"--commit "${GITHUB_SHA}" --before "${BEFORE}""#))
-        let required = Set(
-            try reuse.matches(of: Regex(#"--required "([^"]+)""#))
-                .compactMap { $0.output[1].substring }.map(String.init))
-        // A push runs only these unless it bumps the version, so they are what it can reuse.
-        #expect(
-            required == [
-                "Static checks (Linux)", "Build & test · Tahoe 26", "Build & test · Sequoia 15",
-            ])
-        #expect(required.isSubset(of: try Self.ciCheckNames()))
-
-        let script = try Self.text("scripts", "ci-reuse-pr-evidence.py")
-        #expect(script.contains(#"ALWAYS_FULL = ("project.yml",)"#))
-        #expect(script.contains(#"Path(__file__).with_name("verify-commit-ci.py")"#))
-        let makefile = try Self.makefile()
-        #expect(
-            makefile.contains("ci-reuse-pr-evidence.py --self-test")
-                && makefile.contains(" ci-reuse-check "),
-            "make lint must execute the reuse decision's self-test")
-
+    @Test func releaseGateDocumentsManualDispatchRecovery() throws {
         let doc = try Self.releasingDoc()
         #expect(doc.contains("gh workflow run ci.yml --ref"))
         #expect(
             try Self.job("verify", in: Self.release()).contains(
                 "gh workflow run ci.yml --ref ${GITHUB_REF_NAME}"),
-            "the release gate must say how to recover a commit that reused its evidence")
+            "the release gate must say how to recover a commit without certification checks")
     }
 
     // MARK: - Contract: fast local tests and explicit CI coverage
@@ -528,19 +540,19 @@ struct WorkflowConfigurationTests {
             #expect(guardScript.contains(requirement))
         }
         // The parser and the data-only exemption rules are covered by the guard's self-test,
-        // which only runs if `make lint` runs it.
-        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        // which runs under `make lint-scripts` (and `make lint`).
+        let lintScripts = try Self.lintScriptTargets(in: make)
         #expect(
-            lint.split(separator: " ").contains("coverage-check"),
-            "make lint must run the coverage guard's self-test")
+            lintScripts.contains("coverage-check"),
+            "make lint-scripts must run the coverage guard's self-test")
         #expect(make.contains("coverage-check:\n\tpython3 scripts/check-coverage.py --self-test"))
-        // The resolved compiler flags in the Debug build log decide whether MemberImportVisibility
+        // The resolved compiler flags in the build log decide whether MemberImportVisibility
         // is on; ci.yml keeps that log and runs the guard over it, and lint runs its self-test.
         #expect(ci.contains(#"| tee "${RUNNER_TEMP}/build.log""#))
         #expect(
             ci.contains(#"run: node scripts/check-swift-features.mjs "${RUNNER_TEMP}/build.log""#)
         )
-        #expect(lint.split(separator: " ").contains("swift-features-check"))
+        #expect(lintScripts.contains("swift-features-check"))
         #expect(
             make.contains(
                 "swift-features-check:\n\tnode scripts/check-swift-features.mjs --self-test"))
@@ -576,7 +588,7 @@ struct WorkflowConfigurationTests {
             "a job that omits spm-cache must not restore a cache")
 
         let ci = try Self.ci()
-        for name in ["build", "ui-test", "visual-tour", "docs-checks"] {
+        for name in ["build", "ui-test", "visual-tour"] {
             let job = try Self.job(name, in: ci)
             #expect(
                 job.contains(#"spm-cache: "true""#), "ci.yml \(name) must restore the SPM cache")
@@ -740,7 +752,11 @@ struct WorkflowConfigurationTests {
         let uiJob = String(ci[uiJobMarker.lowerBound...])
         #expect(ci.contains("pull_request"))
         #expect(uiJob.contains("make test-ui"))
-        #expect(!ci.contains("make build-ui-tests"), "Do not duplicate the executing job's build")
+        // build-ui-tests runs only on UITests-only PRs (where ui-test does not run).
+        let buildJob = try Self.job("build", in: ci)
+        #expect(buildJob.contains("needs.changes.outputs.ui_tests_only == 'true'"))
+        #expect(buildJob.contains("make build-ui-tests"))
+        #expect(!uiJob.contains("make build-ui-tests"))
         let make = try Self.makefile()
         let start = try #require(make.range(of: "\ntest-ui: project"))
         let end = try #require(
@@ -767,59 +783,23 @@ struct WorkflowConfigurationTests {
             "nightly-report.yml must not linger once ci.yml has no schedule trigger")
     }
 
-    // MARK: - Contract: pull requests run a UI selection, pushes run the build
+    // MARK: - Contract: UI tests and visual tour run full suites on certification dispatch
 
-    /// A pull request runs the smoke list plus the UI tests it edits, and the visual tour only
-    /// when it touches the tour; a push runs both only for a version bump, because the release
-    /// gate reads the tagged commit's own UI and tour checks. Every doubt runs them.
-    @Test func pullRequestsRunAUISelectionAndPushesRunTheBuild() throws {
+    @Test func uiTestsAndVisualTourRunFullSuitesOnManualDispatch() throws {
         let ci = try Self.ci()
-        let changes = try Self.job("changes", in: ci)
-        #expect(changes.contains("scripts/select-ui-tests.py --event pull_request --base HEAD^1"))
-        #expect(changes.contains("ui_tests: ${{ steps.select.outputs.ui_tests }}"))
-        #expect(changes.contains("visual: ${{ steps.select.outputs.visual }}"))
-
+        let manualOnly =
+            "\n    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}\n"
         let ui = try Self.job("ui-test", in: ci)
-        #expect(ui.contains("UI_TESTS: ${{ needs.changes.outputs.ui_tests }}"))
-        #expect(ui.contains(#"TEST_UI_ONLY="${UI_TESTS}""#))
-        #expect(ui.contains("::notice title=UI test selection::"))
-        #expect(
-            ui.contains(
-                "if: ${{ needs.changes.outputs.ui_tests == '' || contains(needs.changes.outputs.ui_tests, 'DocumentationExportUITests') }}"
-            ), "a selection that includes the documentation journey still exports its evidence")
+        #expect(ui.contains(manualOnly))
+        #expect(ui.contains("make test-ui RESULT_BUNDLE="))
 
         let tour = try Self.job("visual-tour", in: ci)
-        #expect(
-            tour.contains(
-                "if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}"))
-
-        let reuse = try Self.job("reuse", in: ci)
-        #expect(reuse.contains("version_bump: ${{ steps.bump.outputs.version_bump }}"))
-        #expect(reuse.contains("grep -qx project.yml"))
-        #expect(
-            reuse.contains(#"[ "$(git rev-parse HEAD^ 2>/dev/null)" = "${BEFORE}" ]"#),
-            "a push of several commits counts as a version bump")
+        #expect(tour.contains(manualOnly))
+        #expect(tour.contains("make test-visual"))
 
         let make = try Self.makefile()
         #expect(make.contains("$(foreach t,$(TEST_UI_ONLY),'-only-testing:VitrineUITests/$(t)')"))
         #expect(make.contains("$(TEST_UI_ONLY_FLAGS) test"))
-        #expect(
-            make.contains("select-ui-tests.py --self-test") && make.contains(" ui-selection-check ")
-        )
-
-        let selector = try Self.text("scripts", "select-ui-tests.py")
-        #expect(selector.contains(#"PURGE = "ZZDefaultsSuitePurgeUITests""#))
-        let smoke = try Self.text("UITests", "SmokeTests.txt")
-            .split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
-            .filter { !$0.isEmpty && !$0.hasPrefix("#") }
-        #expect(!smoke.isEmpty)
-        for entry in smoke {
-            let parts = entry.split(separator: "/").map(String.init)
-            #expect(parts.count == 2, "\(entry) must be Class/testMethod")
-            guard parts.count == 2 else { continue }
-            let source = try Self.text("UITests", "\(parts[0]).swift")
-            #expect(source.contains("func \(parts[1])("), "\(entry) names no UI test")
-        }
     }
 
     @Test func xcode27PreviewIsManualAndNeverARequiredRuntimeClaim() throws {
@@ -1171,10 +1151,10 @@ struct WorkflowConfigurationTests {
                 "group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}"),
             "a pending push run must not cancel the release's site refresh")
         let make = try Self.makefile()
-        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        let lintScripts = try Self.lintScriptTargets(in: make)
         #expect(
-            lint.split(separator: " ").contains("site-deploy-check"),
-            "lint must run the website deploy decision's self-test")
+            lintScripts.contains("site-deploy-check"),
+            "lint-scripts must run the website deploy decision's self-test")
         #expect(
             deploySite.contains("Cloudflare Pages secrets are required")
                 && !deploySite.contains("secrets not configured; skipping site deployment"),
@@ -1592,9 +1572,9 @@ struct WorkflowConfigurationTests {
             ))
 
         let make = try Self.makefile()
-        let lint = try #require(make.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        let lintScripts = try Self.lintScriptTargets(in: make)
         #expect(
-            lint.split(separator: " ").contains("perf-check"), "make lint must run the self-test")
+            lintScripts.contains("perf-check"), "make lint-scripts must run the self-test")
         #expect(make.contains("perf-check:\n\tpython3 scripts/check-perf.py --self-test"))
 
         let platforms = step.matches(of: #/scripts/perf-baselines/(\w+)\.json/#).map {
@@ -1620,6 +1600,21 @@ struct WorkflowConfigurationTests {
                     "\(platform) baseline records \(label), which PerformanceTests no longer emits")
             }
         }
+    }
+
+    private static func lintScriptTargets(in makefile: String) throws -> Set<String> {
+        let scriptsLine = try #require(
+            makefile.split(separator: "\n").first { $0.hasPrefix("LINT_SCRIPTS :=") })
+        let lintScriptsRule = try #require(
+            makefile.split(separator: "\n").first { $0.hasPrefix("lint-scripts:") })
+        let lintRule = try #require(
+            makefile.split(separator: "\n").first { $0.hasPrefix("lint:") })
+        #expect(lintScriptsRule.contains("$(LINT_SCRIPTS)"))
+        #expect(lintRule.contains("lint-scripts") && lintRule.contains("lint-swift"))
+        return Set(
+            scriptsLine.dropFirst("LINT_SCRIPTS :=".count)
+                .split(separator: " ")
+                .map(String.init))
     }
 
 }

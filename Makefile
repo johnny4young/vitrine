@@ -5,9 +5,11 @@
 
 PROJECT  := Vitrine.xcodeproj
 SCHEME   := Vitrine
+REPOSITORY_SCHEME := VitrineRepository
 UI_SCHEME := VitrineUITests
 CLI_SCHEME := VitrineCLI
 XCODEGEN := xcodegen
+XCODEBUILD_EXTRA_FLAGS ?=
 
 # Use full Xcode for xcodebuild even when `xcode-select` points at the Command
 # Line Tools (a common setup). Falls back to whatever xcode-select reports.
@@ -74,7 +76,7 @@ export VITRINE_POLAR_BENEFIT_ID ?=
 export VITRINE_POLAR_CHECKOUT_URL ?=
 
 .DEFAULT_GOAL := all
-.PHONY: test-repository sanitizer-check test-ci-coverage test-lanes-check test-goldens golden-check all bootstrap project open build build-release cli test test-coverage coverage-check swift-features-check test-asan test-tsan build-ui-tests test-ui test-visual ui-test-preflight-check screenshot-tour-check perf perf-check memory-smoke memory-smoke-all memory-soak-matrix memory-smoke-check build-boundaries build-boundaries-check informational-update-check appcast-requirements-check ci-changes-check site-deploy-check ci-reuse-check ui-selection-check commit-ci-check project-version-check bump bump-check qa-handoff-check record-goldens gallery site-test format lint check-pr hygiene changelog-check icon clean
+.PHONY: test-repository sanitizer-check test-ci-coverage test-lanes-check test-goldens golden-check all bootstrap project open build build-release cli test test-coverage coverage-check swift-features-check test-asan test-tsan build-ui-tests test-ui test-visual ui-test-preflight-check screenshot-tour-check perf perf-check memory-smoke memory-smoke-all memory-soak-matrix memory-smoke-check build-boundaries build-boundaries-check informational-update-check appcast-requirements-check ci-changes-check site-deploy-check commit-ci-check project-version-check bump bump-check qa-handoff-check record-goldens gallery site-test format lint-scripts lint-swift lint check-pr hygiene changelog-check icon clean
 
 ## all: generate the project and open it in Xcode (default)
 all: open
@@ -98,14 +100,15 @@ open: project
 build: project
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
-		-destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO $(RESULT_BUNDLE_FLAG) build
+		-destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) build
 
 ## test-repository: run only the hostless repository-contract suites
 test-repository: project
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
-	$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
-		-destination 'platform=macOS' -enableCodeCoverage NO $(RESULT_BUNDLE_FLAG) \
-		-only-testing:VitrineRepositoryTests test
+	$(XCODEBUILD) -project $(PROJECT) -scheme $(REPOSITORY_SCHEME) -configuration Debug \
+		-destination 'platform=macOS' -enableCodeCoverage NO $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) test
 
 ## build-release: compile the optimized Apple-silicon app without signing
 ## This gate catches optimizer-only failures that Debug cannot expose before
@@ -115,7 +118,8 @@ build-release: project
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Release \
 		-destination 'generic/platform=macOS' CODE_SIGNING_ALLOWED=NO \
-		ONLY_ACTIVE_ARCH=NO ARCHS=arm64 $(RESULT_BUNDLE_FLAG) build
+		ONLY_ACTIVE_ARCH=NO ARCHS=arm64 $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) build
 
 ## cli: build the command-line renderer. The built `vitrine-cli` binary lands
 ## in DerivedData next to its bundled Fonts/ and HighlightJS/ resources; the
@@ -148,8 +152,8 @@ test: project
 	env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
-		-destination 'platform=macOS' -enableCodeCoverage NO $(RESULT_BUNDLE_FLAG) \
-		$(TEST_SELECTION_FLAGS) test
+		-destination 'platform=macOS' -enableCodeCoverage NO $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) $(TEST_SELECTION_FLAGS) test
 
 ## test-coverage: run the complete suite and enforce fail-closed coverage policy
 ## This intentionally uses the same serial scheduling as `test`, but overrides
@@ -171,7 +175,8 @@ test-coverage: project
 		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage YES \
-		CODE_SIGN_ENTITLEMENTS= ENABLE_APP_SANDBOX=NO $(COVERAGE_DERIVED_DATA_FLAG) \
+		CODE_SIGN_ENTITLEMENTS= ENABLE_APP_SANDBOX=NO $(XCODEBUILD_EXTRA_FLAGS) \
+		$(COVERAGE_DERIVED_DATA_FLAG) \
 		-resultBundlePath "$(COVERAGE_RESULT_BUNDLE)" $(COVERAGE_TEST_SELECTION) test
 	python3 scripts/check-coverage.py \
 		--result-bundle "$(COVERAGE_RESULT_BUNDLE)" \
@@ -234,7 +239,8 @@ sanitizer-check:
 build-ui-tests: project
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(UI_SCHEME) -configuration Debug \
-		-destination 'platform=macOS' $(RESULT_BUNDLE_FLAG) build-for-testing
+		-destination 'platform=macOS' $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) build-for-testing
 
 ## test-ui: run the UI smoke tests (XCTest/XCUIAutomation)
 ## The first local run prompts for the macOS automation permission (grant it
@@ -251,7 +257,8 @@ test-ui: project
 	python3 scripts/check-ui-test-environment.py
 	@$(if $(RESULT_BUNDLE),rm -rf "$(RESULT_BUNDLE)")
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(UI_SCHEME) -configuration Debug \
-		-destination 'platform=macOS' $(RESULT_BUNDLE_FLAG) $(TEST_UI_SKIP_FLAGS) $(TEST_UI_ONLY_FLAGS) test
+		-destination 'platform=macOS' $(XCODEBUILD_EXTRA_FLAGS) \
+		$(RESULT_BUNDLE_FLAG) $(TEST_UI_SKIP_FLAGS) $(TEST_UI_ONLY_FLAGS) test
 
 ## ui-test-preflight-check: validate foreign-runner detection without inspecting live processes
 ui-test-preflight-check:
@@ -273,7 +280,7 @@ test-visual: project screenshot-tour-check
 	@status=0; \
 		env TEST_RUNNER_VITRINE_SCREENSHOT_DIR="$(abspath $(VISUAL_OUTPUT))" \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(UI_SCHEME) -configuration Debug \
-			-destination 'platform=macOS' \
+			-destination 'platform=macOS' $(XCODEBUILD_EXTRA_FLAGS) \
 			-resultBundlePath "$(VISUAL_RESULT_BUNDLE)" \
 			-only-testing:VitrineUITests/ScreenshotTourUITests test || status=$$?; \
 		python3 scripts/validate-screenshot-tour.py \
@@ -297,7 +304,7 @@ perf: project
 	env SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		TEST_RUNNER_SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=1 \
 		$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
-		-destination 'platform=macOS' -enableCodeCoverage NO \
+		-destination 'platform=macOS' -enableCodeCoverage NO $(XCODEBUILD_EXTRA_FLAGS) \
 		-resultBundlePath "$(PERF_RESULT_BUNDLE)" $(PERF_TEST_SELECTION) test
 	env DEVELOPER_DIR="$(XCODE_DEVELOPER)" python3 scripts/check-test-lanes.py \
 		--lane performance --result-bundle "$(PERF_RESULT_BUNDLE)"
@@ -379,14 +386,6 @@ ci-changes-check:
 site-deploy-check:
 	bash scripts/site-deploy-decision.sh --self-test
 
-## ui-selection-check: validate the pull-request UI test selection and visual-tour decision
-ui-selection-check:
-	python3 scripts/select-ui-tests.py --self-test
-
-## ci-reuse-check: validate the decision that lets a push to main reuse its pull request's CI
-ci-reuse-check:
-	python3 scripts/ci-reuse-pr-evidence.py --self-test
-
 ## bump: rewrite the mechanical release version sites (VERSION=x.y.z BUILD=n)
 bump:
 	@[ -n "$(VERSION)" ] && [ -n "$(BUILD)" ] || { echo "usage: make bump VERSION=x.y.z BUILD=n"; exit 2; }
@@ -411,6 +410,7 @@ qa-handoff-check:
 ## test-goldens: require qualified pixel comparisons; use GOLDEN_MODE=smoke for render-only
 test-goldens: project
 	env DEVELOPER_DIR="$(XCODE_DEVELOPER)" GOLDEN_MODE="$(or $(GOLDEN_MODE),strict)" \
+		XCODEBUILD_EXTRA_FLAGS="$(XCODEBUILD_EXTRA_FLAGS)" \
 		RESULT_BUNDLE="$(or $(RESULT_BUNDLE),build/goldens.xcresult)" bash scripts/test-goldens.sh
 
 ## golden-check: reject missing, unqualified or smoke-only comparison receipts
@@ -445,9 +445,17 @@ site-test:
 format:
 	$(SWIFTFORMAT) format --in-place --recursive Vitrine VitrineDomain VitrineRendering VitrineCLI VitrineMenuBarHelper DomainTests RenderingTests RepositoryTests Tests UITests
 
-## lint: lint Swift sources and tracked repository metadata (fails on issues)
-lint: documentation-ui-profile-check sanitizer-check test-lanes-check golden-check hygiene project-version-check bump-check perf-check coverage-check swift-features-check build-boundaries-check informational-update-check appcast-requirements-check ci-changes-check site-deploy-check ci-reuse-check ui-selection-check commit-ci-check qa-handoff-check memory-smoke-check ui-test-preflight-check screenshot-tour-check
+LINT_SCRIPTS := documentation-ui-profile-check sanitizer-check test-lanes-check golden-check hygiene project-version-check bump-check perf-check coverage-check swift-features-check build-boundaries-check informational-update-check appcast-requirements-check ci-changes-check site-deploy-check commit-ci-check qa-handoff-check memory-smoke-check ui-test-preflight-check screenshot-tour-check
+
+## lint-scripts: run all repository script and metadata self-tests (safe with -j)
+lint-scripts: $(LINT_SCRIPTS)
+
+## lint-swift: lint Swift sources with Apple swift-format
+lint-swift:
 	$(SWIFTFORMAT) lint --strict --recursive Vitrine VitrineDomain VitrineRendering VitrineCLI VitrineMenuBarHelper DomainTests RenderingTests RepositoryTests Tests UITests
+
+## lint: lint Swift sources and tracked repository metadata (fails on issues)
+lint: lint-scripts lint-swift
 
 ## check-pr: full local pre-PR gate (static checks, formatting, and unit tests)
 check-pr: lint test

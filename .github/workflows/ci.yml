@@ -4,7 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
-  # Allow running the full suite (including UI tests and visual tour) on demand.
+  # Allow running the full certification suite (Release build, perf, strict goldens,
+  # Sequoia fallbacks, UI tests, and visual tour) on demand before tagging a release.
   workflow_dispatch:
 
 # CI only reads the repository; it never pushes, comments, or publishes. Explicit
@@ -13,19 +14,18 @@ permissions:
   contents: read
 
 concurrency:
-  # Scheduled and manual runs have no PR ref to coalesce on, so key them by run id
-  # to avoid cancelling an in-flight drift run.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && github.run_id || '' }}
+  # Manual runs have no PR ref to coalesce on, so key them by run id to avoid
+  # cancelling an in-flight certification run.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'workflow_dispatch' && github.run_id || '' }}
   # Superseded PR pushes are safe to cancel; pushes to main are not — every main
-  # commit should keep a completed run so drift and regressions stay bisectable.
+  # commit keeps a completed run so drift stays bisectable.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Pull requests that change only documentation, the site, or design notes skip the
-  # macOS app gates; `docs-checks` still runs every unit suite, because app, CLI and
-  # repository tests read those files. Other events skip this job and run everything.
-  # Dependent jobs run unless it answered "false", so a failure or a skip runs the
-  # full gate instead of skipping it.
+  # Tiered pull-request classifier. Non-app PRs skip macOS completely; repository-only
+  # and UI-test-only PRs take minimal macOS fast paths; Sequoia runs on PRs only when
+  # macOS 15 availability/fallback surfaces or project/CI definitions change.
+  # Dependent jobs run unless an output explicitly answered "false", so failures fail closed.
   changes:
     name: Classify changes
     if: github.event_name == 'pull_request'
@@ -33,8 +33,10 @@ jobs:
     timeout-minutes: 5
     outputs:
       app: ${{ steps.classify.outputs.app }}
-      ui_tests: ${{ steps.select.outputs.ui_tests }}
-      visual: ${{ steps.select.outputs.visual }}
+      site: ${{ steps.classify.outputs.site }}
+      repo_tests_only: ${{ steps.classify.outputs.repo_tests_only }}
+      ui_tests_only: ${{ steps.classify.outputs.ui_tests_only }}
+      sequoia: ${{ steps.classify.outputs.sequoia }}
     steps:
       # The pull-request merge commit's first parent is the base it merges into.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -43,91 +45,24 @@ jobs:
       - name: Classify the changed files
         id: classify
         run: bash scripts/classify-ci-changes.sh --event pull_request --base HEAD^1 >> "$GITHUB_OUTPUT"
-      # The smoke list plus the UI tests this pull request edits; empty runs the whole suite.
-      - name: Select the UI tests and visual tour
-        id: select
-        run: python3 scripts/select-ui-tests.py --event pull_request --base HEAD^1 >> "$GITHUB_OUTPUT"
 
-  # A squash merge of a pull request that was up to date with main lands the exact tree that
-  # pull request's CI already tested, so a push reuses that evidence instead of rerunning the
-  # build. Any doubt, a version bump or an error answers "false" and the build runs. A push
-  # runs the UI suite and the visual tour only for a version bump, which a release tags.
-  reuse:
-    name: Reuse pull request evidence
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      checks: read
-      pull-requests: read
-    outputs:
-      reuse: ${{ steps.decide.outputs.reuse }}
-      version_bump: ${{ steps.bump.outputs.version_bump }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 2
-      - name: Compare this commit with its pull request
-        id: decide
-        env:
-          GH_TOKEN: ${{ github.token }}
-          BEFORE: ${{ github.event.before }}
-        run: |
-          python3 scripts/ci-reuse-pr-evidence.py --commit "${GITHUB_SHA}" --before "${BEFORE}" \
-            --required "Static checks (Linux)" \
-            --required "Build & test · Tahoe 26" \
-            --required "Build & test · Sequoia 15" \
-            2> "${RUNNER_TEMP}/reuse.log" >> "${GITHUB_OUTPUT}"
-          { echo "### Pull request evidence"; echo '```'; cat "${RUNNER_TEMP}/reuse.log"; echo '```'; } \
-            | tee -a "${GITHUB_STEP_SUMMARY}"
-      # Anything but a single pushed commit that leaves project.yml alone counts as a bump.
-      - name: Detect a version bump
-        id: bump
-        env:
-          BEFORE: ${{ github.event.before }}
-        run: |
-          if [ "$(git rev-parse HEAD^ 2>/dev/null)" = "${BEFORE}" ] \
-            && changed="$(git diff --name-only HEAD^ HEAD)" && ! grep -qx project.yml <<<"${changed}"; then
-            echo "version_bump=false" >> "${GITHUB_OUTPUT}"
-          else
-            echo "version_bump=true" >> "${GITHUB_OUTPUT}"
-          fi
-
-  docs-checks:
-    name: Documentation checks · Tahoe 26
-    needs: changes
-    if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - name: Set up macOS toolchain
-        uses: ./.github/actions/setup-macos-toolchain
-        with:
-          summary-title: Toolchain — documentation checks
-          spm-cache: "true"
-          spm-cache-prefix: macos-26
-      - name: Unit and repository suites
-        run: make test RESULT_BUNDLE="${RUNNER_TEMP}/docs-checks.xcresult"
-      - name: Upload .xcresult bundle
-        if: failure()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
-        with:
-          name: docs-checks-xcresult-tahoe-26
-          path: ${{ runner.temp }}/docs-checks.xcresult
-          if-no-files-found: ignore
-
-  # Fast, cheap gate on a Linux runner: shell lint, workflow YAML syntax, the
-  # CHANGELOG↔version lockstep, and the golden manifest↔fixture cross-check all
-  # fail here in well under a minute, before any macOS minutes are spent. The
-  # macOS jobs do not depend on it so a Linux-only hiccup never blocks the build.
+  # Fast, cheap gate on a Linux runner: shell/Python lint, all script and metadata
+  # self-tests in parallel, workflow YAML syntax, CHANGELOG↔version lockstep,
+  # String Catalog coverage, ARCHITECTURE.md drift, golden manifest integrity, and
+  # static website validation (when site/ changed or on push/dispatch).
   checks:
     name: Static checks (Linux)
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 2
+
+      - name: Classify website changes
+        id: classify
+        if: github.event_name == 'pull_request'
+        run: bash scripts/classify-ci-changes.sh --event pull_request --base HEAD^1 >> "$GITHUB_OUTPUT"
 
       # shellcheck ships preinstalled on ubuntu-latest. Severity is capped at
       # warning: the scripts carry targeted `# shellcheck disable=` directives
@@ -142,22 +77,11 @@ jobs:
       - name: Lint Python scripts (ruff)
         run: pipx run ruff==0.16.7 check scripts/
 
-      - name: Check repository hygiene
-        run: make hygiene
-
-      - name: Check strict golden execution guard
-        run: make golden-check
-
-      - name: Check disjoint test lane execution
-        run: make test-lanes-check
-
-      - name: Check strict screenshot-tour contract
-        run: make screenshot-tour-check
-
-      - name: Check sanitizer execution guard
-        run: make sanitizer-check
+      - name: Run script and metadata self-tests
+        run: make -j4 lint-scripts
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
+        if: github.event_name != 'pull_request' || steps.classify.outputs.site != 'false'
         with:
           node-version-file: site/.nvmrc
           check-latest: true
@@ -165,6 +89,7 @@ jobs:
           cache-dependency-path: site/package-lock.json
 
       - name: Validate static website
+        if: github.event_name != 'pull_request' || steps.classify.outputs.site != 'false'
         working-directory: site
         run: |
           npm ci --no-audit --no-fund
@@ -175,6 +100,7 @@ jobs:
       # unrelated work. The step tells a registry outage apart from findings rather than
       # reporting both as vulnerabilities, since `npm audit` exits non-zero for either.
       - name: Surface npm audit findings
+        if: github.event_name != 'pull_request' || steps.classify.outputs.site != 'false'
         working-directory: site
         run: |
           set -uo pipefail
@@ -293,7 +219,7 @@ jobs:
     # Literal names, not a matrix: a skipped matrix job reports its unexpanded name,
     # which never satisfies the required check.
     name: Build & test · Tahoe 26
-    needs: [changes, reuse]
+    needs: changes
     if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}
     runs-on: macos-26
     # Cap the job well under the 6-hour default: a wedged SPM resolve or hung
@@ -319,27 +245,43 @@ jobs:
           spm-cache-prefix: macos-26
 
       - name: Lint (swift-format)
-        run: make lint
+        run: make lint-swift
 
-      # Capture an .xcresult bundle for each xcodebuild phase so a failure
-      # can be triaged offline from the uploaded artifact. RESULT_BUNDLE is honored
-      # by the build/build-release/test/build-ui-tests make targets. There is no
-      # separate Debug build: the coverage and performance lanes compile Debug, and
-      # Release compiles every shipped module, so its log is the one checked below.
-      # Release also exercises Swift's optimizing pipeline, so optimizer-only
-      # failures surface on the PR instead of during packaging.
+      # Keep exercising the macOS ditto/xattr negative control on full certification runs.
+      - name: Check macOS QA handoff contract
+        if: github.event_name == 'workflow_dispatch'
+        run: make qa-handoff-check
+
+      # Fast lane for repository-contract and script-only PRs: compile and run only
+      # VitrineRepositoryTests without building Vitrine.app or third-party dependencies.
+      - name: Repository contract suites
+        if: github.event_name == 'pull_request' && needs.changes.outputs.repo_tests_only == 'true'
+        run: |
+          make test-repository \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+            RESULT_BUNDLE="${RUNNER_TEMP}/repository.xcresult"
+
+      # Fast lane for UITests-only PRs: verify UI test sources compile cleanly.
+      - name: Compile UI tests
+        if: github.event_name == 'pull_request' && needs.changes.outputs.ui_tests_only == 'true'
+        run: |
+          make build-ui-tests \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+            RESULT_BUNDLE="${RUNNER_TEMP}/build-ui-tests.xcresult"
+
+      # Release compilation runs on full certification dispatches to exercise Swift's
+      # optimizing pipeline before packaging; PRs run a single clean Debug coverage build.
       - name: Build (Release)
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
-          make build-release RESULT_BUNDLE="${RUNNER_TEMP}/build-release.xcresult" 2>&1 | tee "${RUNNER_TEMP}/build.log"
-
-      # The compiler invocations in the log are the resolved truth for every upcoming
-      # feature, whatever project setting, xcconfig, or command-line override produced them.
-      - name: Check upcoming Swift features
-        run: node scripts/check-swift-features.mjs "${RUNNER_TEMP}/build.log"
+          make build-release RESULT_BUNDLE="${RUNNER_TEMP}/build-release.xcresult" \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" 2>&1 | tee "${RUNNER_TEMP}/build.log"
 
       - name: Test with code coverage (Swift Testing)
+        if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.repo_tests_only != 'true' && needs.changes.outputs.ui_tests_only != 'true')
         run: |
+          set -o pipefail
           change_base="${{ github.event.pull_request.base.sha }}"
           if [ -z "$change_base" ]; then
             change_base="${{ github.event.before }}"
@@ -351,13 +293,30 @@ jobs:
             fi
           fi
           git rev-parse --verify "${change_base}^{commit}" >/dev/null
-          # Instrumented products live in their own DerivedData, so the performance and
-          # golden lanes never inherit or invalidate them.
-          make test-ci-coverage \
-            COVERAGE_PLATFORM="tahoe" \
-            COVERAGE_BASE_REF="$change_base" \
-            COVERAGE_DERIVED_DATA="${RUNNER_TEMP}/coverage-derived-data" \
-            RESULT_BUNDLE="${RUNNER_TEMP}/test.xcresult"
+          # Instrumented products live in their own clean DerivedData, so all 6 modules
+          # compile here on PRs (feeding check-swift-features.mjs) without invalidating
+          # the performance and golden lanes on workflow_dispatch.
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            make test-ci-coverage \
+              XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+              COVERAGE_PLATFORM="tahoe" \
+              COVERAGE_BASE_REF="$change_base" \
+              COVERAGE_DERIVED_DATA="${RUNNER_TEMP}/coverage-derived-data" \
+              RESULT_BUNDLE="${RUNNER_TEMP}/test.xcresult"
+          else
+            make test-ci-coverage \
+              XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+              COVERAGE_PLATFORM="tahoe" \
+              COVERAGE_BASE_REF="$change_base" \
+              COVERAGE_DERIVED_DATA="${RUNNER_TEMP}/coverage-derived-data" \
+              RESULT_BUNDLE="${RUNNER_TEMP}/test.xcresult" 2>&1 | tee "${RUNNER_TEMP}/build.log"
+          fi
+
+      # The compiler invocations in the log are the resolved truth for every upcoming
+      # feature, whatever project setting, xcconfig, or command-line override produced them.
+      - name: Check upcoming Swift features
+        if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.repo_tests_only != 'true' && needs.changes.outputs.ui_tests_only != 'true')
+        run: node scripts/check-swift-features.mjs "${RUNNER_TEMP}/build.log"
 
       # Surface per-target code coverage in the job summary. The CI-only
       # `test-coverage` lane enables collection explicitly; without this step the
@@ -365,6 +324,7 @@ jobs:
       # The preceding guard already read the same xccov JSON fail-closed. This
       # human-readable view is summary-only and may not weaken that gate.
       - name: Report code coverage
+        if: github.event_name == 'workflow_dispatch' || (needs.changes.outputs.repo_tests_only != 'true' && needs.changes.outputs.ui_tests_only != 'true')
         run: |
           {
             echo "### Code coverage (per target)"
@@ -374,8 +334,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       # On any failure above, upload the .xcresult bundles so the exact build/test
-      # diagnostics are available without re-running CI. Compressed because an
-      # .xcresult is a directory bundle.
+      # diagnostics are available without re-running CI.
       - name: Upload .xcresult bundles
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -385,20 +344,21 @@ jobs:
             ${{ runner.temp }}/build-release.xcresult
             ${{ runner.temp }}/test.xcresult
             ${{ runner.temp }}/test.xcresult.lane.json
+            ${{ runner.temp }}/repository.xcresult
+            ${{ runner.temp }}/build-ui-tests.xcresult
           if-no-files-found: ignore
 
       # Launch-gallery design-QA artifacts. The unit suite already renders
       # and verifies every gallery sample; on a FAILURE, regenerate the gallery into
       # a workspace directory and upload it so a reviewer can eyeball the *actual*
       # rendered images for design review instead of inferring a visual regression
-      # from a log. The generator stages PNGs + manifest in the sandboxed host's
-      # container temp and prints one `GALLERY OUTPUT <path>` line; copy that out.
+      # from a log.
       - name: Render gallery for design review
-        if: failure() && hashFiles('Vitrine.xcodeproj/project.pbxproj') != ''
+        if: failure() && hashFiles('Vitrine.xcodeproj/project.pbxproj') != '' && (github.event_name == 'workflow_dispatch' || (needs.changes.outputs.repo_tests_only != 'true' && needs.changes.outputs.ui_tests_only != 'true'))
         run: |
           set -o pipefail
           xcodebuild -project Vitrine.xcodeproj -scheme Vitrine -configuration Debug \
-            -destination 'platform=macOS' \
+            -destination 'platform=macOS' COMPILER_INDEX_STORE_ENABLE=NO \
             -only-testing:VitrineTests/SampleGalleryGeneratorTests \
             VITRINE_GENERATE_GALLERY=1 test 2>&1 | tee gallery.log || true
           staging="$(grep -m1 'GALLERY OUTPUT ' gallery.log | sed 's/^.*GALLERY OUTPUT //')"
@@ -413,25 +373,24 @@ jobs:
             echo "::warning title=Gallery render::could not locate the generator staging directory."
           fi
       - name: Upload gallery design-review artifacts
-        if: failure()
+        if: failure() && (github.event_name == 'workflow_dispatch' || (needs.changes.outputs.repo_tests_only != 'true' && needs.changes.outputs.ui_tests_only != 'true'))
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: launch-gallery-tahoe-26
           path: ${{ runner.temp }}/vitrine-gallery-review
           if-no-files-found: ignore
 
-      # Render-latency budget. Documented two-tier threshold: the suite
-      # FAILS only past the hard ceiling (a real, order-of-magnitude regression),
-      # and WARNS when the 300 ms target is exceeded — surfaced here as GitHub
-      # annotations so a drift toward the limit is visible on the PR without
-      # red-flagging noisy shared CI hardware.
+      # Render-latency budget (full certification dispatch only; locally via `make perf`).
       - name: Performance budget
         id: perf
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -o pipefail
-          make perf RESULT_BUNDLE="${RUNNER_TEMP}/perf.xcresult" 2>&1 | tee perf.log
+          make perf \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+            RESULT_BUNDLE="${RUNNER_TEMP}/perf.xcresult" 2>&1 | tee perf.log
       - name: Upload performance test evidence
-        if: ${{ !cancelled() && steps.perf.outcome != 'skipped' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.perf.outcome != 'skipped' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: performance-tests-tahoe-26
@@ -440,11 +399,8 @@ jobs:
             ${{ runner.temp }}/perf.xcresult.lane.json
           if-no-files-found: error
 
-        # Promote any `PERF WARN` lines the run logged into GitHub annotations.
-        # `if: always()` so warnings still surface even when the hard ceiling
-        # tripped and the step above failed.
       - name: Annotate performance warnings
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         run: |
           if [ -f perf.log ] && grep -q 'PERF WARN' perf.log; then
             grep 'PERF WARN' perf.log | while IFS= read -r line; do
@@ -452,12 +408,8 @@ jobs:
             done
           fi
 
-      # The measurements themselves, kept per row. The annotations above only fire when a
-      # fixture crosses its soft target, so a fixture drifting from 180 ms to 290 ms under
-      # a 300 ms target leaves no trace. Retaining the numbers is what lets the comparison
-      # below judge a run against its recorded baseline instead of a fixed threshold.
       - name: Collect performance measurements
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         run: |
           if [ -f perf.log ]; then
             grep '^PERF-JSON ' perf.log | sed 's/^PERF-JSON //' > perf-measurements.jsonl || true
@@ -465,7 +417,7 @@ jobs:
           fi
 
       - name: Upload performance measurements
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         continue-on-error: true
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
@@ -474,22 +426,15 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      # Compare this run's medians with the baseline recorded for its platform
-      # (the same key the coverage baselines use). Shared runners
-      # vary by up to ~40% between runs, so the script scales the baseline by the run's
-      # overall speed and flags only a scenario more than 1.5x that expectation and at
-      # least 25 ms slower. Warn-only: it annotates and never fails the job.
       - name: Compare performance with the baseline
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         run: python3 scripts/check-perf.py --measurements perf-measurements.jsonl --baseline "scripts/perf-baselines/tahoe.json"
 
-      # Tahoe must compare every scenario, including the social card, on the
-      # qualified image.
-      # Strict comparisons need the exact Xcode build that recorded the baselines;
-      # every other step keeps the latest stable toolchain selected above.
+      # Strict golden comparisons run on full certification dispatches against the exact
+      # Xcode build pinned in Tests/Fixtures/Golden/manifest.json.
       - name: Select the baseline's Xcode
         id: golden-xcode
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         run: |
           set -euo pipefail
           build="$(python3 -c 'import json; print(json.load(open("Tests/Fixtures/Golden/manifest.json"))["pinnedImage"]["xcodeBuild"])')"
@@ -508,13 +453,17 @@ jobs:
 
       - name: Golden-image suite
         id: goldens
-        if: ${{ !cancelled() && steps.golden-xcode.outcome != 'failure' }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' && steps.golden-xcode.outcome != 'failure' }}
         env:
           GOLDEN_DEVELOPER_DIR: ${{ steps.golden-xcode.outputs.developer-dir }}
-        run: make test-goldens GOLDEN_MODE=strict RESULT_BUNDLE="${RUNNER_TEMP}/goldens.xcresult" DEVELOPER_DIR="${GOLDEN_DEVELOPER_DIR:-${DEVELOPER_DIR}}"
+        run: |
+          make test-goldens GOLDEN_MODE=strict \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
+            RESULT_BUNDLE="${RUNNER_TEMP}/goldens.xcresult" \
+            DEVELOPER_DIR="${GOLDEN_DEVELOPER_DIR:-${DEVELOPER_DIR}}"
 
       - name: Upload golden evidence
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: golden-diffs-tahoe-26
@@ -523,28 +472,22 @@ jobs:
             ${{ runner.temp }}/goldens.xcresult.log
           if-no-files-found: warn
 
-      # Candidates never replace committed fixtures or make a failed comparison
-      # green. They are separate artifacts for explicit baseline review on drift.
       - name: Record review-only baseline candidates
-        if: failure() && (steps.goldens.outcome == 'failure' || steps.golden-xcode.outcome == 'failure')
+        if: failure() && github.event_name == 'workflow_dispatch' && (steps.goldens.outcome == 'failure' || steps.golden-xcode.outcome == 'failure')
         env:
           GOLDEN_DEVELOPER_DIR: ${{ steps.golden-xcode.outputs.developer-dir }}
         run: GOLDEN_DEST_ROOT="${RUNNER_TEMP}/golden-candidates" make record-goldens DEVELOPER_DIR="${GOLDEN_DEVELOPER_DIR:-${DEVELOPER_DIR}}"
 
       - name: Upload baseline candidates for review
-        if: failure() && (steps.goldens.outcome == 'failure' || steps.golden-xcode.outcome == 'failure')
+        if: failure() && github.event_name == 'workflow_dispatch' && (steps.goldens.outcome == 'failure' || steps.golden-xcode.outcome == 'failure')
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: golden-candidates-tahoe-26
           path: ${{ runner.temp }}/golden-candidates
           if-no-files-found: warn
 
-      # Artifact smoke for the standalone comparator: prove
-      # scripts/compare-goldens.swift can diff a committed golden against an exact
-      # copy of itself (a guaranteed match) and against an obviously different
-      # image (a guaranteed mismatch), so the tool CI would use to triage an
-      # uploaded artifact is itself verified.
       - name: Golden comparator smoke
+        if: github.event_name == 'workflow_dispatch'
         run: |
           set -euo pipefail
           golden="$(find Tests/Fixtures/Golden -maxdepth 1 -type f -name '*.png' \
@@ -567,14 +510,13 @@ jobs:
             echo "Comparator correctly reported a mismatch."
           fi
 
-  # Runtime check on the deployment floor. Every other macOS gate runs on Tahoe, so the
-  # macOS 15 fallbacks (FoundationModels availability, pre-15.4 clipboard access, the
-  # 15.4+ pasteboard tests) would otherwise never execute. A Debug build of the app and
-  # the app-hosted suites that cover those paths; no UI tests, tour, goldens or coverage.
+  # Runtime check on the deployment floor. Runs on every certification dispatch and on
+  # pull requests touching macOS 15 availability/fallback surfaces, project.yml, Makefile,
+  # or ci.yml. Uses VitrineHostedProbe so unused test bundles are not compiled.
   build-sequoia:
     name: Build & test · Sequoia 15
-    needs: [changes, reuse]
-    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.app != 'false')) }}
+    needs: changes
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.sequoia != 'false')) }}
     runs-on: macos-15
     timeout-minutes: 40
     steps:
@@ -590,7 +532,8 @@ jobs:
 
       - name: Test the macOS 15 fallbacks
         run: |
-          make test RESULT_BUNDLE="${RUNNER_TEMP}/sequoia.xcresult" \
+          make test SCHEME=VitrineHostedProbe RESULT_BUNDLE="${RUNNER_TEMP}/sequoia.xcresult" \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
             TEST_ONLY="VitrineTests/MenuBarCaptureSummaryTests VitrineTests/MenuBarPanelClipboardTests VitrineTests/EditorStateHintsTests VitrineTests/AlternativeTextModelDrafterTests"
 
       - name: Upload .xcresult bundle
@@ -601,29 +544,15 @@ jobs:
           path: ${{ runner.temp }}/sequoia.xcresult
           if-no-files-found: ignore
 
-  # Full XCUITest execution. Compile-only `build-ui-tests`
-  # kept UI-test failures invisible on main; this job actually runs the suite on
-  # every PR/push. Driving the menu-bar app through XCUIAutomation needs the
-  # macOS automation authorization, which is interactive on a dev machine — but
-  # GitHub's hosted macOS images are provisioned for headless UI automation
-  # (DevToolsSecurity, automation mode without authentication, SIP disabled), so
-  # the suite executes here on the supported runtime, with the authorization
-  # diagnostics retained per row — see docs/RELEASING.md.
-  # A separate job so it parallelizes with the build gate and a UI flake never
-  # blocks the build job's artifacts.
+  # Full XCUITest execution (on-demand certification dispatch).
   ui-test:
     name: UI tests · Tahoe 26
-    needs: [changes, reuse]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
-    # The suite hangs (rather than fails) if automation init wedges; cap the job
-    # so a wedged run surfaces in minutes, not after the 6-hour default.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
-      # Same toolchain anchor as the build job: tie this job's result to
-      # the exact image/Xcode it ran against.
       - name: Set up macOS toolchain
         uses: ./.github/actions/setup-macos-toolchain
         with:
@@ -632,11 +561,6 @@ jobs:
           spm-cache: "true"
           spm-cache-prefix: macos-26
 
-      # Diagnostic only — never a gate. Empirically the suite executes even while `automationmodetool` reports
-      # "Automation Mode is disabled": the image runs with SIP disabled and is
-      # provisioned for headless automation, so that output does not predict
-      # whether XCUITest can drive the UI. Record the posture next to the result
-      # so an image regression can be triaged from the log.
       - name: Log automation authorization state
         run: |
           {
@@ -648,10 +572,6 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
-      # The whole suite runs here on the runner's 1024x768 virtual display: the editor
-      # sizes new and recovered windows to fit the screen, and display-sensitive tests
-      # skip themselves (with a clear message) only below the editor's minimum
-      # supported display — see docs/RELEASING.md (Running the UI tests).
       - name: Qualify documentation export viewport
         run: |
           set -o pipefail
@@ -659,22 +579,14 @@ jobs:
           xcrun swift scripts/qualify-ui-display.swift --qualify
           xcrun swift scripts/qualify-ui-display.swift --check | tee "${RUNNER_TEMP}/ui-display.json"
 
-      # A pull request runs its selection; every other event runs the whole suite.
       - name: Run UI tests
-        env:
-          UI_TESTS: ${{ needs.changes.outputs.ui_tests }}
         run: |
           set -o pipefail
           touch "${RUNNER_TEMP}/ui-test-started"
-          if [ -n "${UI_TESTS}" ]; then
-            echo "::notice title=UI test selection::$(wc -w <<<"${UI_TESTS}" | tr -d ' ') selected UI tests ran; run the workflow manually to execute the full suite."
-            { echo "### UI tests selected for this pull request"; for t in ${UI_TESTS}; do echo "- \`${t}\`"; done; } >> "${GITHUB_STEP_SUMMARY}"
-          fi
-          make test-ui RESULT_BUNDLE="${RUNNER_TEMP}/test-ui.xcresult" TEST_UI_ONLY="${UI_TESTS}" 2>&1 | tee test-ui.log
+          make test-ui RESULT_BUNDLE="${RUNNER_TEMP}/test-ui.xcresult" \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" 2>&1 | tee test-ui.log
 
-      # The documentation journey is not in the smoke list, so only a run that includes it has it.
       - name: Export documentation package UI evidence
-        if: ${{ needs.changes.outputs.ui_tests == '' || contains(needs.changes.outputs.ui_tests, 'DocumentationExportUITests') }}
         run: |
           xcrun xcresulttool export attachments \
             --test-id 'DocumentationExportUITests/testDocumentationPackageInBothAppearancesAndWindowSizes()' \
@@ -712,10 +624,6 @@ jobs:
           path: ${{ runner.temp }}/documentation-ui
           if-no-files-found: warn
 
-      # Tell an automation-authorization failure apart from an ordinary test
-      # failure: the former is a runner-image regression (it has happened —
-      # actions/runner-images#7621, #8546), not a product bug, and should be
-      # read as such.
       - name: Classify automation failure
         if: failure()
         run: |
@@ -723,8 +631,6 @@ jobs:
             echo "::error title=UI automation blocked on this image::The XCUITest session could not initialize. The runner image has likely lost its pre-authorized automation state (cf. actions/runner-images#7621) — an infrastructure regression, not a test failure. See docs/RELEASING.md (Running the UI tests)."
           fi
 
-      # xcresult diagnostics can mention an app crash without retaining its stack.
-      # Keep only reports from this UI run and this app, never unrelated host reports.
       - name: Collect UI crash reports
         if: failure()
         run: |
@@ -752,12 +658,9 @@ jobs:
             ${{ runner.temp }}/ui-crash-reports
           if-no-files-found: ignore
 
-  # The strict visual tour runs beside the UI suite instead of after it. It builds
-  # its own UI-test products: sharing them across jobs would cost an artifact round
-  # trip about as long as the build.
+  # Strict visual evidence tour (on-demand certification dispatch).
   visual-tour:
     name: Visual tour · Tahoe 26
-    needs: [changes, reuse]
     if: ${{ !cancelled() && github.event_name == 'workflow_dispatch' }}
     runs-on: macos-26
     timeout-minutes: 45
@@ -789,21 +692,16 @@ jobs:
           xcrun swift scripts/qualify-ui-display.swift --qualify
           xcrun swift scripts/qualify-ui-display.swift --check
 
-      # The ordinary UI suite intentionally skips the expensive screenshot tour.
-      # Run it separately with its opt-in environment, retain every image in the
-      # xcresult, and reject missing/duplicate/invalid evidence before publishing
-      # friendly PNGs for review.
       - name: Run strict visual evidence tour
         run: |
           set -o pipefail
           touch "${RUNNER_TEMP}/ui-test-started"
           make test-visual \
+            XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO" \
             VISUAL_OUTPUT="${RUNNER_TEMP}/screenshot-tour" \
             VISUAL_RESULT_BUNDLE="${RUNNER_TEMP}/screenshot-tour.xcresult" \
             2>&1 | tee test-visual.log
 
-      # Keep the clipboard privacy states available for visual review on green runs
-      # too, without retaining the entire successful tour result bundle.
       - name: Export clipboard privacy UI evidence
         run: |
           xcrun xcresulttool export attachments \
