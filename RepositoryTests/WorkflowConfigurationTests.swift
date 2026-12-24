@@ -304,6 +304,16 @@ struct WorkflowConfigurationTests {
         #expect(
             release.contains("runs-on: macos-26"),
             "the release workflow must run on an image the CI matrix certifies")
+        for macJob in ["candidate", "candidate-qa", "published-qa"] {
+            #expect(
+                try Self.job(macJob, in: release).contains("runs-on: macos-26"),
+                "release.yml \(macJob) must run on certified macos-26")
+        }
+        for linuxJob in ["verify", "publish", "distribute"] {
+            #expect(
+                try Self.job(linuxJob, in: release).contains("runs-on: ubuntu-latest"),
+                "release.yml \(linuxJob) uses no Apple tooling and must run on ubuntu-latest")
+        }
         #expect(buildJob.contains("make test-ci-coverage"))
         #expect(buildJob.contains(#"COVERAGE_PLATFORM="tahoe""#))
         #expect(buildJob.contains("fetch-depth: 0"))
