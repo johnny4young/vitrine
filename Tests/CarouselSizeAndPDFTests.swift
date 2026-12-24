@@ -33,20 +33,31 @@ struct CarouselSizeAndPDFTests {
     /// The bounding box of non-transparent pixels, in pixels.
     private func opaqueBox(_ image: CGImage) throws -> CGRect {
         let (width, height) = (image.width, image.height)
-        var pixels = [UInt8](repeating: 0, count: width * height * 4)
+        let rowBytes = width * 4
+        var pixels = [UInt8](repeating: 0, count: rowBytes * height)
         let context = try #require(
             CGContext(
                 data: &pixels, width: width, height: height, bitsPerComponent: 8,
-                bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
+                bytesPerRow: rowBytes, space: CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let zeroRow = [UInt8](repeating: 0, count: rowBytes)
         var (minX, maxX, minY, maxY) = (width, -1, height, -1)
-        for y in 0..<height {
-            for x in 0..<width where pixels[(y * width + x) * 4 + 3] > 16 {
-                minX = min(minX, x)
-                maxX = max(maxX, x)
-                minY = min(minY, y)
-                maxY = max(maxY, y)
+        pixels.withUnsafeBytes { raw in
+            guard let base = raw.baseAddress else { return }
+            zeroRow.withUnsafeBytes { zeroRaw in
+                guard let zeroBase = zeroRaw.baseAddress else { return }
+                let bytes = raw.bindMemory(to: UInt8.self)
+                for y in 0..<height {
+                    let rowOffset = y * rowBytes
+                    if memcmp(base.advanced(by: rowOffset), zeroBase, rowBytes) == 0 { continue }
+                    for x in 0..<width where bytes[rowOffset + x * 4 + 3] > 16 {
+                        if x < minX { minX = x }
+                        if x > maxX { maxX = x }
+                        if y < minY { minY = y }
+                        if y > maxY { maxY = y }
+                    }
+                }
             }
         }
         return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
@@ -192,16 +203,36 @@ struct CarouselSizeAndPDFTests {
         }
         let (a, b) = (try pixels(lhs), try pixels(rhs))
         let width = lhs.width
-        var (minX, maxX, minY, maxY) = (width, -1, lhs.height, -1)
-        for index in stride(from: 0, to: a.count, by: 4)
-        where a[index] != b[index] || a[index + 1] != b[index + 1]
-            || a[index + 2] != b[index + 2] || a[index + 3] != b[index + 3]
-        {
-            let (x, y) = ((index / 4) % width, (index / 4) / width)
-            minX = min(minX, x)
-            maxX = max(maxX, x)
-            minY = min(minY, y)
-            maxY = max(maxY, y)
+        let height = lhs.height
+        let rowBytes = width * 4
+        var (minX, maxX, minY, maxY) = (width, -1, height, -1)
+        a.withUnsafeBytes { aRaw in
+            b.withUnsafeBytes { bRaw in
+                guard let aBase = aRaw.baseAddress, let bBase = bRaw.baseAddress else { return }
+                let aBytes = aRaw.bindMemory(to: UInt8.self)
+                let bBytes = bRaw.bindMemory(to: UInt8.self)
+                for y in 0..<height {
+                    let rowOffset = y * rowBytes
+                    if memcmp(
+                        aBase.advanced(by: rowOffset), bBase.advanced(by: rowOffset), rowBytes) == 0
+                    {
+                        continue
+                    }
+                    for x in 0..<width {
+                        let offset = rowOffset + x * 4
+                        if aBytes[offset] != bBytes[offset]
+                            || aBytes[offset + 1] != bBytes[offset + 1]
+                            || aBytes[offset + 2] != bBytes[offset + 2]
+                            || aBytes[offset + 3] != bBytes[offset + 3]
+                        {
+                            if x < minX { minX = x }
+                            if x > maxX { maxX = x }
+                            if y < minY { minY = y }
+                            if y > maxY { maxY = y }
+                        }
+                    }
+                }
+            }
         }
         guard maxX >= 0 else { return .null }
         return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)

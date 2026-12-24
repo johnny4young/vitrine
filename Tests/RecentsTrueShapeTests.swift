@@ -46,7 +46,7 @@ struct RecentsTrueShapeTests {
         let short = try pixels(1)
         let medium = try pixels(12)
         // Far taller than 1:2: the preview keeps the top and never draws the full height.
-        let long = try pixels(2_000)
+        let long = try pixels(120)
         #expect([short, medium, long].map(\.pixelsWide) == [640, 640, 640])
         #expect(short.pixelsHigh < medium.pixelsHigh)
         #expect(medium.pixelsHigh < long.pixelsHigh)

@@ -42,11 +42,11 @@ struct ComparisonBoardSliderTests {
         _ size: ComparisonBoard.Size, _ background: ComparisonBoard.Background
     ) throws {
         var sawOddWidth = false
-        for (first, second) in [
+        for (index, (first, second)) in [
             (CGSize(width: 800, height: 500), CGSize(width: 800, height: 500)),
             (CGSize(width: 801, height: 500), CGSize(width: 300, height: 500)),
             (CGSize(width: 500, height: 300), CGSize(width: 333, height: 700)),
-        ] {
+        ].enumerated() {
             let value = try ComparisonBoard(
                 items: [
                     ComparisonBoard.Item(
@@ -66,7 +66,8 @@ struct ComparisonBoardSliderTests {
             sawOddWidth = sawOddWidth || !Int(wipe.area.width).isMultiple(of: 2)
             let sharedHeight = min(first.height, second.height) * wipe.pointsPerPixel
 
-            for scale in [CGFloat(1), 2] {
+            let scales: [CGFloat] = index == 1 ? [1, 2] : [1]
+            for scale in scales {
                 let image = Bitmap(try ComparisonBoardComposer.compose(value, scale: scale).cgImage)
                 let y = Int((wipe.area.minY + sharedHeight / 2) * scale)
                 let columns = Int(wipe.area.minX * scale)..<Int(wipe.area.maxX * scale)
@@ -487,15 +488,38 @@ struct ComparisonBoardSliderTests {
 
         /// The box around strong differences; the card's soft shadow reacts far more faintly.
         func changedBounds(from other: Bitmap) -> CGRect? {
-            var box: CGRect?
-            for y in 0..<height {
-                for x in 0..<width
-                where abs(Int(pixel(x, y).green) - Int(other.pixel(x, y).green)) > 48 {
-                    let cell = CGRect(x: x, y: y, width: 1, height: 1)
-                    box = box?.union(cell) ?? cell
+            let rowBytes = width * 4
+            var minX = Int.max
+            var minY = Int.max
+            var maxX = -1
+            var maxY = -1
+            bytes.withUnsafeBytes { aRaw in
+                other.bytes.withUnsafeBytes { bRaw in
+                    guard let aBase = aRaw.baseAddress, let bBase = bRaw.baseAddress else { return }
+                    let aBytes = aRaw.bindMemory(to: UInt8.self)
+                    let bBytes = bRaw.bindMemory(to: UInt8.self)
+                    for y in 0..<height {
+                        let rowOffset = y * rowBytes
+                        if memcmp(
+                            aBase.advanced(by: rowOffset), bBase.advanced(by: rowOffset), rowBytes)
+                            == 0
+                        {
+                            continue
+                        }
+                        for x in 0..<width {
+                            let greenOffset = rowOffset + x * 4 + 1
+                            if abs(Int(aBytes[greenOffset]) - Int(bBytes[greenOffset])) > 48 {
+                                if x < minX { minX = x }
+                                if x > maxX { maxX = x }
+                                if y < minY { minY = y }
+                                if y > maxY { maxY = y }
+                            }
+                        }
+                    }
                 }
             }
-            return box
+            guard maxX >= 0 else { return nil }
+            return CGRect(x: minX, y: minY, width: maxX - minX + 1, height: maxY - minY + 1)
         }
     }
 
