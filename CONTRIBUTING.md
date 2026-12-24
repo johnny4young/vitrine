@@ -55,8 +55,13 @@ Always run `make project` after pulling changes that touch `project.yml`.
 | `make record-goldens` | regenerate the golden-image baseline (deliberate visual changes only) |
 | `make site-test` | type-check, build, and validate the Astro website             |
 | `make format`   | format Swift sources in place (Apple `swift-format`)         |
-| `make lint`     | lint Swift sources (fails on issues); run in CI              |
-| `make clean`    | remove the generated project and build artifacts             |
+| `make lint`     | lint Swift sources and script self-tests (`lint-scripts` + `lint-swift`) |
+| `make check-pr-fast` | fast diff-scoped local pre-PR gate (`lint-scripts`, `lint-swift`, minimal test target) |
+| `make check-pr` | full local pre-PR gate (`lint` + `test`)                     |
+| `make check-pr-full` | full pre-release local gate (`lint` + `build-release` + `test`) |
+| `make qa-sequoia-vm` | smoke-test the host-built app/CLI in an isolated VMPal Sequoia clone |
+| `make clean`    | remove the generated project and workspace build artifacts   |
+| `make clean-derived` | remove the shared local `Vitrine-shared` DerivedData cache |
 
 The opt-in tour in
 [`UITests/ScreenshotTourUITests.swift`](UITests/ScreenshotTourUITests.swift)

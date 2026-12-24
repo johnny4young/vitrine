@@ -67,7 +67,9 @@ Guidance for AI agents and contributors. Keep it short; only non-obvious rules l
 
 ## Verifying a change
 
-- `make check-pr` for the local pre-PR gate (`make lint` + `make test`).
-- `make build` for a headless Debug build; `make test-ui` / `make test-visual` locally when UI or visual-tour behavior changes.
+- `make check-pr-fast` for the fast local diff-scoped pre-PR gate (`make -j4 lint-scripts` + `make lint-swift` + minimal Xcode scheme for your diff).
+- `make check-pr` for the full local unit gate (`make lint` + `make test`), and `make check-pr-full` to include `make build-release`.
+- `make build` for a headless Debug build; `make test-ui` / `make test-visual` locally when UI or visual-tour behavior changes; `make qa-sequoia-vm` to smoke-test the host-built app/CLI inside an isolated VMPal Sequoia clone (0 GB persisted).
+- Local `make` reuses `SHARED_DERIVED_DATA` (`~/Library/Developer/Xcode/DerivedData/Vitrine-shared`) across git worktrees and prefers `~/.local/bin/xcodegen` when present; run `./scripts/install-git-hooks.sh` to opt in to a `pre-push` `make lint-swift` hook.
 - For UI behavior, run from Xcode (▶︎) and confirm the menu-bar icon appears with no
   Dock icon (`LSUIElement`).
