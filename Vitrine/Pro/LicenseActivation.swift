@@ -58,17 +58,32 @@ import os
         let status: String
     }
 
+    /// A seat this attempt created that the app cannot keep, so it must be released.
+    nonisolated struct UnusableSeat: Equatable, Sendable {
+        enum Reason: Equatable, Sendable {
+            case differentProduct
+            case invalidLicense
+            case unreadableResponse
+        }
+
+        let instanceID: String
+        let reason: Reason
+    }
+
     /// A typed activation failure, so the paywall can tell "wrong key" from "no internet"
     /// instead of one generic message.
     enum LicenseActivationError: Error, Equatable, Sendable {
         /// This build has no valid activation endpoint or Polar product pins, so no credential
         /// may be sent.
         case notConfigured
-        /// Polar rejected the key (unknown, disabled, revoked, expired, or wrong product).
+        /// Polar rejected the key (unknown, disabled, revoked, or expired), with no seat to release.
         case invalidKey
+        /// Polar created a seat, but its response cannot unlock Vitrine PRO.
+        case unusableSeat(UnusableSeat)
         /// The key is valid but already activated on its maximum number of machines.
         case activationLimitReached
-        /// The request never reached a verdict (transport, timeout, or an undecodable body).
+        /// The request never reached a verdict (transport, timeout, or a body without a usable
+        /// activation id).
         case network(String)
         /// Polar returned an explicit error message.
         case server(String)
@@ -99,8 +114,9 @@ import os
         case refused(String)
     }
 
-    /// Releases a previously recorded provider activation. The raw key crosses only this
-    /// boundary and is never exposed to defaults, diagnostics, or the CLI token file.
+    /// Releases a provider activation: a recorded one, or one an attempt just created and the
+    /// app cannot keep. The raw key crosses only this boundary and is never exposed to
+    /// defaults, diagnostics, or the CLI token file.
     /// `nonisolated` for the same reason as `LicenseKeyValidator`.
     nonisolated protocol LicenseKeyDeactivator: Sendable {
         func deactivate(licenseKey: String, instanceID: String) async throws
@@ -262,29 +278,42 @@ import os
 
             guard let decoded = try? JSONDecoder().decode(PolarActivateResponse.self, from: data)
             else {
+                if let seat = try? JSONDecoder().decode(PolarActivationID.self, from: data) {
+                    let id = seat.id.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !id.isEmpty {
+                        throw LicenseActivationError.unusableSeat(
+                            UnusableSeat(instanceID: id, reason: .unreadableResponse))
+                    }
+                }
                 throw LicenseActivationError.network("Unreadable response (HTTP \(status)).")
             }
 
             // Pin both organization_id and benefit_id so keys from sibling products in the
             // same Polar organization cannot unlock Vitrine PRO.
             let activationID = decoded.id.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !activationID.isEmpty else { throw LicenseActivationError.invalidKey }
+            func unusable(_ reason: UnusableSeat.Reason) -> LicenseActivationError {
+                .unusableSeat(UnusableSeat(instanceID: activationID, reason: reason))
+            }
             let licenseKey = decoded.licenseKey
             let licenseID = licenseKey.id.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !activationID.isEmpty,
-                !licenseID.isEmpty,
+            guard !licenseID.isEmpty,
                 licenseID == decoded.licenseKeyID.trimmingCharacters(in: .whitespacesAndNewlines),
                 licenseKey.status == "granted",
                 licenseKey.organizationID == expectedOrganizationID,
-                licenseKey.benefitID == expectedBenefitID
+                PolarConfiguration.normalizedValue(licenseKey.benefitID) != nil
             else {
-                throw LicenseActivationError.invalidKey
+                throw unusable(.invalidLicense)
+            }
+            guard licenseKey.benefitID == expectedBenefitID else {
+                throw unusable(.differentProduct)
             }
 
             if let expiresAtRaw = licenseKey.expiresAt?.trimmingCharacters(
                 in: .whitespacesAndNewlines), !expiresAtRaw.isEmpty
             {
                 guard let expiresAt = parseISO8601(expiresAtRaw), expiresAt > now else {
-                    throw LicenseActivationError.invalidKey
+                    throw unusable(.invalidLicense)
                 }
             }
 
@@ -399,6 +428,10 @@ import os
             }
         }
 
+        private struct PolarActivationID: Decodable {
+            let id: String
+        }
+
         private struct PolarErrorResponse: Decodable {
             let error: String?
             let detail: DetailValue?
@@ -443,6 +476,8 @@ import os
         case activated(signedToken: String, record: LicenseActivationRecord)
         /// Polar rejected the key.
         case invalidKey
+        /// Polar created a seat that cannot unlock PRO; the caller must release it.
+        case unusableSeat(UnusableSeat)
         /// The key is valid but its activation limit is reached.
         case activationLimitReached
         /// Couldn't reach a verdict (offline / transport).
@@ -477,16 +512,20 @@ import os
                 let activation = try await validator.activate(
                     licenseKey: key, instanceName: instanceName)
                 let token = LicenseToken(licenseID: activation.licenseID, issuedAt: now())
-                let signed = try LicenseSigner.sign(token, with: signingKey)
-                guard
+                guard let signed = try? LicenseSigner.sign(token, with: signingKey),
                     let record = LicenseActivationRecord(
                         licenseKey: key,
                         licenseID: activation.licenseID,
                         instanceID: activation.instanceID)
-                else { return .invalidKey }
+                else {
+                    return .unusableSeat(
+                        UnusableSeat(instanceID: activation.instanceID, reason: .invalidLicense))
+                }
                 return .activated(signedToken: signed, record: record)
             } catch LicenseActivationError.invalidKey {
                 return .invalidKey
+            } catch LicenseActivationError.unusableSeat(let seat) {
+                return .unusableSeat(seat)
             } catch LicenseActivationError.activationLimitReached {
                 return .activationLimitReached
             } catch LicenseActivationError.notConfigured {
@@ -532,10 +571,15 @@ import os
         let deactivator: LicenseKeyDeactivator
 
         func deactivate(record: LicenseActivationRecord) async -> LicenseDeactivationOutcome {
+            await deactivate(licenseKey: record.licenseKey, instanceID: record.instanceID)
+        }
+
+        /// For a seat that never became a record.
+        func deactivate(
+            licenseKey: String, instanceID: String
+        ) async -> LicenseDeactivationOutcome {
             do {
-                try await deactivator.deactivate(
-                    licenseKey: record.licenseKey,
-                    instanceID: record.instanceID)
+                try await deactivator.deactivate(licenseKey: licenseKey, instanceID: instanceID)
                 return .deactivated
             } catch LicenseDeactivationError.alreadyInactive {
                 return .alreadyInactive

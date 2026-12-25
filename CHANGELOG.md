@@ -14,6 +14,9 @@ can never drift.
 
 ### Fixed
 
+- Pasting a license key of another app, such as Gancho or Portavoz, no longer uses up one of that
+  key's activations, and the paywall now says that the key isn't for Vitrine PRO. Vitrine also
+  releases the seat when it cannot store an accepted license on this Mac.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.

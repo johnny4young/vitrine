@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// The single source of truth for Vitrine PRO state, the open-core monetization
 /// gate. The gate lives at the **edges** (UI actions, CLI/Shortcuts entry points) and
@@ -186,7 +187,8 @@ final class Entitlements {
 
         /// Injectable form used by deterministic tests. A recoverable record always wins over
         /// a new activation attempt: contacting the provider first could consume another seat
-        /// before the old instance is released.
+        /// before the old instance is released. A seat this attempt created but cannot keep is
+        /// released once, best effort, before the result is returned.
         func activate(
             licenseKey: String,
             using service: LicenseActivationService
@@ -204,15 +206,37 @@ final class Entitlements {
             licenseOperationGeneration += 1
             let generation = licenseOperationGeneration
             let outcome = await service.activate(licenseKey: licenseKey)
-            guard generation == licenseOperationGeneration else { return .busy }
+            guard generation == licenseOperationGeneration else {
+                switch outcome {
+                case .activated(_, let record):
+                    await releaseUnusableSeat(
+                        licenseKey: licenseKey, instanceID: record.instanceID)
+                case .unusableSeat(let seat):
+                    await releaseUnusableSeat(licenseKey: licenseKey, instanceID: seat.instanceID)
+                case .invalidKey, .activationLimitReached, .network, .notConfigured: break
+                }
+                return .busy
+            }
             let result: LicenseActivationResult
             switch outcome {
             case .activated(let signedToken, let record):
                 let persisted = licenseProvider.setActivation(
                     signedToken: signedToken,
                     record: record)
+                // A recorded seat stays: Settings can release it.
+                if !persisted, licenseProvider.activationRecordForDeactivation != record {
+                    await releaseUnusableSeat(
+                        licenseKey: licenseKey, instanceID: record.instanceID)
+                }
                 await refresh()
                 return persisted && isPro ? .activated : .persistenceFailed
+            case .unusableSeat(let seat):
+                await releaseUnusableSeat(licenseKey: licenseKey, instanceID: seat.instanceID)
+                switch seat.reason {
+                case .differentProduct: result = .differentProduct
+                case .invalidLicense: result = .invalidKey
+                case .unreadableResponse: result = .network
+                }
             case .invalidKey: result = .invalidKey
             case .activationLimitReached: result = .limitReached
             case .network: result = .network
@@ -220,6 +244,16 @@ final class Entitlements {
             }
             await refresh()
             return result
+        }
+
+        /// Best effort: the seat has no record, so a failed release is only logged.
+        private func releaseUnusableSeat(licenseKey: String, instanceID: String) async {
+            let outcome = await licenseDeactivationService.deactivate(
+                licenseKey: licenseKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                instanceID: instanceID)
+            if !outcome.permitsLocalCleanup {
+                Log.settings.error("An unused license seat could not be released")
+            }
         }
 
         /// Releases this machine's direct-download seat and clears entitlement state only
@@ -313,6 +347,8 @@ final class Entitlements {
     enum LicenseActivationResult: Equatable {
         case activated
         case invalidKey
+        /// The key is valid in Polar but grants another benefit.
+        case differentProduct
         case limitReached
         case network
         case notConfigured
@@ -332,6 +368,11 @@ final class Entitlements {
                 nil
             case .invalidKey:
                 String(localized: "That license key couldn't be activated. Check it and try again.")
+            case .differentProduct:
+                String(
+                    localized:
+                        "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz."
+                )
             case .limitReached:
                 String(
                     localized:

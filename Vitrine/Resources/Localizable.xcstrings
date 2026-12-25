@@ -5746,6 +5746,14 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta licencia ya está activa en el número máximo de Macs. Desactívala en otra Mac y vuelve a intentarlo." } }
       }
     },
+    "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz." : {
+      "comment" : "Paywall error when the license key grants a different product.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta clave no es de Vitrine PRO. Puede ser de otra app, como Gancho o Portavoz." } }
+      }
+    },
     "The license service couldn't be reached. Check your internet connection and try again." : {
       "comment" : "Paywall error when activation cannot reach the license service.",
       "extractionState" : "manual",
