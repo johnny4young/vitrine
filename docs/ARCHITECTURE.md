@@ -311,8 +311,9 @@ The accepted source-file ceiling and the interactive-highlighting ceiling are de
 different contracts. A source can still be loaded up to the shared five-MiB safety limit, but:
 
 - syntax sources up to 32 KiB may enter the derived caches;
-- Plain Text sources over 8 KiB pick their grammar from the first 8 KiB, then are highlighted
-  whole in it, because auto-detection runs every bundled grammar;
+- Plain Text sources over 8 KiB pick their grammar from samples of the start, middle, and end
+  that add up to 8 KiB, then are highlighted whole in it, because auto-detection runs every
+  bundled grammar;
 - 32–128 KiB sources are highlighted without caching and use a 250 ms trailing editor debounce;
 - sources over 128 KiB remain editable and renderable as theme-legible plain text, with an
   explicit editor notice instead of a silent visual change.

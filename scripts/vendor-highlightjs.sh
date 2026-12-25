@@ -7,8 +7,9 @@ set -euo pipefail
 VERSION="11.13.0"
 # Published by npm: npm view "@highlightjs/cdn-assets@$VERSION" dist.integrity
 INTEGRITY="sha512-MLjGCvvXhQmBPuCFA0UWl7FGwL8mAsHASG6XJ2PdEq2ZGy/bVwEZRejnUIWzvfbtxUFR0ULNYU0jaw6pHjYJPg=="
-# Shipped languages missing from the stock file, plus the ones that xml and perl embed.
-EXTRA_GRAMMARS=(dockerfile elixir handlebars haskell mojolicious scala)
+# Shipped languages missing from the stock file, the ones that xml and perl embed, and the ones that
+# only Plain Text detection uses: erlang, nginx and vim.
+EXTRA_GRAMMARS=(dockerfile elixir erlang handlebars haskell mojolicious nginx scala vim)
 # These take colors away from ordinary code in newer releases. Registered last, the older ones
 # replace the stock ones. highlightjs-patch.js then changes single rules of the bundle.
 HELD_VERSION="11.11.1"

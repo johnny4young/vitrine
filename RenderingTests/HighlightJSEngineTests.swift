@@ -1,4 +1,5 @@
 import AppKit
+import JavaScriptCore
 import Testing
 import VitrineDomain
 
@@ -47,7 +48,66 @@ struct HighlightJSEngineTests {
         #expect(html.contains(expected))
     }
 
-    @Test func largePlainTextIsDetectedFromItsOpening() throws {
+    /// These languages are not in the picker, so only detection can color them.
+    @Test(arguments: [
+        (
+            "erlang",
+            "-module(counter).\n-export([loop/1]).\nloop(N) ->\n  receive\n    stop -> {ok, N}\n  end.\n"
+        ),
+        (
+            "nginx",
+            "server {\n  listen 80;\n  location / {\n    proxy_pass http://localhost;\n  }\n}\n"
+        ),
+        ("vim", "set nocompatible\nfunction! Foo()\n  let l:x = 1\n  echo \"hi\"\nendfunction\n"),
+    ])
+    func plainTextDetectsLanguagesOutsideThePicker(_ language: String, _ code: String) throws {
+        let engine = try #require(HighlightJSEngine())
+        #expect(detectedLanguage(of: code, in: engine) == language)
+    }
+
+    @Test(arguments: [
+        (
+            "python",
+            String(repeating: "# This module is distributed under a licence.\n", count: 180),
+            "def load(path):\n    with open(path) as f:\n        return [x for x in f if x is not None]\n\n"
+        ),
+        (
+            "swift", String(repeating: "// This is a line of a long file header.\n", count: 220),
+            "import Foundation\nstruct A {\n  func f() -> String {\n    guard let y else { return \"\" }\n  }\n}\n"
+        ),
+        (
+            "javascript", String(repeating: "\n", count: 9216),
+            "const a = require(\"x\");\nfunction f(b) { return b.map((c) => c + 1); }\n"
+        ),
+    ])
+    func longHeaderDoesNotDecideTheLanguage(
+        _ language: String, _ header: String, _ code: String
+    ) throws {
+        let engine = try #require(HighlightJSEngine())
+        let document = header + String(repeating: code, count: 100)
+        #expect(detectedLanguage(of: document, in: engine) == language)
+    }
+
+    @Test func detectionSamplesKeepWholeLinesAndCharacters() {
+        let lines = (0..<4000).map { "line \($0)" }
+        let samples = HighlightJSEngine.detectionSamples(of: lines.joined(separator: "\n"))
+            .map { $0.components(separatedBy: "\n") }
+        #expect(Set(samples.joined()).isSubset(of: lines))
+        #expect(samples[0].first == lines.first && samples[2].last == lines.last)
+        #expect(samples[1].contains("line 2050"))
+
+        let unbroken = HighlightJSEngine.detectionSamples(
+            of: String(repeating: "a文🎨", count: 4000)
+        ).joined()
+        #expect(Set(unbroken) == ["a", "文", "🎨"])
+        #expect((8000...8192).contains(unbroken.utf8.count))
+    }
+
+    private func detectedLanguage(of code: String, in engine: HighlightJSEngine) -> String? {
+        engine.autoDetected(code)?.objectForKeyedSubscript("language")?.toString()
+    }
+
+    @Test func largePlainTextIsDetectedFromSamples() throws {
         let engine = try #require(HighlightJSEngine())
         let diff = String(repeating: "@@ -1,2 +1,2 @@\n-old line\n+new line\n", count: 250)
         let ini = String(repeating: "[section]\nname = value\n; note\n", count: 3000)
@@ -59,14 +119,14 @@ struct HighlightJSEngineTests {
     private static let iniWithIllegalEnd =
         String(repeating: "[section]\nname = value\n; note\n", count: 300) + "plain words?\n"
 
-    @Test func textIllegalAfterTheSampleKeepsTheColors() throws {
+    @Test func illegalTextKeepsTheColors() throws {
         let engine = try #require(HighlightJSEngine())
         let html = try #require(engine.html(for: Self.iniWithIllegalEnd, languageName: nil))
         #expect(html.contains("<span class=\"hljs-section\">[section]</span>"))
         #expect(html.hasSuffix("plain words?\n"))
     }
 
-    @Test func customThemesDetectLargePlainTextFromItsOpening() throws {
+    @Test func customThemesDetectLargePlainTextFromSamples() throws {
         let engine = try #require(HighlightJSEngine())
         let palette = ThemePalette(
             background: try #require(HexColor("#000000")),
@@ -91,10 +151,10 @@ struct HighlightJSEngineTests {
     @Test func bundleHoldsExactlyTheVendoredGrammars() throws {
         let engine = try #require(HighlightJSEngine())
         let expected = """
-            bash c cpp csharp css dart diff dockerfile elixir go graphql handlebars haskell ini java \
-            javascript json kotlin less lua makefile markdown mojolicious objectivec perl php \
-            php-template plaintext python python-repl r ruby rust scala scss shell sql swift \
-            typescript vbnet wasm xml yaml
+            bash c cpp csharp css dart diff dockerfile elixir erlang go graphql handlebars haskell \
+            ini java javascript json kotlin less lua makefile markdown mojolicious nginx \
+            objectivec perl php php-template plaintext python python-repl r ruby rust scala \
+            scss shell sql swift typescript vbnet vim wasm xml yaml
             """
         #expect(
             engine.supportedLanguages().sorted() == expected.split(separator: " ").map(String.init))

@@ -15,8 +15,9 @@ struct HighlightJSVendoringTests {
         let versions = Dictionary(uniqueKeysWithValues: grammars.map { ($0.1, $0.2) })
         #expect(
             versions == [
-                "dockerfile": header.1, "elixir": header.1, "handlebars": header.1,
-                "haskell": header.1, "mojolicious": header.1, "scala": header.1,
+                "dockerfile": header.1, "elixir": header.1, "erlang": header.1,
+                "handlebars": header.1, "haskell": header.1, "mojolicious": header.1,
+                "nginx": header.1, "scala": header.1, "vim": header.1,
                 "dart": held.1, "java": held.1, "python": held.1, "ruby": held.1,
                 "swift": held.1, "xml": held.1,
             ])
