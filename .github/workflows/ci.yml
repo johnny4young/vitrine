@@ -126,10 +126,12 @@ jobs:
       - name: Validate workflow YAML
         run: |
           set -euo pipefail
-          for f in .github/workflows/*.yml .github/actions/*/action.yml; do
+          files="$(find .github/workflows .github/actions -name '*.yml' -o -name '*.yaml')"
+          [ -n "$files" ] || { echo "::error::No workflow found."; exit 1; }
+          while IFS= read -r f; do
             ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f"
             echo "✓ $f"
-          done
+          done <<< "$files"
 
       # Same assertion as the AppStoreReadinessTests lockstep check, but running
       # before any macOS build: the newest CHANGELOG entry must match

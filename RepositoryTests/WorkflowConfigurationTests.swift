@@ -84,18 +84,18 @@ struct WorkflowConfigurationTests {
     }
 
     /// Every local composite action's metadata, discovered on disk so a scan that must cover
-    /// all of them cannot silently skip one added later.
+    /// all of them cannot silently skip one added later. GitHub reads either extension.
     private static func compositeActions() throws -> [(String, String)] {
         let directory = url(".github", "actions")
-        return try FileManager.default.contentsOfDirectory(atPath: directory.path).sorted()
-            .compactMap { name -> (String, String)? in
-                let manifest = directory.appendingPathComponent(name)
-                    .appendingPathComponent("action.yml")
-                guard FileManager.default.fileExists(atPath: manifest.path) else { return nil }
-                return (
-                    "actions/\(name)/action.yml", try String(contentsOf: manifest, encoding: .utf8)
-                )
-            }
+        let files = try FileManager.default.subpathsOfDirectory(atPath: directory.path).sorted()
+        let manifests = files.filter {
+            ["action.yml", "action.yaml"].contains(url($0).lastPathComponent)
+        }
+        for name in Set(files.filter { $0.contains("/") }.map { $0.prefix { $0 != "/" } }) {
+            try #require(
+                manifests.contains { $0.hasPrefix("\(name)/") }, "actions/\(name) has no manifest")
+        }
+        return try manifests.map { ("actions/\($0)", try text(".github", "actions", $0)) }
     }
 
     /// One top-level job's text, from its `  <name>:` line up to the next job.
@@ -1478,7 +1478,14 @@ struct WorkflowConfigurationTests {
         #"- { name: "step #1", uses: o/a@v1 }"#,
         #"- uses: "o/a@v1""#,
         "- uses: o/a@0123456789abcdef0123456789abcdef01234567",
+        "- uses: o/a@0123456789abcdef0123456789abcdef01234567#branch # v1.2.3",
         "uses:",
+        "steps: [uses: o/a@v1]",
+        "steps: [{ uses: ./.github/actions/x }, { uses: o/a@v1 }]",
+        "- ? uses",
+        "- uses: ./checked-out-repository/action",
+        "- uses: docker://alpine:latest",
+        "- uses: docker://alpine@sha256:0123456789abcdef",
     ])
     func pinRuleRejects(_ line: String) throws {
         #expect(try Self.pinViolations(in: line).count == 1)
@@ -1488,39 +1495,50 @@ struct WorkflowConfigurationTests {
         "statuses: write",
         "# uses: o/a@v1",
         "- uses: ./.github/actions/x",
+        "uses: ./.github/workflows/x.yml",
         "- uses: o/a@0123456789abcdef0123456789abcdef01234567 # v1.2.3",
+        "- uses: docker://alpine@sha256:"
+            + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
     ])
     func pinRuleAccepts(_ line: String) throws {
         #expect(try Self.pinViolations(in: line).isEmpty)
     }
 
     /// Strict on purpose: a quoted or inline-mapping pin is reported too, because a missed
-    /// mutable reference costs more than a rewritten line.
+    /// mutable reference costs more than a rewritten line. Reads lines, so an escaped key
+    /// such as `"\x75ses"` is out of reach.
     private static func pinViolations(in yaml: String) throws -> [String] {
-        let usesKey = try Regex(#"(?:^|[\s{,])["']?uses["']?\s*:"#)
+        let usesKey = try Regex(
+            #"(?:^|[\s{,\[])(?:["']?uses["']?\s*:|\?\s+["']?uses["']?\s*(?:#|$))"#)
+        let comment = try Regex(#"\s#.*"#)
         let sha40 = try Regex(#"[0-9a-f]{40}"#)
-        return yaml.components(separatedBy: .newlines).enumerated().compactMap { index, line in
-            guard !line.trimmingCharacters(in: .whitespaces).hasPrefix("#"),
-                let key = line.firstMatch(of: usesKey)
-            else { return nil }
-            let value = line[key.range.upperBound...].prefix { $0 != "#" }
-                .trimmingCharacters(in: .whitespaces)
-            // Local (`./…`) and container (`docker://…`) actions are not tag-pinnable.
-            guard !value.hasPrefix("./"), !value.hasPrefix("docker://") else { return nil }
-            let location = "line \(index + 1): `uses: \(value)`"
-            guard let atIndex = value.lastIndex(of: "@") else {
-                return "\(location) has no `@<sha>` pin"
+        let imageDigest = try Regex(#"docker://[^\s@]+@sha256:[0-9a-f]{64}"#)
+        var violations: [String] = []
+        for (index, line) in yaml.components(separatedBy: .newlines).enumerated()
+        where !line.trimmingCharacters(in: .whitespaces).hasPrefix("#") {
+            for key in line.matches(of: usesKey) {
+                let value = line[key.range.upperBound...].replacing(comment, with: "")
+                    .trimmingCharacters(in: .whitespaces)
+                // Only these local paths are scanned; any other could hold a checked-out action.
+                if value.hasPrefix("./.github/actions/") || value.hasPrefix("./.github/workflows/")
+                    || value.wholeMatch(of: imageDigest) != nil
+                {
+                    continue
+                }
+                let ref = value.lastIndex(of: "@").map { value[value.index(after: $0)...] } ?? ""
+                if ref.wholeMatch(of: sha40) == nil {
+                    violations.append(
+                        "line \(index + 1): `uses: \(value)` must pin a 40-char commit SHA, an image"
+                            + " digest, or a local path under `.github`")
+                } else if !line.contains("# v") {
+                    // Auditors and Dependabot's bump both rely on the version comment.
+                    violations.append(
+                        "line \(index + 1): `uses: \(value)` must carry a `# vX.Y.Z` version comment"
+                    )
+                }
             }
-            let ref = String(value[value.index(after: atIndex)...])
-            guard ref.wholeMatch(of: sha40) != nil else {
-                return "\(location) must pin a 40-char commit SHA, not the mutable ref `\(ref)`"
-            }
-            // Auditors and Dependabot's bump both rely on the version comment.
-            guard line.contains("# v") else {
-                return "\(location) must carry a `# vX.Y.Z` version comment"
-            }
-            return nil
         }
+        return violations
     }
 
     // MARK: - Contract: the documented coverage set matches the enforced one
