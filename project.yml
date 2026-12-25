@@ -440,9 +440,8 @@ targets:
         # transitively references the Sparkle module under VITRINE_DIRECT_DOWNLOAD
         # (set on this target via the project base). Point the compiler at the
         # locally-fetched framework (scripts/fetch-sparkle.sh → Vendor/) so it can
-        # resolve that module dependency. The symbols come from the host app, which
-        # embeds Sparkle (TEST_HOST/BUNDLE_LOADER), so this target neither links nor
-        # embeds the framework itself — only the search path is needed.
+        # resolve that module dependency. SoftwareUpdateChannelTests also imports Sparkle,
+        # which links it here; the host app (TEST_HOST) embeds the copy that is loaded.
         FRAMEWORK_SEARCH_PATHS: $(inherited) $(SRCROOT)/Vendor
 
   # The command-line suites, hostless: they link VitrineCLICore instead of loading the app,

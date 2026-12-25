@@ -3,6 +3,11 @@ import Testing
 
 @testable import Vitrine
 
+#if VITRINE_DIRECT_DOWNLOAD
+    import Sparkle
+    import Sparkle_Private.SUAppcastItem
+#endif
+
 /// Sparkle auto-update channel.
 ///
 /// These tests assert that the committed configuration, resources, workflow, and docs
@@ -17,7 +22,8 @@ import Testing
 /// rather than any built bundle — the live update flow needs a signed appcast on a real
 /// server and a Developer ID build, which a hosted unit test cannot exercise. So this suite
 /// is the structural guard that the documented channel stays complete; the manual "version N
-/// to N+1" and "signature verification" runs are documented in `docs/RELEASING.md`.
+/// to N+1" and "signature verification" runs are documented in `docs/RELEASING.md`. One test
+/// is different: it runs the embedded Sparkle framework to check that it can resume our feed.
 ///
 /// No SwiftUI `body` is rendered, so the suite stays clear of CoreText under the parallel
 /// runner.
@@ -198,6 +204,38 @@ struct SoftwareUpdateChannelTests {
             "SUAllowsPackageUpdates must be NO because Vitrine ships signed DMG bundles, never .pkg installers"
         )
     }
+
+    #if VITRINE_DIRECT_DOWNLOAD
+        /// Sparkle archives the feed item to resume a downloaded update. Every item in our feed
+        /// carries `informationalUpdate` (`scripts/mark-informational-update.py`), so an embedded
+        /// framework that cannot decode it breaks the resume.
+        @Test func embeddedSparkleCanResumeAnItemWithTheInformationalMarker() throws {
+            let comparator = SUStandardVersionComparator.default
+            let pubDate = "Sat, 19 Dec 2026 16:12:42 +0000"
+            let item = try #require(
+                SUAppcastItem(
+                    dictionary: [
+                        "title": "2.5.0", "pubDate": pubDate, "sparkle:version": "45",
+                        // Sparkle ignores the marker on an item without a link.
+                        "link": "https://example.invalid/v2.5.0",
+                        // How Sparkle stores <sparkle:belowVersion>34</sparkle:belowVersion>.
+                        "sparkle:informationalUpdate": Set(["<34"]),
+                        "enclosure": ["url": "https://example.invalid/Vitrine.dmg"],
+                    ],
+                    relativeTo: nil,
+                    stateResolver: SPUAppcastItemStateResolver(
+                        hostVersion: "44", applicationVersionComparator: comparator,
+                        standardVersionComparator: comparator),
+                    signingValidationStatus: .skipped, failureReason: nil))
+            let data = try NSKeyedArchiver.archivedData(
+                withRootObject: item, requiringSecureCoding: true)
+            let resumed = try #require(
+                try NSKeyedUnarchiver.unarchivedObject(ofClass: SUAppcastItem.self, from: data))
+            #expect(resumed.versionString == "45")
+            #expect(!resumed.isInformationOnlyUpdate)
+            #expect(resumed.dateString == pubDate)
+        }
+    #endif
 
     // MARK: - Contract: update checks are user-visible
 

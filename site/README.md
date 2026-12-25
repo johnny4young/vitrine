@@ -29,9 +29,15 @@ The `http-cache-semantics` (4.3.0, GHSA-ch52-4w7c-c8xp), `source-map-js` (1.2.2,
 GHSA-68fv-2mgg-jv7q), and `nanoid` (3.3.18) overrides hold transitive build dependencies on
 patched releases inside the ranges their dependents declare. The `undici` override equals
 Miniflare's exact 7.29.1 pin, but it also moves Astro's `unifont`, which declares `^8.0.0`,
-onto 7.x; that path is unused because the site configures no Astro fonts. Overrides are exact
-pins, so a later advisory needs an override bump, not only a lockfile refresh. Remove each one
-once every dependent's own range excludes the vulnerable releases.
+onto 7.x; that path is unused because the site configures no Astro fonts.
+
+The `css-select` (7.0.0), `css-what` (8.1.0, GHSA-4x64-245j-54h4), and `domutils` (4.1.2,
+GHSA-42h4-gpjh-8xhf) overrides move Astro's SVGO past the majors it declares, because no
+release inside those ranges is patched. Remove the three together once SVGO depends on
+`css-select` 7 and `css-what` 8.1 or later.
+
+Overrides are exact pins, so a later advisory needs an override bump, not only a lockfile
+refresh. Remove each one once every dependent's own range excludes the vulnerable releases.
 
 ```bash
 cd site

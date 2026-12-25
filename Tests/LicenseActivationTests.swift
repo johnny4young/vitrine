@@ -14,8 +14,8 @@ import os
     @Suite("License activation")
     @MainActor
     struct LicenseActivationTests {
-        private static let testOrgID = "org-vitrine-test-uuid"
-        private static let testBenefitID = "benefit-vitrine-pro-uuid"
+        private nonisolated static let testOrgID = "org-vitrine-test-uuid"
+        private nonisolated static let testBenefitID = "benefit-vitrine-pro-uuid"
 
         /// A canned validator so the service is tested without the Polar network.
         nonisolated struct StubValidator: LicenseKeyValidator {
@@ -207,54 +207,72 @@ import os
             }
         }
 
-        @Test func parseRejectsForeignRevokedOrExpiredKeys() {
-            func response(
-                orgID: String = Self.testOrgID,
-                benefitID: String = Self.testBenefitID,
-                status: String = "granted",
-                expiresAt: String? = nil,
-                outerLicenseKeyID: String = "lk-42"
-            ) -> Data {
-                let expiresField = expiresAt.map { "\"\($0)\"" } ?? "null"
-                return Data(
-                    """
-                    {"id":"act-1","license_key_id":"\(outerLicenseKeyID)","label":"Vitrine",
-                     "license_key":{"id":"lk-42","organization_id":"\(orgID)",
-                                    "benefit_id":"\(benefitID)",
-                                    "status":"\(status)","expires_at":\(expiresField)}}
-                    """.utf8)
-            }
+        private nonisolated static func activationBody(
+            id: String = "act-1",
+            orgID: String = testOrgID,
+            benefitID: String = testBenefitID,
+            status: String = "granted",
+            expiresAt: String? = nil,
+            licenseKeyID: String = "lk-42",
+            outerLicenseKeyID: String = "lk-42"
+        ) -> String {
+            let expiresField = expiresAt.map { "\"\($0)\"" } ?? "null"
+            return """
+                {"id":"\(id)","license_key_id":"\(outerLicenseKeyID)","label":"Vitrine",
+                 "license_key":{"id":"\(licenseKeyID)","organization_id":"\(orgID)",
+                                "benefit_id":"\(benefitID)",
+                                "status":"\(status)","expires_at":\(expiresField)}}
+                """
+        }
 
-            let referenceNow = Date(timeIntervalSince1970: 1_770_000_000)
-            for data in [
-                response(orgID: "other-org-uuid"),
-                response(benefitID: "other-benefit-uuid"),
-                response(status: "revoked"),
-                response(status: "disabled"),
-                response(expiresAt: "2025-01-01T00:00:00Z"),
-                response(expiresAt: "2025-01-01T00:00:00.000000Z"),
-                response(expiresAt: "not-a-timestamp"),
-                response(outerLicenseKeyID: "lk-other"),
+        @Test(arguments: [
+            (activationBody(benefitID: "sibling-benefit"), UnusableSeat.Reason.differentProduct),
+            (activationBody(id: " act-1 ", benefitID: "sibling-benefit"), .differentProduct),
+            (activationBody(orgID: "other-org-uuid"), .invalidLicense),
+            (activationBody(orgID: "other-org", benefitID: "other-benefit"), .invalidLicense),
+            (activationBody(benefitID: " "), .invalidLicense),
+            (activationBody(status: "revoked"), .invalidLicense),
+            (activationBody(status: "disabled"), .invalidLicense),
+            (activationBody(expiresAt: "2025-01-01T00:00:00Z"), .invalidLicense),
+            (activationBody(expiresAt: "2025-01-01T00:00:00.000000Z"), .invalidLicense),
+            (activationBody(expiresAt: "not-a-timestamp"), .invalidLicense),
+            (activationBody(outerLicenseKeyID: "lk-other"), .invalidLicense),
+            (activationBody(licenseKeyID: "", outerLicenseKeyID: ""), .invalidLicense),
+            (#"{"id":"act-1","license_key":{}}"#, .unreadableResponse),
+        ])
+        func parseKeepsTheIDOfARejectedSeat(body: String, reason: UnusableSeat.Reason) {
+            #expect(
+                throws: LicenseActivationError.unusableSeat(
+                    UnusableSeat(instanceID: "act-1", reason: reason))
+            ) {
+                try PolarValidator.parse(
+                    status: 200,
+                    data: Data(body.utf8),
+                    expectedOrganizationID: Self.testOrgID,
+                    expectedBenefitID: Self.testBenefitID,
+                    now: Date(timeIntervalSince1970: 1_770_000_000))
+            }
+        }
+
+        @Test func parseWithoutAnActivationIDHasNoSeatToRelease() {
+            let unreadable = LicenseActivationError.network("Unreadable response (HTTP 200).")
+            for (body, error) in [
+                (Self.activationBody(id: " "), LicenseActivationError.invalidKey),
+                ("not json", unreadable),
+                ("{}", unreadable),
+                (#"{"id":" "}"#, unreadable),
             ] {
-                #expect(throws: LicenseActivationError.invalidKey) {
+                #expect(throws: error) {
                     try PolarValidator.parse(
                         status: 200,
-                        data: data,
+                        data: Data(body.utf8),
                         expectedOrganizationID: Self.testOrgID,
-                        expectedBenefitID: Self.testBenefitID,
-                        now: referenceNow)
+                        expectedBenefitID: Self.testBenefitID)
                 }
             }
         }
 
-        @Test func parseRejectsServerErrorsAndUnreadableBodiesAsNetwork() {
-            #expect(throws: LicenseActivationError.self) {
-                try PolarValidator.parse(
-                    status: 200,
-                    data: Data("not json".utf8),
-                    expectedOrganizationID: Self.testOrgID,
-                    expectedBenefitID: Self.testBenefitID)
-            }
+        @Test func parseRejectsServerErrorsAsNetwork() {
             #expect(throws: LicenseActivationError.network("License service error (HTTP 503).")) {
                 try PolarValidator.parse(
                     status: 503,
@@ -540,6 +558,26 @@ import os
             #expect(await refused.activate(licenseKey: "KEY") == .invalidKey)
         }
 
+        @Test func serviceReportsASeatItCannotKeep() async {
+            let key = Curve25519.Signing.PrivateKey()
+            let sibling = UnusableSeat(instanceID: "act-1", reason: .differentProduct)
+            let rejected = LicenseActivationService(
+                validator: StubValidator(result: .failure(.unusableSeat(sibling))), signingKey: key)
+            #expect(await rejected.activate(licenseKey: "KEY") == .unusableSeat(sibling))
+
+            let oversizedID = String(
+                repeating: "L", count: LicenseActivationRecord.maximumIdentifierLength + 1)
+            let unrecordable = LicenseActivationService(
+                validator: StubValidator(
+                    result: .success(
+                        LicenseActivation(
+                            licenseID: oversizedID, instanceID: "act-2", status: "granted"))),
+                signingKey: key)
+            #expect(
+                await unrecordable.activate(licenseKey: "KEY")
+                    == .unusableSeat(UnusableSeat(instanceID: "act-2", reason: .invalidLicense)))
+        }
+
         // MARK: - Build-injected signing key
 
         @Test func signingKeyParsesAValidValueAndRejectsTheRest() {
@@ -607,7 +645,7 @@ import os
                 Issue.record("expected activation")
                 return
             }
-            #expect(provider.setActivation(signedToken: token, record: record))
+            #expect(provider.setActivation(signedToken: token, record: record) == .stored)
             #expect(provider.cachedIsPro)
             #expect(Self.cliUnlocks(tokenURL: tokenURL, verifier: verifier))
 

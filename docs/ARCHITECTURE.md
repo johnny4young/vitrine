@@ -1016,7 +1016,7 @@ VitrineDomain/                # static Foundation/CoreGraphics value and policy 
 ├── Support/                   # bounded local/transport reads and decode helpers
 ├── Text/                      # CodeFormatter (+JSON/Markup/Reindent/SQL/LanguageStrategy), LanguageDetector
 └── Terminal/                  # portable ANSI and libghostty-vt terminal-screen engine
-    ├── GhosttyTerminalEngine.swift # libghostty-vt 1.0.2 bridge (graphemes, OSC 8, ITU SGR)
+    ├── GhosttyTerminalEngine.swift # libghostty-vt bridge (graphemes, OSC 8, ITU SGR)
     ├── TerminalGrid.swift      # cells and bounded screen state
     ├── TerminalScreen+Scanner.swift # addressing detection and geometry inference
     ├── TerminalScreen+Parser.swift # byte-stream and CSI dispatch

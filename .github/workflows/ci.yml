@@ -49,7 +49,8 @@ jobs:
   # Fast, cheap gate on a Linux runner: shell/Python lint, all script and metadata
   # self-tests in parallel, workflow YAML syntax, CHANGELOG↔version lockstep,
   # String Catalog coverage, ARCHITECTURE.md drift, golden manifest integrity, and
-  # static website validation (when site/ changed or on push/dispatch).
+  # static website validation (when site/, deploy-site.yml, or release.yml changed,
+  # or on push/dispatch).
   checks:
     name: Static checks (Linux)
     runs-on: ubuntu-latest
@@ -126,10 +127,12 @@ jobs:
       - name: Validate workflow YAML
         run: |
           set -euo pipefail
-          for f in .github/workflows/*.yml .github/actions/*/action.yml; do
+          files="$(find .github/workflows .github/actions -name '*.yml' -o -name '*.yaml')"
+          [ -n "$files" ] || { echo "::error::No workflow found."; exit 1; }
+          while IFS= read -r f; do
             ruby -ryaml -e 'YAML.load_file(ARGV[0])' "$f"
             echo "✓ $f"
-          done
+          done <<< "$files"
 
       # Same assertion as the AppStoreReadinessTests lockstep check, but running
       # before any macOS build: the newest CHANGELOG entry must match

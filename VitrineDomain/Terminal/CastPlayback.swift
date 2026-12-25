@@ -254,17 +254,15 @@ public enum CastPlayback {
             for cell in cells {
                 if case .grapheme(let grapheme) = cell.content { text += grapheme }
             }
-            let wraps = row < snapshot.rowWraps.count && snapshot.rowWraps[row]
-            if wraps {
-                text += String(repeating: " ", count: max(0, snapshot.columns - cells.count))
-            }
+            let columns = row < snapshot.wrapColumns.count ? snapshot.wrapColumns[row] : 0
+            text += String(repeating: " ", count: max(0, columns - cells.count))
             if continues {
                 lines[lines.count - 1].text += text
                 lines[lines.count - 1].rows.append(row)
             } else {
                 lines.append((text, [row]))
             }
-            continues = wraps
+            continues = columns > 0
         }
         return lines
     }
