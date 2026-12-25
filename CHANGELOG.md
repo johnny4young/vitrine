@@ -14,12 +14,12 @@ can never drift.
 
 ### Changed
 
-- Updated the vendored **Highlight.js** from 11.11.1 to 11.13.0 and bundled 42 grammars
-  instead of 192, which cuts the bundle from 1.09 MB to 163 KB. Shell flags, YAML anchors, Go
-  method names, and CSS details gain color, and several wrongly colored tokens in Ruby, Rust, C,
-  and C++ are corrected. Dart, Java, Python, and Swift keep their 11.11.1 grammars, because the
-  newer ones take colors away from ordinary code. Plain Text may be colored as a different
-  guessed language.
+- Updated the vendored **Highlight.js** from 11.11.1 to 11.13.0 and bundled 42 grammars instead
+  of 192, which cuts the bundle from 1.09 MB to 164 KB. Shell flags, YAML anchors, Go method
+  names, and CSS details gain color, and several wrongly colored tokens in Rust, C, C++, and
+  Ruby (such as the code after `A | B`) are corrected. Dart, Java, Python, and Swift keep their
+  11.11.1 grammars, because the newer ones take colors away from ordinary code. Plain Text may
+  be colored as a different guessed language.
 
 ### Fixed
 

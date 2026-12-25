@@ -7,7 +7,7 @@ import VitrineDomain
 @MainActor
 @Suite("Highlight.js engine")
 struct HighlightJSEngineTests {
-    /// Each input backtracked for seconds in Highlight.js 11.11.1.
+    /// Each input takes seconds in Highlight.js 11.11.1, or if the patch scans a tag twice.
     @Test(arguments: [
         ("markdown", String(repeating: "[a](", count: 1536)),
         ("c", String(repeating: "a ", count: 8192)),
@@ -16,6 +16,7 @@ struct HighlightJSEngineTests {
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
         ("ruby", String(repeating: "\n", count: 49152)),
         ("xml", String(repeating: "<script>", count: 20)),
+        ("xml", String(repeating: "<script a={></script>", count: 4000)),
     ])
     func backtrackingInputFinishesQuickly(_ language: String, _ code: String) throws {
         let engine = try #require(HighlightJSEngine())

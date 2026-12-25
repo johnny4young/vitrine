@@ -36,12 +36,20 @@ struct HighlightColorTests {
                    kkkkk ....... kkkkkkkkkk ..... . kkkkkkk aaaaa. ....bbbbbb. .. . kkk ...... .
         typescript const a = () => <div><Script src="/a.js" /><p className="b">text</p></div>;
                    kkkkk . . .. .. geeeggeeeeee aaagsssssss ggge aaaaaaaaagsssg....ggegggeeeg.
+        typescript const a = <p><Script onLoad={() => go("{")} /><style a="b" /><b id="c">x</b></p>;
+                   kkkkk . . geggeeeeee aaaaaagsss gg ........ ..geeeee agsss ggge aagsssg.ggegggeg.
+        typescript const a = <p><style a={{ b: 'ul > li {' }} /><b id="c">{n + 1}</b></p>;
+                   kkkkk . . geggeeeee agss aa gaa g .. .. .. ..ge aagsssg.. . ..ggegggeg.
+        javascript const a = <p><script a={{ b: `if (a > 1) {` }} /><b id="c">{n + 1}</b></p>;
+                   kkkkk . . geggeeeeee agss aa gaa ga g .. .. .. ..ge aagsssg.. . ..ggegggeg.
         go         func main() { x := make([]string, 0, 10); return nil, fmt.Errorf("x") }
                    KKKK GGGGpp . . .. bbbb...tttttt. n. nn.. kkkkkk lll. ...........sss. .
         rust       pub fn add(a: &str, b: i32) -> Option<u8> { let mut x = 1; Some("a") }
                    kkk kk ...... .ttt. .. ttt. QQ tttttt.tt. . kkk kkk v . n. .....sss. .
         ruby       def show(a) @user = User.find(id: 3); puts "Hi #{a}" unless nil end
                    kkk .....p. vvvvv . ..........yyy n.. .... sss jjjjs kkkkkk lll kkk
+        ruby       f(A::B|A::C); x = a | b; c.each { |d| d }; e.map do |g, h| "s" end
+                   ............. . . . . .. ...... . .p. . .. ..... kk .pp p. sss kkk
         java       private Foo(int x) { this.x = x; } public void run() { int n = 1; }
                    kkkkkkk ...pttt pp . bbbb.. . .. . kkkkkk kkkk ...pp . ttt v o n. .
         java       Map<? extends Key, V> map = new HashMap<>(); String s = "a"; return null;
@@ -76,6 +84,10 @@ struct HighlightColorTests {
                    kkkkkk bbbbbb KKKKKKKK GGGGFKKK vvvFF FGGGG . kkkkkk bbbb........ssss. n.. .
         xml        <a class="b" href="https://x.com">Link &amp; more</a><!-- note -->
                    ge aaaaagsss aaaagsssssssssssssssg.... yyyyy ....ggegcccc cccc ccc
+        xml        <style>p { margin: 0 }</style><script>let a = "<br />";</script><p id="a">b</p>
+                   geeeeegR . iiiiii. n .ggeeeeeggeeeeeegkkk . . ssss sss.ggeeeeeegge aagsssg.ggeg
+        xml        <style name="A"><item name="b">true</item></style>
+                   geeeee aaaagsssggeeee aaaagsssg....ggeeeegggeeeeeg
         css        .btn:hover > a, #id { color: var(--main); margin: 0 auto; font: 12px "Arial"; }
                    xxxxzzzzzz . R. III . iiiii. bbb......... iiiiii. n ..... iiii. nnnn sssssss. .
         scss       @mixin flex($dir: row) { display: flex; &:hover { width: 10px; } } // note
