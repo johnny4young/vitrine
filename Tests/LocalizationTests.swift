@@ -143,6 +143,8 @@ struct LocalizationTests {
                 "Esta clave no es de Vitrine PRO. Puede ser de otra app, como Gancho o Portavoz.",
             "The license was accepted, but Vitrine couldn't store it on this Mac. Try again.":
                 "La licencia fue aceptada, pero Vitrine no pudo guardarla en esta Mac. Vuelve a intentarlo.",
+            "Vitrine couldn't read the Keychain on this Mac. Try again.":
+                "Vitrine no pudo leer el Llavero de esta Mac. Vuelve a intentarlo.",
             "Save this capture in history?": "¿Guardar esta captura en el historial?",
             "Don't Save": "No guardar",
             "Save Sanitized": "Guardar saneado",

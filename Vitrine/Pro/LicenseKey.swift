@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import VitrineDomain
+import os
 
 #if VITRINE_DIRECT_DOWNLOAD
     /// Secret provider data needed to release exactly one machine seat later.
@@ -62,7 +63,8 @@ import VitrineDomain
     /// and replay across machines. Injectable so tests use an in-memory
     /// store without touching the real Keychain.
     protocol LicenseTokenStore {
-        func read() -> String?
+        /// Returns `nil` when there is no token, and throws when the store cannot be read.
+        func read() throws -> String?
         @discardableResult func write(_ token: String?) -> Bool
     }
 
@@ -97,6 +99,8 @@ import VitrineDomain
             let status = SecItemCopyMatching(query as CFDictionary, &item)
             if status == errSecItemNotFound { return nil }
             guard status == errSecSuccess else {
+                Log.settings.error(
+                    "The license Keychain could not be read (status \(status, privacy: .public))")
                 throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
             }
             return item as? Data
@@ -135,8 +139,8 @@ import VitrineDomain
     struct KeychainLicenseStore: LicenseTokenStore {
         private let dataStore = KeychainLicenseDataStore(account: "license-token")
 
-        func read() -> String? {
-            (try? dataStore.read()).flatMap { String(data: $0, encoding: .utf8) }
+        func read() throws -> String? {
+            try dataStore.read().flatMap { String(data: $0, encoding: .utf8) }
         }
 
         @discardableResult
@@ -236,6 +240,8 @@ import VitrineDomain
         private let activationRecordStore: LicenseActivationRecordStore
         private let verifier: LicenseVerifier
         private let cliTokenFile: CLITokenFile
+        /// Kept while the Keychain cannot be read, so a refresh does not relock a valid license.
+        private var lastValidToken: String?
 
         init(
             store: LicenseTokenStore = KeychainLicenseStore(),
@@ -251,23 +257,30 @@ import VitrineDomain
         }
 
         /// Whether the stored token currently verifies — read instantly and offline at boot.
-        var cachedIsPro: Bool { storedValidToken != nil }
+        var cachedIsPro: Bool { validToken != nil }
 
         /// Re-verifies the stored token offline (no network). A lenient periodic provider
         /// re-validation (refund/deactivation) layers on later; the offline signature check is
         /// the fast path and the CLI's only path.
-        func currentIsPro() async -> Bool { storedValidToken != nil }
+        func currentIsPro() async -> Bool {
+            guard let token = validToken else { return false }
+            // An activation cut short after the token write never reached the CLI.
+            if !FileManager.default.fileExists(atPath: cliTokenFile.url.path) {
+                cliTokenFile.write(token)
+            }
+            return true
+        }
 
         /// The currently manageable seat record. A record can survive a partial local write,
         /// allowing the user to release a remotely-consumed seat instead of orphaning it.
+        /// `nil` means that there is none: an unreadable record or token throws instead, because
+        /// either one can belong to a seat this Mac already holds.
         var activationRecordForDeactivation: LicenseActivationRecord? {
-            try? activationRecordStore.read()
-        }
-
-        /// A valid pre-record activation remains PRO for compatibility, but cannot claim to
-        /// know the provider instance id required for in-app seat release.
-        var hasLegacyActivation: Bool {
-            cachedIsPro && activationRecordForDeactivation == nil
+            get throws {
+                if let record = try activationRecordStore.read() { return record }
+                _ = try store.read()
+                return nil
+            }
         }
 
         /// Persists the secret record before the signed entitlement. Every value is validated
@@ -280,25 +293,23 @@ import VitrineDomain
         ) -> LicenseActivationStorageResult {
             guard verifier.verify(signedToken)?.licenseID == record.licenseID
             else { return .notStored }
+            var resultIfUnreadable = LicenseActivationStorageResult.notStored
             do {
-                if let existing = try activationRecordStore.read(), existing != record {
+                if let existing = try activationRecordForDeactivation, existing != record {
                     return .notStored
                 }
+                guard activationRecordStore.write(record) else { return .notStored }
+                resultIfUnreadable = .incomplete
+                guard try activationRecordForDeactivation == record else { return .notStored }
+                guard store.write(signedToken), try store.read() == signedToken
+                else { return .incomplete }
             } catch {
-                return .notStored
+                return resultIfUnreadable
             }
-            guard activationRecordStore.write(record) else { return .notStored }
-            do {
-                guard try activationRecordStore.read() == record else { return .notStored }
-            } catch {
-                return .incomplete
-            }
-            guard store.write(signedToken), storedValidToken?.licenseID == record.licenseID
-            else { return .incomplete }
             guard cliTokenFile.write(signedToken) else {
                 // Keep the record for remote seat recovery and attempt to relock the app.
                 // Cleanup can also fail; return failure even if a valid token survives.
-                _ = store.write(nil)
+                _ = removeToken()
                 return .incomplete
             }
             return .stored
@@ -307,12 +318,18 @@ import VitrineDomain
         /// Clears only the exact record that initiated the remote request. After an `await`,
         /// a newer activation may exist; comparing the full record prevents the old response
         /// from deleting it. Token and CLI cleanup happen before the credential record so a
-        /// failed cleanup can be retried without losing the provider instance id.
+        /// failed cleanup can be retried without losing the provider instance id. A store that
+        /// cannot be read is a failed cleanup, not a newer activation.
         func clearActivation(
             ifMatching expected: LicenseActivationRecord
         ) -> LicenseActivationCleanupResult {
-            guard activationRecordForDeactivation == expected else { return .superseded }
-            let originalToken = store.read()
+            let originalToken: String?
+            do {
+                guard try activationRecordForDeactivation == expected else { return .superseded }
+                originalToken = try store.read()
+            } catch {
+                return .failed
+            }
             if let token = originalToken,
                 let currentLicenseID = verifier.verify(token)?.licenseID,
                 currentLicenseID != expected.licenseID
@@ -321,7 +338,7 @@ import VitrineDomain
             }
 
             guard cliTokenFile.write(nil) else { return .failed }
-            guard store.write(nil) else {
+            guard removeToken() else {
                 if let originalToken { _ = cliTokenFile.write(originalToken) }
                 return .failed
             }
@@ -329,9 +346,19 @@ import VitrineDomain
             return .cleared
         }
 
-        private var storedValidToken: LicenseToken? {
-            guard let token = store.read() else { return nil }
-            return verifier.verify(token)
+        private var validToken: String? {
+            do {
+                lastValidToken = try store.read().flatMap {
+                    verifier.verify($0) == nil ? nil : $0
+                }
+            } catch {}
+            return lastValidToken
+        }
+
+        private func removeToken() -> Bool {
+            guard store.write(nil) else { return false }
+            lastValidToken = nil
+            return true
         }
     }
 #endif

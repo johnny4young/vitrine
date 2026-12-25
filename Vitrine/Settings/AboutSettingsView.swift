@@ -116,6 +116,8 @@ struct AboutSettingsView: View {
             }
             // Shown when the release finishes, or on return if the user left the pane.
             .onAppear { presentDeactivationOutcomeIfNeeded() }
+            // The Keychain may have been unreadable at launch.
+            .task { await entitlements.refresh() }
             .onChange(of: entitlements.unacknowledgedDeactivationOutcome) {
                 presentDeactivationOutcomeIfNeeded()
             }
@@ -218,6 +220,8 @@ struct AboutSettingsView: View {
                         localized:
                             "The seat was released, but local license cleanup did not finish. Try again."
                     )
+                case .storageUnreadable:
+                    String(localized: "Vitrine couldn't read the Keychain on this Mac. Try again.")
                 }
             showsDeactivationResult = true
         }

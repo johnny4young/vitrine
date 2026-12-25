@@ -5794,6 +5794,14 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "La licencia fue aceptada, pero Vitrine no pudo guardarla en esta Mac. Vuelve a intentarlo." } }
       }
     },
+    "Vitrine couldn't read the Keychain on this Mac. Try again." : {
+      "comment" : "Paywall and deactivation error when the Keychain cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Vitrine couldn't read the Keychain on this Mac. Try again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vitrine no pudo leer el Llavero de esta Mac. Vuelve a intentarlo." } }
+      }
+    },
     "Purchase pending approval. PRO unlocks as soon as it's approved." : {
       "comment" : "Paywall notice for an Ask to Buy purchase.",
       "extractionState" : "manual",

@@ -68,8 +68,7 @@ final class Entitlements {
             self.licenseActivationService = licenseActivationService
             self.licenseDeactivationService = licenseDeactivationService
             self.isPro = provider.cachedIsPro
-            self.directLicenseManagementState = Self.resolveDirectLicenseManagementState(
-                provider: provider, isPro: provider.cachedIsPro)
+            syncDirectLicenseManagementState()
         }
     #else
         init(provider: EntitlementProvider) {
@@ -152,18 +151,22 @@ final class Entitlements {
     }
 
     #if VITRINE_DIRECT_DOWNLOAD
-        private static func resolveDirectLicenseManagementState(
-            provider: EntitlementProvider, isPro: Bool
-        ) -> DirectLicenseManagementState {
+        private func resolveDirectLicenseManagementState() -> DirectLicenseManagementState {
             guard let provider = provider as? LicenseKeyProvider else { return .unavailable }
-            if provider.activationRecordForDeactivation != nil {
-                return isPro ? .active : .cleanupNeeded
+            do {
+                if try provider.activationRecordForDeactivation != nil {
+                    return isPro ? .active : .cleanupNeeded
+                }
+                return isPro ? .legacy : .unavailable
+            } catch {
+                // Keep what Settings shows, except a license that is no longer active.
+                return isPro || directLicenseManagementState == .cleanupNeeded
+                    ? directLicenseManagementState : .unavailable
             }
-            return provider.hasLegacyActivation ? .legacy : .unavailable
         }
 
         private func syncDirectLicenseManagementState() {
-            let next = Self.resolveDirectLicenseManagementState(provider: provider, isPro: isPro)
+            let next = resolveDirectLicenseManagementState()
             if next != directLicenseManagementState {
                 directLicenseManagementState = next
             }
@@ -187,8 +190,9 @@ final class Entitlements {
 
         /// Injectable form used by deterministic tests. A recoverable record always wins over
         /// a new activation attempt: contacting the provider first could consume another seat
-        /// before the old instance is released. A seat this attempt created but cannot keep is
-        /// released once, best effort, before the result is returned.
+        /// before the old instance is released. An unreadable Keychain may hide such a record,
+        /// so it stops the attempt too. A seat this attempt created but cannot keep is released
+        /// once, best effort, before the result is returned.
         func activate(
             licenseKey: String,
             using service: LicenseActivationService
@@ -197,11 +201,21 @@ final class Entitlements {
             guard let licenseProvider = provider as? LicenseKeyProvider else {
                 return .notConfigured
             }
-            guard licenseProvider.activationRecordForDeactivation == nil else {
-                return .recordedSeatNeedsRelease
-            }
             licenseActivationInFlight = true
             defer { licenseActivationInFlight = false }
+
+            // A license hidden by an unreadable Keychain can be back, and Settings must show
+            // the recorded seat that this result sends the user to.
+            let wasPro = isPro
+            await refresh()
+            if isPro, !wasPro { return .activated }
+            do {
+                guard try licenseProvider.activationRecordForDeactivation == nil else {
+                    return .recordedSeatNeedsRelease
+                }
+            } catch {
+                return .storageUnreadable
+            }
 
             licenseOperationGeneration += 1
             let generation = licenseOperationGeneration
@@ -289,9 +303,15 @@ final class Entitlements {
         func deactivateLicense(
             using service: LicenseDeactivationService
         ) async -> LicenseDeactivationOutcome {
-            guard let provider = provider as? LicenseKeyProvider,
-                let record = provider.activationRecordForDeactivation
-            else { return .notActivated }
+            guard let provider = provider as? LicenseKeyProvider else { return .notActivated }
+            let record: LicenseActivationRecord
+            do {
+                guard let stored = try provider.activationRecordForDeactivation
+                else { return .notActivated }
+                record = stored
+            } catch {
+                return .storageUnreadable
+            }
 
             licenseOperationGeneration += 1
             let generation = licenseOperationGeneration
@@ -358,6 +378,8 @@ final class Entitlements {
         case busy
         /// The provider accepted the key but this Mac could not store the license.
         case persistenceFailed
+        /// The Keychain could not be read, so nothing was sent to the provider.
+        case storageUnreadable
 
         var succeeded: Bool { self == .activated }
 
@@ -397,6 +419,8 @@ final class Entitlements {
                     localized:
                         "The license was accepted, but Vitrine couldn't store it on this Mac. Try again."
                 )
+            case .storageUnreadable:
+                String(localized: "Vitrine couldn't read the Keychain on this Mac. Try again.")
             }
         }
     }

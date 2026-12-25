@@ -19,6 +19,9 @@ can never drift.
   A key with no activations left cannot be identified, so that message now also asks you to check
   that it's your Vitrine PRO key. Vitrine also releases the seat of an accepted license when none
   of it could be stored on this Mac.
+- When the Keychain cannot be read, Vitrine now says so and sends nothing, instead of acting as if
+  this Mac had no license. The license comes back in **Settings ▸ About** or on the next attempt,
+  without a relaunch.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.

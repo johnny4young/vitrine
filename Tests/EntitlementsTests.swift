@@ -563,6 +563,8 @@ struct LicenseKeyTests {
     #if VITRINE_DIRECT_DOWNLOAD
         /// An in-memory token store so the provider round-trip is tested without touching the
         /// real Keychain (the Keychain store itself is exercised manually).
+        struct KeychainLocked: Error {}
+
         final class InMemoryTokenStore: LicenseTokenStore {
             private(set) var token: String?
             var rejectsClear = false
@@ -574,7 +576,10 @@ struct LicenseKeyTests {
                 self.token = token
             }
 
-            func read() -> String? { readsFail ? nil : token }
+            func read() throws -> String? {
+                if readsFail { throw KeychainLocked() }
+                return token
+            }
             func write(_ token: String?) -> Bool {
                 if token == nil, rejectsClear { return false }
                 if token != nil, rejectsWrite { return false }
@@ -585,8 +590,6 @@ struct LicenseKeyTests {
         }
 
         final class InMemoryActivationRecordStore: LicenseActivationRecordStore {
-            struct KeychainLocked: Error {}
-
             private(set) var record: LicenseActivationRecord?
             var rejectsClear = false
             var rejectsWrite = false
@@ -885,7 +888,6 @@ struct LicenseKeyTests {
         func anUnrecordedSeatIsReleased(failure: String) async {
             let key = Curve25519.Signing.PrivateKey()
             let recordStore = InMemoryActivationRecordStore()
-            recordStore.readsFail = failure == "unreadable record"
             recordStore.losesWrites = failure == "vanished record"
             let signingKey =
                 failure == "mismatched signing key" ? Curve25519.Signing.PrivateKey() : key
@@ -896,21 +898,21 @@ struct LicenseKeyTests {
                     verifier: LicenseVerifier(publicKey: key.publicKey),
                     cliTokenFile: CLITokenFile(url: tempTokenURL())),
                 licenseDeactivationService: LicenseDeactivationService(deactivator: deactivator))
-            let validator = RecordingValidator(
-                result: .success(
-                    LicenseActivation(
-                        licenseID: "LOCAL", instanceID: "local-instance", status: "granted")))
+            let validator = ControlledValidator()
+            let attempt = Task {
+                await entitlements.activate(
+                    licenseKey: "KEY",
+                    using: LicenseActivationService(validator: validator, signingKey: signingKey))
+            }
+            await validator.waitUntilStarted()
+            recordStore.readsFail = failure == "unreadable record"
+            await validator.succeed()
 
-            let result = await entitlements.activate(
-                licenseKey: "LOCAL-KEY",
-                using: LicenseActivationService(validator: validator, signingKey: signingKey))
-
-            #expect(result == .persistenceFailed)
+            #expect(await attempt.value == .persistenceFailed)
             #expect(!entitlements.isPro)
             #expect(recordStore.record == nil)
             #expect(
-                await deactivator.calls
-                    == [.init(licenseKey: "LOCAL-KEY", instanceID: "local-instance")])
+                await deactivator.calls == [.init(licenseKey: "KEY", instanceID: "first-instance")])
         }
 
         @Test(arguments: [false, true])
@@ -936,36 +938,144 @@ struct LicenseKeyTests {
                     verifier: LicenseVerifier(publicKey: key.publicKey),
                     cliTokenFile: CLITokenFile(url: cliURL)),
                 licenseDeactivationService: LicenseDeactivationService(deactivator: deactivator))
-            func activate(instanceID: String) async -> LicenseActivationResult {
-                let validator = RecordingValidator(
-                    result: .success(
-                        LicenseActivation(
-                            licenseID: "LOCAL", instanceID: instanceID, status: "granted")))
-                return await entitlements.activate(
-                    licenseKey: "KEY",
-                    using: LicenseActivationService(validator: validator, signingKey: key))
-            }
+            let validator = RecordingValidator(
+                result: .success(
+                    LicenseActivation(
+                        licenseID: "LOCAL", instanceID: "stored", status: "granted")))
+            let service = LicenseActivationService(validator: validator, signingKey: key)
 
-            #expect(await activate(instanceID: "stored") == .persistenceFailed)
-            #expect(await deactivator.calls.isEmpty)
-
-            // A retry must neither replace the hidden record nor hold a second seat.
-            #expect(await activate(instanceID: "retry") == .persistenceFailed)
-            #expect(await deactivator.calls == [.init(licenseKey: "KEY", instanceID: "retry")])
-            #expect(recordStore.record?.instanceID == "stored")
-
+            #expect(
+                await entitlements.activate(licenseKey: "KEY", using: service)
+                    == .persistenceFailed)
+            #expect(
+                await entitlements.activate(licenseKey: "KEY", using: service)
+                    == .storageUnreadable)
             tokenStore.onWrite = nil
             recordStore.onWrite = nil
             tokenStore.readsFail = false
             recordStore.readsFail = false
-            await entitlements.refresh()
+
+            // The next attempt finds what was stored, and Settings can release it right away.
+            #expect(
+                await entitlements.activate(licenseKey: "KEY", using: service)
+                    == (tokenIsStored ? .activated : .recordedSeatNeedsRelease))
+            #expect(await validator.callCount == 1)
             #expect(entitlements.isPro == tokenIsStored)
+            #expect(FileManager.default.fileExists(atPath: cliURL.path) == tokenIsStored)
             #expect(
                 entitlements.directLicenseManagementState
                     == (tokenIsStored ? .active : .cleanupNeeded))
+            #expect(await deactivator.calls.isEmpty)
             #expect(await entitlements.deactivateLicense() == .deactivated)
+            #expect(await deactivator.calls == [.init(licenseKey: "KEY", instanceID: "stored")])
+        }
+
+        @Test(arguments: [false, true])
+        func anUnreadableKeychainAtLaunchIsNotAMissingLicense(tokenIsReadable: Bool) async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            fixture.tokenStore.readsFail = !tokenIsReadable
+            fixture.recordStore.readsFail = true
+            let deactivator = RecordingDeactivator()
+            let entitlements = Entitlements(
+                provider: LicenseKeyProvider(
+                    store: fixture.tokenStore, activationRecordStore: fixture.recordStore,
+                    verifier: LicenseVerifier(publicKey: fixture.key.publicKey),
+                    cliTokenFile: CLITokenFile(url: fixture.cliTokenURL)),
+                licenseDeactivationService: LicenseDeactivationService(deactivator: deactivator))
+            let validator = RecordingValidator(result: .failure(.invalidKey))
+
+            #expect(entitlements.isPro == tokenIsReadable)
+            #expect(entitlements.directLicenseManagementState == .unavailable)
             #expect(
-                await deactivator.calls.last == .init(licenseKey: "KEY", instanceID: "stored"))
+                await entitlements.activate(
+                    licenseKey: "KEY",
+                    using: LicenseActivationService(validator: validator, signingKey: fixture.key))
+                    == .storageUnreadable)
+            #expect(await entitlements.deactivateLicense() == .storageUnreadable)
+            #expect(await validator.callCount == 0)
+            #expect(await deactivator.calls.isEmpty)
+
+            fixture.tokenStore.readsFail = false
+            fixture.recordStore.readsFail = false
+            await entitlements.refresh()
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .active)
+        }
+
+        @Test func anUnreadableLegacyTokenStopsANewActivation() async throws {
+            let fixture = try activeFixture(licenseID: "LEGACY")
+            #expect(fixture.recordStore.write(nil))
+            fixture.tokenStore.readsFail = true
+            let entitlements = Entitlements(provider: fixture.provider)
+            let validator = RecordingValidator(result: .failure(.invalidKey))
+
+            #expect(
+                await entitlements.activate(
+                    licenseKey: "KEY",
+                    using: LicenseActivationService(validator: validator, signingKey: fixture.key))
+                    == .storageUnreadable)
+            #expect(await validator.callCount == 0)
+        }
+
+        @Test func aRefreshKeepsPROWhileTheKeychainIsUnreadable() async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            fixture.tokenStore.readsFail = true
+            fixture.recordStore.readsFail = true
+
+            await entitlements.refresh()
+
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .active)
+        }
+
+        @Test(arguments: ["record", "token"])
+        func aCleanupThatCannotReadTheKeychainCanBeRetried(unreadable: String) async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            let controlled = ControlledDeactivator()
+            let release = Task {
+                await entitlements.deactivateLicense(
+                    using: LicenseDeactivationService(deactivator: controlled))
+            }
+            await controlled.waitUntilStarted()
+            fixture.recordStore.readsFail = unreadable == "record"
+            fixture.tokenStore.readsFail = unreadable == "token"
+            await controlled.succeed()
+
+            #expect(await release.value == .localCleanupFailed)
+            #expect(fixture.recordStore.record == fixture.record)
+            #expect(entitlements.directLicenseManagementState == .active)
+            #expect(FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
+
+            fixture.recordStore.readsFail = false
+            fixture.tokenStore.readsFail = false
+            #expect(
+                await entitlements.deactivateLicense(
+                    using: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .failure(.alreadyInactive))))
+                    == .alreadyInactive)
+            #expect(!entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .unavailable)
+        }
+
+        @Test func aFinishedDeactivationRelocksEvenIfTheKeychainThenLocks() async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            fixture.recordStore.onWrite = {
+                fixture.tokenStore.readsFail = true
+                fixture.recordStore.readsFail = true
+            }
+
+            #expect(
+                await entitlements.deactivateLicense(
+                    using: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .success(()))))
+                    == .deactivated)
+
+            #expect(!entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .unavailable)
+            #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
         }
 
         @Test func aSiblingAppKeyReleasesItsSeatAndLeavesTheRightKeyUsable() async {
@@ -1168,7 +1278,7 @@ struct LicenseKeyTests {
                     licenseKey: "KEY", licenseID: "L1", instanceID: "instance-1"))
             #expect(provider.setActivation(signedToken: token, record: record) == .stored)
             #expect(provider.cachedIsPro)
-            #expect(provider.activationRecordForDeactivation == record)
+            #expect(try provider.activationRecordForDeactivation == record)
             #expect(FileManager.default.fileExists(atPath: cliTokenURL.path))
             #expect(provider.clearActivation(ifMatching: record) == .cleared)
             #expect(!provider.cachedIsPro)
@@ -1221,7 +1331,7 @@ struct LicenseKeyTests {
                 licenseKey: "NEW-KEY", using: service)
             #expect(activationSucceeded == .recordedSeatNeedsRelease)
             #expect(await validator.callCount == 0)
-            #expect(provider.activationRecordForDeactivation == oldRecord)
+            #expect(try provider.activationRecordForDeactivation == oldRecord)
 
             let newToken = try LicenseSigner.sign(
                 LicenseToken(licenseID: "NEW", issuedAt: .now), with: key)
@@ -1230,7 +1340,7 @@ struct LicenseKeyTests {
                     licenseKey: "NEW-KEY", licenseID: "NEW", instanceID: "new-instance"))
             #expect(
                 provider.setActivation(signedToken: newToken, record: newRecord) == .notStored)
-            #expect(provider.activationRecordForDeactivation == oldRecord)
+            #expect(try provider.activationRecordForDeactivation == oldRecord)
         }
 
         @Test func legacyTokenRemainsProWithoutInventingASeatRecord() async throws {
@@ -1245,7 +1355,6 @@ struct LicenseKeyTests {
             let entitlements = Entitlements(provider: provider)
 
             #expect(entitlements.isPro)
-            #expect(provider.hasLegacyActivation)
             #expect(entitlements.directLicenseManagementState == .legacy)
             #expect(
                 await entitlements.deactivateLicense(
@@ -1271,7 +1380,7 @@ struct LicenseKeyTests {
 
             #expect(outcome == (failure == .network("offline") ? .network : .refused))
             #expect(entitlements.isPro)
-            #expect(fixture.provider.activationRecordForDeactivation == fixture.record)
+            #expect(try fixture.provider.activationRecordForDeactivation == fixture.record)
             #expect(FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
         }
 
@@ -1290,7 +1399,7 @@ struct LicenseKeyTests {
 
             #expect(outcome == (alreadyInactive ? .alreadyInactive : .deactivated))
             #expect(!entitlements.isPro)
-            #expect(fixture.provider.activationRecordForDeactivation == nil)
+            #expect(try fixture.provider.activationRecordForDeactivation == nil)
             #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
         }
 
@@ -1305,7 +1414,7 @@ struct LicenseKeyTests {
 
             #expect(outcome == .localCleanupFailed)
             #expect(entitlements.isPro)
-            #expect(fixture.provider.activationRecordForDeactivation == fixture.record)
+            #expect(try fixture.provider.activationRecordForDeactivation == fixture.record)
             #expect(FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
         }
 
@@ -1337,7 +1446,7 @@ struct LicenseKeyTests {
             await controlled.succeed()
             #expect(await task.value == .superseded)
             #expect(fixture.provider.cachedIsPro)
-            #expect(fixture.provider.activationRecordForDeactivation == newRecord)
+            #expect(try fixture.provider.activationRecordForDeactivation == newRecord)
         }
 
         @Test func aboutPaneUsesAConfirmingLicenseJourneyThatOutlivesThePane() throws {
@@ -1351,6 +1460,7 @@ struct LicenseKeyTests {
             #expect(about.contains(".confirmationDialog("))
             #expect(about.contains("entitlements.startLicenseDeactivation()"))
             #expect(about.contains("unacknowledgedDeactivationOutcome"))
+            #expect(about.contains(".task { await entitlements.refresh() }"))
             #expect(about.contains("deactivate-license-button"))
             #expect(about.contains("SecureField") == false)
         }

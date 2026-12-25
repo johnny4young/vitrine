@@ -201,9 +201,13 @@ Local persistence is ordered, not an atomic transaction across Keychain and the 
   The provider already allocated the seat, so the app releases it once before reporting the
   failure, but only when it is certain that no record was stored. Use the purchase portal or
   support if that release fails, or if the activation response never arrived.
-- If the Keychain cannot be read before the write, nothing is written and the seat is released.
-  If it stops being readable after the write, the seat is kept: once the Keychain can be read
-  again, Settings can release it. Releasing it could leave PRO unlocked without a seat.
+- An unreadable Keychain never counts as "no record". Before the request it stops the activation
+  or deactivation, and nothing is sent. If it locks during the request, nothing is written and the
+  new seat is released. If it locks after the record write, the seat is kept, because releasing it
+  could leave PRO unlocked without a seat.
+- Opening Settings > About, or trying to activate again, reads the Keychain again: a stored license
+  unlocks PRO and writes a missing CLI mirror, and a record alone can be released there. Until
+  then, PRO that was already active stays active, and a failed read is logged with its status only.
 - If the token write fails, the seat record remains available for explicit deactivation.
 - If the CLI mirror fails, the app attempts to remove the new token and retains the seat record.
   If that cleanup also fails, app and CLI state can differ; do not report the activation as

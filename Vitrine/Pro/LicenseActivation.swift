@@ -559,6 +559,8 @@ import os
         case superseded
         /// The provider released the seat, but local token cleanup must be retried.
         case localCleanupFailed
+        /// The recorded seat could not be read, so nothing was sent or changed.
+        case storageUnreadable
 
         var permitsLocalCleanup: Bool {
             self == .deactivated || self == .alreadyInactive
