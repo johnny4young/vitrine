@@ -206,16 +206,17 @@ CI is a release gate, not just a compile check.
   name, which never satisfies a required check. Before building, each job records the exact
   image, Xcode, and Swift versions into the job summary, so a green or red result is always
   tied to a known environment.
-  - **`Static checks (Linux)`** runs shellcheck, ruff, `make -j4 lint-scripts`, workflow
-    YAML validation, `CHANGELOG` version lockstep, String Catalog coverage, `ARCHITECTURE.md`
-    drift checks, golden manifest integrity, and (when `site/` changed or on push/dispatch)
-    static website validation.
+  - **`Static checks (Linux)`** runs shellcheck, ruff, `make -j4 lint-scripts`, workflow YAML
+    validation, `CHANGELOG` version lockstep, String Catalog coverage, `ARCHITECTURE.md`
+    drift checks, golden manifest integrity, and (when `site/`, `deploy-site.yml`, or
+    `release.yml` changed, or on push/dispatch) static website validation.
   - **Pull requests use tiered macOS gating.** `scripts/classify-ci-changes.sh` reads the
     pull request's changed files (Bash 3.2+ and Git only; `make ci-changes-check` tests its
-    fixtures). Non-app PRs (docs, `site/`, `.design-sync/`, `.claude/`, `.agents/`,
-    non-app workflows, root Markdown, `LICENSE`) skip macOS completely. Repository-contract
-    and script-only PRs run `make test-repository` via the hostless `VitrineRepository`
-    scheme. `UITests`-only PRs run `make build-ui-tests`. Regular Swift PRs run
+    fixtures). Non-app PRs (docs, `site/`, `.design-sync/`, `.claude/`, `.agents/`, root
+    Markdown, `LICENSE`) skip macOS completely. Repository-contract, script-only,
+    `dependabot.yml`, `ruff.toml`, and workflow PRs run `make test-repository` via the
+    hostless `VitrineRepository` scheme; `ci.yml`, `release.yml`, and `appstore.yml` run the
+    full suite instead. `UITests`-only PRs run `make build-ui-tests`. Regular Swift PRs run
     `make lint-swift` and a single clean `make test-ci-coverage` build whose log feeds
     `scripts/check-swift-features.mjs`. `Build & test · Sequoia 15` runs on PRs only when
     macOS 15 availability/fallback surfaces, `project.yml`, `Makefile`, or `ci.yml` change.
