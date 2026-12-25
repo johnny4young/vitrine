@@ -39,7 +39,7 @@ check() {
     cmp -s "$directory/expected" "$directory/stdout" || {
         printf 'FAIL: %s (stdout protocol)\n--- expected ---\n' "$label" >&2
         cat "$directory/expected" >&2
-        printf '--- actual ---\n' >&2
+        printf -- '--- actual ---\n' >&2
         cat "$directory/stdout" >&2
         exit 1
     }
@@ -58,6 +58,8 @@ APP_SEQUOIA="$(expected_block true false false false true)"
 DOCS_ONLY="$(expected_block false false false false false)"
 SITE_ONLY="$(expected_block false true false false false)"
 REPO_ONLY="$(expected_block true false true false false)"
+REPO_SITE="$(expected_block true true true false false)"
+APP_SITE="$(expected_block true true false false false)"
 UI_ONLY="$(expected_block true false false true false)"
 
 base="$(git rev-parse HEAD)"
@@ -69,10 +71,6 @@ printf 'template\n' > .github/ISSUE_TEMPLATE/bug.md
 printf 'design\n' > .design-sync/note.md
 printf 'hook\n' > .claude/settings.json
 printf 'skill\n' > .agents/note.md
-printf 'ruff\n' > ruff.toml
-printf 'deps\n' > .github/dependabot.yml
-printf 'workflow\n' > .github/workflows/centinela-execute.yml
-printf 'deploy\n' > .github/workflows/deploy-site.yml
 commit
 check 'docs and tooling only' 0 "$DOCS_ONLY" --event pull_request --base "$base"
 check 'push' 0 "$FULL" --event push --base "$base"
@@ -105,9 +103,23 @@ base="$(git rev-parse HEAD)"
 mkdir -p scripts RepositoryTests
 printf 'fixture\n' > scripts/check-perf.py
 printf 'test\n' > RepositoryTests/WorkflowConfigurationTests.swift
-printf 'release\n' > .github/workflows/release.yml
+printf 'sanitizers\n' > .github/workflows/sanitizers.yml
 commit
 check 'repo contracts and scripts only' 0 "$REPO_ONLY" --event pull_request --base "$base"
+
+check_alone() {
+    base="$(git rev-parse HEAD)"
+    printf 'guarded\n' > "$1"
+    commit
+    check "$1 runs its guards" 0 "$2" --event pull_request --base "$base"
+}
+for path in .github/dependabot.yml ruff.toml \
+    .github/workflows/{centinela,centinela-execute,dependency-freshness}.yml; do
+    check_alone "$path" "$REPO_ONLY"
+done
+check_alone .github/workflows/deploy-site.yml "$REPO_SITE"
+check_alone .github/workflows/release.yml "$APP_SITE"
+check_alone .github/workflows/appstore.yml "$APP_ONLY"
 
 base="$(git rev-parse HEAD)"
 printf 'ci\n' > .github/workflows/ci.yml

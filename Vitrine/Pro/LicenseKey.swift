@@ -1,6 +1,7 @@
 import Foundation
 import Security
 import VitrineDomain
+import os
 
 #if VITRINE_DIRECT_DOWNLOAD
     /// Secret provider data needed to release exactly one machine seat later.
@@ -62,13 +63,15 @@ import VitrineDomain
     /// and replay across machines. Injectable so tests use an in-memory
     /// store without touching the real Keychain.
     protocol LicenseTokenStore {
-        func read() -> String?
+        /// Returns `nil` when there is no token, and throws when the store cannot be read.
+        func read() throws -> String?
         @discardableResult func write(_ token: String?) -> Bool
     }
 
     /// Storage for the raw activation credential and provider instance id.
     protocol LicenseActivationRecordStore {
-        func read() -> LicenseActivationRecord?
+        /// Returns `nil` when there is no usable record, and throws when the store cannot be read.
+        func read() throws -> LicenseActivationRecord?
         @discardableResult func write(_ record: LicenseActivationRecord?) -> Bool
     }
 
@@ -88,13 +91,18 @@ import VitrineDomain
             ]
         }
 
-        func read() -> Data? {
+        func read() throws -> Data? {
             var query = baseQuery
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
-            else { return nil }
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess else {
+                Log.settings.error(
+                    "The license Keychain could not be read (status \(status, privacy: .public))")
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+            }
             return item as? Data
         }
 
@@ -131,8 +139,8 @@ import VitrineDomain
     struct KeychainLicenseStore: LicenseTokenStore {
         private let dataStore = KeychainLicenseDataStore(account: "license-token")
 
-        func read() -> String? {
-            dataStore.read().flatMap { String(data: $0, encoding: .utf8) }
+        func read() throws -> String? {
+            try dataStore.read().flatMap { String(data: $0, encoding: .utf8) }
         }
 
         @discardableResult
@@ -146,8 +154,8 @@ import VitrineDomain
     struct KeychainLicenseActivationRecordStore: LicenseActivationRecordStore {
         private let dataStore = KeychainLicenseDataStore(account: "activation-record")
 
-        func read() -> LicenseActivationRecord? {
-            guard let data = dataStore.read() else { return nil }
+        func read() throws -> LicenseActivationRecord? {
+            guard let data = try dataStore.read() else { return nil }
             return try? JSONDecoder().decode(LicenseActivationRecord.self, from: data)
         }
 
@@ -209,6 +217,14 @@ import VitrineDomain
         }
     }
 
+    enum LicenseActivationStorageResult: Equatable {
+        case stored
+        /// Part of the activation is stored, or may be, so its seat must be kept.
+        case incomplete
+        /// None of the activation is stored, so its seat can be released.
+        case notStored
+    }
+
     enum LicenseActivationCleanupResult: Equatable {
         case cleared
         case superseded
@@ -224,6 +240,8 @@ import VitrineDomain
         private let activationRecordStore: LicenseActivationRecordStore
         private let verifier: LicenseVerifier
         private let cliTokenFile: CLITokenFile
+        /// Kept while the Keychain cannot be read, so a refresh does not relock a valid license.
+        private var lastValidToken: String?
 
         init(
             store: LicenseTokenStore = KeychainLicenseStore(),
@@ -239,56 +257,83 @@ import VitrineDomain
         }
 
         /// Whether the stored token currently verifies — read instantly and offline at boot.
-        var cachedIsPro: Bool { storedValidToken != nil }
+        var cachedIsPro: Bool { validToken != nil }
 
         /// Re-verifies the stored token offline (no network). A lenient periodic provider
         /// re-validation (refund/deactivation) layers on later; the offline signature check is
         /// the fast path and the CLI's only path.
-        func currentIsPro() async -> Bool { storedValidToken != nil }
+        func currentIsPro() async -> Bool {
+            guard let token = validToken else { return false }
+            // An activation cut short after the token write never reached the CLI. A remembered
+            // token may belong to a license removed since.
+            if !FileManager.default.fileExists(atPath: cliTokenFile.url.path),
+                (try? store.read()) == token
+            {
+                cliTokenFile.write(token)
+            }
+            return true
+        }
 
         /// The currently manageable seat record. A record can survive a partial local write,
         /// allowing the user to release a remotely-consumed seat instead of orphaning it.
+        /// `nil` means that there is none: an unreadable record, or an unreadable token without a
+        /// record, throws instead, because either one can belong to a seat this Mac already holds.
         var activationRecordForDeactivation: LicenseActivationRecord? {
-            activationRecordStore.read()
-        }
-
-        /// A valid pre-record activation remains PRO for compatibility, but cannot claim to
-        /// know the provider instance id required for in-app seat release.
-        var hasLegacyActivation: Bool {
-            cachedIsPro && activationRecordStore.read() == nil
+            get throws {
+                if let record = try activationRecordStore.read() { return record }
+                _ = try store.read()
+                return nil
+            }
         }
 
         /// Persists the secret record before the signed entitlement. Every value is validated
         /// and the token's traceable license id must match the provider record. A different
         /// recoverable record is never overwritten, because doing so would lose the only data
-        /// capable of releasing its already-consumed remote seat.
-        @discardableResult
-        func setActivation(signedToken: String, record: LicenseActivationRecord) -> Bool {
-            guard verifier.verify(signedToken)?.licenseID == record.licenseID else { return false }
-            guard activationRecordStore.read().map({ $0 == record }) ?? true else { return false }
-            guard activationRecordStore.write(record),
-                activationRecordStore.read() == record
-            else { return false }
-            guard store.write(signedToken), storedValidToken?.licenseID == record.licenseID
-            else { return false }
+        /// capable of releasing its already-consumed remote seat. A store that cannot be read
+        /// may hold such a record, so it is not written either.
+        func setActivation(
+            signedToken: String, record: LicenseActivationRecord
+        ) -> LicenseActivationStorageResult {
+            guard verifier.verify(signedToken)?.licenseID == record.licenseID
+            else { return .notStored }
+            var resultIfUnreadable = LicenseActivationStorageResult.notStored
+            do {
+                if let existing = try activationRecordForDeactivation, existing != record {
+                    return .notStored
+                }
+                guard activationRecordStore.write(record) else { return .notStored }
+                resultIfUnreadable = .incomplete
+                guard try activationRecordForDeactivation == record else { return .notStored }
+                guard store.write(signedToken), try store.read() == signedToken
+                else { return .incomplete }
+            } catch {
+                return resultIfUnreadable
+            }
             guard cliTokenFile.write(signedToken) else {
                 // Keep the record for remote seat recovery and attempt to relock the app.
                 // Cleanup can also fail; return failure even if a valid token survives.
-                _ = store.write(nil)
-                return false
+                _ = removeToken()
+                return .incomplete
             }
-            return true
+            return .stored
         }
 
         /// Clears only the exact record that initiated the remote request. After an `await`,
         /// a newer activation may exist; comparing the full record prevents the old response
         /// from deleting it. Token and CLI cleanup happen before the credential record so a
-        /// failed cleanup can be retried without losing the provider instance id.
+        /// failed cleanup can be retried without losing the provider instance id. An unreadable
+        /// record is a failed cleanup, not a newer activation; an unreadable token is deleted.
         func clearActivation(
             ifMatching expected: LicenseActivationRecord
         ) -> LicenseActivationCleanupResult {
-            guard activationRecordStore.read() == expected else { return .superseded }
-            let originalToken = store.read()
+            // The seat is free, so PRO must not stay on without reading the token again.
+            lastValidToken = nil
+            do {
+                guard try activationRecordForDeactivation == expected else { return .superseded }
+            } catch {
+                return .failed
+            }
+            let originalToken = try? store.read()
             if let token = originalToken,
                 let currentLicenseID = verifier.verify(token)?.licenseID,
                 currentLicenseID != expected.licenseID
@@ -297,7 +342,7 @@ import VitrineDomain
             }
 
             guard cliTokenFile.write(nil) else { return .failed }
-            guard store.write(nil) else {
+            guard removeToken() else {
                 if let originalToken { _ = cliTokenFile.write(originalToken) }
                 return .failed
             }
@@ -305,9 +350,19 @@ import VitrineDomain
             return .cleared
         }
 
-        private var storedValidToken: LicenseToken? {
-            guard let token = store.read() else { return nil }
-            return verifier.verify(token)
+        private var validToken: String? {
+            do {
+                lastValidToken = try store.read().flatMap {
+                    verifier.verify($0) == nil ? nil : $0
+                }
+            } catch {}
+            return lastValidToken
+        }
+
+        private func removeToken() -> Bool {
+            guard store.write(nil) else { return false }
+            lastValidToken = nil
+            return true
         }
     }
 #endif

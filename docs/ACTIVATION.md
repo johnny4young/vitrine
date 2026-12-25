@@ -12,6 +12,7 @@ the published-artifact journey below. The Mac App Store channel is separate — 
 user pastes license key
    → LicenseActivationService validates it once online (Polar /v1/customer-portal/license-keys/activate)
      and requires the pinned Vitrine organization/benefit identity plus an active, unexpired license
+   → if the app cannot use or record the seat that check created, it releases it once, best effort
    → on success the app mints a LicenseToken and signs it LOCALLY with the build-injected
      private key (LicenseSigningKey.embedded)
    → LicenseKeyProvider stores the signed token plus a separate local Keychain record
@@ -109,7 +110,11 @@ value).
    `PolarValidator` already calls.
 4. Production activation accepts only the pinned Polar `organization_id` and `benefit_id`, a
    `granted` status, an unexpired key, and a traceable license id. Any missing or foreign identity
-   fails closed.
+   fails closed, and the app releases the seat that the rejected activation created.
+5. A bundle of several apps must attach each app's **existing** License Keys benefit. A new benefit
+   has another id, so Vitrine would report that the key isn't for Vitrine PRO and release the seat.
+   Name the app in each benefit's description, and in its key prefix for new keys, so the email and
+   the customer portal show which key belongs to which app.
 
 ## Step 5 — Certify the published direct-download artifact
 
@@ -151,6 +156,10 @@ value).
   by one, the app returns to free, and the CLI PRO command is refused. Repeat the action against
   a dedicated QA instance that was already removed in the provider dashboard; the app must
   converge to the same local free state. Never capture the credential-bearing request.
+- **Key of another app:** paste a dedicated QA key of a sibling app. Confirm that the paywall says
+  the key isn't for Vitrine PRO and that the key's activation usage in Polar returns to its
+  earlier value. With a sibling key that has no activations left, Polar refuses before it names
+  the product, so confirm that the limit message also asks to check the key.
 - **Failure preservation:** activate the QA seat again, disconnect networking, and attempt
   deactivation. The UI must report that it could not reach a verdict while both app and CLI stay
   PRO. Reconnect and retry successfully. This is the fail-closed guarantee against a transient
@@ -189,8 +198,20 @@ A recoverable seat record also prevents consuming another seat until cleanup com
 Local persistence is ordered, not an atomic transaction across Keychain and the filesystem:
 
 - If the seat record cannot be written and read back, no new token or CLI mirror is written.
-  The provider may already have allocated the seat; use the purchase portal or support if no
-  recovery record could be retained.
+  The provider already allocated the seat, so the app releases it once before reporting the
+  failure, but only when it is certain that no record was stored. Use the purchase portal or
+  support if that release fails, or if the activation response never arrived.
+- An unreadable Keychain never counts as "no record". Before the request it stops the activation
+  or deactivation, and nothing is sent. The one exception is a readable record whose token cannot
+  be read: deactivation continues and deletes that token without reading it. If the Keychain
+  locks during an activation request, nothing is written and the new seat is released. If it locks
+  after the record write, the seat is kept, because releasing it could leave PRO unlocked
+  without a seat.
+- Opening Settings > About, or trying to activate again, reads the Keychain again: a stored license
+  unlocks PRO and writes a missing CLI mirror, and a record alone can be released there. Until
+  then, PRO that was already active stays active, and a failed read is logged with its status only.
+- If the seat was released but its token cannot be read or deleted, PRO locks. When the token can be
+  read again, PRO returns until a deactivation retry deletes it.
 - If the token write fails, the seat record remains available for explicit deactivation.
 - If the CLI mirror fails, the app attempts to remove the new token and retains the seat record.
   If that cleanup also fails, app and CLI state can differ; do not report the activation as
@@ -214,15 +235,17 @@ files. They do not certify production Keychain permissions or the published prov
 - The raw license key and provider instance id are stored in a separate Keychain item with the
   same limits. They are never mirrored to the CLI file, defaults, diagnostics, logs, screenshots, or QA
   records. The app sends the license key to Polar's HTTPS activation endpoint on explicit
-  activation, together with the generic instance name. It sends the stored key and instance id
-  to the HTTPS deactivation endpoint only after explicit destructive confirmation.
+  activation, together with the generic instance name. It sends a key and instance id to
+  the HTTPS deactivation endpoint only after explicit destructive confirmation, or once, right
+  after an activation, to release the seat that activation created and the app could not keep.
 - Rotating the keypair invalidates every issued token (they were signed by the old private key):
   only do it deliberately, and re-issue.
 
 ## What is already done (no action needed)
 
 - `LicenseActivationService` + `PolarValidator` (the online check + local mint).
-- Pinned Polar organization/benefit validation, including rejection of foreign, revoked, and expired keys.
+- Pinned Polar organization/benefit validation, including rejection of foreign, revoked, and expired
+  keys and release of the seat a rejected activation created.
 - `LicenseSigningKey` (build-time private-key injection; nil ⇒ free).
 - `LicenseKeyProvider.setActivation` persists a bounded secret seat record before the token;
   it writes the CLI token file only after the local entitlement verifies. Matching-record cleanup

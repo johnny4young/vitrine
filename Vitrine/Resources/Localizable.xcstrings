@@ -5738,12 +5738,20 @@
         "es" : { "stringUnit" : { "state" : "translated", "value" : "No se pudo actualizar de forma segura el enlace del comando en la carpeta elegida. Las carpetas del sistema requieren un administrador: ejecuta el comando copiado en Terminal." } }
       }
     },
-    "This license is already active on its maximum number of Macs. Deactivate it on another Mac, then try again." : {
-      "comment" : "Paywall error when the license seat limit is reached.",
+    "This key has reached its Mac limit. Deactivate it on another Mac, or check that it's your Vitrine PRO key." : {
+      "comment" : "Paywall error when the key has no free seats. The key may also belong to another app.",
       "extractionState" : "manual",
       "localizations" : {
-        "en" : { "stringUnit" : { "state" : "translated", "value" : "This license is already active on its maximum number of Macs. Deactivate it on another Mac, then try again." } },
-        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta licencia ya está activa en el número máximo de Macs. Desactívala en otra Mac y vuelve a intentarlo." } }
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This key has reached its Mac limit. Deactivate it on another Mac, or check that it's your Vitrine PRO key." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta clave llegó a su límite de Macs. Desactívala en otra Mac o verifica que sea tu clave de Vitrine PRO." } }
+      }
+    },
+    "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz." : {
+      "comment" : "Paywall error when the license key grants a different product.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Esta clave no es de Vitrine PRO. Puede ser de otra app, como Gancho o Portavoz." } }
       }
     },
     "The license service couldn't be reached. Check your internet connection and try again." : {
@@ -5784,6 +5792,14 @@
       "localizations" : {
         "en" : { "stringUnit" : { "state" : "translated", "value" : "The license was accepted, but Vitrine couldn't store it on this Mac. Try again." } },
         "es" : { "stringUnit" : { "state" : "translated", "value" : "La licencia fue aceptada, pero Vitrine no pudo guardarla en esta Mac. Vuelve a intentarlo." } }
+      }
+    },
+    "Vitrine couldn't read the Keychain on this Mac. Try again." : {
+      "comment" : "Paywall and deactivation error when the Keychain cannot be read.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : { "stringUnit" : { "state" : "translated", "value" : "Vitrine couldn't read the Keychain on this Mac. Try again." } },
+        "es" : { "stringUnit" : { "state" : "translated", "value" : "Vitrine no pudo leer el Llavero de esta Mac. Vuelve a intentarlo." } }
       }
     },
     "Purchase pending approval. PRO unlocks as soon as it's approved." : {

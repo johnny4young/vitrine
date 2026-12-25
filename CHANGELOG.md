@@ -12,13 +12,31 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic updates now reach Macs gradually over six days, so a problem in a new version
+  can be stopped before every Mac installs it. **Check for Updates…** still offers the newest
+  version at once.
+
 ### Fixed
 
+- Pasting a license key of another app, such as Gancho or Portavoz, no longer uses up one of that
+  key's activations: Vitrine releases it and the paywall says that the key isn't for Vitrine PRO.
+  A key with no activations left cannot be identified, so that message now also asks you to check
+  that it's your Vitrine PRO key. Vitrine also releases the seat of an accepted license when none
+  of it could be stored on this Mac.
+- When the Keychain cannot be read, Vitrine now says so and sends nothing, instead of acting as if
+  this Mac had no license. The license comes back in **Settings ▸ About** or on the next attempt,
+  without a relaunch.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.
 - Updated Sparkle to 2.11.1. Once this version is installed, **Check for Updates…** can resume an
   update that is already downloaded and waiting. Delta and signature decoding is also safer.
+- Opening a crafted or very dense `.cast` or `.vt` file no longer makes Vitrine or `vitrine-cli`
+  allocate memory without end or crash (`libghostty-vt` 1.1.0). Output with shell-integration
+  prompt marks also renders closer to a real terminal: a prompt stays on its own row after a
+  resize, and a wrapped command leaves no stale copies behind.
 
 ## [2.4.0] - 2026-12-19
 

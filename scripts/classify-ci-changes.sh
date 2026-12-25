@@ -46,10 +46,7 @@ is_non_app() {
     case "$1" in
         docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
         .claude/*|.agents/*|.codex/*|\
-        .github/dependabot.yml|.github/CODEOWNERS|.github/FUNDING.yml|\
-        .github/centinela.json|.github/workflows/centinela*.yml|\
-        .github/workflows/deploy-site.yml|.github/workflows/dependency-freshness.yml|\
-        ruff.toml|LICENSE)
+        .github/CODEOWNERS|.github/FUNDING.yml|.github/centinela.json|LICENSE)
             return 0
             ;;
     esac
@@ -63,7 +60,12 @@ is_repo_contract() {
         .github/workflows/ci.yml|.github/actions/setup-macos-toolchain/*)
             return 1
             ;;
+        # The app suite, not RepositoryTests, holds some of these two workflows' guards.
+        .github/workflows/release.yml|.github/workflows/appstore.yml)
+            return 1
+            ;;
         RepositoryTests/*|.github/workflows/*|.github/actions/*|scripts/*|\
+        .github/dependabot.yml|ruff.toml|\
         Tests/ProjectVersionSupport.swift|Tests/RepositorySubpath.swift)
             return 0
             ;;
@@ -101,7 +103,10 @@ while IFS= read -r path; do
     count=$((count + 1))
 
     case "$path" in
-        site/*|\"*) has_site=true ;;
+        # The site tests also assert these two workflows' checkout wiring.
+        site/*|\"*|.github/workflows/deploy-site.yml|.github/workflows/release.yml)
+            has_site=true
+            ;;
     esac
 
     if is_sequoia_surface "$path"; then
