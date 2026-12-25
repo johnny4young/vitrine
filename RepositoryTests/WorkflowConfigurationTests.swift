@@ -1481,9 +1481,13 @@ struct WorkflowConfigurationTests {
         "- uses: o/a@0123456789abcdef0123456789abcdef01234567#branch # v1.2.3",
         "uses:",
         "steps: [uses: o/a@v1]",
-        "steps: [{ uses: ./.github/actions/x }, { uses: o/a@v1 }]",
         "- ? uses",
         "- uses: ./checked-out-repository/action",
+        "- uses: ./.github/actions/../../checked-out-repository/action",
+        "- uses: ./.github/actions/./x",
+        "- uses: ./.github/actions/x/..",
+        "- uses: ./.github/workflows/../../checked-out-repository/action",
+        "- uses: ./.github/workflows/action",
         "- uses: docker://alpine:latest",
         "- uses: docker://alpine@sha256:0123456789abcdef",
     ])
@@ -1504,6 +1508,11 @@ struct WorkflowConfigurationTests {
         #expect(try Self.pinViolations(in: line).isEmpty)
     }
 
+    @Test func pinRuleChecksEveryKeyOnALine() throws {
+        let line = "steps: [{ uses: ./.github/actions/x }, { uses: o/a@v1 }]"
+        #expect(try Self.pinViolations(in: line).count == 2)
+    }
+
     /// Strict on purpose: a quoted or inline-mapping pin is reported too, because a missed
     /// mutable reference costs more than a rewritten line. Reads lines, so an escaped key
     /// such as `"\x75ses"` is out of reach.
@@ -1512,6 +1521,9 @@ struct WorkflowConfigurationTests {
             #"(?:^|[\s{,\[])(?:["']?uses["']?\s*:|\?\s+["']?uses["']?\s*(?:#|$))"#)
         let comment = try Regex(#"\s#.*"#)
         let sha40 = try Regex(#"[0-9a-f]{40}"#)
+        // Any other local path, or one with a `.` or `..` component, could reach a checked-out action.
+        let scannedPath = try Regex(
+            #"\./\.github/(?:actions(?:/[\w-][\w.-]*)+|workflows/[\w-][\w.-]*\.ya?ml)"#)
         let imageDigest = try Regex(#"docker://[^\s@]+@sha256:[0-9a-f]{64}"#)
         var violations: [String] = []
         for (index, line) in yaml.components(separatedBy: .newlines).enumerated()
@@ -1519,8 +1531,7 @@ struct WorkflowConfigurationTests {
             for key in line.matches(of: usesKey) {
                 let value = line[key.range.upperBound...].replacing(comment, with: "")
                     .trimmingCharacters(in: .whitespaces)
-                // Only these local paths are scanned; any other could hold a checked-out action.
-                if value.hasPrefix("./.github/actions/") || value.hasPrefix("./.github/workflows/")
+                if value.wholeMatch(of: scannedPath) != nil
                     || value.wholeMatch(of: imageDigest) != nil
                 {
                     continue
