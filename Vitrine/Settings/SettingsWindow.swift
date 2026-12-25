@@ -11,14 +11,21 @@ import SwiftUI
 final class SettingsWindowManager {
     static let shared = SettingsWindowManager()
 
-    private var window: NSWindow?
+    private(set) var window: NSWindow?
+    private let environment: AppEnvironment
 
-    private init() {}
+    init(environment: AppEnvironment = .shared) {
+        self.environment = environment
+    }
 
     /// Shows the preferences window and brings the app forward.
     func show() {
         let window = self.window ?? makeWindow()
         self.window = window
+        #if VITRINE_DIRECT_DOWNLOAD
+            // A reopened window keeps its views, so About does not read the license again itself.
+            Task { await environment.entitlements.refresh() }
+        #endif
         window.makeKeyAndOrderFront(nil)
         AppActivation.bringForward()
     }
@@ -50,7 +57,7 @@ final class SettingsWindowManager {
             defer: false
         )
         window.contentView = NSHostingView(
-            rootView: SettingsRootView(environment: .shared).ignoresSafeArea())
+            rootView: SettingsRootView(environment: environment).ignoresSafeArea())
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         // The visible title is hidden; this names the window for the window

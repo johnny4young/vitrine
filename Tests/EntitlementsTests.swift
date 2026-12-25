@@ -1029,8 +1029,102 @@ struct LicenseKeyTests {
             #expect(entitlements.directLicenseManagementState == .active)
         }
 
-        @Test(arguments: ["record", "token"])
-        func aCleanupThatCannotReadTheKeychainCanBeRetried(unreadable: String) async throws {
+        /// The Keychain can refuse to read an item and still delete it.
+        @Test func aTokenThatCannotBeReadIsStillDeleted() async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            let deactivator = RecordingDeactivator()
+            fixture.tokenStore.readsFail = true
+
+            #expect(
+                await entitlements.deactivateLicense(
+                    using: LicenseDeactivationService(deactivator: deactivator)) == .deactivated)
+
+            #expect(
+                await deactivator.calls == [.init(licenseKey: "KEY-L1", instanceID: "instance-L1")])
+            #expect(fixture.tokenStore.token == nil)
+            #expect(fixture.recordStore.record == nil)
+            for current in [entitlements, relaunched(fixture)] {
+                await current.refresh()
+                #expect(!current.isPro)
+                #expect(current.directLicenseManagementState == .unavailable)
+                #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
+            }
+        }
+
+        /// The seat is already free, so a remembered token must not keep PRO on without it.
+        @Test func anUnreadableTokenThatCannotBeDeletedRelocksAndCanBeRetried() async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            let released = LicenseDeactivationService(
+                deactivator: StubDeactivator(result: .success(())))
+            fixture.tokenStore.readsFail = true
+            fixture.tokenStore.rejectsClear = true
+
+            #expect(await entitlements.deactivateLicense(using: released) == .localCleanupFailed)
+
+            let nextLaunch = relaunched(fixture)
+            for current in [entitlements, nextLaunch] {
+                #expect(!current.isPro)
+                #expect(current.directLicenseManagementState == .cleanupNeeded)
+                #expect(fixture.recordStore.record == fixture.record)
+                #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
+            }
+            fixture.tokenStore.rejectsClear = false
+            #expect(
+                await nextLaunch.deactivateLicense(
+                    using: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .failure(.alreadyInactive))))
+                    == .alreadyInactive)
+            #expect(fixture.tokenStore.token == nil)
+            #expect(fixture.recordStore.record == nil)
+        }
+
+        @Test func aRememberedTokenNeverRestoresTheCLIFile() async throws {
+            let fixture = try activeFixture(licenseID: "L1")
+            let entitlements = Entitlements(provider: fixture.provider)
+            #expect(
+                await relaunched(fixture).deactivateLicense(
+                    using: LicenseDeactivationService(
+                        deactivator: StubDeactivator(result: .success(())))) == .deactivated)
+
+            for unreadable in [true, false] {
+                fixture.tokenStore.readsFail = unreadable
+                await entitlements.refresh()
+                #expect(entitlements.isPro == unreadable)
+                #expect(!FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
+            }
+        }
+
+        @Test func reopeningSettingsReadsTheLicenseAgain() async throws {
+            let previousTab = AppDefaults.current.string(forKey: SettingsTab.storageKey)
+            defer { AppDefaults.current.set(previousTab, forKey: SettingsTab.storageKey) }
+            SettingsTab.about.select()
+            let fixture = try activeFixture(licenseID: "L1")
+            fixture.tokenStore.readsFail = true
+            let entitlements = relaunched(fixture)
+            let settings = SettingsWindowManager(
+                environment: AppEnvironment(defaults: testDefaults(), entitlements: entitlements))
+            defer { settings.window?.close() }
+            settings.show()
+            let firstWindow = try #require(settings.window)
+            // Lets the refreshes of the first opening finish while the license is unreadable.
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(!entitlements.isPro)
+
+            firstWindow.close()
+            fixture.tokenStore.readsFail = false
+            settings.show()
+
+            #expect(settings.window === firstWindow)
+            for _ in 0..<100 where !entitlements.isPro {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            #expect(entitlements.isPro)
+            #expect(entitlements.directLicenseManagementState == .active)
+        }
+
+        @Test func aCleanupThatCannotReadTheRecordCanBeRetried() async throws {
             let fixture = try activeFixture(licenseID: "L1")
             let entitlements = Entitlements(provider: fixture.provider)
             let controlled = ControlledDeactivator()
@@ -1039,8 +1133,7 @@ struct LicenseKeyTests {
                     using: LicenseDeactivationService(deactivator: controlled))
             }
             await controlled.waitUntilStarted()
-            fixture.recordStore.readsFail = unreadable == "record"
-            fixture.tokenStore.readsFail = unreadable == "token"
+            fixture.recordStore.readsFail = true
             await controlled.succeed()
 
             #expect(await release.value == .localCleanupFailed)
@@ -1049,7 +1142,6 @@ struct LicenseKeyTests {
             #expect(FileManager.default.fileExists(atPath: fixture.cliTokenURL.path))
 
             fixture.recordStore.readsFail = false
-            fixture.tokenStore.readsFail = false
             #expect(
                 await entitlements.deactivateLicense(
                     using: LicenseDeactivationService(
@@ -1460,7 +1552,6 @@ struct LicenseKeyTests {
             #expect(about.contains(".confirmationDialog("))
             #expect(about.contains("entitlements.startLicenseDeactivation()"))
             #expect(about.contains("unacknowledgedDeactivationOutcome"))
-            #expect(about.contains(".task { await entitlements.refresh() }"))
             #expect(about.contains("deactivate-license-button"))
             #expect(about.contains("SecureField") == false)
         }
@@ -1547,6 +1638,15 @@ struct LicenseKeyTests {
                 provider: provider,
                 record: record,
                 cliTokenURL: cliTokenURL)
+        }
+
+        /// A new process over the same Keychain items and CLI file.
+        private func relaunched(_ fixture: ActiveFixture) -> Entitlements {
+            Entitlements(
+                provider: LicenseKeyProvider(
+                    store: fixture.tokenStore, activationRecordStore: fixture.recordStore,
+                    verifier: LicenseVerifier(publicKey: fixture.key.publicKey),
+                    cliTokenFile: CLITokenFile(url: fixture.cliTokenURL)))
         }
 
         private func tempTokenURL() -> URL {

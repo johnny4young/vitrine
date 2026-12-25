@@ -264,8 +264,11 @@ import os
         /// the fast path and the CLI's only path.
         func currentIsPro() async -> Bool {
             guard let token = validToken else { return false }
-            // An activation cut short after the token write never reached the CLI.
-            if !FileManager.default.fileExists(atPath: cliTokenFile.url.path) {
+            // An activation cut short after the token write never reached the CLI. A remembered
+            // token may belong to a license removed since.
+            if !FileManager.default.fileExists(atPath: cliTokenFile.url.path),
+                (try? store.read()) == token
+            {
                 cliTokenFile.write(token)
             }
             return true
@@ -273,8 +276,8 @@ import os
 
         /// The currently manageable seat record. A record can survive a partial local write,
         /// allowing the user to release a remotely-consumed seat instead of orphaning it.
-        /// `nil` means that there is none: an unreadable record or token throws instead, because
-        /// either one can belong to a seat this Mac already holds.
+        /// `nil` means that there is none: an unreadable record, or an unreadable token without a
+        /// record, throws instead, because either one can belong to a seat this Mac already holds.
         var activationRecordForDeactivation: LicenseActivationRecord? {
             get throws {
                 if let record = try activationRecordStore.read() { return record }
@@ -318,18 +321,19 @@ import os
         /// Clears only the exact record that initiated the remote request. After an `await`,
         /// a newer activation may exist; comparing the full record prevents the old response
         /// from deleting it. Token and CLI cleanup happen before the credential record so a
-        /// failed cleanup can be retried without losing the provider instance id. A store that
-        /// cannot be read is a failed cleanup, not a newer activation.
+        /// failed cleanup can be retried without losing the provider instance id. An unreadable
+        /// record is a failed cleanup, not a newer activation; an unreadable token is deleted.
         func clearActivation(
             ifMatching expected: LicenseActivationRecord
         ) -> LicenseActivationCleanupResult {
-            let originalToken: String?
+            // The seat is free, so PRO must not stay on without reading the token again.
+            lastValidToken = nil
             do {
                 guard try activationRecordForDeactivation == expected else { return .superseded }
-                originalToken = try store.read()
             } catch {
                 return .failed
             }
+            let originalToken = try? store.read()
             if let token = originalToken,
                 let currentLicenseID = verifier.verify(token)?.licenseID,
                 currentLicenseID != expected.licenseID
