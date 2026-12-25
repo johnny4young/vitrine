@@ -159,7 +159,8 @@ check_tag() {
 
 check_ghostty_vt() {
 	local asset="ghostty-vt-${GHOSTTY_VT_VERSION}.xcframework.zip"
-	local sums digest
+	local repository="https://github.com/ghostty-org/ghostty"
+	local sums digest latest
 	if ! sums="$(curl -fsSL --retry 3 "https://release.files.ghostty.org/libghostty-vt/${GHOSTTY_VT_VERSION}/SHA256SUMS")"; then
 		echo "error: failed to fetch libghostty-vt $GHOSTTY_VT_VERSION SHA256SUMS" >&2
 		status=1
@@ -175,7 +176,20 @@ check_ghostty_vt() {
 		status=1
 		return
 	fi
-	echo "libghostty-vt $GHOSTTY_VT_VERSION pinned checksum is verified."
+	# vt versions are plain tags without a GitHub release, in a repository that also tags
+	# the app, so only strict vt-X.Y.Z tags count.
+	if ! latest="$(GIT_TERMINAL_PROMPT=0 git ls-remote --tags --refs "$repository" 'vt-*' \
+		| sed -nE 's#.*refs/tags/vt-([0-9]+\.[0-9]+\.[0-9]+)$#\1#p' | sort -V | tail -1)" \
+		|| [ -z "$latest" ]; then
+		echo "error: failed to find the latest stable libghostty-vt tag" >&2
+		status=1
+		return
+	fi
+	if [ "$GHOSTTY_VT_VERSION" != "$latest" ]; then
+		note_drift "libghostty-vt pin $GHOSTTY_VT_VERSION is behind the latest release $latest"
+		return
+	fi
+	echo "libghostty-vt $GHOSTTY_VT_VERSION and its release checksum are current."
 }
 
 check_pin XcodeGen yonaskolb/XcodeGen "$XCODEGEN_VERSION" xcodegen.zip \

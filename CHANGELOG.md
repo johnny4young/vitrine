@@ -31,6 +31,10 @@ can never drift.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.
+- Opening a crafted or very dense `.cast` or `.vt` file no longer makes Vitrine or `vitrine-cli`
+  allocate memory without end or crash (`libghostty-vt` 1.1.0). Output with shell-integration
+  prompt marks also renders closer to a real terminal: a prompt stays on its own row after a
+  resize, and a wrapped command leaves no stale copies behind.
 
 ## [2.4.0] - 2026-12-19
 
