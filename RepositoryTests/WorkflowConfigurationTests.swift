@@ -72,6 +72,17 @@ struct WorkflowConfigurationTests {
         try text(".github", "actions", "setup-macos-toolchain", "action.yml")
     }
 
+    /// Every workflow, discovered on disk so a scan that must cover all of them cannot
+    /// silently skip one added later.
+    private static func workflows() throws -> [(String, String)] {
+        let directory = url(".github", "workflows")
+        let names = try FileManager.default.contentsOfDirectory(atPath: directory.path)
+            .filter { $0.hasSuffix(".yml") || $0.hasSuffix(".yaml") }
+            .sorted()
+        try #require(!names.isEmpty, "no workflow found in \(directory.path)")
+        return try names.map { ($0, try text(".github", "workflows", $0)) }
+    }
+
     /// Every local composite action's metadata, discovered on disk so a scan that must cover
     /// all of them cannot silently skip one added later.
     private static func compositeActions() throws -> [(String, String)] {
@@ -161,15 +172,7 @@ struct WorkflowConfigurationTests {
     /// fast. (Structural correctness beyond this is covered by the targeted reads below
     /// and by the CI parse step.)
     @Test func workflowYAMLUsesNoTabIndentation() throws {
-        for (name, body) in try [
-            ("ci.yml", Self.ci()),
-            ("release.yml", Self.release()),
-            ("appstore.yml", Self.appstore()),
-            ("deploy-site.yml", Self.deploySite()),
-            ("dependency-freshness.yml", Self.freshness()),
-            ("xcode-27-preview.yml", Self.xcode27Preview()),
-            ("sanitizers.yml", Self.sanitizers()),
-        ] + Self.compositeActions() {
+        for (name, body) in try Self.workflows() + Self.compositeActions() {
             for (index, line) in body.components(separatedBy: .newlines).enumerated() {
                 let indentation = line.prefix { $0 == " " || $0 == "\t" }
                 #expect(
@@ -210,15 +213,7 @@ struct WorkflowConfigurationTests {
     /// action. This keeps copies from creeping back, and keeps the action ahead of the first
     /// build in every job that builds.
     @Test func macOSToolchainSetupLivesInOneCompositeAction() throws {
-        for (name, workflow) in try [
-            ("ci.yml", Self.ci()),
-            ("release.yml", Self.release()),
-            ("appstore.yml", Self.appstore()),
-            ("deploy-site.yml", Self.deploySite()),
-            ("dependency-freshness.yml", Self.freshness()),
-            ("xcode-27-preview.yml", Self.xcode27Preview()),
-            ("sanitizers.yml", Self.sanitizers()),
-        ] {
+        for (name, workflow) in try Self.workflows() {
             for inlined in [
                 "maxim-lobanov/setup-xcode@", "install-xcodegen.sh", "org.swift.swiftpm",
                 "xcode-select -p",
@@ -1461,49 +1456,73 @@ struct WorkflowConfigurationTests {
 
     // MARK: - Contract: third-party actions are commit-SHA pinned
 
-    /// Every `uses:` in every workflow and local composite action must reference a full
-    /// 40-character commit SHA, never a mutable `@vN`/`@branch` tag — the release workflow
-    /// holds the Developer ID `.p12`, the notary `.p8`, the Sparkle EdDSA key, the
-    /// license-signing key, and the tap deploy key, so a hijacked tag on a community action
-    /// is a direct path to those secrets (the tj-actions incident pattern).
+    /// Every `uses:` in every workflow and local composite action, all discovered on disk,
+    /// must reference a full 40-character commit SHA, never a mutable `@vN`/`@branch` tag —
+    /// workflows hold signing, license, deploy, and GitHub App keys, so a hijacked tag on a
+    /// community action is a direct path to those secrets (the tj-actions incident pattern).
     /// A trailing `# vX.Y.Z` comment must record the human-readable version the SHA
     /// corresponds to, which is also what Dependabot rewrites when it bumps the pin.
     @Test func thirdPartyActionsArePinnedToCommitSHAs() throws {
-        let sha40 = try Regex(#"^[0-9a-f]{40}$"#)
-        for (name, yaml) in try [
-            ("ci.yml", Self.ci()),
-            ("release.yml", Self.release()),
-            ("appstore.yml", Self.appstore()),
-            ("deploy-site.yml", Self.deploySite()),
-            ("sanitizers.yml", Self.sanitizers()),
-            ("dependency-freshness.yml", Self.freshness()),
-            ("xcode-27-preview.yml", Self.xcode27Preview()),
-        ] + Self.compositeActions() {
-            for rawLine in yaml.components(separatedBy: .newlines) {
-                guard let usesRange = rawLine.range(of: "uses:") else { continue }
-                // The reference value: everything after `uses:` up to an inline comment.
-                let afterUses = rawLine[usesRange.upperBound...]
-                let value = afterUses.split(separator: "#", maxSplits: 1)[0]
-                    .trimmingCharacters(in: .whitespaces)
-                // Local (`./…`) and container (`docker://…`) actions are not tag-pinnable.
-                guard !value.hasPrefix("./"), !value.hasPrefix("docker://") else { continue }
-                guard let atIndex = value.lastIndex(of: "@") else {
-                    Issue.record("\(name): `uses: \(value)` has no `@<sha>` pin")
-                    continue
-                }
-                let ref = String(value[value.index(after: atIndex)...])
-                #expect(
-                    ref.wholeMatch(of: sha40) != nil,
-                    "\(name): `uses: \(value)` must pin a 40-char commit SHA, not the mutable ref `\(ref)`"
-                )
-                // And the line must carry the version the SHA maps to, for auditability
-                // and for Dependabot's bump comment.
-                #expect(
-                    rawLine.contains("# v"),
-                    "\(name): `uses: \(value)` must carry a `# vX.Y.Z` version comment")
+        for (name, yaml) in try Self.workflows() + Self.compositeActions() {
+            for violation in try Self.pinViolations(in: yaml) {
+                Issue.record("\(name) \(violation)")
             }
         }
     }
+
+    @Test(arguments: [
+        "- uses: o/a@v1",
+        "uses: o/a/.github/workflows/x.yml@main # v1",
+        "- uses: o/a",
+        "- { uses: o/a@v1 }",
+        #"- { name: "step #1", uses: o/a@v1 }"#,
+        #"- uses: "o/a@v1""#,
+        "- uses: o/a@0123456789abcdef0123456789abcdef01234567",
+        "uses:",
+    ])
+    func pinRuleRejects(_ line: String) throws {
+        #expect(try Self.pinViolations(in: line).count == 1)
+    }
+
+    @Test(arguments: [
+        "statuses: write",
+        "# uses: o/a@v1",
+        "- uses: ./.github/actions/x",
+        "- uses: o/a@0123456789abcdef0123456789abcdef01234567 # v1.2.3",
+    ])
+    func pinRuleAccepts(_ line: String) throws {
+        #expect(try Self.pinViolations(in: line).isEmpty)
+    }
+
+    /// Strict on purpose: a quoted or inline-mapping pin is reported too, because a missed
+    /// mutable reference costs more than a rewritten line.
+    private static func pinViolations(in yaml: String) throws -> [String] {
+        let usesKey = try Regex(#"(?:^|[\s{,])["']?uses["']?\s*:"#)
+        let sha40 = try Regex(#"[0-9a-f]{40}"#)
+        return yaml.components(separatedBy: .newlines).enumerated().compactMap { index, line in
+            guard !line.trimmingCharacters(in: .whitespaces).hasPrefix("#"),
+                let key = line.firstMatch(of: usesKey)
+            else { return nil }
+            let value = line[key.range.upperBound...].prefix { $0 != "#" }
+                .trimmingCharacters(in: .whitespaces)
+            // Local (`./…`) and container (`docker://…`) actions are not tag-pinnable.
+            guard !value.hasPrefix("./"), !value.hasPrefix("docker://") else { return nil }
+            let location = "line \(index + 1): `uses: \(value)`"
+            guard let atIndex = value.lastIndex(of: "@") else {
+                return "\(location) has no `@<sha>` pin"
+            }
+            let ref = String(value[value.index(after: atIndex)...])
+            guard ref.wholeMatch(of: sha40) != nil else {
+                return "\(location) must pin a 40-char commit SHA, not the mutable ref `\(ref)`"
+            }
+            // Auditors and Dependabot's bump both rely on the version comment.
+            guard line.contains("# v") else {
+                return "\(location) must carry a `# vX.Y.Z` version comment"
+            }
+            return nil
+        }
+    }
+
     // MARK: - Contract: the documented coverage set matches the enforced one
 
     /// The release guide states which binaries the coverage floor is weighted across, and

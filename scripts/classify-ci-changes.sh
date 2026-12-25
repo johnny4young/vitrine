@@ -47,9 +47,7 @@ is_non_app() {
         docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
         .claude/*|.agents/*|.codex/*|\
         .github/dependabot.yml|.github/CODEOWNERS|.github/FUNDING.yml|\
-        .github/centinela.json|.github/workflows/centinela*.yml|\
-        .github/workflows/deploy-site.yml|.github/workflows/dependency-freshness.yml|\
-        ruff.toml|LICENSE)
+        .github/centinela.json|ruff.toml|LICENSE)
             return 0
             ;;
     esac

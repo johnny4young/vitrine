@@ -213,10 +213,10 @@ CI is a release gate, not just a compile check.
   - **Pull requests use tiered macOS gating.** `scripts/classify-ci-changes.sh` reads the
     pull request's changed files (Bash 3.2+ and Git only; `make ci-changes-check` tests its
     fixtures). Non-app PRs (docs, `site/`, `.design-sync/`, `.claude/`, `.agents/`,
-    non-app workflows, root Markdown, `LICENSE`) skip macOS completely. Repository-contract
-    and script-only PRs run `make test-repository` via the hostless `VitrineRepository`
-    scheme. `UITests`-only PRs run `make build-ui-tests`. Regular Swift PRs run
-    `make lint-swift` and a single clean `make test-ci-coverage` build whose log feeds
+    root Markdown, `LICENSE`) skip macOS completely. Repository-contract, script-only, and
+    workflow PRs (except `ci.yml`) run `make test-repository` via the hostless
+    `VitrineRepository` scheme. `UITests`-only PRs run `make build-ui-tests`. Regular Swift
+    PRs run `make lint-swift` and a single clean `make test-ci-coverage` build whose log feeds
     `scripts/check-swift-features.mjs`. `Build & test · Sequoia 15` runs on PRs only when
     macOS 15 availability/fallback surfaces, `project.yml`, `Makefile`, or `ci.yml` change.
     The classifier lists both sides of a rename and fails closed on any error.

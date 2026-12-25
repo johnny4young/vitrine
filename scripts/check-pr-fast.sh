@@ -46,9 +46,7 @@ select_lane() {
             docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
             .claude/*|.agents/*|.codex/*|\
             .github/dependabot.yml|.github/CODEOWNERS|.github/FUNDING.yml|\
-            .github/centinela.json|.github/workflows/centinela*.yml|\
-            .github/workflows/deploy-site.yml|.github/workflows/dependency-freshness.yml|\
-            ruff.toml|LICENSE)
+            .github/centinela.json|ruff.toml|LICENSE)
                 continue
                 ;;
         esac
@@ -116,12 +114,15 @@ if "$self_test"; then
     assert_lane 'docs only' 'none' $'docs/RELEASING.md\nREADME.md'
     assert_lane 'site only' 'site-test' $'site/src/pages/index.astro\ndocs/HELP.md'
     assert_lane 'repository contracts' 'test-repository' $'RepositoryTests/WorkflowConfigurationTests.swift\nscripts/check-perf.py'
+    for workflow in centinela centinela-execute deploy-site dependency-freshness; do
+        assert_lane "$workflow.yml" 'test-repository' ".github/workflows/$workflow.yml"
+    done
     assert_lane 'domain only' 'test-domain' $'VitrineDomain/Foo.swift\nDomainTests/FooTests.swift'
     assert_lane 'rendering only' 'test-rendering' $'VitrineRendering/Bar.swift\nRenderingTests/BarTests.swift'
     assert_lane 'ui tests only' 'build-ui-tests' 'UITests/VitrineUITests.swift'
     assert_lane 'mixed domain and app' 'test' $'VitrineDomain/Foo.swift\nVitrine/App/AppDelegate.swift'
     assert_lane 'project.yml fails closed' 'test' 'project.yml'
-    printf 'check-pr-fast self-test passed (9 cases).\n'
+    printf 'check-pr-fast self-test passed (13 cases).\n'
     exit 0
 fi
 

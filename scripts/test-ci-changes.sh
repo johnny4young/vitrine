@@ -71,8 +71,6 @@ printf 'hook\n' > .claude/settings.json
 printf 'skill\n' > .agents/note.md
 printf 'ruff\n' > ruff.toml
 printf 'deps\n' > .github/dependabot.yml
-printf 'workflow\n' > .github/workflows/centinela-execute.yml
-printf 'deploy\n' > .github/workflows/deploy-site.yml
 commit
 check 'docs and tooling only' 0 "$DOCS_ONLY" --event pull_request --base "$base"
 check 'push' 0 "$FULL" --event push --base "$base"
@@ -108,6 +106,13 @@ printf 'test\n' > RepositoryTests/WorkflowConfigurationTests.swift
 printf 'release\n' > .github/workflows/release.yml
 commit
 check 'repo contracts and scripts only' 0 "$REPO_ONLY" --event pull_request --base "$base"
+
+for workflow in centinela centinela-execute deploy-site dependency-freshness; do
+    base="$(git rev-parse HEAD)"
+    printf 'workflow\n' > ".github/workflows/$workflow.yml"
+    commit
+    check "$workflow.yml runs repository contracts" 0 "$REPO_ONLY" --event pull_request --base "$base"
+done
 
 base="$(git rev-parse HEAD)"
 printf 'ci\n' > .github/workflows/ci.yml
