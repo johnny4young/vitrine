@@ -154,31 +154,108 @@ struct GhosttyTerminalEngineTests {
         }
     }
 
-    /// How bash, zsh and a bash redraw move to the next row, before `t`.
-    @Test(arguments: [" \r", " \r\u{1B}[Kt\r", "t\r"], ["A", "N;cl=line"])
-    func promptMarkInTheSameFrameDoesNotRevealAWrappedSecret(wrap: String, mark: String) {
-        let prompt = "\(esc)]133;\(mark)\u{07}"
+    /// How bash, zsh, a bash redraw and an absolute move start the next row, before `t`.
+    @Test(
+        arguments: [" \r", " \r\u{1B}[Kt\r", "t\r", " \u{1B}[G"],
+        [
+            ("$ T=", 32), ("\u{1B}[m\u{0F}\u{7}$ T=", 32), ("a\t$ T=", 40), ("🇨🇴 T=", 33),
+            ("👨‍👩‍👧 T=", 33), ("\u{2764}\u{FE0F} T=", 33), ("\u{1B}[28CRPS1\r$ T=", 32),
+        ])
+    func promptMarkInTheSameFrameDoesNotRevealAWrappedSecret(
+        wrap: String, prompt: (text: String, width: Int)
+    ) {
         // Assembled at runtime so the repository holds no secret-shaped literal.
         let start = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7"
-        let timeline = CastPlayback.replay(
-            .init(
-                version: 2, width: 32, height: 8,
-                events: [
-                    .init(
-                        time: 0,
-                        kind: .output("\(prompt)$ T=\(start)\(wrap)tU9vW1xY3zA5\r\(prompt)"))
-                ]))
-        #expect(timeline.frames.map(\.redactedLineRanges) == [[1...2]])
+        let output = "\(promptMark)\(prompt.text)\(start)\(wrap)tU9vW1xY3zA5\r\(promptMark)"
+        #expect(redactedRows([.output(output)], width: prompt.width) == [[1...2]])
     }
 
-    @Test(arguments: [0, 32])
-    func promptMarkDoesNotJoinShortLinesIntoASecret(width: Int) {
-        let line = "password: \rordinary-service-name\r\(esc)]133;A\u{07}"
+    @Test(arguments: 0...14)
+    func promptMarkSplitAcrossEventsDoesNotRevealAWrappedPassword(cut: Int) {
+        let mark = "\(esc)]133;N;cl=line\u{07}"
+        let events: [AsciinemaCast.Event.Kind] = [
+            .output(wrappedPassword + mark.prefix(cut)), .output(String(mark.dropFirst(cut))),
+        ]
+        #expect(redactedRows(events, interval: 0.001) == [[1...2]])
+    }
+
+    /// Only the joined rows tell that the short pieces on each row are a password.
+    @Test func wrappedPasswordStaysRedactedWhileItsRowsMove() {
+        let rows = redactedRows([
+            .output("\(esc)[2;1H\(wrappedPassword)\(promptMark)"), .resize(columns: 40, rows: 8),
+            .resize(columns: 12, rows: 8), .resize(columns: 22, rows: 8),
+            .output("\(esc)[?1049h\(esc)[2;1Hpassword:\r\nordinary-service-name"),
+            .output("\(esc)[?1049l"), .output("\(esc)[8;1H\n"),
+        ])
+        #expect(rows == [[2...3], [2...3], [2...5], [2...3], [], [2...3], [1...2]])
+    }
+
+    @Test func promptMarkPastTheFirstColumnDoesNotRevealAWrappedPassword() {
+        #expect(
+            redactedRows([.output("\(wrappedPassword)\(esc)[A\(esc)[C\(promptMark)")]) == [[1...2]])
+    }
+
+    @Test func wideCharacterAtTheEdgeDoesNotRevealAWrappedPassword() {
+        let output = "curl https://bob:abcd日c@db.example.com\r\(promptMark)"
+        #expect(redactedRows([.output(output)]) == [[1...2]])
+    }
+
+    /// More ended wraps than one screen of prompts needs.
+    @Test func manyEndedWrapsKeepTheNewestPasswordRedacted() {
+        let older = String(
+            repeating: "\(String(repeating: "w", count: 23))\r\(promptMark)\n", count: 383)
+        let rows = redactedRows([.output(older + wrappedPassword + promptMark)], height: 1000)
+        #expect(rows == [[767...768]])
+    }
+
+    @Test(arguments: [
+        ("password: \rordinary-service-name\r\u{1B}]133;A\u{07}", 32),
+        // As wide as the screen was before a window drag, but not wrapped.
+        ("password:                     \rordinary-service-name\r\u{1B}]133;A\u{07}", 80),
+        // A wrapped row that was erased and used again.
+        (
+            "https://example.com/abcd\r\u{1B}]133;A\u{07}\u{1B}[H\u{1B}[2K"
+                + "password:\r\nordinary-service-name", 22
+        ),
+    ])
+    func promptMarkDoesNotJoinSeparateLinesIntoASecret(output: String, width: Int) {
+        let events: [AsciinemaCast.Event.Kind] = [
+            .resize(columns: 30, rows: 8), .resize(columns: width, rows: 8), .output(output),
+        ]
+        #expect(redactedRows(events, width: width).joined().isEmpty)
+    }
+
+    /// The library keeps a blank row that it holds a reference to, which would push others off.
+    @Test func erasedWrappedRowDoesNotChangeTheReflow() {
+        let wrapped = "\(esc)[6;1H0123456789ab\r\(promptMark)"
+        let rows = String(repeating: "abcdefg\r\n", count: 4)
         let timeline = CastPlayback.replay(
-            .init(
-                version: 2, width: width, height: 8, events: [.init(time: 0, kind: .output(line))])
-        )
-        #expect(timeline.redactedFrameCount == 0)
+            recording(
+                [
+                    .output("\(wrapped)\(esc)[6;1H\(esc)[J\(esc)[H\(rows)"),
+                    .resize(columns: 5, rows: 8),
+                ], width: 10, interval: 0.001))
+        #expect(
+            timeline.frames.last?.plainLines == ["fg", "abcde", "fg", "abcde", "fg", "abcde", "fg"])
+    }
+
+    private let promptMark = "\u{1B}]133;A\u{07}"
+    /// Wraps inside the password on a screen of 22 columns.
+    private let wrappedPassword = "curl https://bob:hunter2@db.example.com\r"
+
+    private func recording(
+        _ events: [AsciinemaCast.Event.Kind], width: Int = 22, height: Int = 8, interval: Double = 1
+    ) -> AsciinemaCast.Recording {
+        .init(
+            version: 2, width: width, height: height,
+            events: events.enumerated().map { .init(time: Double($0) * interval, kind: $1) })
+    }
+
+    private func redactedRows(
+        _ events: [AsciinemaCast.Event.Kind], width: Int = 22, height: Int = 8, interval: Double = 1
+    ) -> [[ClosedRange<Int>]] {
+        CastPlayback.replay(recording(events, width: width, height: height, interval: interval))
+            .frames.map(\.redactedLineRanges)
     }
 }
 

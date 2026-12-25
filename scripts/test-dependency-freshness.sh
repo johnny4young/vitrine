@@ -10,20 +10,31 @@ cp "$root"/scripts/check-dependency-freshness.sh "$root"/scripts/*-version.env "
 cp "$root/project.yml" "$directory/repo/"
 
 # Give every pin a version of its own, so a drift report for one never counts for another.
-# Bash names the variables, whatever they are called or however the file assigns them.
+# Bash lists the variables, however the file assigns them. One is a pin if its name ends in
+# VERSION or its value is a version or a commit; a URL or an archive name built from one is not.
 pins=()
 for file in "$directory"/repo/scripts/*-version.env; do
     found=0
-    for name in $(env -i "$BASH" --norc -c 'set -a; . "$1"; compgen -e' _ "$file" \
-        | grep -Evx '_|PWD|OLDPWD|SHLVL|[A-Za-z0-9_]*SHA256'); do
+    for name in $(env -i "$BASH" --norc -c '
+        set -a; . "$1"; for name in $(compgen -e); do echo "$name=${!name}"; done' _ "$file" \
+        | grep -Ev '^(_|PWD|OLDPWD|SHLVL)=' \
+        | grep -E '^[^=]*(VERSION=|=(v?[0-9]+(\.[0-9A-Za-z+-]+)*|[0-9a-f]{40})$)' \
+        | cut -d= -f1); do
         pins+=("$name")
         found=1
         printf '\n%s="0.0.%s"\n' "$name" "${#pins[@]}" >> "$file"
     done
     [ "$found" -eq 1 ] || { echo "FAIL: no version pin in ${file##*/}" >&2; exit 1; }
 done
+# A package pinned any other way has no version that the freshness check could compare.
+sed -n '/^packages:/,/^[^[:space:]#]/p' "$root/project.yml" | sed 's/#.*//' > "$directory/packages"
+remote="$(grep -cE '(^|[[:space:]{,])(url|github):' "$directory/packages" || :)"
+exact="$(grep -c 'exactVersion:' "$directory/packages" || :)"
+[ "$exact" -gt 0 ] && [ "$exact" -eq "$remote" ] || {
+    echo "FAIL: $exact of $remote remote packages in project.yml have an exactVersion pin" >&2
+    exit 1
+}
 package_lines="$(sed -n '/exactVersion:/=' "$directory/repo/project.yml")"
-[ -n "$package_lines" ] || { echo 'FAIL: no exactVersion pin in project.yml' >&2; exit 1; }
 for line in $package_lines; do
     pins+=("project.yml:$line")
     sed "${line}s/exactVersion:.*/exactVersion: \"0.0.${#pins[@]}\"/" \

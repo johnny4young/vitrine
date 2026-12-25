@@ -142,11 +142,7 @@ public enum CastPlayback {
         let logicalLines = rawSnapshots.map(logicalLines(of:))
         var redactedRowsByFrame: [Set<Int>] = Array(repeating: [], count: rawSnapshots.count)
         if options.redactSecrets {
-            let output = outputText(of: recording)
-            var index = CastSecretIndex(stream: plainStream(of: output))
-            for lines in linesBeforePromptMarks(in: output, widths: widths(of: recording)) {
-                _ = index.addSecrets(in: lines)
-            }
+            var index = CastSecretIndex(stream: plainStream(of: recording))
             for (frame, snapshot) in rawSnapshots.enumerated() {
                 let lines = logicalLines[frame]
                 for line in index.addSecrets(in: lines.map(\.text)) {
@@ -235,70 +231,15 @@ public enum CastPlayback {
             isTruncated: replay.isTruncated)
     }
 
-    /// All output in order, past the duration cap too.
-    private static func outputText(of recording: AsciinemaCast.Recording) -> String {
+    /// All output text in order, past the duration cap too, without escape sequences.
+    private static func plainStream(of recording: AsciinemaCast.Recording) -> String {
         var output = ""
         for event in recording.events {
             if case .output(let chunk) = event.kind { output.append(chunk) }
         }
-        return output
-    }
-
-    private static func plainStream(of output: String) -> String {
-        ANSIParser.parse(output).map(\.text).joined()
+        return ANSIParser.parse(output).map(\.text).joined()
             .replacingOccurrences(of: "\r\n", with: "\n")
             .replacingOccurrences(of: "\r", with: "\n")
-    }
-
-    /// Every width the screen had, within the engine's limits.
-    private static func widths(of recording: AsciinemaCast.Recording) -> Set<Int> {
-        var widths = [recording.width]
-        for case .resize(let columns, _) in recording.events.map(\.kind) { widths.append(columns) }
-        return Set(widths.map { max(1, min($0, 1000)) })
-    }
-
-    /// The text on the line of each prompt mark, with the shell's own wraps undone. The mark ends
-    /// the wrap on screen, so a token split there is whole nowhere else.
-    private static func linesBeforePromptMarks(
-        in output: String, widths: Set<Int>
-    ) -> [[String]] {
-        let mark = "\u{1B}]133;A"
-        return output.replacingOccurrences(of: "\u{1B}]133;N", with: mark)
-            .components(separatedBy: mark).dropLast().enumerated()
-            .compactMap { index, text in
-                let newline = text.utf8.lastIndex(of: UInt8(ascii: "\n"))
-                let start = newline.map { text.utf8.index(after: $0) } ?? text.startIndex
-                let line = String(text[start...])
-                guard line.utf8.contains(UInt8(ascii: "\r")) else { return nil }
-                // Without its start, the rest of the previous mark would count as text.
-                let opening = index > 0 && newline == nil ? mark : ""
-                return unwrapped(
-                    ANSIParser.parse(opening + line).map(\.text).joined(), widths: widths)
-            }
-    }
-
-    /// Splits `line` at carriage returns, except where a shell filled a row: it prints a space or
-    /// the next row's first character to wrap, then returns.
-    private static func unwrapped(_ line: String, widths: Set<Int>) -> [String] {
-        let parts = line.components(separatedBy: "\r")
-        var lines = [""]
-        var wraps = false
-        for (part, next) in zip(parts, parts.dropFirst() + [""]) {
-            wraps =
-                (part.last == " " || part.last == next.first)
-                && (wraps && part.count == 1 || overfills(part, widths: widths))
-            lines[lines.count - 1] += wraps ? part.dropLast() : part[...]
-            if !wraps { lines.append("") }
-        }
-        return lines
-    }
-
-    /// Whether `text` takes full rows of a screen this wide, plus the character that wraps it.
-    private static func overfills(_ text: String, widths: Set<Int>) -> Bool {
-        let columns = text.unicodeScalars.reduce(0) {
-            $0 + ($1 == "\u{8}" ? -1 : CharacterWidth.displayWidth($1))
-        }
-        return widths.contains { columns > $0 && columns % $0 == 1 }
     }
 
     /// The screen's lines with soft-wrapped rows joined, so a token wider than the terminal is
@@ -313,17 +254,15 @@ public enum CastPlayback {
             for cell in cells {
                 if case .grapheme(let grapheme) = cell.content { text += grapheme }
             }
-            let wraps = row < snapshot.rowWraps.count && snapshot.rowWraps[row]
-            if wraps {
-                text += String(repeating: " ", count: max(0, snapshot.columns - cells.count))
-            }
+            let columns = row < snapshot.wrapColumns.count ? snapshot.wrapColumns[row] : 0
+            text += String(repeating: " ", count: max(0, columns - cells.count))
             if continues {
                 lines[lines.count - 1].text += text
                 lines[lines.count - 1].rows.append(row)
             } else {
                 lines.append((text, [row]))
             }
-            continues = wraps
+            continues = columns > 0
         }
         return lines
     }

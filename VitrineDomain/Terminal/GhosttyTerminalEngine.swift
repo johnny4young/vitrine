@@ -211,8 +211,9 @@ enum GhosttyTerminalEngine {
     /// A single timed frame captured while replaying a `.cast` recording through `libghostty-vt`.
     struct TimedSnapshot: Equatable, Sendable {
         var rows: [[TerminalCell]]
-        /// Whether row `i` soft-wrapped onto row `i + 1` in the terminal grid.
-        var rowWraps: [Bool]
+        /// How many columns row `i` fills before its line goes on in row `i + 1`, or 0 where the
+        /// line ends. A wrap that a prompt mark ended still counts: redaction needs the line.
+        var wrapColumns: [Int]
         var cursorRow: Int
         var cursorCol: Int
         var cursorVisible: Bool
@@ -313,15 +314,30 @@ enum GhosttyTerminalEngine {
             return TimedReplayResult(snapshots: [], isTruncated: isTruncated)
         }
 
+        var endedWraps = EndedWraps()
+        defer { endedWraps.free() }
+        var markScanner = PromptMarkScanner()
+
         func applyEvent(_ kind: AsciinemaCast.Event.Kind) {
             switch kind {
             case .output(let chunk):
                 var copy = chunk
                 copy.withUTF8 { buffer in
-                    guard let base = buffer.baseAddress, !buffer.isEmpty else { return }
-                    ghostty_terminal_vt_write(terminal, base, buffer.count)
+                    guard let base = buffer.baseAddress else { return }
+                    var start = 0
+                    while let end = markScanner.nextMark(in: buffer, from: start) {
+                        // The mark has no effect before its terminator, so the wrap is intact.
+                        ghostty_terminal_vt_write(terminal, base + start, end - start)
+                        start = end
+                        endedWraps.recordWrap(atCursorOf: terminal, columns: currentCols)
+                    }
+                    if start < buffer.count {
+                        ghostty_terminal_vt_write(terminal, base + start, buffer.count - start)
+                    }
                 }
             case .resize(let columns, let rows):
+                // A reference to an erased cell would change how the library reflows its row.
+                _ = endedWraps.columnsByRow(in: terminal)
                 let nextCols = max(1, min(columns, 1000))
                 let nextRows = max(1, min(rows, 1000))
                 if ghostty_terminal_resize(
@@ -334,19 +350,23 @@ enum GhosttyTerminalEngine {
         }
 
         func capture(duration: Double) -> TimedSnapshot {
-            let (rows, wraps) = readTimedFrame(
+            var (rows, wraps) = readTimedFrame(
                 terminal: terminal,
                 renderState: renderState,
                 rowIterator: rowIterator,
                 rowCells: rowCells,
                 rowCount: currentRows,
+                columns: currentCols,
                 graphemeBuf: &graphemeBuf)
+            for (row, columns) in endedWraps.columnsByRow(in: terminal) where row < wraps.count {
+                wraps[row] = max(wraps[row], columns)
+            }
             let (cursorRow, cursorCol) = cursorPosition(of: terminal)
             var visible = true
             _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
             return TimedSnapshot(
                 rows: rows,
-                rowWraps: wraps,
+                wrapColumns: wraps,
                 cursorRow: cursorRow,
                 cursorCol: cursorCol,
                 cursorVisible: visible,
@@ -400,7 +420,7 @@ enum GhosttyTerminalEngine {
             }
             if let last = frames.last,
                 last.rows == snapshot.rows,
-                last.rowWraps == snapshot.rowWraps,
+                last.wrapColumns == snapshot.wrapColumns,
                 last.cursorRow == snapshot.cursorRow,
                 last.cursorCol == snapshot.cursorCol,
                 last.cursorVisible == snapshot.cursorVisible,
@@ -417,18 +437,132 @@ enum GhosttyTerminalEngine {
             snapshots: frames, overflow: overflow, isTruncated: isTruncated)
     }
 
+    /// Finds the prompt marks that can end a wrap (`OSC 133;A` and `133;N`), also when one is
+    /// split across events.
+    private struct PromptMarkScanner {
+        private static let prefix = Array("\u{1B}]133;".utf8)
+        private var matched = 0
+
+        /// The index after the letter of the next mark, which is before its terminator.
+        mutating func nextMark(in bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int? {
+            for index in start..<bytes.count {
+                let byte = bytes[index]
+                if byte == 0x1B {
+                    matched = 1
+                } else if matched == 0 || byte < 0x20 {
+                    continue  // The library ignores control characters inside a sequence.
+                } else if matched == Self.prefix.count {
+                    matched = 0
+                    if byte == UInt8(ascii: "A") || byte == UInt8(ascii: "N") { return index + 1 }
+                } else {
+                    matched = byte == Self.prefix[matched] ? matched + 1 : 0
+                }
+            }
+            return nil
+        }
+    }
+
+    /// The rows whose wrap a prompt mark ended, each known by a library reference to its last
+    /// cell. It moves with the text when output scrolls or the screen resizes, but not when rows
+    /// are pushed down.
+    private struct EndedWraps {
+        /// Each reference slows down every scroll, so past this many the oldest are forgotten.
+        private static let limit = 64
+        private var wraps: [(lastCell: GhosttyTrackedGridRef, screen: GhosttyTerminalScreen)] = []
+
+        /// Records the wrap, if any, that a prompt mark at the cursor is about to end.
+        mutating func recordWrap(atCursorOf terminal: GhosttyTerminal, columns: Int) {
+            let cursor = cursorPosition(of: terminal)
+            // Past column 0 the mark first moves to the next row.
+            let row = cursor.col == 0 ? cursor.row - 1 : cursor.row
+            guard row >= 0 else { return }
+            var point = GhosttyPoint(
+                tag: GHOSTTY_POINT_TAG_ACTIVE,
+                value: GhosttyPointValue(
+                    coordinate: GhosttyPointCoordinate(x: UInt16(columns - 1), y: UInt32(row))))
+            var cell = GhosttyGridRef()
+            var rawRow: GhosttyRow = 0
+            var isWrapped = false
+            var lastCell: GhosttyTrackedGridRef?
+            guard ghostty_terminal_grid_ref(terminal, point, &cell) == GHOSTTY_SUCCESS else {
+                return
+            }
+            // A wide character that did not fit leaves the last column empty.
+            if columns > 1, !Self.hasText(cell) { point.value.coordinate.x -= 1 }
+            guard ghostty_grid_ref_row(&cell, &rawRow) == GHOSTTY_SUCCESS,
+                ghostty_row_get(rawRow, GHOSTTY_ROW_DATA_WRAP, &isWrapped) == GHOSTTY_SUCCESS,
+                isWrapped,
+                ghostty_terminal_grid_ref_track(terminal, point, &lastCell) == GHOSTTY_SUCCESS,
+                let lastCell
+            else { return }
+            wraps.append((lastCell, activeScreen(of: terminal)))
+
+            guard wraps.count >= 2 * Self.limit else { return }
+            _ = columnsByRow(in: terminal)
+            let excess = max(0, wraps.count - Self.limit)
+            for wrap in wraps.prefix(excess) { ghostty_tracked_grid_ref_free(wrap.lastCell) }
+            wraps.removeFirst(excess)
+        }
+
+        /// How many columns the text of each recorded row fills on the active screen. Forgets the
+        /// rows that were erased, scrolled off or recorded twice.
+        mutating func columnsByRow(in terminal: GhosttyTerminal) -> [Int: Int] {
+            guard !wraps.isEmpty else { return [:] }
+            var columns: [GhosttyTerminalScreen.RawValue: [Int: Int]] = [:]
+            wraps.removeAll { lastCell, screen in
+                if let point = Self.textPosition(of: lastCell),
+                    columns[screen.rawValue]?[Int(point.y)] == nil
+                {
+                    columns[screen.rawValue, default: [:]][Int(point.y)] = Int(point.x) + 1
+                    return false
+                }
+                ghostty_tracked_grid_ref_free(lastCell)
+                return true
+            }
+            return columns[activeScreen(of: terminal).rawValue] ?? [:]
+        }
+
+        func free() {
+            for wrap in wraps { ghostty_tracked_grid_ref_free(wrap.lastCell) }
+        }
+
+        /// Where the referenced cell is on its screen, or `nil` if its text is gone.
+        private static func textPosition(
+            of reference: GhosttyTrackedGridRef
+        ) -> GhosttyPointCoordinate? {
+            var cell = GhosttyGridRef()
+            var point = GhosttyPointCoordinate()
+            guard ghostty_tracked_grid_ref_snapshot(reference, &cell) == GHOSTTY_SUCCESS,
+                hasText(cell),
+                ghostty_tracked_grid_ref_point(reference, GHOSTTY_POINT_TAG_ACTIVE, &point)
+                    == GHOSTTY_SUCCESS
+            else { return nil }
+            return point
+        }
+
+        private static func hasText(_ reference: GhosttyGridRef) -> Bool {
+            var reference = reference
+            var cell: GhosttyCell = 0
+            var hasText = false
+            _ = ghostty_grid_ref_cell(&reference, &cell)
+            _ = ghostty_cell_get(cell, GHOSTTY_CELL_DATA_HAS_TEXT, &hasText)
+            return hasText
+        }
+    }
+
     private static func readTimedFrame(
         terminal: GhosttyTerminal,
         renderState: GhosttyRenderState,
         rowIterator: GhosttyRenderStateRowIterator,
         rowCells: GhosttyRenderStateRowCells,
         rowCount: Int,
+        columns: Int,
         graphemeBuf: inout [UInt8]
-    ) -> (rows: [[TerminalCell]], wraps: [Bool]) {
+    ) -> (rows: [[TerminalCell]], wraps: [Int]) {
         guard ghostty_render_state_update(renderState, terminal) == GHOSTTY_SUCCESS else {
             return (
                 Array(repeating: [], count: rowCount),
-                Array(repeating: false, count: rowCount)
+                Array(repeating: 0, count: rowCount)
             )
         }
         var iteratorRef: GhosttyRenderStateRowIterator? = rowIterator
@@ -439,12 +573,12 @@ enum GhosttyTerminalEngine {
         else {
             return (
                 Array(repeating: [], count: rowCount),
-                Array(repeating: false, count: rowCount)
+                Array(repeating: 0, count: rowCount)
             )
         }
 
         var rows: [[TerminalCell]] = []
-        var wraps: [Bool] = []
+        var wraps: [Int] = []
         rows.reserveCapacity(rowCount)
         wraps.reserveCapacity(rowCount)
         var rowIndex: UInt32 = 0
@@ -464,7 +598,7 @@ enum GhosttyTerminalEngine {
                     rowIterator, GHOSTTY_RENDER_STATE_ROW_DATA_CELLS, &cellsRef) == GHOSTTY_SUCCESS
             else {
                 rows.append([])
-                wraps.append(wrapped)
+                wraps.append(wrapped ? columns : 0)
                 rowIndex += 1
                 continue
             }
@@ -500,13 +634,13 @@ enum GhosttyTerminalEngine {
 
             while let last = row.last, last.isBlank { row.removeLast() }
             rows.append(row)
-            wraps.append(wrapped)
+            wraps.append(wrapped ? columns : 0)
             rowIndex += 1
         }
 
         while rows.count < rowCount {
             rows.append([])
-            wraps.append(false)
+            wraps.append(0)
         }
         return (rows, wraps)
     }
