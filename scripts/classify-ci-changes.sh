@@ -58,7 +58,7 @@ is_non_app() {
 
 is_repo_contract() {
     case "$1" in
-        # These choose the frameworks and the project generator that build the app.
+        # Version pins and framework fetch scripts change what the app is built from.
         scripts/fetch-*.sh|scripts/*-version.env) return 1 ;;
         .github/workflows/ci.yml|.github/actions/setup-macos-toolchain/*)
             return 1

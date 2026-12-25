@@ -56,7 +56,7 @@ select_lane() {
             continue
         fi
 
-        # These choose the frameworks and the project generator that build the app.
+        # Version pins and framework fetch scripts change what the app is built from.
         case "$path" in
             scripts/fetch-*.sh|scripts/*-version.env) all_repo=false ;;
         esac
