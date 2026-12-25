@@ -17,6 +17,8 @@ can never drift.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.
+- Updated Sparkle to 2.11.1. Once this version is installed, **Check for Updates…** can resume an
+  update that is already downloaded and waiting. Delta and signature decoding is also safer.
 
 ## [2.4.0] - 2026-12-19
 

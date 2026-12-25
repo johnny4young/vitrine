@@ -220,6 +220,7 @@ CI is a release gate, not just a compile check.
     `scripts/check-swift-features.mjs`. `Build & test · Sequoia 15` runs on PRs only when
     macOS 15 availability/fallback surfaces, `project.yml`, `Makefile`, or `ci.yml` change.
     The classifier lists both sides of a rename and fails closed on any error.
+    A changed `scripts/*-version.env` pin or `scripts/fetch-*.sh` script runs the full suite.
   - **Certification dispatch (`workflow_dispatch`) runs every gate.** Manual dispatch runs
     `make lint-swift`, `make qa-handoff-check`, `make build-release` (feeding
     `scripts/check-swift-features.mjs`), `make test-ci-coverage`, `make perf`, strict
