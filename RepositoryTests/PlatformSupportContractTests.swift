@@ -40,8 +40,9 @@ struct PlatformSupportContractTests {
         #expect(!cask.contains("depends_on macos: :tahoe"))
     }
 
-    /// Sparkle offers a release to all Macs at once when the feed has no interval, and an
-    /// urgent version that does not match the release stays phased without any error.
+    /// Sparkle offers a release to all Macs at once when the feed has no interval, an urgent
+    /// version that does not match the release stays phased without any error, and a phased
+    /// release alone in the feed leaves the later groups without an update.
     @Test func releaseFeedIsPhasedUnlessThisVersionIsUrgent() throws {
         let workflow = try Self.text(".github/workflows/release.yml")
         let start = try #require(
@@ -55,6 +56,17 @@ struct PlatformSupportContractTests {
             step.range(of: "scripts/mark-informational-update.py")?.lowerBound)
         #expect(step[..<marker].contains(flag), "generate_appcast must write the interval")
         #expect(step[marker...].contains(flag), "the appcast check must verify the interval")
+
+        #expect(
+            step[..<marker].contains(
+                """
+                            "$(plutil -extract SUFeedURL raw Vitrine/Resources/Info.plist)"
+                          python3 scripts/appcast_rollout.py \\
+                            --previous "${RUNNER_TEMP}/live-appcast.xml" dist/appcast.xml
+                """), "the updates that later groups need must come from the live feed")
+        #expect(
+            workflow.contains("concurrency:\n  group: release\n  cancel-in-progress: false"),
+            "overlapping releases would each start from a feed without the other")
 
         #expect(
             step.contains(

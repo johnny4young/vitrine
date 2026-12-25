@@ -11,8 +11,10 @@ on:
 permissions:
   contents: read
 
+# One release at a time: each feed is built from the live one, so an overlapping run could
+# drop an update that is still reaching Macs.
 concurrency:
-  group: release-${{ github.ref }}
+  group: release
   cancel-in-progress: false
 
 jobs:
@@ -403,6 +405,14 @@ jobs:
             --link "${RELEASE_URL}" \
             --phased-rollout-interval "${ROLLOUT_INTERVAL}" \
             dist/
+
+          # Keep the updates that later groups still need. The live feed is the source, not
+          # the last GitHub release, so a stopped version does not come back.
+          curl -fsSL --retry 5 --retry-all-errors --max-time 60 \
+            -o "${RUNNER_TEMP}/live-appcast.xml" \
+            "$(plutil -extract SUFeedURL raw Vitrine/Resources/Info.plist)"
+          python3 scripts/appcast_rollout.py \
+            --previous "${RUNNER_TEMP}/live-appcast.xml" dist/appcast.xml
 
           # Builds before the one that added SUEnableInstallerLauncherService cannot
           # install anything: sandboxed, they never reach Sparkle's Installer XPC

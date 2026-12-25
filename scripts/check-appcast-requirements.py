@@ -4,8 +4,10 @@
 Sparkle hosts on an older macOS or an Intel Mac stay on their last compatible build
 only when every appcast item carries the deployment floor and the Apple-silicon
 requirement. `generate_appcast` derives both from the app it reads, so this check
-catches a build that quietly regained an Intel slice or a lower floor.
-With --phased-rollout-interval it also requires that interval on the newest item only.
+catches a build that quietly regained an Intel slice or a lower floor. An earlier item
+kept during a phased rollout may have the floor it was released with.
+With --phased-rollout-interval it also requires that interval on the newest item, and one
+item that every rollout group can install.
 
     python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 \\
         --phased-rollout-interval 86400 dist/appcast.xml
@@ -19,7 +21,13 @@ import sys
 import xml.etree.ElementTree as ElementTree
 from pathlib import Path
 
-SPARKLE_NAMESPACE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
+from appcast_rollout import (
+    SPARKLE_NAMESPACE,
+    build_number,
+    is_open_to_every_group,
+    publication_date,
+    rollout_intervals,
+)
 
 
 def _text(item: ElementTree.Element, tag: str) -> str:
@@ -27,25 +35,23 @@ def _text(item: ElementTree.Element, tag: str) -> str:
     return (element.text or "").strip() if element is not None else ""
 
 
-def _rollout_problems(items: list[ElementTree.Element], interval: int) -> list[str]:
-    try:
-        newest = max(items, key=lambda item: int(_text(item, "version")))
-    except ValueError:
-        return ["every item needs an integer sparkle:version to find the newest one"]
+def _rollout_problems(
+    items: list[ElementTree.Element], newest: ElementTree.Element, interval: int
+) -> list[str]:
     problems = []
-    for item in items:
-        name = _text(item, "shortVersionString") or _text(item, "version")
-        elements = item.findall(f"{{{SPARKLE_NAMESPACE}}}phasedRolloutInterval")
-        found = [(element.text or "").strip() for element in elements]
-        expected = [str(interval)] if item is newest else []
-        if found != expected:
-            problems.append(
-                f"{name}: phasedRolloutInterval is {', '.join(found) or 'missing'}, "
-                f"expected {interval if item is newest else 'none on an older item'}"
-            )
+    found = rollout_intervals(newest)
+    if found != [str(interval)]:
+        problems.append(
+            f"newest item: phasedRolloutInterval is {', '.join(found) or 'missing'}, "
+            f"expected {interval}"
+        )
     # Without a date Sparkle ignores the interval and offers the update to every Mac.
-    if not (newest.findtext("pubDate") or "").strip():
-        problems.append("newest item: pubDate is missing, so the rollout would not be phased")
+    try:
+        released = publication_date(newest)
+        if not any(is_open_to_every_group(item, released) for item in items):
+            problems.append("no item is open to every rollout group, so later groups get no update")
+    except ValueError as error:
+        problems.append(str(error))
     return problems
 
 
@@ -64,11 +70,18 @@ def appcast_problems(
     items = channel.findall("./item")
     if not items:
         return ["appcast has no items"]
+    try:
+        builds = [build_number(item) for item in items]
+    except ValueError:
+        return ["every item needs an integer sparkle:version to find the newest one"]
+    newest = items[builds.index(max(builds))]
     problems = []
+    if len(set(builds)) != len(builds):
+        problems.append("two items have the same sparkle:version")
     for item in items:
         name = _text(item, "shortVersionString") or _text(item, "version") or "item"
         found_floor = _text(item, "minimumSystemVersion")
-        if found_floor != minimum_system_version:
+        if (item is newest and found_floor != minimum_system_version) or not found_floor:
             problems.append(
                 f"{name}: minimumSystemVersion is {found_floor or 'missing'}, "
                 f"expected {minimum_system_version}"
@@ -79,7 +92,7 @@ def appcast_problems(
         if "arm64" not in requirements:
             problems.append(f"{name}: hardwareRequirements must include arm64")
     if phased_rollout_interval is not None:
-        problems += _rollout_problems(items, phased_rollout_interval)
+        problems += _rollout_problems(items, newest, phased_rollout_interval)
     if expected_bundle_identifier is not None:
         expected = expected_bundle_identifier.strip()
         if not expected:
@@ -169,29 +182,6 @@ def run_self_test() -> int:
     dated = SAMPLE_APPCAST.replace("<item>", f"<item>{pub_date}")
     phased = dated.replace("<item>", f"<item>{day}")
     immediate = phased.replace("86400", "0")
-    expect(rollout_problems(phased, 86400) == [], "the expected interval passes")
-    expect(rollout_problems(immediate, 0) == [], "an expected zero interval passes")
-    expect(len(rollout_problems(dated, 86400)) == 1, "a missing interval fails")
-    expect(len(rollout_problems(immediate, 86400)) == 1, "a different interval fails")
-    expect(len(rollout_problems(phased, 0)) == 1, "a phased urgent release fails")
-    expect(len(rollout_problems(dated, 0)) == 1, "a missing zero interval fails")
-    duplicated = phased.replace(day, day + day)
-    expect(len(rollout_problems(duplicated, 86400)) == 1, "a duplicated interval fails")
-    undated = phased.replace(pub_date, "")
-    expect(len(rollout_problems(undated, 86400)) == 1, "a missing pubDate fails")
-    unversioned = phased.replace("<sparkle:version>40<", "<sparkle:version>4.0<")
-    expect(len(rollout_problems(unversioned, 86400)) == 1, "a non-integer build fails")
-    expect(
-        rollout_problems(phased, None) == [] and rollout_problems(dated, None) == [],
-        "the interval is not checked without the option",
-    )
-
-    for value in ("-1", "1.5", "one day", ""):
-        try:
-            _seconds(value)
-        except argparse.ArgumentTypeError:
-            continue
-        expect(False, f"the interval {value!r} is a usage error")
 
     # Builds 9 and 10 catch an alphabetical comparison.
     def feed(*items: str) -> str:
@@ -201,11 +191,47 @@ def run_self_test() -> int:
         body = source[source.index("<item>") : source.index("</item>") + len("</item>")]
         return body.replace("<sparkle:version>40<", f"<sparkle:version>{build}<")
 
-    for order in (1, -1):
-        only_newest = [item(dated, 9), item(phased, 10)][::order]
-        expect(rollout_problems(feed(*only_newest), 86400) == [], "only the newest is phased")
-        only_older = [item(phased, 9), item(dated, 10)][::order]
-        expect(len(rollout_problems(feed(*only_older), 86400)) == 2, "a phased older item fails")
+    def after(older: str, newest: str) -> str:
+        return feed(item(newest, 10), item(older, 9))
+
+    expect(rollout_problems(after(dated, phased), 86400) == [], "the expected interval passes")
+    expect(rollout_problems(immediate, 0) == [], "an expected zero interval passes")
+    expect(len(rollout_problems(after(dated, dated), 86400)) == 1, "a missing interval fails")
+    expect(len(rollout_problems(immediate, 86400)) == 1, "a different interval fails")
+    expect(len(rollout_problems(after(dated, phased), 0)) == 1, "a phased urgent release fails")
+    expect(len(rollout_problems(dated, 0)) == 1, "a missing zero interval fails")
+    duplicated = after(dated, phased.replace(day, day + day))
+    expect(len(rollout_problems(duplicated, 86400)) == 1, "a duplicated interval fails")
+    undated = after(dated, phased.replace(pub_date, ""))
+    expect(len(rollout_problems(undated, 86400)) == 1, "a missing pubDate fails")
+    unversioned = phased.replace("<sparkle:version>40<", "<sparkle:version>4.0<")
+    expect(len(rollout_problems(unversioned, 86400)) == 1, "a non-integer build fails")
+    expect(
+        rollout_problems(phased, None) == [] and rollout_problems(dated, None) == [],
+        "the interval is not checked without the option",
+    )
+
+    expect(len(rollout_problems(phased, 86400)) == 1, "a phased update alone fails")
+    expect(len(rollout_problems(after(phased, phased), 86400)) == 1, "two phasing updates fail")
+    expect(rollout_problems(after(immediate, phased), 86400) == [], "a kept urgent fix passes")
+    earlier = phased.replace("19 Dec", "13 Dec").replace("Sat, ", "")
+    expect(rollout_problems(after(earlier, phased), 86400) == [], "a finished rollout passes")
+    reverse = feed(item(dated, 9), item(phased, 10))
+    expect(rollout_problems(reverse, 86400) == [], "the newest is found in any order")
+    same_build = feed(item(phased, 9), item(dated, 9))
+    expect(len(rollout_problems(same_build, 86400)) == 1, "a repeated build fails")
+    old_floor = dated.replace(">15.0<", ">14.0<")
+    expect(rollout_problems(after(old_floor, phased), 86400) == [], "a kept floor passes")
+    expect(len(rollout_problems(after(dated, old_floor), None)) == 1, "a lower new floor fails")
+    no_floor = dated.replace(">15.0<", "><")
+    expect(len(rollout_problems(after(no_floor, phased), 86400)) == 1, "a kept item has a floor")
+
+    for value in ("-1", "1.5", "one day", ""):
+        try:
+            _seconds(value)
+        except argparse.ArgumentTypeError:
+            continue
+        expect(False, f"the interval {value!r} is a usage error")
     print("Appcast requirement checks passed.")
     return 0
 

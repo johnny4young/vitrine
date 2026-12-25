@@ -57,8 +57,9 @@ hold the detail behind each step.
      and the expectations in `PlatformSupportContractTests`. They stay on the shipped floor
      until this pull request because every push to `main` deploys the site.
    - For an urgent fix that every Mac needs at once, `IMMEDIATE_ROLLOUT_VERSION: "X.Y.Z"` in
-     `.github/workflows/release.yml`. It cannot change after the tag. The next preparation
-     pull request empties it again, and `PlatformSupportContractTests` fails until it does.
+     `.github/workflows/release.yml`. Every fix for a bad release needs it (*Stopping a bad
+     rollout*). It cannot change after the tag. The next preparation pull request empties it
+     again, and `PlatformSupportContractTests` fails until it does.
    - Docs that compare current source with the previous download (the `git grep` under
      *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
@@ -125,8 +126,10 @@ hold the detail behind each step.
    ```
 
    Each must name `X.Y.Z`, and the cask's `sha256` must match the release's
-   `Vitrine-X.Y.Z.dmg.sha256`. The feed's `phasedRolloutInterval` must be `86400`, or `0` for
-   an urgent fix. Optional post-release checks (build-provenance attestation
+   `Vitrine-X.Y.Z.dmg.sha256`. In the feed, `X.Y.Z` comes first and its
+   `phasedRolloutInterval` must be `86400`, or `0` for an urgent fix. Older versions may
+   follow it (*Appcast published with each release*). Optional post-release checks
+   (build-provenance attestation
    with `gh attestation verify`, clean-Mac manual QA in *Release artifact QA*, and the N to
    N+1 Sparkle install in *Testing an update from N to N+1*) can be run whenever the author
    wants them.
@@ -1003,9 +1006,16 @@ The feed reaches Macs gradually. `PHASED_ROLLOUT_INTERVAL` in that step is 86400
 and Sparkle puts each Mac in one of seven groups: the first can update at once, and one more
 group opens each day until the last on day 6, counted from the item's `pubDate`. Only
 automatic checks wait. **Check for Updates…**, Homebrew and manual downloads get the version
-at once. A new release restarts the phases, and `IMMEDIATE_ROLLOUT_VERSION` skips them for
-the one version it names. `scripts/check-appcast-requirements.py` fails the release when the
-newest item does not carry the expected interval.
+at once, and `IMMEDIATE_ROLLOUT_VERSION` skips the phases for the one version it names.
+
+A new release has its own phases and does not interrupt the earlier ones.
+`scripts/appcast_rollout.py` copies items from the live feed, unchanged, up to the newest one
+that every group can already install, and Sparkle offers each Mac the newest version open to
+its group. An urgent fix therefore stays available while the next release is phased, and an
+urgent release replaces everything before it. `scripts/check-appcast-requirements.py` fails
+the release when the newest item does not carry the expected interval or no item is open to
+every group. Because each feed is built from the live one, release runs wait for each other;
+cancel a stuck run if an urgent fix is behind it.
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
@@ -1075,7 +1085,9 @@ build as newer.
    run is more than a day old. The phases kept counting meanwhile.
 2. **Fix.** Ship a patch release with `IMMEDIATE_ROLLOUT_VERSION` set. If the cause is
    unknown, ship the previous code with a higher version and build. Only this repairs the
-   Macs that already updated, because Sparkle never installs an older build.
+   Macs that already updated, because Sparkle never installs an older build. A phased patch
+   is not enough: without a pause, the feed keeps offering the bad version to the groups that
+   wait for the patch.
 
 A pause does not remove the bad version: an update that a Mac already downloaded may still
 install, and the GitHub release still offers it.
