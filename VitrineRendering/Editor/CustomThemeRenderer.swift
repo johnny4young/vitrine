@@ -66,7 +66,7 @@ final class CustomThemeRenderer {
         {
             result = named
         } else {
-            result = engine.hljs.invokeMethod("highlightAuto", withArguments: [code])
+            result = engine.autoDetected(code)
         }
         return result?.objectForKeyedSubscript("value")?.toString()
     }

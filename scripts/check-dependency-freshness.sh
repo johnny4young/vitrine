@@ -178,10 +178,30 @@ check_ghostty_vt() {
 	echo "libghostty-vt $GHOSTTY_VT_VERSION pinned checksum is verified."
 }
 
+# The bundle is committed, not fetched, so only its version can fall behind;
+# scripts/vendor-highlightjs.sh --check compares its bytes with npm.
+check_highlightjs() {
+	local bundle="$ROOT/VitrineRendering/Resources/HighlightJS/highlight.min.js"
+	local vendored latest
+	vendored="$(sed -nE '2s/^ *Highlight\.js v([0-9]+(\.[0-9]+)+) .*/\1/p' "$bundle")"
+	if [ -z "$vendored" ]; then
+		echo "error: no version header found in the vendored Highlight.js bundle" >&2
+		status=1
+		return
+	fi
+	latest="$(latest_version highlightjs/highlight.js)"
+	if [ "$vendored" != "$latest" ]; then
+		note_drift "Highlight.js $vendored is behind the latest release $latest"
+		return
+	fi
+	echo "Highlight.js $vendored is current."
+}
+
 check_pin XcodeGen yonaskolb/XcodeGen "$XCODEGEN_VERSION" xcodegen.zip \
 	"$XCODEGEN_ARCHIVE_SHA256"
 check_pin Sparkle sparkle-project/Sparkle "$SPARKLE_VERSION" 'Sparkle-{version}.tar.xz' \
 	"$SPARKLE_TARBALL_SHA256"
 check_ghostty_vt
 check_tag KeyboardShortcuts sindresorhus/KeyboardShortcuts
+check_highlightjs
 exit "$status"

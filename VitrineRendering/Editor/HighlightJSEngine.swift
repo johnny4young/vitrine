@@ -6,6 +6,7 @@ import JavaScriptCore
 final class HighlightJSEngine {
     let hljs: JSValue
     private let context: JSContext
+    private static let detectionSampleByteCount = 8 * 1024
 
     init?() {
         guard let context = JSContext(),
@@ -30,12 +31,29 @@ final class HighlightJSEngine {
                 withArguments: [code, ["language": languageName, "ignoreIllegals": false]])
         }
         if result == nil || result?.isUndefined == true {
-            result = hljs.invokeMethod("highlightAuto", withArguments: [code])
+            result = autoDetected(code)
         }
         guard let value = result?.objectForKeyedSubscript("value"), !value.isUndefined else {
             return nil
         }
         return value.toString()
+    }
+
+    /// Highlights `code` in the grammar that best matches its opening. Detection runs every
+    /// bundled grammar, so reading a whole large document would block for seconds.
+    func autoDetected(_ code: String) -> JSValue? {
+        guard code.utf8.count > Self.detectionSampleByteCount else {
+            return hljs.invokeMethod("highlightAuto", withArguments: [code])
+        }
+        let sample = String(
+            decoding: code.utf8.prefix(Self.detectionSampleByteCount), as: UTF8.self)
+        let detected = hljs.invokeMethod("highlightAuto", withArguments: [sample])?
+            .objectForKeyedSubscript("language")
+        let name = detected?.isString == true ? detected?.toString() : nil
+        // Text past the sample may be illegal in the guessed grammar; it must not drop every color.
+        return hljs.invokeMethod(
+            "highlight",
+            withArguments: [code, ["language": name ?? "plaintext", "ignoreIllegals": true]])
     }
 
     func supportedLanguages() -> [String] {

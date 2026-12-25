@@ -12,8 +12,18 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- Updated the vendored **Highlight.js** from 11.11.1 to 11.13.0 and bundled 42 grammars
+  instead of 192, which cuts the bundle from 1.09 MB to 148 KB. Some tokens change color, and
+  Plain Text may be colored as a different guessed language.
+
 ### Fixed
 
+- Stopped **Plain Text** documents from freezing the editor for seconds: language guessing now
+  reads the first 8 KB instead of the whole text.
+- Fixed Markdown, C, C#, TypeScript, and Perl snippets with certain repeated patterns that made
+  Highlight.js run for seconds.
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded
   `.intrinsicContentSize` from its hosting controller so macOS 15 (Sequoia) does not collapse
   the first-run window to its minimum dimensions and clip the bottom controls.
