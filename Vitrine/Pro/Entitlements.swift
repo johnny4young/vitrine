@@ -220,16 +220,16 @@ final class Entitlements {
             let result: LicenseActivationResult
             switch outcome {
             case .activated(let signedToken, let record):
-                let persisted = licenseProvider.setActivation(
+                let storage = licenseProvider.setActivation(
                     signedToken: signedToken,
                     record: record)
-                // A recorded seat stays: Settings can release it.
-                if !persisted, licenseProvider.activationRecordForDeactivation != record {
+                // Releasing a seat that may be stored could leave PRO unlocked without one.
+                if storage == .notStored {
                     await releaseUnusableSeat(
                         licenseKey: licenseKey, instanceID: record.instanceID)
                 }
                 await refresh()
-                return persisted && isPro ? .activated : .persistenceFailed
+                return storage == .stored && isPro ? .activated : .persistenceFailed
             case .unusableSeat(let seat):
                 await releaseUnusableSeat(licenseKey: licenseKey, instanceID: seat.instanceID)
                 switch seat.reason {
@@ -376,7 +376,7 @@ final class Entitlements {
             case .limitReached:
                 String(
                     localized:
-                        "This license is already active on its maximum number of Macs. Deactivate it on another Mac, then try again."
+                        "This key has reached its Mac limit. Deactivate it on another Mac, or check that it's your Vitrine PRO key."
                 )
             case .network:
                 String(

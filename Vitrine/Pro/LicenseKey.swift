@@ -68,7 +68,8 @@ import VitrineDomain
 
     /// Storage for the raw activation credential and provider instance id.
     protocol LicenseActivationRecordStore {
-        func read() -> LicenseActivationRecord?
+        /// Returns `nil` when there is no usable record, and throws when the store cannot be read.
+        func read() throws -> LicenseActivationRecord?
         @discardableResult func write(_ record: LicenseActivationRecord?) -> Bool
     }
 
@@ -88,13 +89,16 @@ import VitrineDomain
             ]
         }
 
-        func read() -> Data? {
+        func read() throws -> Data? {
             var query = baseQuery
             query[kSecReturnData as String] = true
             query[kSecMatchLimit as String] = kSecMatchLimitOne
             var item: CFTypeRef?
-            guard SecItemCopyMatching(query as CFDictionary, &item) == errSecSuccess
-            else { return nil }
+            let status = SecItemCopyMatching(query as CFDictionary, &item)
+            if status == errSecItemNotFound { return nil }
+            guard status == errSecSuccess else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(status))
+            }
             return item as? Data
         }
 
@@ -132,7 +136,7 @@ import VitrineDomain
         private let dataStore = KeychainLicenseDataStore(account: "license-token")
 
         func read() -> String? {
-            dataStore.read().flatMap { String(data: $0, encoding: .utf8) }
+            (try? dataStore.read()).flatMap { String(data: $0, encoding: .utf8) }
         }
 
         @discardableResult
@@ -146,8 +150,8 @@ import VitrineDomain
     struct KeychainLicenseActivationRecordStore: LicenseActivationRecordStore {
         private let dataStore = KeychainLicenseDataStore(account: "activation-record")
 
-        func read() -> LicenseActivationRecord? {
-            guard let data = dataStore.read() else { return nil }
+        func read() throws -> LicenseActivationRecord? {
+            guard let data = try dataStore.read() else { return nil }
             return try? JSONDecoder().decode(LicenseActivationRecord.self, from: data)
         }
 
@@ -209,6 +213,14 @@ import VitrineDomain
         }
     }
 
+    enum LicenseActivationStorageResult: Equatable {
+        case stored
+        /// Part of the activation is stored, or may be, so its seat must be kept.
+        case incomplete
+        /// None of the activation is stored, so its seat can be released.
+        case notStored
+    }
+
     enum LicenseActivationCleanupResult: Equatable {
         case cleared
         case superseded
@@ -249,35 +261,47 @@ import VitrineDomain
         /// The currently manageable seat record. A record can survive a partial local write,
         /// allowing the user to release a remotely-consumed seat instead of orphaning it.
         var activationRecordForDeactivation: LicenseActivationRecord? {
-            activationRecordStore.read()
+            try? activationRecordStore.read()
         }
 
         /// A valid pre-record activation remains PRO for compatibility, but cannot claim to
         /// know the provider instance id required for in-app seat release.
         var hasLegacyActivation: Bool {
-            cachedIsPro && activationRecordStore.read() == nil
+            cachedIsPro && activationRecordForDeactivation == nil
         }
 
         /// Persists the secret record before the signed entitlement. Every value is validated
         /// and the token's traceable license id must match the provider record. A different
         /// recoverable record is never overwritten, because doing so would lose the only data
-        /// capable of releasing its already-consumed remote seat.
-        @discardableResult
-        func setActivation(signedToken: String, record: LicenseActivationRecord) -> Bool {
-            guard verifier.verify(signedToken)?.licenseID == record.licenseID else { return false }
-            guard activationRecordStore.read().map({ $0 == record }) ?? true else { return false }
-            guard activationRecordStore.write(record),
-                activationRecordStore.read() == record
-            else { return false }
+        /// capable of releasing its already-consumed remote seat. A store that cannot be read
+        /// may hold such a record, so it is not written either.
+        func setActivation(
+            signedToken: String, record: LicenseActivationRecord
+        ) -> LicenseActivationStorageResult {
+            guard verifier.verify(signedToken)?.licenseID == record.licenseID
+            else { return .notStored }
+            do {
+                if let existing = try activationRecordStore.read(), existing != record {
+                    return .notStored
+                }
+            } catch {
+                return .notStored
+            }
+            guard activationRecordStore.write(record) else { return .notStored }
+            do {
+                guard try activationRecordStore.read() == record else { return .notStored }
+            } catch {
+                return .incomplete
+            }
             guard store.write(signedToken), storedValidToken?.licenseID == record.licenseID
-            else { return false }
+            else { return .incomplete }
             guard cliTokenFile.write(signedToken) else {
                 // Keep the record for remote seat recovery and attempt to relock the app.
                 // Cleanup can also fail; return failure even if a valid token survives.
                 _ = store.write(nil)
-                return false
+                return .incomplete
             }
-            return true
+            return .stored
         }
 
         /// Clears only the exact record that initiated the remote request. After an `await`,
@@ -287,7 +311,7 @@ import VitrineDomain
         func clearActivation(
             ifMatching expected: LicenseActivationRecord
         ) -> LicenseActivationCleanupResult {
-            guard activationRecordStore.read() == expected else { return .superseded }
+            guard activationRecordForDeactivation == expected else { return .superseded }
             let originalToken = store.read()
             if let token = originalToken,
                 let currentLicenseID = verifier.verify(token)?.licenseID,

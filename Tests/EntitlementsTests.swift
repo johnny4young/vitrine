@@ -567,35 +567,46 @@ struct LicenseKeyTests {
             private(set) var token: String?
             var rejectsClear = false
             var rejectsWrite = false
+            var readsFail = false
+            var onWrite: (() -> Void)?
 
             init(token: String? = nil) {
                 self.token = token
             }
 
-            func read() -> String? { token }
+            func read() -> String? { readsFail ? nil : token }
             func write(_ token: String?) -> Bool {
                 if token == nil, rejectsClear { return false }
                 if token != nil, rejectsWrite { return false }
                 self.token = token
+                onWrite?()
                 return true
             }
         }
 
         final class InMemoryActivationRecordStore: LicenseActivationRecordStore {
+            struct KeychainLocked: Error {}
+
             private(set) var record: LicenseActivationRecord?
             var rejectsClear = false
             var rejectsWrite = false
-            var hidesRecord = false
+            var losesWrites = false
+            var readsFail = false
+            var onWrite: (() -> Void)?
 
             init(record: LicenseActivationRecord? = nil) {
                 self.record = record
             }
 
-            func read() -> LicenseActivationRecord? { hidesRecord ? nil : record }
+            func read() throws -> LicenseActivationRecord? {
+                if readsFail { throw KeychainLocked() }
+                return record
+            }
             func write(_ record: LicenseActivationRecord?) -> Bool {
                 if record == nil, rejectsClear { return false }
                 if record != nil, rejectsWrite { return false }
-                self.record = record
+                self.record = losesWrites ? nil : record
+                onWrite?()
                 return true
             }
         }
@@ -870,11 +881,12 @@ struct LicenseKeyTests {
             }
         }
 
-        @Test(arguments: ["unreadable record", "mismatched signing key"])
+        @Test(arguments: ["unreadable record", "vanished record", "mismatched signing key"])
         func anUnrecordedSeatIsReleased(failure: String) async {
             let key = Curve25519.Signing.PrivateKey()
             let recordStore = InMemoryActivationRecordStore()
-            recordStore.hidesRecord = failure == "unreadable record"
+            recordStore.readsFail = failure == "unreadable record"
+            recordStore.losesWrites = failure == "vanished record"
             let signingKey =
                 failure == "mismatched signing key" ? Curve25519.Signing.PrivateKey() : key
             let deactivator = RecordingDeactivator()
@@ -895,9 +907,65 @@ struct LicenseKeyTests {
 
             #expect(result == .persistenceFailed)
             #expect(!entitlements.isPro)
+            #expect(recordStore.record == nil)
             #expect(
                 await deactivator.calls
                     == [.init(licenseKey: "LOCAL-KEY", instanceID: "local-instance")])
+        }
+
+        @Test(arguments: [false, true])
+        func aStoredSeatIsKeptWhenReadsFailAfterwards(tokenIsStored: Bool) async {
+            let key = Curve25519.Signing.PrivateKey()
+            let tokenStore = InMemoryTokenStore()
+            let recordStore = InMemoryActivationRecordStore()
+            let lockKeychain = {
+                tokenStore.readsFail = true
+                recordStore.readsFail = true
+            }
+            if tokenIsStored {
+                tokenStore.onWrite = lockKeychain
+            } else {
+                recordStore.onWrite = lockKeychain
+            }
+            let cliURL = tempTokenURL()
+            defer { try? FileManager.default.removeItem(at: cliURL.deletingLastPathComponent()) }
+            let deactivator = RecordingDeactivator()
+            let entitlements = Entitlements(
+                provider: LicenseKeyProvider(
+                    store: tokenStore, activationRecordStore: recordStore,
+                    verifier: LicenseVerifier(publicKey: key.publicKey),
+                    cliTokenFile: CLITokenFile(url: cliURL)),
+                licenseDeactivationService: LicenseDeactivationService(deactivator: deactivator))
+            func activate(instanceID: String) async -> LicenseActivationResult {
+                let validator = RecordingValidator(
+                    result: .success(
+                        LicenseActivation(
+                            licenseID: "LOCAL", instanceID: instanceID, status: "granted")))
+                return await entitlements.activate(
+                    licenseKey: "KEY",
+                    using: LicenseActivationService(validator: validator, signingKey: key))
+            }
+
+            #expect(await activate(instanceID: "stored") == .persistenceFailed)
+            #expect(await deactivator.calls.isEmpty)
+
+            // A retry must neither replace the hidden record nor hold a second seat.
+            #expect(await activate(instanceID: "retry") == .persistenceFailed)
+            #expect(await deactivator.calls == [.init(licenseKey: "KEY", instanceID: "retry")])
+            #expect(recordStore.record?.instanceID == "stored")
+
+            tokenStore.onWrite = nil
+            recordStore.onWrite = nil
+            tokenStore.readsFail = false
+            recordStore.readsFail = false
+            await entitlements.refresh()
+            #expect(entitlements.isPro == tokenIsStored)
+            #expect(
+                entitlements.directLicenseManagementState
+                    == (tokenIsStored ? .active : .cleanupNeeded))
+            #expect(await entitlements.deactivateLicense() == .deactivated)
+            #expect(
+                await deactivator.calls.last == .init(licenseKey: "KEY", instanceID: "stored"))
         }
 
         @Test func aSiblingAppKeyReleasesItsSeatAndLeavesTheRightKeyUsable() async {
@@ -1098,7 +1166,7 @@ struct LicenseKeyTests {
             let record = try #require(
                 LicenseActivationRecord(
                     licenseKey: "KEY", licenseID: "L1", instanceID: "instance-1"))
-            #expect(provider.setActivation(signedToken: token, record: record))
+            #expect(provider.setActivation(signedToken: token, record: record) == .stored)
             #expect(provider.cachedIsPro)
             #expect(provider.activationRecordForDeactivation == record)
             #expect(FileManager.default.fileExists(atPath: cliTokenURL.path))
@@ -1122,7 +1190,7 @@ struct LicenseKeyTests {
                 LicenseActivationRecord(
                     licenseKey: "KEY", licenseID: "L1", instanceID: "instance-1"))
 
-            #expect(!provider.setActivation(signedToken: token, record: record))
+            #expect(provider.setActivation(signedToken: token, record: record) == .notStored)
             #expect(!provider.cachedIsPro)
             #expect(recordStore.record == nil)
         }
@@ -1160,7 +1228,8 @@ struct LicenseKeyTests {
             let newRecord = try #require(
                 LicenseActivationRecord(
                     licenseKey: "NEW-KEY", licenseID: "NEW", instanceID: "new-instance"))
-            #expect(!provider.setActivation(signedToken: newToken, record: newRecord))
+            #expect(
+                provider.setActivation(signedToken: newToken, record: newRecord) == .notStored)
             #expect(provider.activationRecordForDeactivation == oldRecord)
         }
 
@@ -1263,7 +1332,7 @@ struct LicenseKeyTests {
             #expect(
                 fixture.provider.setActivation(
                     signedToken: newToken,
-                    record: newRecord))
+                    record: newRecord) == .stored)
 
             await controlled.succeed()
             #expect(await task.value == .superseded)
@@ -1360,7 +1429,7 @@ struct LicenseKeyTests {
                     licenseKey: "KEY-\(licenseID)",
                     licenseID: licenseID,
                     instanceID: "instance-\(licenseID)"))
-            #expect(provider.setActivation(signedToken: token, record: record))
+            #expect(provider.setActivation(signedToken: token, record: record) == .stored)
             return ActiveFixture(
                 key: key,
                 tokenStore: tokenStore,

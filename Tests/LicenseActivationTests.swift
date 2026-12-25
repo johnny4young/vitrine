@@ -645,7 +645,7 @@ import os
                 Issue.record("expected activation")
                 return
             }
-            #expect(provider.setActivation(signedToken: token, record: record))
+            #expect(provider.setActivation(signedToken: token, record: record) == .stored)
             #expect(provider.cachedIsPro)
             #expect(Self.cliUnlocks(tokenURL: tokenURL, verifier: verifier))
 

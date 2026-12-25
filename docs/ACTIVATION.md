@@ -158,7 +158,8 @@ value).
   converge to the same local free state. Never capture the credential-bearing request.
 - **Key of another app:** paste a dedicated QA key of a sibling app. Confirm that the paywall says
   the key isn't for Vitrine PRO and that the key's activation usage in Polar returns to its
-  earlier value.
+  earlier value. With a sibling key that has no activations left, Polar refuses before it names
+  the product, so confirm that the limit message also asks to check the key.
 - **Failure preservation:** activate the QA seat again, disconnect networking, and attempt
   deactivation. The UI must report that it could not reach a verdict while both app and CLI stay
   PRO. Reconnect and retry successfully. This is the fail-closed guarantee against a transient
@@ -198,8 +199,11 @@ Local persistence is ordered, not an atomic transaction across Keychain and the 
 
 - If the seat record cannot be written and read back, no new token or CLI mirror is written.
   The provider already allocated the seat, so the app releases it once before reporting the
-  failure. Use the purchase portal or support if that release fails, or if the activation
-  response never arrived.
+  failure, but only when it is certain that no record was stored. Use the purchase portal or
+  support if that release fails, or if the activation response never arrived.
+- If the Keychain cannot be read before the write, nothing is written and the seat is released.
+  If it stops being readable after the write, the seat is kept: once the Keychain can be read
+  again, Settings can release it. Releasing it could leave PRO unlocked without a seat.
 - If the token write fails, the seat record remains available for explicit deactivation.
 - If the CLI mirror fails, the app attempts to remove the new token and retains the seat record.
   If that cleanup also fails, app and CLI state can differ; do not report the activation as
