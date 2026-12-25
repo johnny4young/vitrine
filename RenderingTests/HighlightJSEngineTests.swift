@@ -14,6 +14,8 @@ struct HighlightJSEngineTests {
         ("csharp", String(repeating: "ab ", count: 16384)),
         ("typescript", String(repeating: "\n", count: 49152)),
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
+        ("ruby", String(repeating: "\n", count: 49152)),
+        ("xml", String(repeating: "<script>", count: 20)),
     ])
     func backtrackingInputFinishesQuickly(_ language: String, _ code: String) throws {
         let engine = try #require(HighlightJSEngine())

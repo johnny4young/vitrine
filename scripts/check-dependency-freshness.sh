@@ -178,14 +178,19 @@ check_ghostty_vt() {
 	echo "libghostty-vt $GHOSTTY_VT_VERSION pinned checksum is verified."
 }
 
-# The bundle is committed, not fetched, so only its version can fall behind;
-# scripts/vendor-highlightjs.sh --check compares its bytes with npm.
+# The bundle is committed, not fetched, so its bytes are compared with npm here and not in
+# pull requests. As in check_pin, that comes before the version, which may only warn.
 check_highlightjs() {
 	local bundle="$ROOT/VitrineRendering/Resources/HighlightJS/highlight.min.js"
 	local vendored latest
 	vendored="$(sed -nE '2s/^ *Highlight\.js v([0-9]+(\.[0-9]+)+) .*/\1/p' "$bundle")"
 	if [ -z "$vendored" ]; then
 		echo "error: no version header found in the vendored Highlight.js bundle" >&2
+		status=1
+		return
+	fi
+	if ! "$ROOT/scripts/vendor-highlightjs.sh" --check; then
+		echo "error: the vendored Highlight.js $vendored could not be verified" >&2
 		status=1
 		return
 	fi

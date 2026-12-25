@@ -1261,7 +1261,7 @@ definitions, and pass the full unit, performance, golden, and UI gates.
 
 | Library             | How to add                                                   | For                                                   |
 | ------------------- | ------------------------------------------------------------ | ----------------------------------------------------- |
-| `Highlight.js` 11.13.0 | Vendored JS (`scripts/vendor-highlightjs.sh`, integrity-pinned) + 13 CSS stylesheets (`VitrineRendering/Resources/HighlightJS/`) | Syntax highlighting via `JavaScriptCore` behind `VitrineRendering.HighlightManager` |
+| `Highlight.js` 11.13.0 | Vendored JS (`scripts/vendor-highlightjs.sh`, integrity-pinned; Dart, Java, Python, and Swift grammars held at 11.11.1) + 13 CSS stylesheets (`VitrineRendering/Resources/HighlightJS/`) | Syntax highlighting via `JavaScriptCore` behind `VitrineRendering.HighlightManager` |
 | `libghostty-vt` | Vendored XCFramework (`scripts/fetch-ghostty-vt.sh`, checksum-pinned) | VT100/xterm/kitty terminal state emulation behind `VitrineDomain.GhosttyTerminalEngine` |
 | `KeyboardShortcuts` | SPM ([sindresorhus/KeyboardShortcuts](https://github.com/sindresorhus/KeyboardShortcuts)) | Configurable global hotkey                             |
 | `Sparkle`           | Vendored framework (`scripts/fetch-sparkle.sh`, checksum-pinned) | Auto-update on the direct-download build only (stripped from the App Store binary) |

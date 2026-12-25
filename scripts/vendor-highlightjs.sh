@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Rebuild the vendored Highlight.js bundle and licence from the pinned npm package.
+# Rebuild the vendored Highlight.js bundle and licence from the pinned npm packages.
 # --check compares them with the committed files instead of writing.
 # The stylesheets are not touched: some differ from the package on purpose.
 set -euo pipefail
@@ -8,7 +8,12 @@ VERSION="11.13.0"
 # Published by npm: npm view "@highlightjs/cdn-assets@$VERSION" dist.integrity
 INTEGRITY="sha512-MLjGCvvXhQmBPuCFA0UWl7FGwL8mAsHASG6XJ2PdEq2ZGy/bVwEZRejnUIWzvfbtxUFR0ULNYU0jaw6pHjYJPg=="
 # Shipped languages missing from the stock file, plus mojolicious, which perl embeds.
-EXTRA_GRAMMARS=(dart dockerfile elixir haskell mojolicious scala)
+EXTRA_GRAMMARS=(dockerfile elixir haskell mojolicious scala)
+# These four take colors away from ordinary code in newer releases, and their older versions
+# have no slow pattern that the newer ones fix. Registered last, they replace the stock ones.
+HELD_VERSION="11.11.1"
+HELD_INTEGRITY="sha512-VEPdHzwelZ12hEX18BHduqxMZGolcUsrbeokHYxOUIm8X2+M7nx5QPtPeQgRxR9XjhdLv4/7DD5BWOlSrJ3k7Q=="
+HELD_GRAMMARS=(dart java python swift)
 
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --check ]; }; then
 	echo "usage: vendor-highlightjs.sh [--check]" >&2
@@ -20,32 +25,48 @@ DEST="$ROOT/VitrineRendering/Resources/HighlightJS"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-curl -fsSL --retry 3 -o "$TMP/package.tgz" \
-	"https://registry.npmjs.org/@highlightjs/cdn-assets/-/cdn-assets-$VERSION.tgz"
-actual="sha512-$(openssl dgst -sha512 -binary "$TMP/package.tgz" | base64 | tr -d '\n')"
-if [ "$actual" != "$INTEGRITY" ]; then
-	echo "error: cdn-assets $VERSION does not match its pinned integrity" >&2
-	exit 1
-fi
-tar -xzf "$TMP/package.tgz" -C "$TMP"
+# Downloads one package version, checks its integrity and unpacks it into $TMP/<version>.
+fetch() {
+	local version="$1" integrity="$2" actual
+	mkdir "$TMP/$version"
+	if ! curl -fsSL --retry 3 -o "$TMP/$version.tgz" \
+		"https://registry.npmjs.org/@highlightjs/cdn-assets/-/cdn-assets-$version.tgz"; then
+		echo "error: failed to fetch cdn-assets $version" >&2
+		exit 1
+	fi
+	actual="sha512-$(openssl dgst -sha512 -binary "$TMP/$version.tgz" | base64 | tr -d '\n')"
+	if [ "$actual" != "$integrity" ]; then
+		echo "error: cdn-assets $version does not match its pinned integrity" >&2
+		exit 1
+	fi
+	tar -xzf "$TMP/$version.tgz" -C "$TMP/$version"
+}
+fetch "$VERSION" "$INTEGRITY"
+fetch "$HELD_VERSION" "$HELD_INTEGRITY"
 
-parts=("$TMP/package/highlight.min.js")
+parts=("$TMP/$VERSION/package/highlight.min.js")
 for name in "${EXTRA_GRAMMARS[@]}"; do
-	parts+=("$TMP/package/languages/$name.min.js")
+	parts+=("$TMP/$VERSION/package/languages/$name.min.js")
 done
-for file in "${parts[@]}" "$TMP/package/LICENSE"; do
+for name in "${HELD_GRAMMARS[@]}"; do
+	parts+=("$TMP/$HELD_VERSION/package/languages/$name.min.js")
+done
+for file in "${parts[@]}" "$TMP/$VERSION/package/LICENSE"; do
 	if [ ! -s "$file" ]; then
-		echo "error: ${file#"$TMP/"} is missing or empty in cdn-assets $VERSION" >&2
+		echo "error: ${file#"$TMP/"} is missing or empty" >&2
 		exit 1
 	fi
 done
-cat "${parts[@]}" >"$TMP/highlight.min.js"
+cat "${parts[@]}" "$ROOT/scripts/highlightjs-patch.js" >"$TMP/highlight.min.js"
 
 if [ "$#" -eq 1 ]; then
-	cmp "$TMP/highlight.min.js" "$DEST/highlight.min.js"
-	cmp "$TMP/package/LICENSE" "$DEST/LICENSE"
-	echo "The vendored Highlight.js $VERSION matches the pinned npm package."
+	if ! cmp "$TMP/highlight.min.js" "$DEST/highlight.min.js" \
+		|| ! cmp "$TMP/$VERSION/package/LICENSE" "$DEST/LICENSE"; then
+		echo "error: the vendored Highlight.js $VERSION differs from the pinned npm packages" >&2
+		exit 1
+	fi
+	echo "The vendored Highlight.js $VERSION matches the pinned npm packages."
 else
-	cp "$TMP/highlight.min.js" "$TMP/package/LICENSE" "$DEST/"
+	cp "$TMP/highlight.min.js" "$TMP/$VERSION/package/LICENSE" "$DEST/"
 	echo "Vendored Highlight.js $VERSION."
 fi
