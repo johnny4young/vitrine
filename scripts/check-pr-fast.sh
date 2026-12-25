@@ -56,6 +56,11 @@ select_lane() {
             continue
         fi
 
+        # Version pins and framework fetch scripts change what the app is built from.
+        case "$path" in
+            scripts/fetch-*.sh|scripts/*-version.env) all_repo=false ;;
+        esac
+
         all_non_code=false
         case "$path" in
             # The app suite, not RepositoryTests, holds some of these two workflows' guards.
@@ -135,7 +140,9 @@ if "$self_test"; then
     assert_lane 'ui tests only' 'build-ui-tests' 'UITests/VitrineUITests.swift'
     assert_lane 'mixed domain and app' 'test' $'VitrineDomain/Foo.swift\nVitrine/App/AppDelegate.swift'
     assert_lane 'project.yml fails closed' 'test' 'project.yml'
-    printf 'check-pr-fast self-test passed (18 cases).\n'
+    assert_lane 'version pin' 'test' 'scripts/sparkle-version.env'
+    assert_lane 'fetch script' 'test' 'scripts/fetch-sparkle.sh'
+    printf 'check-pr-fast self-test passed (20 cases).\n'
     exit 0
 fi
 

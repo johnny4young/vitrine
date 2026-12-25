@@ -126,6 +126,13 @@ printf 'ci\n' > .github/workflows/ci.yml
 commit
 check 'ci.yml runs full build plus Sequoia' 0 "$APP_SEQUOIA" --event pull_request --base "$base"
 
+for path in scripts/sparkle-version.env scripts/fetch-sparkle.sh; do
+    base="$(git rev-parse HEAD)"
+    printf 'pin\n' > "$path"
+    commit
+    check "$path runs the app suite" 0 "$APP_ONLY" --event pull_request --base "$base"
+done
+
 base="$(git rev-parse HEAD)"
 mkdir -p UITests
 printf 'ui\n' > UITests/VitrineUITests.swift
