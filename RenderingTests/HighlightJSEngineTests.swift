@@ -12,6 +12,7 @@ struct HighlightJSEngineTests {
         ("markdown", String(repeating: "[a](", count: 1536)),
         ("c", String(repeating: "a ", count: 8192)),
         ("csharp", String(repeating: "ab ", count: 16384)),
+        ("csharp", String(repeating: "A<b> a<b> c<d> ", count: 3277)),
         ("typescript", String(repeating: "\n", count: 49152)),
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
         ("ruby", String(repeating: "\n", count: 49152)),

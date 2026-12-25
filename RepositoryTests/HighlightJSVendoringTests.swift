@@ -33,6 +33,8 @@ struct HighlightJSVendoringTests {
             ("", nil),
             ("hljs.getLanguage('ruby').contains = [];", "ruby has no rule"),
             ("hljs.getLanguage('xml').contains = [];", "xml has no rule"),
+            ("hljs.getLanguage('csharp').contains = [];", "csharp has no rule"),
+            ("hljs.getLanguage('cpp').contains = [];", "cpp has no rule"),
             (
                 "hljs.getLanguage('xml').contains.find((mode) => mode.starts).starts = {};",
                 "style changed"

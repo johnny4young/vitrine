@@ -58,8 +58,12 @@ struct HighlightColorTests {
                    tttttt ttttt tttt ..... . sss. ttt ....pttttp . bbbbbb.ssss. n.. kkkkkk n. .
         cpp        std::string s = "hi"; for (const auto& x : v) { if (x > 1) return true; }
                    ........... . . ssss. kkk .ttttt kkkk. . . .. . kk .. . n. kkkkkk llll. .
+        cpp        struct H { bool operator()(const A& a, int b) const { return a < b; } };
+                   kkkkkk . . tttt GGGGGGGGpppttttt pp pp ttt pp ttttt . kkkkkk . . .. . ..
         csharp     public async Task RunAsync(int id) { var s = $"Hi {id}"; return null; }
                    KKKKKK KKKKK FFFF GGGGGGGGFbbb ppF . kkk . . ssss jjjjs. kkkkkk llll. .
+        csharp     public Task<T?> GetAsync<T>(string key) { return Find<List<T>>(key); }
+                   KKKKKK GGGGFGFF GGGGGGGGFGFFbbbbbb pppF . kkkkkk ................... .
         objectivec NSString *name = @"a"; if (self = [super init]) { return YES; }
                    bbbbbbbb ..... . ssss. kk .kkkk . ...... ...... . kkkkkk lll. .
         scala      case class User(name: String, age: Int = 0) extends Base { val x = 1 }

@@ -10,7 +10,7 @@ INTEGRITY="sha512-MLjGCvvXhQmBPuCFA0UWl7FGwL8mAsHASG6XJ2PdEq2ZGy/bVwEZRejnUIWzvf
 # Shipped languages missing from the stock file, plus the ones that xml and perl embed.
 EXTRA_GRAMMARS=(dockerfile elixir handlebars haskell mojolicious scala)
 # These take colors away from ordinary code in newer releases. Registered last, the older ones
-# replace the stock ones; highlightjs-patch.js changes the slow rules of ruby and xml.
+# replace the stock ones. highlightjs-patch.js then changes single rules of the bundle.
 HELD_VERSION="11.11.1"
 HELD_INTEGRITY="sha512-VEPdHzwelZ12hEX18BHduqxMZGolcUsrbeokHYxOUIm8X2+M7nx5QPtPeQgRxR9XjhdLv4/7DD5BWOlSrJ3k7Q=="
 HELD_GRAMMARS=(dart java python ruby swift xml)
