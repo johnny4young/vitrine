@@ -80,6 +80,7 @@ this is why `LicenseVerifier` is compiled unconditionally while `LicenseKeyProvi
 New activations send the generic seat name **Vitrine**, not the computer name. Existing seats
 keep their names and instance ids; there is no renaming or reactivation migration.
 Only one activation request can run at a time, and a recoverable record blocks a new seat.
+A seat that an activation created but Vitrine cannot use or record is released once, best effort.
 See [ACTIVATION.md](ACTIVATION.md#concurrency-and-partial-persistence) for partial-write recovery.
 
 New activations also store the validated raw key, license id, and Polar activation id in a

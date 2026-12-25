@@ -137,8 +137,14 @@ struct LocalizationTests {
             "Not now": "Ahora no",
             "Perpetual PRO license + 1 year of included updates (optional renewal after 12 months). The free version keeps every feature it has today.":
                 "Licencia PRO perpetua + 1 año de actualizaciones incluidas (renovación opcional después de 12 meses). La versión gratis conserva todas sus funciones actuales.",
+            "This key has reached its Mac limit. Deactivate it on another Mac, or check that it's your Vitrine PRO key.":
+                "Esta clave llegó a su límite de Macs. Desactívala en otra Mac o verifica que sea tu clave de Vitrine PRO.",
+            "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz.":
+                "Esta clave no es de Vitrine PRO. Puede ser de otra app, como Gancho o Portavoz.",
             "The license was accepted, but Vitrine couldn't store it on this Mac. Try again.":
                 "La licencia fue aceptada, pero Vitrine no pudo guardarla en esta Mac. Vuelve a intentarlo.",
+            "Vitrine couldn't read the Keychain on this Mac. Try again.":
+                "Vitrine no pudo leer el Llavero de esta Mac. Vuelve a intentarlo.",
             "Save this capture in history?": "¿Guardar esta captura en el historial?",
             "Don't Save": "No guardar",
             "Save Sanitized": "Guardar saneado",

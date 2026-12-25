@@ -453,11 +453,12 @@ Vitrine is private by design, and that promise does not soften as the product gr
   Web Data** closes the sign-in window and clears Vitrine’s saved website data, including
   cached responses and service workers. This does not revoke server-side sessions or
   erase another browser’s data. See [web capture validation](docs/WEB-CAPTURE.md).
-- **PRO activation contacts only the license provider, once.** On the direct-download build,
-  activating a PRO license makes a single online check to the license provider (Polar)
-  to validate your key; afterward PRO is verified from an offline signed token and
-  never touches the network again. Nothing about your code or usage is sent. (On the Mac App
-  Store, PRO is an ordinary StoreKit purchase.)
+- **PRO activation contacts only the license provider.** On the direct-download build,
+  activating a PRO license makes one online check to the license provider (Polar) to
+  validate your key, and one more request only if Vitrine cannot use the seat that check
+  created. Afterward PRO is verified from an offline signed token, and the network is needed
+  again only to deactivate this Mac. Nothing about your code or usage is sent. (On the Mac
+  App Store, PRO is an ordinary StoreKit purchase.)
 - **No analytics, no telemetry, ever.** Code rendering, URL capture, and PRO activation
   collect, track, and transmit **no** usage data. The bundled privacy manifest declares no
   tracking and no collected data, so the App Store privacy label is **Data Not Collected**.

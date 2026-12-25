@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import os
 
 /// The single source of truth for Vitrine PRO state, the open-core monetization
 /// gate. The gate lives at the **edges** (UI actions, CLI/Shortcuts entry points) and
@@ -67,8 +68,7 @@ final class Entitlements {
             self.licenseActivationService = licenseActivationService
             self.licenseDeactivationService = licenseDeactivationService
             self.isPro = provider.cachedIsPro
-            self.directLicenseManagementState = Self.resolveDirectLicenseManagementState(
-                provider: provider, isPro: provider.cachedIsPro)
+            syncDirectLicenseManagementState()
         }
     #else
         init(provider: EntitlementProvider) {
@@ -151,18 +151,22 @@ final class Entitlements {
     }
 
     #if VITRINE_DIRECT_DOWNLOAD
-        private static func resolveDirectLicenseManagementState(
-            provider: EntitlementProvider, isPro: Bool
-        ) -> DirectLicenseManagementState {
+        private func resolveDirectLicenseManagementState() -> DirectLicenseManagementState {
             guard let provider = provider as? LicenseKeyProvider else { return .unavailable }
-            if provider.activationRecordForDeactivation != nil {
-                return isPro ? .active : .cleanupNeeded
+            do {
+                if try provider.activationRecordForDeactivation != nil {
+                    return isPro ? .active : .cleanupNeeded
+                }
+                return isPro ? .legacy : .unavailable
+            } catch {
+                // Keep what Settings shows, except a license that is no longer active.
+                return isPro || directLicenseManagementState == .cleanupNeeded
+                    ? directLicenseManagementState : .unavailable
             }
-            return provider.hasLegacyActivation ? .legacy : .unavailable
         }
 
         private func syncDirectLicenseManagementState() {
-            let next = Self.resolveDirectLicenseManagementState(provider: provider, isPro: isPro)
+            let next = resolveDirectLicenseManagementState()
             if next != directLicenseManagementState {
                 directLicenseManagementState = next
             }
@@ -186,7 +190,9 @@ final class Entitlements {
 
         /// Injectable form used by deterministic tests. A recoverable record always wins over
         /// a new activation attempt: contacting the provider first could consume another seat
-        /// before the old instance is released.
+        /// before the old instance is released. An unreadable Keychain may hide such a record,
+        /// so it stops the attempt too. A seat this attempt created but cannot keep is released
+        /// once, best effort, before the result is returned.
         func activate(
             licenseKey: String,
             using service: LicenseActivationService
@@ -195,24 +201,56 @@ final class Entitlements {
             guard let licenseProvider = provider as? LicenseKeyProvider else {
                 return .notConfigured
             }
-            guard licenseProvider.activationRecordForDeactivation == nil else {
-                return .recordedSeatNeedsRelease
-            }
             licenseActivationInFlight = true
             defer { licenseActivationInFlight = false }
+
+            // A license hidden by an unreadable Keychain can be back, and Settings must show
+            // the recorded seat that this result sends the user to.
+            let wasPro = isPro
+            await refresh()
+            if isPro, !wasPro { return .activated }
+            do {
+                guard try licenseProvider.activationRecordForDeactivation == nil else {
+                    return .recordedSeatNeedsRelease
+                }
+            } catch {
+                return .storageUnreadable
+            }
 
             licenseOperationGeneration += 1
             let generation = licenseOperationGeneration
             let outcome = await service.activate(licenseKey: licenseKey)
-            guard generation == licenseOperationGeneration else { return .busy }
+            guard generation == licenseOperationGeneration else {
+                switch outcome {
+                case .activated(_, let record):
+                    await releaseUnusableSeat(
+                        licenseKey: licenseKey, instanceID: record.instanceID)
+                case .unusableSeat(let seat):
+                    await releaseUnusableSeat(licenseKey: licenseKey, instanceID: seat.instanceID)
+                case .invalidKey, .activationLimitReached, .network, .notConfigured: break
+                }
+                return .busy
+            }
             let result: LicenseActivationResult
             switch outcome {
             case .activated(let signedToken, let record):
-                let persisted = licenseProvider.setActivation(
+                let storage = licenseProvider.setActivation(
                     signedToken: signedToken,
                     record: record)
+                // Releasing a seat that may be stored could leave PRO unlocked without one.
+                if storage == .notStored {
+                    await releaseUnusableSeat(
+                        licenseKey: licenseKey, instanceID: record.instanceID)
+                }
                 await refresh()
-                return persisted && isPro ? .activated : .persistenceFailed
+                return storage == .stored && isPro ? .activated : .persistenceFailed
+            case .unusableSeat(let seat):
+                await releaseUnusableSeat(licenseKey: licenseKey, instanceID: seat.instanceID)
+                switch seat.reason {
+                case .differentProduct: result = .differentProduct
+                case .invalidLicense: result = .invalidKey
+                case .unreadableResponse: result = .network
+                }
             case .invalidKey: result = .invalidKey
             case .activationLimitReached: result = .limitReached
             case .network: result = .network
@@ -220,6 +258,16 @@ final class Entitlements {
             }
             await refresh()
             return result
+        }
+
+        /// Best effort: the seat has no record, so a failed release is only logged.
+        private func releaseUnusableSeat(licenseKey: String, instanceID: String) async {
+            let outcome = await licenseDeactivationService.deactivate(
+                licenseKey: licenseKey.trimmingCharacters(in: .whitespacesAndNewlines),
+                instanceID: instanceID)
+            if !outcome.permitsLocalCleanup {
+                Log.settings.error("An unused license seat could not be released")
+            }
         }
 
         /// Releases this machine's direct-download seat and clears entitlement state only
@@ -255,9 +303,15 @@ final class Entitlements {
         func deactivateLicense(
             using service: LicenseDeactivationService
         ) async -> LicenseDeactivationOutcome {
-            guard let provider = provider as? LicenseKeyProvider,
-                let record = provider.activationRecordForDeactivation
-            else { return .notActivated }
+            guard let provider = provider as? LicenseKeyProvider else { return .notActivated }
+            let record: LicenseActivationRecord
+            do {
+                guard let stored = try provider.activationRecordForDeactivation
+                else { return .notActivated }
+                record = stored
+            } catch {
+                return .storageUnreadable
+            }
 
             licenseOperationGeneration += 1
             let generation = licenseOperationGeneration
@@ -313,6 +367,8 @@ final class Entitlements {
     enum LicenseActivationResult: Equatable {
         case activated
         case invalidKey
+        /// The key is valid in Polar but grants another benefit.
+        case differentProduct
         case limitReached
         case network
         case notConfigured
@@ -322,6 +378,8 @@ final class Entitlements {
         case busy
         /// The provider accepted the key but this Mac could not store the license.
         case persistenceFailed
+        /// The Keychain could not be read, so nothing was sent to the provider.
+        case storageUnreadable
 
         var succeeded: Bool { self == .activated }
 
@@ -332,10 +390,15 @@ final class Entitlements {
                 nil
             case .invalidKey:
                 String(localized: "That license key couldn't be activated. Check it and try again.")
+            case .differentProduct:
+                String(
+                    localized:
+                        "This key isn't for Vitrine PRO. It may belong to another app, such as Gancho or Portavoz."
+                )
             case .limitReached:
                 String(
                     localized:
-                        "This license is already active on its maximum number of Macs. Deactivate it on another Mac, then try again."
+                        "This key has reached its Mac limit. Deactivate it on another Mac, or check that it's your Vitrine PRO key."
                 )
             case .network:
                 String(
@@ -356,6 +419,8 @@ final class Entitlements {
                     localized:
                         "The license was accepted, but Vitrine couldn't store it on this Mac. Try again."
                 )
+            case .storageUnreadable:
+                String(localized: "Vitrine couldn't read the Keychain on this Mac. Try again.")
             }
         }
     }
