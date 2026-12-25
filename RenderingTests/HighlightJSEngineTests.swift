@@ -7,7 +7,7 @@ import VitrineDomain
 @MainActor
 @Suite("Highlight.js engine")
 struct HighlightJSEngineTests {
-    /// Each input takes seconds in Highlight.js 11.11.1, or if the patch scans a tag twice.
+    /// Each input takes seconds in an unpatched Highlight.js 11.11.1.
     @Test(arguments: [
         ("markdown", String(repeating: "[a](", count: 1536)),
         ("c", String(repeating: "a ", count: 8192)),
@@ -16,7 +16,8 @@ struct HighlightJSEngineTests {
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
         ("ruby", String(repeating: "\n", count: 49152)),
         ("xml", String(repeating: "<script>", count: 20)),
-        ("xml", String(repeating: "<script a={></script>", count: 4000)),
+        ("xml", String(repeating: "<script />", count: 4000)),
+        ("xml", String(repeating: "<style><script>", count: 20)),
     ])
     func backtrackingInputFinishesQuickly(_ language: String, _ code: String) throws {
         let engine = try #require(HighlightJSEngine())
@@ -24,6 +25,24 @@ struct HighlightJSEngineTests {
             _ = engine.html(for: code, languageName: language)
         }
         #expect(took < .seconds(1))
+    }
+
+    /// One wrong token here costs the whole snippet, or the rest of it, its colors.
+    @Test(arguments: [
+        ("ruby", "a.sub!(%r|/+\\z|, 1)\nputs 2", "hljs-number\">2"),
+        ("ruby", "a.each do # note\n  |x| x\nend", "hljs-params\">x"),
+        ("xml", "<script>\n<?php if ($x): ?>\nvar a;\n</script>", "hljs-keyword\">var"),
+        ("xml", "<script>\n<% if x %>\nvar a;\n</script>", "hljs-keyword\">var"),
+        ("xml", "<script src=/a/b/>var a;</script>", "hljs-keyword\">var"),
+        ("xml", "<style name=\"A\"><item name=\"b\">c</item></style>", "hljs-name\">item"),
+        ("markdown", "Use the <script> tag, then <b>c</b>.", "hljs-name\">b"),
+    ])
+    func embeddedAndMultilineCodeKeepsItsColors(
+        _ language: String, _ code: String, _ expected: String
+    ) throws {
+        let engine = try #require(HighlightJSEngine())
+        let html = try #require(engine.html(for: code, languageName: language))
+        #expect(html.contains(expected))
     }
 
     @Test func largePlainTextIsDetectedFromItsOpening() throws {
@@ -70,7 +89,7 @@ struct HighlightJSEngineTests {
     @Test func bundleHoldsExactlyTheVendoredGrammars() throws {
         let engine = try #require(HighlightJSEngine())
         let expected = """
-            bash c cpp csharp css dart diff dockerfile elixir go graphql haskell ini java \
+            bash c cpp csharp css dart diff dockerfile elixir go graphql handlebars haskell ini java \
             javascript json kotlin less lua makefile markdown mojolicious objectivec perl php \
             php-template plaintext python python-repl r ruby rust scala scss shell sql swift \
             typescript vbnet wasm xml yaml

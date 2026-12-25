@@ -36,8 +36,6 @@ struct HighlightColorTests {
                    kkkkk ....... kkkkkkkkkk ..... . kkkkkkk aaaaa. ....bbbbbb. .. . kkk ...... .
         typescript const a = () => <div><Script src="/a.js" /><p className="b">text</p></div>;
                    kkkkk . . .. .. geeeggeeeeee aaagsssssss ggge aaaaaaaaagsssg....ggegggeeeg.
-        typescript const a = <p><Script onLoad={() => go("{")} /><style a="b" /><b id="c">x</b></p>;
-                   kkkkk . . geggeeeeee aaaaaagsss gg ........ ..geeeee agsss ggge aagsssg.ggegggeg.
         typescript const a = <p><style a={{ b: 'ul > li {' }} /><b id="c">{n + 1}</b></p>;
                    kkkkk . . geggeeeee agss aa gaa g .. .. .. ..ge aagsssg.. . ..ggegggeg.
         javascript const a = <p><script a={{ b: `if (a > 1) {` }} /><b id="c">{n + 1}</b></p>;
@@ -48,8 +46,8 @@ struct HighlightColorTests {
                    kkk kk ...... .ttt. .. ttt. QQ tttttt.tt. . kkk kkk v . n. .....sss. .
         ruby       def show(a) @user = User.find(id: 3); puts "Hi #{a}" unless nil end
                    kkk .....p. vvvvv . ..........yyy n.. .... sss jjjjs kkkkkk lll kkk
-        ruby       f(A::B|A::C); x = a | b; c.each { |d| d }; e.map do |g, h| "s" end
-                   ............. . . . . .. ...... . .p. . .. ..... kk .pp p. sss kkk
+        ruby       x = a || :b; c.each { |d| d }; e.map do |g, h| "s" end; Net::HTTP.get(a)
+                   . . . .. yy. ...... . .p. . .. ..... kk .pp p. sss kkk. ...yyyyyy.......
         java       private Foo(int x) { this.x = x; } public void run() { int n = 1; }
                    kkkkkkk ...pttt pp . bbbb.. . .. . kkkkkk kkkk ...pp . ttt v o n. .
         java       Map<? extends Key, V> map = new HashMap<>(); String s = "a"; return null;

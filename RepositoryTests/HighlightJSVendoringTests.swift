@@ -1,4 +1,5 @@
 import Foundation
+import JavaScriptCore
 import Testing
 
 @Suite("Vendored Highlight.js")
@@ -14,13 +15,34 @@ struct HighlightJSVendoringTests {
         let versions = Dictionary(uniqueKeysWithValues: grammars.map { ($0.1, $0.2) })
         #expect(
             versions == [
-                "dockerfile": header.1, "elixir": header.1, "haskell": header.1,
-                "mojolicious": header.1, "scala": header.1,
-                "dart": held.1, "java": held.1, "python": held.1, "swift": held.1,
+                "dockerfile": header.1, "elixir": header.1, "handlebars": header.1,
+                "haskell": header.1, "mojolicious": header.1, "scala": header.1,
+                "dart": held.1, "java": held.1, "python": held.1, "ruby": held.1,
+                "swift": held.1, "xml": held.1,
             ])
         #expect(script.contains("\nVERSION=\"\(version)\""))
         #expect(bundle.hasSuffix(try text("scripts/highlightjs-patch.js")))
         #expect(try text("docs/ARCHITECTURE.md").contains("`Highlight.js` \(version)"))
+    }
+
+    /// Without its rule, the patch would leave the slow grammar in place and nobody would notice.
+    @Test func patchStopsWhenARuleItReplacesIsMissing() throws {
+        let bundle = try text("VitrineRendering/Resources/HighlightJS/highlight.min.js")
+        let patch = try text("scripts/highlightjs-patch.js")
+        for (change, error) in [
+            ("", nil),
+            ("hljs.getLanguage('ruby').contains = [];", "ruby has no rule"),
+            ("hljs.getLanguage('xml').contains = [];", "xml has no rule"),
+            (
+                "hljs.getLanguage('xml').contains.find((mode) => mode.starts).starts = {};",
+                "style changed"
+            ),
+        ] as [(String, String?)] {
+            let context = try #require(JSContext())
+            context.evaluateScript(String(bundle.dropLast(patch.count)) + change + patch)
+            let thrown = context.exception?.toString()
+            #expect(error.map { thrown?.contains($0) == true } ?? (thrown == nil), "\(change)")
+        }
     }
 
     /// The bundle is committed, so only the scheduled check compares its bytes with npm.

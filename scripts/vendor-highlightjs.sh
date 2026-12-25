@@ -7,13 +7,13 @@ set -euo pipefail
 VERSION="11.13.0"
 # Published by npm: npm view "@highlightjs/cdn-assets@$VERSION" dist.integrity
 INTEGRITY="sha512-MLjGCvvXhQmBPuCFA0UWl7FGwL8mAsHASG6XJ2PdEq2ZGy/bVwEZRejnUIWzvfbtxUFR0ULNYU0jaw6pHjYJPg=="
-# Shipped languages missing from the stock file, plus mojolicious, which perl embeds.
-EXTRA_GRAMMARS=(dockerfile elixir haskell mojolicious scala)
-# These four take colors away from ordinary code in newer releases, and their older versions
-# have no slow pattern that the newer ones fix. Registered last, they replace the stock ones.
+# Shipped languages missing from the stock file, plus the ones that xml and perl embed.
+EXTRA_GRAMMARS=(dockerfile elixir handlebars haskell mojolicious scala)
+# These take colors away from ordinary code in newer releases. Registered last, the older ones
+# replace the stock ones; highlightjs-patch.js changes the slow rules of ruby and xml.
 HELD_VERSION="11.11.1"
 HELD_INTEGRITY="sha512-VEPdHzwelZ12hEX18BHduqxMZGolcUsrbeokHYxOUIm8X2+M7nx5QPtPeQgRxR9XjhdLv4/7DD5BWOlSrJ3k7Q=="
-HELD_GRAMMARS=(dart java python swift)
+HELD_GRAMMARS=(dart java python ruby swift xml)
 
 if [ "$#" -gt 1 ] || { [ "$#" -eq 1 ] && [ "$1" != --check ]; }; then
 	echo "usage: vendor-highlightjs.sh [--check]" >&2
@@ -58,6 +58,11 @@ for file in "${parts[@]}" "$TMP/$VERSION/package/LICENSE"; do
 	fi
 done
 cat "${parts[@]}" "$ROOT/scripts/highlightjs-patch.js" >"$TMP/highlight.min.js"
+# The patch throws when a grammar no longer has the rule it replaces.
+if ! node "$TMP/highlight.min.js"; then
+	echo "error: the patched Highlight.js bundle does not load in node" >&2
+	exit 1
+fi
 
 if [ "$#" -eq 1 ]; then
 	if ! cmp "$TMP/highlight.min.js" "$DEST/highlight.min.js" \
