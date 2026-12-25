@@ -40,6 +40,46 @@ struct PlatformSupportContractTests {
         #expect(!cask.contains("depends_on macos: :tahoe"))
     }
 
+    /// Sparkle offers a release to all Macs at once when the feed has no interval, and a phased
+    /// release alone in the feed leaves the later groups without an update. An urgent version
+    /// that does not match the release would stay phased without any error.
+    @Test func releaseFeedIsPhasedUnlessThisVersionIsUrgent() throws {
+        let workflow = try Self.text(".github/workflows/release.yml")
+        let start = try #require(
+            workflow.range(of: "- name: Generate signed Sparkle appcast")?.upperBound)
+        let end = try #require(workflow[start...].range(of: "\n      - name: ")?.lowerBound)
+        let step = workflow[start..<end]
+
+        #expect(step.contains("PHASED_ROLLOUT_INTERVAL: \"86400\""))
+        let flag = "--phased-rollout-interval \"${ROLLOUT_INTERVAL}\""
+        let marker = try #require(
+            step.range(of: "scripts/mark-informational-update.py")?.lowerBound)
+        #expect(step[..<marker].contains(flag), "generate_appcast must write the interval")
+        #expect(step[marker...].contains(flag), "the appcast check must verify the interval")
+
+        #expect(
+            step[..<marker].contains("--maximum-versions 0"),
+            "generate_appcast must not drop an update that later groups still need")
+        #expect(
+            step[marker...].contains("--previous-version \"${PREVIOUS_VERSION#v}\""),
+            "a stale live feed must fail the check")
+
+        let choice = try #require(
+            step.range(of: "if [ \"${IMMEDIATE_ROLLOUT_VERSION}\" = \"${VERSION}\" ]; then"))
+        let branches = step[choice.upperBound...].components(separatedBy: "\n          fi\n")[0]
+            .components(separatedBy: "\n          else\n")
+        try #require(branches.count == 2)
+        #expect(branches[0].contains("ROLLOUT_INTERVAL=0"), "an urgent fix must skip the phases")
+        #expect(!branches[0].contains("curl"), "a broken live feed must not block an urgent fix")
+        #expect(branches[1].contains("-o dist/appcast.xml"), "phases build on the live feed")
+        let urgent = try #require(
+            step.firstMatch(of: #/IMMEDIATE_ROLLOUT_VERSION: "([^"]*)"/#)?.output.1)
+        let version = try ProjectVersion.marketing()
+        #expect(
+            urgent.isEmpty || urgent == version,
+            "IMMEDIATE_ROLLOUT_VERSION must be empty or \(version), found \(urgent)")
+    }
+
     @Test func everyBuildTargetsAppleSiliconOnly() throws {
         let project = try Self.text("project.yml")
         #expect(project.contains("ARCHS: arm64"))
