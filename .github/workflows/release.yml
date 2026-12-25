@@ -352,13 +352,17 @@ jobs:
       # Sparkle auto-update appcast. Sign the DMG with Sparkle's EdDSA tool and
       # (re)generate the signed appcast.xml so direct-download users update from version
       # N to N+1 without a manual reinstall. It stays inside the private candidate
-      # artifact until manual promotion deploys it to the production SUFeedURL.
+      # artifact until `distribute` deploys it to the production SUFeedURL.
       # The preflight makes the EdDSA key mandatory for tag candidates; the private
       # half of SUPublicEDKey never leaves the secret context.
       - name: Generate signed Sparkle appcast
         id: appcast
         env:
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          # Seconds between Sparkle's seven update groups.
+          PHASED_ROLLOUT_INTERVAL: "86400"
+          # Urgent fix: the X.Y.Z that every Mac gets at once. Empty otherwise.
+          IMMEDIATE_ROLLOUT_VERSION: ""
           # The release notes URL Sparkle shows for this version (the GitHub release page).
           RELEASE_URL: ${{ github.server_url }}/${{ github.repository }}/releases/tag/${{ github.ref_name }}
         run: |
@@ -368,6 +372,10 @@ jobs:
             exit 1
           fi
           VERSION="${GITHUB_REF_NAME#v}"
+          ROLLOUT_INTERVAL="${PHASED_ROLLOUT_INTERVAL}"
+          if [ "${IMMEDIATE_ROLLOUT_VERSION}" = "${VERSION}" ]; then
+            ROLLOUT_INTERVAL=0
+          fi
 
           # Fetch Sparkle's binary tools (generate_appcast, which signs each entry with the
           # EdDSA key). Pinned to the same version the app embeds from Vendor/ (fetched and
@@ -393,6 +401,7 @@ jobs:
           printf '%s' "${SPARKLE_EDDSA_PRIVATE_KEY}" | "${GENERATE_APPCAST}" --ed-key-file - \
             --download-url-prefix "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/" \
             --link "${RELEASE_URL}" \
+            --phased-rollout-interval "${ROLLOUT_INTERVAL}" \
             dist/
 
           # Builds before the one that added SUEnableInstallerLauncherService cannot
@@ -408,7 +417,8 @@ jobs:
           python3 scripts/mark-informational-update.py dist/appcast.xml
 
           # Intel hosts and macOS releases older than Sequoia stay on their last compatible build.
-          python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 dist/appcast.xml
+          python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 \
+            --phased-rollout-interval "${ROLLOUT_INTERVAL}" dist/appcast.xml
 
           echo "generated=true" >> "$GITHUB_OUTPUT"
 
@@ -416,7 +426,8 @@ jobs:
             echo "### Sparkle appcast"
             echo ""
             echo "Signed appcast generated for \`${VERSION}\` and held in the candidate artifact."
-            echo "Manual promotion attaches it to the release and deploys the exact bytes to the production feed."
+            echo "Phased rollout interval: ${ROLLOUT_INTERVAL} seconds (0 offers it to every Mac at once)."
+            echo "\`publish\` attaches it to the release and \`distribute\` deploys the exact bytes to the production feed."
           } >> "$GITHUB_STEP_SUMMARY"
 
       # Signed build provenance for the DMG:

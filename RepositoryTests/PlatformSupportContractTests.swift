@@ -40,6 +40,36 @@ struct PlatformSupportContractTests {
         #expect(!cask.contains("depends_on macos: :tahoe"))
     }
 
+    /// Sparkle offers a release to all Macs at once when the feed has no interval, and an
+    /// urgent version that does not match the release stays phased without any error.
+    @Test func releaseFeedIsPhasedUnlessThisVersionIsUrgent() throws {
+        let workflow = try Self.text(".github/workflows/release.yml")
+        let start = try #require(
+            workflow.range(of: "- name: Generate signed Sparkle appcast")?.upperBound)
+        let end = try #require(workflow[start...].range(of: "\n      - name: ")?.lowerBound)
+        let step = workflow[start..<end]
+
+        #expect(step.contains("PHASED_ROLLOUT_INTERVAL: \"86400\""))
+        let flag = "--phased-rollout-interval \"${ROLLOUT_INTERVAL}\""
+        let marker = try #require(
+            step.range(of: "scripts/mark-informational-update.py")?.lowerBound)
+        #expect(step[..<marker].contains(flag), "generate_appcast must write the interval")
+        #expect(step[marker...].contains(flag), "the appcast check must verify the interval")
+
+        #expect(
+            step.contains(
+                """
+                          if [ "${IMMEDIATE_ROLLOUT_VERSION}" = "${VERSION}" ]; then
+                            ROLLOUT_INTERVAL=0
+                """), "the urgent version must skip the phases")
+        let urgent = try #require(
+            step.firstMatch(of: #/IMMEDIATE_ROLLOUT_VERSION: "([^"]*)"/#)?.output.1)
+        let version = try ProjectVersion.marketing()
+        #expect(
+            urgent.isEmpty || urgent == version,
+            "IMMEDIATE_ROLLOUT_VERSION must be empty or \(version), found \(urgent)")
+    }
+
     @Test func everyBuildTargetsAppleSiliconOnly() throws {
         let project = try Self.text("project.yml")
         #expect(project.contains("ARCHS: arm64"))

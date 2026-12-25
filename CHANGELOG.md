@@ -12,6 +12,12 @@ can never drift.
 
 ## [Unreleased]
 
+### Changed
+
+- Automatic updates now reach Macs gradually over six days, so a problem in a new version
+  can be stopped before every Mac installs it. **Check for Updates…** still offers the newest
+  version at once.
+
 ### Fixed
 
 - Sized the **Welcome to Vitrine** window explicitly to its ideal desktop frame and excluded

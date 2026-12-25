@@ -56,6 +56,9 @@ hold the detail behind each step.
      and `docs/skills/vgrab/SKILL.md`, the floor checks in `site/scripts/validate-build.mjs`,
      and the expectations in `PlatformSupportContractTests`. They stay on the shipped floor
      until this pull request because every push to `main` deploys the site.
+   - For an urgent fix that every Mac needs at once, `IMMEDIATE_ROLLOUT_VERSION: "X.Y.Z"` in
+     `.github/workflows/release.yml`. It cannot change after the tag. The next preparation
+     pull request empties it again, and `PlatformSupportContractTests` fails until it does.
    - Docs that compare current source with the previous download (the `git grep` under
      *Post-release follow-up*), and `docs/HELP.md` when Help changed.
 
@@ -96,7 +99,8 @@ hold the detail behind each step.
    expires: ask the author.
 5. **Tag the release commit** once the author explicitly approves. Pushing a `vX.Y.Z` tag
    publishes an immutable release once the automated gates pass. Tag the squash commit
-   explicitly, because `main` may have moved, and never from the author's own checkout:
+   explicitly, because `main` may have moved, and never from the author's own checkout.
+   Push that one tag by name, never with `git push --tags`:
 
    ```bash
    git fetch origin --tags
@@ -113,14 +117,16 @@ hold the detail behind each step.
 
    ```bash
    gh release view vX.Y.Z --json name,isImmutable,assets --jq '.name, .isImmutable, .assets[].name'
-   curl -fsSL https://johnny4young.github.io/vitrine/appcast.xml | grep 'shortVersionString'
+   curl -fsSL https://johnny4young.github.io/vitrine/appcast.xml \
+     | grep -E 'shortVersionString|phasedRolloutInterval'
    gh api repos/johnny4young/homebrew-tap/contents/Casks/vitrine.rb --jq .content \
      | base64 -d | grep -E '^ +(version|sha256) '
    curl -fsSL https://vitrineframe.app/ | grep -o 'data-release-version="[^"]*"'
    ```
 
    Each must name `X.Y.Z`, and the cask's `sha256` must match the release's
-   `Vitrine-X.Y.Z.dmg.sha256`. Optional post-release checks (build-provenance attestation
+   `Vitrine-X.Y.Z.dmg.sha256`. The feed's `phasedRolloutInterval` must be `86400`, or `0` for
+   an urgent fix. Optional post-release checks (build-provenance attestation
    with `gh attestation verify`, clean-Mac manual QA in *Release artifact QA*, and the N to
    N+1 Sparkle install in *Testing an update from N to N+1*) can be run whenever the author
    wants them.
@@ -152,6 +158,11 @@ git fetch origin --tags
 git tag -a "v${VERSION}" "${RELEASE_COMMIT}" -m "Vitrine v${VERSION}"
 git push origin "v${VERSION}"
 ```
+
+When the `Release tags` ruleset is active (`gh api repos/johnny4young/vitrine/rulesets`),
+only the repository admin role can create, move or delete `v*` tags, so an app, a workflow
+token or another collaborator cannot start a release. It does not stop a mistaken push with
+the admin's own credentials.
 
 Release tags must be annotated and use stable SemVer with a `v` prefix. The tag run
 rejects lightweight, prerelease, or malformed tags, requires CI to have passed on the
@@ -988,6 +999,14 @@ signed update path is rejected rather than published in a degraded state. The st
 - attaches that exact file when publishing the immutable GitHub release; and
 - deploys it to **GitHub Pages** only after the public DMG passes post-upload QA.
 
+The feed reaches Macs gradually. `PHASED_ROLLOUT_INTERVAL` in that step is 86400 seconds,
+and Sparkle puts each Mac in one of seven groups: the first can update at once, and one more
+group opens each day until the last on day 6, counted from the item's `pubDate`. Only
+automatic checks wait. **Check for Updates…**, Homebrew and manual downloads get the version
+at once. A new release restarts the phases, and `IMMEDIATE_ROLLOUT_VERSION` skips them for
+the one version it names. `scripts/check-appcast-requirements.py` fails the release when the
+newest item does not carry the expected interval.
+
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
 <https://vitrineframe.app>) through `deploy-site.yml`. The site does not wait for a
@@ -1033,6 +1052,34 @@ installed bundle's `CFBundleVersion`, so remember to bump `CURRENT_PROJECT_VERSI
 `MARKETING_VERSION`) in `project.yml` for every release, or Sparkle will not see the new
 build as newer.
 
+### Stopping a bad rollout
+
+1. **Pause (optional).** Once the bad release's run has finished, run the previous release's
+   distribution job again. It serves the previous feed and Homebrew cask:
+
+   ```bash
+   run="$(gh run list --workflow release.yml --event push --branch vPREVIOUS --status success \
+     --limit 1 --json databaseId --jq '.[0].databaseId')"
+   job="$(gh run view "$run" --json jobs \
+     --jq '.jobs[] | select(.name | startswith("Publish Homebrew, Sparkle feed")) | .databaseId')"
+   gh run rerun --job "$job"
+   ```
+
+   This path has not been exercised yet. It should work from about one day to 30 days after
+   the previous release's run: before that, the run still holds its first Pages artifact and
+   a second one makes the deployment fail; after that, GitHub does not allow the re-run.
+   Outside that window, or if it fails, go straight to the fix. Check the result with the
+   feed command of *Routine release* step 7, allowing some minutes for the Pages cache.
+
+   If the report was a false alarm, run the same job of the current release again once its
+   run is more than a day old. The phases kept counting meanwhile.
+2. **Fix.** Ship a patch release with `IMMEDIATE_ROLLOUT_VERSION` set. If the cause is
+   unknown, ship the previous code with a higher version and build. Only this repairs the
+   Macs that already updated, because Sparkle never installs an older build.
+
+A pause does not remove the bad version: an update that a Mac already downloaded may still
+install, and the GitHub release still offers it.
+
 ### Reaching hosts whose updater cannot install
 
 Builds before the one that added `SUEnableInstallerLauncherService` to `Info.plist` cannot
@@ -1070,7 +1117,8 @@ counts on those releases are the evidence for that, not a guess.
 2. Tag and publish *N+1*. The release workflow publishes the vetted DMG, verifies its
    public bytes, then deploys the signed production appcast.
 3. Immediately launch installed *N* and choose **Check for Updates…** — Sparkle should find *N+1*,
-   verify its EdDSA signature against `SUPublicEDKey`, and offer **Install Update**.
+   verify its EdDSA signature against `SUPublicEDKey`, and offer **Install Update**. This
+   manual check ignores the rollout phases.
 4. Click **Install Update** and require the app to relaunch on *N+1* with no installer or
    authorization error. Detecting and downloading the update is not a pass: this checks the
    complete sandboxed Installer Launcher journey.
