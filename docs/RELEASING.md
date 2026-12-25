@@ -101,7 +101,9 @@ hold the detail behind each step.
 5. **Tag the release commit** once the author explicitly approves. Pushing a `vX.Y.Z` tag
    publishes an immutable release once the automated gates pass. Tag the squash commit
    explicitly, because `main` may have moved, and never from the author's own checkout.
-   Push that one tag by name, never with `git push --tags`:
+   Push that one tag by name, never with `git push --tags`. First let the previous release's
+   run end, or cancel it if this release replaces it: a run that ends later puts its own
+   feed and cask back:
 
    ```bash
    git fetch origin --tags
@@ -1009,13 +1011,21 @@ automatic checks wait. **Check for Updates…**, Homebrew and manual downloads g
 at once, and `IMMEDIATE_ROLLOUT_VERSION` skips the phases for the one version it names.
 
 A new release has its own phases and does not interrupt the earlier ones.
-`scripts/appcast_rollout.py` copies items from the live feed, unchanged, up to the newest one
-that every group can already install, and Sparkle offers each Mac the newest version open to
-its group. An urgent fix therefore stays available while the next release is phased, and an
-urgent release replaces everything before it. `scripts/check-appcast-requirements.py` fails
-the release when the newest item does not carry the expected interval or no item is open to
-every group. Because each feed is built from the live one, release runs wait for each other;
-cancel a stuck run if an urgent fix is behind it.
+`generate_appcast` adds it to the live feed, and Sparkle offers each Mac the newest version
+open to its group, so an urgent fix stays available while the next release is phased. An
+urgent release does not read the live feed: its feed holds only that version.
+`scripts/check-appcast-requirements.py` checks every item before anything is published.
+
+**When the feed check fails.** A phased release stops if the live feed cannot be read or does
+not offer the latest GitHub release yet. Nothing is public at that point.
+
+- The previous release has just finished: Pages may serve the old feed for 10 minutes. Wait,
+  then `gh run rerun <run-id> --failed`.
+- The live feed is broken or incomplete: run the latest release's distribution job again
+  (the commands and limits are in *Stopping a bad rollout*), then re-run the failed job.
+- The previous release was stopped, or its feed cannot be restored: this release must be
+  urgent. Delete its tag, which has no release yet, set `IMMEDIATE_ROLLOUT_VERSION` in a new
+  pull request, and tag that commit.
 
 The marketing site is **not** on GitHub Pages. Its Astro source lives in [`site/`](../site/)
 and deploys to **Cloudflare Pages** (project `vitrine-web`, canonical domain
@@ -1065,7 +1075,8 @@ build as newer.
 ### Stopping a bad rollout
 
 1. **Pause (optional).** Once the bad release's run has finished, run the previous release's
-   distribution job again. It serves the previous feed and Homebrew cask:
+   distribution job again. It serves the previous feed and Homebrew cask. Never do this once
+   the fix is tagged, because it would replace the fix with the older feed:
 
    ```bash
    run="$(gh run list --workflow release.yml --event push --branch vPREVIOUS --status success \

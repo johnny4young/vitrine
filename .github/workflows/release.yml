@@ -11,10 +11,8 @@ on:
 permissions:
   contents: read
 
-# One release at a time: each feed is built from the live one, so an overlapping run could
-# drop an update that is still reaching Macs.
 concurrency:
-  group: release
+  group: release-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -361,6 +359,7 @@ jobs:
         id: appcast
         env:
           SPARKLE_EDDSA_PRIVATE_KEY: ${{ secrets.SPARKLE_EDDSA_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
           # Seconds between Sparkle's seven update groups.
           PHASED_ROLLOUT_INTERVAL: "86400"
           # Urgent fix: the X.Y.Z that every Mac gets at once. Empty otherwise.
@@ -374,9 +373,18 @@ jobs:
             exit 1
           fi
           VERSION="${GITHUB_REF_NAME#v}"
-          ROLLOUT_INTERVAL="${PHASED_ROLLOUT_INTERVAL}"
           if [ "${IMMEDIATE_ROLLOUT_VERSION}" = "${VERSION}" ]; then
+            # Built without the live feed, so a broken feed or a bad version in it cannot
+            # affect an urgent fix.
             ROLLOUT_INTERVAL=0
+            PREVIOUS_VERSION=""
+          else
+            # generate_appcast adds this release to the live feed: the groups still waiting
+            # for it need the earlier updates.
+            ROLLOUT_INTERVAL="${PHASED_ROLLOUT_INTERVAL}"
+            PREVIOUS_VERSION="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+            curl -fsSL --retry 5 --retry-all-errors --max-time 60 -o dist/appcast.xml \
+              "$(plutil -extract SUFeedURL raw Vitrine/Resources/Info.plist)"
           fi
 
           # Fetch Sparkle's binary tools (generate_appcast, which signs each entry with the
@@ -404,15 +412,8 @@ jobs:
             --download-url-prefix "${{ github.server_url }}/${{ github.repository }}/releases/download/${GITHUB_REF_NAME}/" \
             --link "${RELEASE_URL}" \
             --phased-rollout-interval "${ROLLOUT_INTERVAL}" \
+            --maximum-versions 0 \
             dist/
-
-          # Keep the updates that later groups still need. The live feed is the source, not
-          # the last GitHub release, so a stopped version does not come back.
-          curl -fsSL --retry 5 --retry-all-errors --max-time 60 \
-            -o "${RUNNER_TEMP}/live-appcast.xml" \
-            "$(plutil -extract SUFeedURL raw Vitrine/Resources/Info.plist)"
-          python3 scripts/appcast_rollout.py \
-            --previous "${RUNNER_TEMP}/live-appcast.xml" dist/appcast.xml
 
           # Builds before the one that added SUEnableInstallerLauncherService cannot
           # install anything: sandboxed, they never reach Sparkle's Installer XPC
@@ -428,7 +429,8 @@ jobs:
 
           # Intel hosts and macOS releases older than Sequoia stay on their last compatible build.
           python3 scripts/check-appcast-requirements.py --minimum-system-version 15.0 \
-            --phased-rollout-interval "${ROLLOUT_INTERVAL}" dist/appcast.xml
+            --phased-rollout-interval "${ROLLOUT_INTERVAL}" --version "${VERSION}" \
+            --previous-version "${PREVIOUS_VERSION#v}" dist/appcast.xml
 
           echo "generated=true" >> "$GITHUB_OUTPUT"
 
