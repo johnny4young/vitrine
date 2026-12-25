@@ -153,6 +153,33 @@ struct GhosttyTerminalEngineTests {
             #expect(!text.contains(secret.prefix(8)) && !text.contains(secret.suffix(8)))
         }
     }
+
+    /// How bash, zsh and a bash redraw move to the next row, before `t`.
+    @Test(arguments: [" \r", " \r\u{1B}[Kt\r", "t\r"], ["A", "N;cl=line"])
+    func promptMarkInTheSameFrameDoesNotRevealAWrappedSecret(wrap: String, mark: String) {
+        let prompt = "\(esc)]133;\(mark)\u{07}"
+        // Assembled at runtime so the repository holds no secret-shaped literal.
+        let start = "gh" + "p_" + "aB3dE5fG7hJ9kL1mN3pQ5rS7"
+        let timeline = CastPlayback.replay(
+            .init(
+                version: 2, width: 32, height: 8,
+                events: [
+                    .init(
+                        time: 0,
+                        kind: .output("\(prompt)$ T=\(start)\(wrap)tU9vW1xY3zA5\r\(prompt)"))
+                ]))
+        #expect(timeline.frames.map(\.redactedLineRanges) == [[1...2]])
+    }
+
+    @Test(arguments: [0, 32])
+    func promptMarkDoesNotJoinShortLinesIntoASecret(width: Int) {
+        let line = "password: \rordinary-service-name\r\(esc)]133;A\u{07}"
+        let timeline = CastPlayback.replay(
+            .init(
+                version: 2, width: width, height: 8, events: [.init(time: 0, kind: .output(line))])
+        )
+        #expect(timeline.redactedFrameCount == 0)
+    }
 }
 
 /// Input that makes older libghostty-vt releases loop while allocating, or abort. Every

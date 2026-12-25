@@ -9,6 +9,28 @@ mkdir -p "$directory/repo/scripts" "$directory/bin"
 cp "$root"/scripts/check-dependency-freshness.sh "$root"/scripts/*-version.env "$directory/repo/scripts/"
 cp "$root/project.yml" "$directory/repo/"
 
+# Give every pin a version of its own, so a drift report for one never counts for another.
+# Bash names the variables, whatever they are called or however the file assigns them.
+pins=()
+for file in "$directory"/repo/scripts/*-version.env; do
+    found=0
+    for name in $(env -i "$BASH" --norc -c 'set -a; . "$1"; compgen -e' _ "$file" \
+        | grep -Evx '_|PWD|OLDPWD|SHLVL|[A-Za-z0-9_]*SHA256'); do
+        pins+=("$name")
+        found=1
+        printf '\n%s="0.0.%s"\n' "$name" "${#pins[@]}" >> "$file"
+    done
+    [ "$found" -eq 1 ] || { echo "FAIL: no version pin in ${file##*/}" >&2; exit 1; }
+done
+package_lines="$(sed -n '/exactVersion:/=' "$directory/repo/project.yml")"
+[ -n "$package_lines" ] || { echo 'FAIL: no exactVersion pin in project.yml' >&2; exit 1; }
+for line in $package_lines; do
+    pins+=("project.yml:$line")
+    sed "${line}s/exactVersion:.*/exactVersion: \"0.0.${#pins[@]}\"/" \
+        "$directory/repo/project.yml" > "$directory/project.yml"
+    mv "$directory/project.yml" "$directory/repo/project.yml"
+done
+
 # Answers come from the copied pins, so a routine bump never edits these fixtures.
 # LATEST is the version every upstream reports, TAMPERED the pin with a wrong digest.
 cat > "$directory/bin/pins.sh" <<'STUB'
@@ -100,12 +122,9 @@ reject_line '::warning::'
 expect_line '^libghostty-vt .* are current\.$'
 
 run 'every upstream newer' ok 99.0.0 '' ''
-env_pins="$(sed -nE 's/^[A-Z_]+_VERSION="([^"]+)".*/\1/p' "$directory"/repo/scripts/*-version.env)"
-package_pins="$(sed -nE 's/.*exactVersion: "([^"]+)".*/\1/p' "$directory/repo/project.yml")"
-[ -n "$env_pins" ] || fail 'no version pin found in scripts/*-version.env'
-[ -n "$package_pins" ] || fail 'no exactVersion pin found in project.yml'
-for pin in $env_pins $package_pins; do
-    expect_line "^::warning::.* pin ${pin//./\\.} is behind "
+for index in "${!pins[@]}"; do
+    label="drift report for ${pins[$index]}"
+    expect_line "^::warning::.* pin 0\\.0\\.$((index + 1)) is behind "
 done
 
 for name in XcodeGen Sparkle libghostty-vt; do
