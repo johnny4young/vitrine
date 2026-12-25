@@ -20,10 +20,18 @@ from __future__ import annotations
 import argparse
 import sys
 import xml.etree.ElementTree as ElementTree
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 SPARKLE_NAMESPACE = "http://www.andymatuschak.org/xml-namespaces/sparkle"
 RELEASES_URL = "https://github.com/johnny4young/vitrine/releases/"
+# Anything else, such as a channel or a maximum macOS version, could hide an update.
+ITEM_ELEMENTS = set(
+    "item title link pubDate enclosure version shortVersionString minimumSystemVersion "
+    "hardwareRequirements phasedRolloutInterval informationalUpdate belowVersion".split()
+)
+ENCLOSURE_ATTRIBUTES = {"url", "length", "type", f"{{{SPARKLE_NAMESPACE}}}edSignature"}
+DATE_FORMAT = "%a, %d %b %Y %H:%M:%S %z"
 
 
 def _text(item: ElementTree.Element, tag: str) -> str:
@@ -35,22 +43,22 @@ def _version(text: str) -> tuple[int, ...]:
     return tuple(int(part) for part in text.split("."))
 
 
-def _source_problems(channel: ElementTree.Element, items: list[ElementTree.Element]) -> list[str]:
+def _source_problems(items: list[ElementTree.Element]) -> list[str]:
     problems = []
-    for element in channel.iter():
-        for value in [element.text or "", *element.attrib.values()]:
-            if "://" in value and not value.strip().startswith(RELEASES_URL):
-                problems.append(f"URL outside this repository's releases: {value.strip()}")
     for item in items:
         name = _text(item, "shortVersionString")
-        enclosures = item.findall("enclosure")
-        if len(enclosures) != 1:
-            problems.append(f"{name}: expected one enclosure, found {len(enclosures)}")
-            continue
-        if not enclosures[0].get("url", "").startswith(f"{RELEASES_URL}download/v{name}/"):
-            problems.append(f"{name}: the enclosure is not a file of release v{name}")
-        if not enclosures[0].get(f"{{{SPARKLE_NAMESPACE}}}edSignature"):
-            problems.append(f"{name}: the enclosure has no edSignature")
+        tags = [element.tag.split("}")[-1] for element in item.iter()]
+        unexpected = {tag for tag in tags if tag not in ITEM_ELEMENTS or tags.count(tag) > 1}
+        if unexpected:
+            problems.append(f"{name}: unexpected or repeated {', '.join(sorted(unexpected))}")
+        if item.findtext("link") != f"{RELEASES_URL}tag/v{name}":
+            problems.append(f"{name}: the link is not the page of release v{name}")
+        enclosure = item.find("enclosure")
+        attributes = {} if enclosure is None else enclosure.attrib
+        if attributes.get("url") != f"{RELEASES_URL}download/v{name}/Vitrine-{name}.dmg":
+            problems.append(f"{name}: the enclosure is not the DMG of release v{name}")
+        elif set(attributes) != ENCLOSURE_ATTRIBUTES or not all(attributes.values()):
+            problems.append(f"{name}: the enclosure needs only url, length, type and edSignature")
     return problems
 
 
@@ -68,9 +76,6 @@ def _rollout_problems(
     found = _text(newest, "phasedRolloutInterval")
     if found != str(interval):
         problems.append(f"phasedRolloutInterval is {found or 'missing'}, expected {interval}")
-    # Without a date Sparkle ignores the interval and offers the update to every Mac.
-    if not (newest.findtext("pubDate") or "").strip():
-        problems.append("the newest item has no pubDate")
     if interval == 0:
         if len(items) != 1:
             problems.append("an urgent release must be the only item")
@@ -97,20 +102,23 @@ def appcast_problems(
         return ["appcast must not declare a DTD or XML entities"]
     root = ElementTree.fromstring(appcast_xml)
     channel = root.find("./channel")
-    if channel is None:
-        return ["appcast has no channel"]
+    if channel is None or len(root) != 1:
+        return ["appcast must have one channel"]
     items = channel.findall("./item")
     if not items:
         return ["appcast has no items"]
     try:
         builds = [int(_text(item, "version")) for item in items]
         floors = [_version(_text(item, "minimumSystemVersion")) for item in items]
+        dates = [datetime.strptime(item.findtext("pubDate") or "", DATE_FORMAT) for item in items]
+        for item in items:
+            _version(_text(item, "shortVersionString"))
     except ValueError:
-        return ["every item needs a numeric sparkle:version and minimumSystemVersion"]
+        return ["every item needs a pubDate and numeric versions and minimumSystemVersion"]
     if len(set(builds)) != len(builds):
         return ["two items have the same sparkle:version"]
     newest = items[builds.index(max(builds))]
-    problems = _source_problems(channel, items)
+    problems = _source_problems(items)
     for item, floor in zip(items, floors):
         name = _text(item, "shortVersionString") or _text(item, "version")
         # An earlier item keeps the floor it was released with, which may be lower.
@@ -126,6 +134,10 @@ def appcast_problems(
         if "arm64" not in requirements:
             problems.append(f"{name}: hardwareRequirements must include arm64")
     if phased_rollout_interval is not None:
+        # An old date, kept from an item already in the live feed, opens every group at once.
+        now = datetime.now(timezone.utc)
+        if max(dates) > now or now - dates[items.index(newest)] > timedelta(days=1):
+            problems.append("a pubDate is in the future, or the newest is over a day old")
         problems += _rollout_problems(
             items, newest, phased_rollout_interval, version, previous_version
         )
@@ -149,13 +161,15 @@ SAMPLE_APPCAST = """<?xml version="1.0" standalone="yes"?>
     <channel>
         <sparkle:bundleIdentifier>com.johnny4young.vitrine</sparkle:bundleIdentifier>
         <item>
+            <title>1.4.0</title>
+            <link>https://github.com/johnny4young/vitrine/releases/tag/v1.4.0</link>
             <pubDate>Sat, 19 Dec 2026 16:12:42 +0000</pubDate>
             <sparkle:version>40</sparkle:version>
             <sparkle:shortVersionString>1.4.0</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>15.0</sparkle:minimumSystemVersion>
             <sparkle:hardwareRequirements>arm64</sparkle:hardwareRequirements>
-            <enclosure url="https://github.com/johnny4young/vitrine/releases/download/v1.4.0/a.dmg"
-                sparkle:edSignature="c2ln//==" />
+            <enclosure length="1" type="application/octet-stream" sparkle:edSignature="c2ln//=="
+        url="https://github.com/johnny4young/vitrine/releases/download/v1.4.0/Vitrine-1.4.0.dmg"/>
         </item>
     </channel>
 </rss>
@@ -220,8 +234,14 @@ def run_self_test() -> int:
     def feed(*items: str) -> str:
         return f"{head}{''.join(items)}</channel>{tail}"
 
-    def item(build: int, minor: int, interval: str | None = "86400") -> str:
+    sample_date = "Sat, 19 Dec 2026 16:12:42 +0000"
+
+    def date(days: int) -> str:
+        return (datetime.now(timezone.utc) + timedelta(days=days)).strftime(DATE_FORMAT)
+
+    def item(build: int, minor: int, interval: str | None = "86400", days: int = 0) -> str:
         body = sample.replace(">40<", f">{build}<").replace("1.4.0", f"1.{minor}.0")
+        body = body.replace(sample_date, date(days))
         if interval is None:
             return body
         tag = "sparkle:phasedRolloutInterval"
@@ -244,7 +264,11 @@ def run_self_test() -> int:
     fails("a phased urgent release", new, interval=0)
     fails("a missing interval", item(10, 10, None), old)
     fails("a different interval", item(10, 10, "60"), old)
-    fails("a missing date", new.replace("Sat, 19 Dec 2026 16:12:42 +0000", ""), old)
+    fails("a missing date", new.replace("pubDate>", "title>"), old)
+    fails("a new item with an old date", item(10, 10, days=-2), old)
+    fails("a new item with a future date", item(10, 10, days=1), old)
+    fails("an earlier item with a future date", new, item(9, 9, None, days=1))
+    passes("an earlier item with an old date", new, item(9, 9, None, days=-300))
     fails("a feed without the previous release", new, item(8, 8, None))
     fails("a feed that is phased throughout", new, item(9, 9))
     fails("a build that is not the newest", item(8, 10), item(9, 9), item(7, 7, None))
@@ -255,10 +279,25 @@ def run_self_test() -> int:
     passes("an earlier item with a lower floor", new, old.replace(">15.0<", ">14.0<"))
     fails("a new item with a lower floor", new.replace(">15.0<", ">14.0<"), old)
     fails("an unsigned item", new, old.replace('sparkle:edSignature="c2ln//=="', ""))
+    fails("an empty signature", new, old.replace("c2ln//==", ""))
     fails("a file of another release", new, old.replace("/v1.9.0/", "/v1.8.0/"))
     fails("an item without a file", new, old[: old.index("<enclosure")] + "</item>")
-    notes = "<sparkle:releaseNotesLink>https://example.com/</sparkle:releaseNotesLink>"
-    fails("a link to another site", new, old.replace("<pubDate>", f"{notes}<pubDate>"))
+    marker = "<sparkle:informationalUpdate><sparkle:belowVersion>34</sparkle:belowVersion>"
+    marked = old.replace("<pubDate>", f"{marker}</sparkle:informationalUpdate><pubDate>")
+    passes("an informational marker", new, marked)
+    for extra in (
+        "<sparkle:channel>beta</sparkle:channel>",
+        "<sparkle:maximumSystemVersion>10.0</sparkle:maximumSystemVersion>",
+        "<sparkle:releaseNotesLink>//example.com/</sparkle:releaseNotesLink>",
+        "<title>1.9.0</title>",
+    ):
+        fails(f"an item with {extra}", new, old.replace("<pubDate>", f"{extra}<pubDate>"))
+    for page in ("//example.com/", f"{RELEASES_URL}../../../example/tag/v1.9.0"):
+        fails(f"a link to {page}", new, old.replace(f"{RELEASES_URL}tag/v1.9.0", page))
+    fails("a file outside its release", new, old.replace("/v1.9.0/V", "/v1.9.0/../../V"))
+    fails("an enclosure for another system", new, old.replace("length=", 'sparkle:os="x" length='))
+    fails("a path as a version", new, old, item(8, 8, None).replace("1.8.0", "../1.8.0"))
+    fails("a second channel", new, old, f"</channel><channel>{old}")
     print("Appcast requirement checks passed.")
     return 0
 

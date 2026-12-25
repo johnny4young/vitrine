@@ -1014,15 +1014,20 @@ A new release has its own phases and does not interrupt the earlier ones.
 `generate_appcast` adds it to the live feed, and Sparkle offers each Mac the newest version
 open to its group, so an urgent fix stays available while the next release is phased. An
 urgent release does not read the live feed: its feed holds only that version.
-`scripts/check-appcast-requirements.py` checks every item before anything is published.
+`scripts/check-appcast-requirements.py` checks every item before anything is published and
+accepts only what a release writes today, so a new `generate_appcast` option or release-notes
+file needs a change there too.
 
 **When the feed check fails.** A phased release stops if the live feed cannot be read or does
 not offer the latest GitHub release yet. Nothing is public at that point.
 
 - The previous release has just finished: Pages may serve the old feed for 10 minutes. Wait,
   then `gh run rerun <run-id> --failed`.
-- The live feed is broken or incomplete: run the latest release's distribution job again
-  (the commands and limits are in *Stopping a bad rollout*), then re-run the failed job.
+- The live feed is broken or incomplete: run the latest release's distribution job again with
+  the commands of *Stopping a bad rollout* and its tag; they also find a failed or
+  cancelled run. If the job was skipped because an earlier one failed, use
+  `gh run rerun <run-id> --failed` on that run. If the job had already uploaded its Pages
+  artifact, wait until that run is a day old. Then re-run this release's failed job.
 - The previous release was stopped, or its feed cannot be restored: this release must be
   urgent. Delete its tag, which has no release yet, set `IMMEDIATE_ROLLOUT_VERSION` in a new
   pull request, and tag that commit.
@@ -1079,8 +1084,8 @@ build as newer.
    the fix is tagged, because it would replace the fix with the older feed:
 
    ```bash
-   run="$(gh run list --workflow release.yml --event push --branch vPREVIOUS --status success \
-     --limit 1 --json databaseId --jq '.[0].databaseId')"
+   run="$(gh run list --workflow release.yml --event push --branch vPREVIOUS --limit 1 \
+     --json databaseId --jq '.[0].databaseId')"
    job="$(gh run view "$run" --json jobs \
      --jq '.jobs[] | select(.name | startswith("Publish Homebrew, Sparkle feed")) | .databaseId')"
    gh run rerun --job "$job"
