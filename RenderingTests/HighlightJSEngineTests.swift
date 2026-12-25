@@ -14,6 +14,7 @@ struct HighlightJSEngineTests {
         ("csharp", String(repeating: "ab ", count: 16384)),
         ("csharp", String(repeating: "A<b> a<b> c<d> ", count: 3277)),
         ("typescript", String(repeating: "\n", count: 49152)),
+        ("typescript", "function a<" + String(repeating: "a(b, ", count: 9830)),
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
         ("ruby", String(repeating: "\n", count: 49152)),
         ("xml", String(repeating: "<script>", count: 20)),

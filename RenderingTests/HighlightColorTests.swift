@@ -34,6 +34,8 @@ struct HighlightColorTests {
                    kkkkk ... . kkkkk .p p p. .. . kkkkk ......ssssssjjjjs.. kkkkkk llll. ..
         typescript class Repo<T> implements IRepo { private items: Map<string, T> = new Map(); }
                    kkkkk ....... kkkkkkkkkk ..... . kkkkkkk aaaaa. ....bbbbbb. .. . kkk ...... .
+        typescript function pick<T extends { id: string; n?: 1; get(k: B): void /* c */ }>() {}
+                   kkkkkkkk ...... kkkkkkk . aa. bbbbbb. a.. n. ....a. ... bbbb cc c cc .... ..
         typescript const a = () => <div><Script src="/a.js" /><p className="b">text</p></div>;
                    kkkkk . . .. .. geeeggeeeeee aaagsssssss ggge aaaaaaaaagsssg....ggegggeeeg.
         typescript const a = <p><style a={{ b: 'ul > li {' }} /><b id="c">{n + 1}</b></p>;

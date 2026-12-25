@@ -1,7 +1,7 @@
 
 // Appended by vendor-highlightjs.sh. The slow rules of the held Ruby and XML grammars change, and so
-// do the C# and C++ rules that lose colors in 11.13.0. A grammar without the expected rule stops
-// the bundle.
+// do the C#, C++ and TypeScript rules that lose colors in 11.13.0. A grammar without the expected
+// rule stops the bundle.
 {
   const rule = (language, begin) => {
     const found = hljs.getLanguage(language).contains.filter((mode) => String(mode.begin) === begin);
@@ -57,5 +57,19 @@
   // 11.13.0 rejects keywords as function names, which includes `operator()`.
   for (const mode of functionRules("cpp", "|operator|")) {
     mode.begin = mode.begin.replace("|operator|", "|");
+  }
+
+  // 11.13.0 reads the type parameters of a function with a short list of rules. 11.11.1 used all
+  // of them, so members, comments and numbers in `<T extends { id: string }>` had their colors.
+  {
+    const modes = hljs.getLanguage("typescript").contains;
+    const typeParameters = modes
+      .find((mode) => mode.label === "func.def")
+      ?.contains.find((mode) => String(mode.begin) === "/</");
+    if (!typeParameters) throw new Error("highlightjs-patch: typescript has no rule /</");
+    const scopes = ["attr", "comment", "number", "property", "title.function", "variable.constant"];
+    typeParameters.contains.push(
+      ...modes.filter((mode) => scopes.includes(mode.scope ?? mode.className)),
+    );
   }
 }
