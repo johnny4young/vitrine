@@ -37,6 +37,9 @@ can never drift.
   allocate memory without end or crash (`libghostty-vt` 1.1.0). Output with shell-integration
   prompt marks also renders closer to a real terminal: a prompt stays on its own row after a
   resize, and a wrapped command leaves no stale copies behind.
+- Fixed line redactions that could cover the wrong row and leave a secret visible in built-in
+  themes: a token starting with a variation selector, zero-width joiner, or combining mark could
+  drop the lines after it from the rendered code.
 
 ## [2.4.0] - 2026-12-19
 

@@ -72,6 +72,42 @@ struct BuiltInStylesheetTests {
         #expect(result.string == "a <T> && 'b'")
     }
 
+    /// A scalar can join a grapheme with the markup beside it, so markup is matched by scalar.
+    @Test(arguments: ["\u{FE0F}hi", "\u{200D}hi", "\u{0301}hi", "hi\u{0600}"])
+    func joiningScalarsDoNotHideTheMarkup(token: String) {
+        let sheet = BuiltInStylesheet(css: ".hljs{color:#000000}.hljs-string{color:#ff0000}")
+        let html =
+            "a <span class=\"hljs-string\">\(token)</span>\u{FE0F}\nb "
+            + "<span class=\"hljs-string\">c</span>"
+        let result = sheet.attributedString(html: html, font: font)
+        #expect(result.string == "a \(token)\u{FE0F}\nb c")
+        #expect(color(of: "c", in: result) == "#ff0000")
+    }
+
+    @Test func joiningScalarsDoNotHideAnEntity() {
+        let sheet = BuiltInStylesheet(css: "")
+        let result = sheet.attributedString(
+            html: "\u{0600}&lt; &amp;\u{0301} &gt;\u{FE0F}", font: font)
+        #expect(result.string == "\u{0600}< &\u{0301} >\u{FE0F}")
+    }
+
+    /// Line redactions count rows, so a highlighted document must keep every source scalar.
+    @Test(arguments: [
+        (
+            "name: api\nnote: \u{FE0F}hi\npassword: SECRET\nport: 80\nhost: b\n",
+            Language.yaml
+        ),
+        ("a: \"x\"\u{FE0F}\nTOKEN: b\nc: d", .yaml),
+        ("note: \u{200D}hi\nb: \u{0301}c\nd: e\u{0600}\nf: g", .yaml),
+        ("const a = 1\u{FE0F}\u{20E3};", .javascript),
+        ("const a = \"\u{0600}\"; // \u{0600}\nb < \u{0301}c && d;", .javascript),
+    ])
+    func highlightedTextEqualsTheSource(source: String, language: Language) {
+        let result = HighlightManager.shared.attributedString(
+            for: source, language: language, theme: .oneDark, font: font)
+        #expect(Array(result.string.unicodeScalars) == Array(source.unicodeScalars))
+    }
+
     /// One Dark styles `.hljs-meta` and, through `.hljs-meta .hljs-string`, strings inside it;
     /// a Swift attribute must always take the `.hljs-meta` color.
     @Test func oneDarkSwiftAttributeKeepsTheMetaColor() {
