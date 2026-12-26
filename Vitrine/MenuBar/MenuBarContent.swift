@@ -708,6 +708,7 @@ private struct MenuPanelRow: View {
                         isHovered ? VitrineTokens.Text.primary : VitrineTokens.Text.secondary
                     )
                     .frame(width: 15)
+                    .accessibilityHidden(true)
                 Text(title)
                     .font(.system(size: VitrineTokens.FontSize.body))
                     .foregroundStyle(VitrineTokens.Text.primary)
@@ -725,6 +726,7 @@ private struct MenuPanelRow: View {
                                 .strokeBorder(
                                     VitrineTokens.Line.border, lineWidth: Brand.Stroke.hairline)
                         )
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.vertical, 7)
@@ -736,6 +738,7 @@ private struct MenuPanelRow: View {
             .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 9)
         .onHover { isHovered = $0 }
         .motionSensitiveAnimation(.easeInOut(duration: 0.12), value: isHovered)
     }
