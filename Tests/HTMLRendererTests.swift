@@ -518,25 +518,24 @@ struct WebSnapshotSizingTests {
         // Driving the actual bitmap path (the same code the live snapshot uses)
         // against a stand-in image yields a CGImage of exactly source × scale — the
         // determinism guarantee, proven with no web process.
-        let engine = WebSnapshotView()
-        let cg = try #require(
-            engine.cgImage(from: solidImage(width: 300, height: 200), scale: 2))
+        let cg = try WebSnapshotView.cgImageChecked(
+            from: solidImage(width: 300, height: 200), scale: 2)
         #expect(cg.width == 600)
         #expect(cg.height == 400)
     }
 
-    @Test func realDrawAtOneXMatchesTheSourcePointSize() {
-        let engine = WebSnapshotView()
-        let image = engine.cgImage(from: solidImage(width: 320, height: 240), scale: 1)
-        #expect(image?.width == 320)
-        #expect(image?.height == 240)
+    @Test func realDrawAtOneXMatchesTheSourcePointSize() throws {
+        let image = try WebSnapshotView.cgImageChecked(
+            from: solidImage(width: 320, height: 240), scale: 1)
+        #expect(image.width == 320)
+        #expect(image.height == 240)
     }
 
     @Test func theBitmapKeepsAnAlphaChannelSoATransparentBodyStaysTransparent() throws {
         // The context is premultiplied-last (RGBA): a transparent page body must not
         // be flattened onto an opaque background by the snapshot bitmap.
-        let engine = WebSnapshotView()
-        let cg = try #require(engine.cgImage(from: solidImage(width: 64, height: 64), scale: 1))
+        let cg = try WebSnapshotView.cgImageChecked(
+            from: solidImage(width: 64, height: 64), scale: 1)
         let alpha = cg.alphaInfo
         #expect(
             alpha == .premultipliedLast || alpha == .last,
@@ -545,19 +544,19 @@ struct WebSnapshotSizingTests {
 
     @Test func aZeroSizedSourceImageDrawsNoBitmap() {
         // The draw path refuses a zero-sized source rather than returning an empty
-        // image — the caller maps the nil to a typed `snapshotFailed`.
-        let engine = WebSnapshotView()
-        #expect(engine.cgImage(from: NSImage(size: .zero), scale: 2) == nil)
+        // image — the caller surfaces a typed `snapshotFailed`.
+        #expect(throws: WebSnapshotError.snapshotFailed) {
+            try WebSnapshotView.cgImageChecked(from: NSImage(size: .zero), scale: 2)
+        }
     }
 
     @Test func checkedBitmapConversionRejectsUnsafeAreaBeforeAllocating() {
-        let engine = WebSnapshotView()
         let oversized = NSImage(size: CGSize(width: 5_000, height: 5_000))
         #expect(
             throws: WebSnapshotError.renderTooLarge(
                 .pixelCount(actual: 225_000_000, maximum: 40_000_000))
         ) {
-            try engine.cgImageChecked(from: oversized, scale: 3)
+            try WebSnapshotView.cgImageChecked(from: oversized, scale: 3)
         }
     }
 }

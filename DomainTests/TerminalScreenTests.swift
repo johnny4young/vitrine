@@ -373,9 +373,10 @@ struct TerminalGridTests {
     }
 
     @Test func inferRowsFromBottomAddressing() {
-        #expect(TerminalScreen.inferRows("\(esc)[34;1Hstatus") == 34)  // the addressed bottom
-        #expect(TerminalScreen.inferRows("plain \(esc)[31mtext\(esc)[0m") == 40)  // no addressing
-        #expect(TerminalScreen.inferRows("\(esc)[2;1Hx") == 24)  // floor
+        // Addressed bottom row, no addressing default (40), and minimum floor (24).
+        #expect(TerminalScreen.inferDimensions("\(esc)[34;1Hstatus").rows == 34)
+        #expect(TerminalScreen.inferDimensions("plain \(esc)[31mtext\(esc)[0m").rows == 40)
+        #expect(TerminalScreen.inferDimensions("\(esc)[2;1Hx").rows == 24)
     }
 
     // MARK: - Detection: line vs grid routing
@@ -405,21 +406,24 @@ struct TerminalGridTests {
     }
 
     @Test func inferColumnsFloorsAt80AndWidensForContent() {
-        #expect(TerminalScreen.inferColumns("short") == 80)
-        #expect(TerminalScreen.inferColumns(String(repeating: "x", count: 120)) == 120)
-        #expect(TerminalScreen.inferColumns("\(esc)[1;200Hedge") == 200)  // CUP column
+        #expect(TerminalScreen.inferDimensions("short").columns == 80)
+        #expect(TerminalScreen.inferDimensions(String(repeating: "x", count: 120)).columns == 120)
+        // CUP jumps to column 200 and "edge" advances three further columns (200..203).
+        #expect(TerminalScreen.inferDimensions("\(esc)[1;200Hedge").columns == 203)
     }
 
     @Test func inferColumnsCountsWideCharactersAsTwoColumns() {
         // 50 CJK chars span 100 terminal columns; scalar-counting would under-measure to
         // the 80 floor and wrap the line early.
-        #expect(TerminalScreen.inferColumns(String(repeating: "你", count: 50)) == 100)
+        #expect(TerminalScreen.inferDimensions(String(repeating: "你", count: 50)).columns == 100)
     }
 
     @Test func inferColumnsIgnoresEscapeBodies() {
         let longURI = "https://example.com/" + String(repeating: "x", count: 200)
-        #expect(TerminalScreen.inferColumns("\(esc)]8;;\(longURI)\u{07}link\(esc)]8;;\u{07}") == 80)
-        #expect(TerminalScreen.inferColumns("A\(esc)(BC") == 80)
+        #expect(
+            TerminalScreen.inferDimensions("\(esc)]8;;\(longURI)\u{07}link\(esc)]8;;\u{07}")
+                .columns == 80)
+        #expect(TerminalScreen.inferDimensions("A\(esc)(BC").columns == 80)
     }
 
     // MARK: - Hostile parameter magnitudes

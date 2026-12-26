@@ -496,36 +496,10 @@ extension CLIArgumentParser {
     func resolveLineRanges(
         _ raw: String, flag: String
     ) throws -> [ClosedRange<Int>] {
-        let fragments = raw.split(
-            omittingEmptySubsequences: false,
-            whereSeparator: { $0 == "," || $0 == "\n" })
-        guard !fragments.isEmpty else { throw CLIError.invalidValue(flag: flag, value: raw) }
-
-        var ranges: [ClosedRange<Int>] = []
-        for fragment in fragments {
-            let trimmed = fragment.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
-            guard !trimmed.isEmpty else {
-                throw CLIError.invalidValue(flag: flag, value: raw)
-            }
-
-            let bounds = trimmed.split(separator: "-", omittingEmptySubsequences: false)
-            switch bounds.count {
-            case 1:
-                guard let line = positiveLine(bounds[0]) else {
-                    throw CLIError.invalidValue(flag: flag, value: raw)
-                }
-                ranges.append(line...line)
-            case 2:
-                guard let low = positiveLine(bounds[0]), let high = positiveLine(bounds[1]) else {
-                    throw CLIError.invalidValue(flag: flag, value: raw)
-                }
-                ranges.append(min(low, high)...max(low, high))
-            default:
-                throw CLIError.invalidValue(flag: flag, value: raw)
-            }
+        guard let ranges = LineHighlight.parseStrict(raw) else {
+            throw CLIError.invalidValue(flag: flag, value: raw)
         }
-
-        return LineHighlight.normalize(ranges)
+        return ranges
     }
 
     /// `--lines` takes one span, so the gutter has a single first number.
@@ -533,16 +507,6 @@ extension CLIArgumentParser {
         let ranges = try resolveLineRanges(raw, flag: flag)
         guard ranges.count == 1 else { throw CLIError.invalidValue(flag: flag, value: raw) }
         return ranges[0]
-    }
-
-    func positiveLine(_ text: Substring) -> Int? {
-        guard
-            let value = Int(text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)),
-            value >= 1
-        else {
-            return nil
-        }
-        return value
     }
 
     /// Parses and range-checks an explicit terminal capture width (1...1000, the bound

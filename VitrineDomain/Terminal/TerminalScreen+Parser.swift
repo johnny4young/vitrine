@@ -218,7 +218,7 @@ extension TerminalScreen {
     /// `ESC[9223372036854775807C` is enough, and terminal capture is fed by whatever a
     /// program decided to print. Capping the operand rather than the sum keeps every
     /// call site's arithmetic in range. The ceiling is two orders of magnitude above the
-    /// screen bounds (`screenRows` caps at 1000, `inferColumns` at 1000), so clamping is
+    /// screen bounds (`screenRows` caps at 1000, `inferDimensions` at 1000), so clamping is
     /// still what decides the final position and no real capture changes.
     static let maxParameter = 100_000
 

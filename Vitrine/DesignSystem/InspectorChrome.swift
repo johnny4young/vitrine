@@ -1,4 +1,5 @@
 import SwiftUI
+import VitrineRendering
 
 // MARK: - Inspector chrome
 //
@@ -203,5 +204,40 @@ extension InspectorDisclosure where Accessory == EmptyView {
         self.init(
             label: label, summary: summary, identifier: identifier, isExpanded: isExpanded,
             content: content, accessory: { EmptyView() })
+    }
+}
+
+extension View {
+    /// Shared chrome for top editor window toolbars (padding clearing the traffic lights,
+    /// pane surface, bottom hairline divider, and toolbar accessibility container).
+    func windowToolbarChrome(identifier: String) -> some View {
+        self
+            .padding(.vertical, 10)
+            .padding(.trailing, VitrineTokens.Spacing.md)
+            .padding(.leading, 86)
+            .chromeSurface(.pane)
+            .overlay(alignment: .bottom) {
+                Rectangle()
+                    .fill(VitrineTokens.Line.border)
+                    .frame(height: Brand.Stroke.hairline)
+            }
+            .accessibilityContainerIdentifier(identifier)
+            .accessibilityLabel("Toolbar")
+    }
+
+    /// Shared chrome for trailing inspector panes (pane surface, leading 1px hairline
+    /// divider, system text tint, and inspector accessibility container).
+    func inspectorPaneChrome(identifier: String) -> some View {
+        self
+            .chromeSurface(.pane)
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(VitrineTokens.Line.border)
+                    .frame(width: Brand.Stroke.hairline)
+            }
+            .tint(VitrineTokens.Accent.systemText)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Inspector")
+            .accessibilityIdentifier(identifier)
     }
 }

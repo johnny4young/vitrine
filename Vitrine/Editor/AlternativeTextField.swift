@@ -233,13 +233,6 @@ enum AlternativeTextDrafter {
             ?? (try? SnapshotAltText.normalized(summary))
     }
 
-    /// Replaces the description with a fresh heuristic draft as one undoable edit, so a
-    /// redraft never costs typed text for good.
-    static func redraft(in settings: AppSettings, undoManager: UndoManager?) {
-        guard let next = draft(for: settings.config) else { return }
-        applyDraft(next, in: settings, undoManager: undoManager)
-    }
-
     /// Applies a drafted description (heuristic or on-device model) as one undoable edit.
     static func applyDraft(
         _ next: SnapshotAltText, in settings: AppSettings, undoManager: UndoManager?

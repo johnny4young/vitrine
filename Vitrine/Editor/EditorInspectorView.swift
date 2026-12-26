@@ -290,16 +290,7 @@ struct EditorInspectorView: View {
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) { privacyFooter }
-        .chromeSurface(.pane)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
-        .tint(VitrineTokens.Accent.systemText)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Inspector")
-        .accessibilityIdentifier("editor-inspector")
+        .inspectorPaneChrome(identifier: "editor-inspector")
         .onChange(of: settings.documentGeneration) { secretScan = nil }
         .sheet(isPresented: $showingFramePaywall) {
             PaywallSheet(feature: .advancedFrames, entitlements: entitlements)
