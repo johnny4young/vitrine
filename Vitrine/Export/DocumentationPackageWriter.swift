@@ -23,7 +23,7 @@ enum DocumentationPackageWriter {
     ) throws -> URL {
         let manager = FileManager.default
         guard !name.isEmpty, name != ".", name != "..", name.utf8.count <= 255,
-            !name.contains("/"), !name.contains("\\"), !name.contains("\0")
+            !name.utf8.contains(UInt8(ascii: "/")), !name.contains("\\"), !name.contains("\0")
         else { throw WriteError.invalidName }
         guard parent.isFileURL else { throw WriteError.invalidParent }
         let parent = parent.resolvingSymlinksInPath().standardizedFileURL

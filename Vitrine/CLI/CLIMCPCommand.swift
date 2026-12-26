@@ -409,7 +409,8 @@ enum CLIMCPCommand {
             })
         else { return nil }
         // Take the final path component lexically without resolving "." / ".." against CWD.
-        let base = String(trimmed.split(separator: "/").last ?? "")
+        let base =
+            trimmed.unicodeScalars.split(separator: "/").last.map { String(Substring($0)) } ?? ""
         guard !base.isEmpty, base != ".", base != "..",
             !base.hasPrefix("-"), base.utf8.count <= 255
         else { return nil }

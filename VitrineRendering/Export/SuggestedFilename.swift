@@ -49,7 +49,7 @@ public enum SuggestedFilename {
     private static func sanitized(_ candidate: String) -> String {
         var result = ""
         for character in candidate.trimmingCharacters(in: .whitespacesAndNewlines) {
-            if character == "/" || character == ":" || character == "\\" {
+            if character.unicodeScalars.contains(where: { $0 == "/" || $0 == ":" || $0 == "\\" }) {
                 result.append("-")
             } else if character.isWhitespace {
                 if !result.hasSuffix("-") { result.append("-") }
@@ -57,7 +57,7 @@ public enum SuggestedFilename {
                 result.append(character)
             }
         }
-        while result.hasPrefix(".") { result.removeFirst() }
+        while result.unicodeScalars.first == "." { result.unicodeScalars.removeFirst() }
         return String(result.prefix(64))
     }
 

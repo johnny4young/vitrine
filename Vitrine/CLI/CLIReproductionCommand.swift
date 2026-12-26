@@ -65,14 +65,15 @@ struct CLIReproductionCommand {
         if isInert, !argument.isEmpty { return argument }
         var quoted = ""
         var isOpen = false
-        for character in argument {
-            let isEscaped = character == "'" || character == "\\"
+        // By scalar: the shell reads a quote even when a combining mark follows it.
+        for scalar in argument.unicodeScalars {
+            let isEscaped = scalar == "'" || scalar == "\\"
             if isEscaped == isOpen {
                 quoted += "'"
                 isOpen.toggle()
             }
             if isEscaped { quoted += "\\" }
-            quoted.append(character)
+            quoted.unicodeScalars.append(scalar)
         }
         if isOpen { quoted += "'" }
         return quoted.isEmpty ? "''" : quoted

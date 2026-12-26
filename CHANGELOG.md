@@ -40,6 +40,10 @@ can never drift.
 - Fixed line redactions that could cover the wrong row and leave a secret visible in built-in
   themes: a token starting with a variation selector, zero-width joiner, or combining mark could
   drop the lines after it from the rendered code.
+- Fixed HTML and Markdown exports, and copyable shell commands, leaving a quote or other special
+  character unescaped when a combining mark or variation selector followed it, so text such as a
+  file name could inject markup or a command. The same applies to file name checks and to masked
+  values in command headers.
 
 ## [2.4.0] - 2026-12-19
 
