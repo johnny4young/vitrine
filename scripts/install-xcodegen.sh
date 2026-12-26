@@ -10,6 +10,16 @@ if [ -z "$prefix" ] || [ "$prefix" = "/" ]; then
 	echo "error: XCODEGEN_INSTALL_PREFIX must name a dedicated install prefix" >&2
 	exit 1
 fi
+
+if [ -x "$prefix/bin/xcodegen" ] \
+	&& [ -d "$prefix/share/xcodegen/SettingPresets" ] \
+	&& PATH="$prefix/bin:$PATH" "$ROOT/scripts/verify-xcodegen-version.sh" "$prefix/bin/xcodegen" >/dev/null 2>&1; then
+	if [ -n "${GITHUB_PATH:-}" ]; then
+		echo "$prefix/bin" >> "$GITHUB_PATH"
+	fi
+	echo "XcodeGen $XCODEGEN_VERSION already installed in $prefix."
+	exit 0
+fi
 archive_url="https://github.com/yonaskolb/XcodeGen/releases/download/${XCODEGEN_VERSION}/xcodegen.zip"
 temporary_directory="$(mktemp -d "${TMPDIR:-/tmp}/vitrine-xcodegen.XXXXXX")"
 trap 'rm -rf "$temporary_directory"' EXIT
