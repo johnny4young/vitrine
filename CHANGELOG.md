@@ -46,7 +46,8 @@ can never drift.
 - Fixed secrets staying visible when one of those characters, a zero-width joiner or a prepending
   sign sat next to them: `.cast` videos could show the password of a repository URL, a
   `vitrine run` header could show a token, and secret detection could miss an assigned value.
-  Copied commands and saved recipes keep only the file name of such a path.
+  Copied commands and saved recipes keep only the file name of such a path. A mark that turns a
+  letter of a secret or of its name into an accented one can still keep it from being detected.
 
 ## [2.4.0] - 2026-12-19
 

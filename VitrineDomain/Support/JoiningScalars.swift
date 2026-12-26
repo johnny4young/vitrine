@@ -1,24 +1,30 @@
 import Foundation
 
 /// Checks on untrusted text compare ASCII names and delimiters, and a scalar that fuses with its
-/// neighbor into one `Character` hides them.
+/// neighbor into one `Character` hides them. Readings without those scalars only ever add to
+/// what the text as typed yields, and are never shown.
 extension String {
-    /// The text without those scalars. With `keepingAccents`, a mark that spells an accented
-    /// letter stays, so decomposed prose scans like precomposed prose.
-    public nonisolated func droppingJoiningScalars(keepingAccents: Bool = true) -> String {
+    /// The text without its joining scalars, or nil when it has none to drop. With
+    /// `keepingAccents`, a mark that spells an accented letter stays, so decomposed prose
+    /// reads like precomposed prose.
+    public nonisolated func droppingJoiningScalars(keepingAccents: Bool = true) -> String? {
         var text = self
-        text.makeContiguousUTF8()
-        guard text.utf8.contains(where: { $0 >= 0x80 }) else { return text }
+        // Joining scalars start at U+0300, so most lines are ruled out by their bytes.
+        guard text.withUTF8({ $0.contains { $0 >= 0xCC } }),
+            text.unicodeScalars.contains(where: \.joinsNeighbors)
+        else { return nil }
         var kept = String.UnicodeScalarView()
+        var dropped = false
         for scalar in text.unicodeScalars {
-            if scalar.joinsNeighbors {
-                guard keepingAccents, let base = kept.last, scalar.spellsAccent(on: base) else {
-                    continue
-                }
+            if scalar.joinsNeighbors,
+                !(keepingAccents && kept.last.map(scalar.spellsAccent(on:)) == true)
+            {
+                dropped = true
+            } else {
+                kept.append(scalar)
             }
-            kept.append(scalar)
         }
-        return String(kept)
+        return dropped ? String(kept) : nil
     }
 
     /// The last component of a path written in either platform's syntax.
@@ -29,14 +35,17 @@ extension String {
 
 extension Unicode.Scalar {
     fileprivate nonisolated var joinsNeighbors: Bool {
-        guard !isASCII else { return false }
-        if properties.isGraphemeExtend || properties.isEmojiModifier { return true }
-        switch properties.generalCategory {
-        case .format, .spacingMark: return true
-        // The few prepending letters, which fuse with the character after them.
-        default:
-            return (value == 0x0D4E || (0x111C2...0x11F02).contains(value))
-                && "\(self)a".count == 1
+        switch value {
+        // Latin-1, symbols, box drawing, CJK, Hangul and private use hold none.
+        case 0..<0x300, 0x2100..<0x2C00, 0x3400..<0xA000, 0xAC00..<0xF900: false
+        // An enclosing keycap draws another symbol, so `1⃣.2⃣` is no address.
+        case 0x20E3: false
+        // The joiner, emoji modifiers, and the signs that fuse with the character after them.
+        case 0x200D, 0x1F3FB...0x1F3FF, 0x600...0x605, 0x6DD, 0x70F, 0x890, 0x891, 0x8E2, 0xD4E,
+            0x110BD, 0x110CD, 0x111C2, 0x111C3, 0x113D1, 0x1193F, 0x11941, 0x11A3A,
+            0x11A84...0x11A89, 0x11D46, 0x11F02:
+            true
+        default: properties.isGraphemeExtend || properties.generalCategory == .spacingMark
         }
     }
 

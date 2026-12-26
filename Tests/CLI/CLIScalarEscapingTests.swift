@@ -91,4 +91,31 @@ struct CLIScalarEscapingTests {
         #expect(throws: CLIError.self) { try CLIRenderer.runBatch(options) }
         #expect(try Data(contentsOf: report) == Data("keep".utf8))
     }
+
+    @Test func runHeaderMasksAWebhookAfterAKeycap() {
+        let token = "Zq8sLm2V" + "x9Rt4Kp7" + "Wn3BqQ12"
+        let url = "https://hooks.slack.com/services/T0123456789/B0123456789/" + token
+
+        let header = CLIRunHeader.command(["curl", "1\u{FE0F}\u{20E3}" + url])
+
+        #expect(!has(header, token))
+    }
+
+    @Test(arguments: [
+        ("https://h/?token=abc123&q=हिन्दी", "q=हिन्दी"),
+        ("https://me:abc123@h/cafe\u{0301}", "cafe\u{0301}"),
+        ("https://h/?token=abc123&by=👨\u{200D}👩\u{200D}👧", "👨\u{200D}👩\u{200D}👧"),
+    ])
+    func runHeaderKeepsTheRestOfAMaskedWordAsTyped(argument: String, kept: String) {
+        let header = CLIRunHeader.command(["x", argument])
+
+        #expect(has(header, kept))
+        #expect(!has(header, "abc123"))
+    }
+
+    @Test func runHeaderShowsDecomposedProseAsTyped() {
+        let prose = "password: Überprüfungsprozessen".decomposedStringWithCanonicalMapping
+
+        #expect(has(CLIRunHeader.command(["git", prose]), prose))
+    }
 }

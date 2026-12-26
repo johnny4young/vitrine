@@ -32,9 +32,7 @@ struct CastSecretIndex {
         var found = Set<Int>()
         var isInKey = false
         var sawKeyBody = false
-        for (index, shown) in lines.enumerated() where !shown.isEmpty {
-            // Indexed and matched without joining scalars, which hide a URL's delimiters.
-            let line = shown.droppingJoiningScalars()
+        for (index, line) in lines.enumerated() where !line.isEmpty {
             let kinds = kinds(of: line)
             if isInKey, !kinds.isBanner {
                 let closes = line.contains("-----END")
@@ -57,7 +55,12 @@ struct CastSecretIndex {
             if kinds.isSecret {
                 found.insert(index)
                 if indexedLines.insert(line).inserted {
-                    for secret in Self.secrets(in: line) { add(secret) }
+                    // A joining scalar can hide where a URL's password starts, so a line
+                    // that has one is indexed a second time without them.
+                    for reading in [line, line.droppingJoiningScalars()].compactMap(\.self)
+                    where Self.scan(reading).contains(where: { $0.kind != "private-key" }) {
+                        for secret in Self.secrets(in: reading) { add(secret) }
+                    }
                 }
             }
         }
@@ -73,11 +76,19 @@ struct CastSecretIndex {
         return !links.isEmpty && !addSecrets(in: links).isEmpty
     }
 
-    func showsSecret(_ shown: String) -> Bool {
-        let line = shown.droppingJoiningScalars()
+    func showsSecret(_ line: String) -> Bool {
+        guard hasPrivateKey || !pieces.isEmpty || !starts.isEmpty || !shortSecrets.isEmpty else {
+            return false
+        }
+        return matches(line) || line.droppingJoiningScalars().map(matches) == true
+    }
+
+    private func matches(_ line: String) -> Bool {
         if hasPrivateKey, Self.longestKeyRun(in: line).count >= 40 { return true }
-        // By bytes: an accent on the last letter must not hide a short secret.
-        if shortSecrets.contains(where: { line.utf8.firstRange(of: $0.utf8) != nil }) {
+        // Also by bytes: an accent on the last letter must not hide a short secret.
+        if shortSecrets.contains(where: {
+            line.contains($0) || line.utf8.firstRange(of: $0.utf8) != nil
+        }) {
             return true
         }
         guard !pieces.isEmpty || !starts.isEmpty else { return false }
@@ -97,6 +108,11 @@ struct CastSecretIndex {
     }
 
     // MARK: - Indexing
+
+    /// Each reading is judged as typed; the second reading is a text of its own.
+    private static func scan(_ text: String) -> [SecretScanner.Match] {
+        SecretScanner.scan(text, readingPastJoiners: false)
+    }
 
     private mutating func kinds(of line: String) -> (isBanner: Bool, isSecret: Bool) {
         if let known = kindsByLine[line] { return known }
@@ -169,7 +185,7 @@ struct CastSecretIndex {
         // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
         // password may hold an `@` too, so only a provider's token is cut there.
         let user = word.lastIndex(of: "@").map { word[..<$0] }
-        let isToken = user.map { SecretScanner.scan(String($0)) }?
+        let isToken = user.map { Self.scan(String($0)) }?
             .contains { $0.kind != "assigned-secret" }
         let local = isToken == true ? user ?? word : word
         let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
@@ -184,13 +200,13 @@ struct CastSecretIndex {
     /// its text then finds a secret shown twice. Too many candidates would rescan too often, and
     /// a context with no finding of its own cannot tell them apart.
     private static func decisive(_ candidates: [Substring], in context: Substring) -> Substring? {
-        guard candidates.count <= maxAblations, !SecretScanner.scan(String(context)).isEmpty
+        guard candidates.count <= maxAblations, !Self.scan(String(context)).isEmpty
         else { return nil }
-        return candidates.last { SecretScanner.scan(removing($0, from: context)).isEmpty }
+        return candidates.last { Self.scan(removing($0, from: context)).isEmpty }
             ?? candidates.last {
                 // Two values can share one name; without it neither is a finding either.
                 $0.count >= shortestValue && !isName($0, in: context)
-                    && SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
+                    && Self.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
             }
     }
 
