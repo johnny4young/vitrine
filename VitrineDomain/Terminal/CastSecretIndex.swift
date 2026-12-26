@@ -32,7 +32,9 @@ struct CastSecretIndex {
         var found = Set<Int>()
         var isInKey = false
         var sawKeyBody = false
-        for (index, line) in lines.enumerated() where !line.isEmpty {
+        for (index, shown) in lines.enumerated() where !shown.isEmpty {
+            // Indexed and matched without joining scalars, which hide a URL's delimiters.
+            let line = shown.droppingJoiningScalars()
             let kinds = kinds(of: line)
             if isInKey, !kinds.isBanner {
                 let closes = line.contains("-----END")
@@ -71,9 +73,13 @@ struct CastSecretIndex {
         return !links.isEmpty && !addSecrets(in: links).isEmpty
     }
 
-    func showsSecret(_ line: String) -> Bool {
+    func showsSecret(_ shown: String) -> Bool {
+        let line = shown.droppingJoiningScalars()
         if hasPrivateKey, Self.longestKeyRun(in: line).count >= 40 { return true }
-        if shortSecrets.contains(where: line.contains) { return true }
+        // By bytes: an accent on the last letter must not hide a short secret.
+        if shortSecrets.contains(where: { line.utf8.firstRange(of: $0.utf8) != nil }) {
+            return true
+        }
         guard !pieces.isEmpty || !starts.isEmpty else { return false }
         let bytes = Array(line.utf8)
         var piece: UInt64 = 0

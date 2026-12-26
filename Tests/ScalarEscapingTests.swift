@@ -87,8 +87,11 @@ struct ScalarEscapingTests {
 
     @Test(arguments: marks)
     func writersRejectASeparatorInAName(mark: String) throws {
-        let directory = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: directory) }
+        // Nested, so a write that leaves the folder still lands inside what gets removed.
+        let root = try temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let directory = root.appending(path: "inner")
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let name = "../\(mark)x"
 
         #expect(throws: (any Error).self) {
@@ -105,5 +108,13 @@ struct ScalarEscapingTests {
         try Data().write(to: nested.appending(path: "\(mark)f.png"))
         let store = BackgroundImageStore(directory: directory)
         #expect(store.url(for: ImageReference(fileName: "a/\(mark)f.png")) == nil)
+
+        try Data().write(to: directory.appending(path: "a\\\(mark)f.png"))
+        #expect(store.url(for: ImageReference(fileName: "a\\\(mark)f.png")) == nil)
+        #expect(throws: DocumentationPackageWriter.WriteError.invalidName) {
+            try DocumentationPackageWriter.writeSynchronously(
+                DocumentationPackage(config: SnapshotConfig(), png: Data(), representations: []),
+                parent: directory, name: "a\\\(mark)b")
+        }
     }
 }

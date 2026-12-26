@@ -276,8 +276,8 @@ nonisolated public struct BackgroundImageStore: Sendable {
         // names are content-addressed SHA-256 hex (+ extension), which never start with a
         // dot or contain a separator.
         let name = reference.fileName
-        guard !name.isEmpty, !name.utf8.contains(UInt8(ascii: "/")), !name.contains("\\"),
-            !name.hasPrefix(".")
+        guard !name.isEmpty, !name.utf8.contains(UInt8(ascii: "/")),
+            !name.utf8.contains(UInt8(ascii: "\\")), name.utf8.first != UInt8(ascii: ".")
         else { return nil }
         let candidate = directory.appendingPathComponent(name, isDirectory: false)
         guard FileManager.default.fileExists(atPath: candidate.path) else { return nil }

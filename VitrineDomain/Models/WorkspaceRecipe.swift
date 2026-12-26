@@ -65,9 +65,8 @@ public struct WorkspaceRecipe: Codable, Equatable, Sendable {
         /// hand-built or older documents. No workspace path should travel with a
         /// portable recipe, regardless of platform path syntax.
         private static func portableHeader(_ header: SnapshotMetadata) -> SnapshotMetadata {
-            let leaf = header.filename?.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last
             return SnapshotMetadata(
-                filename: leaf.map(String.init), title: header.title, caption: header.caption,
+                filename: header.filename?.pathLeaf, title: header.title, caption: header.caption,
                 showLanguageBadge: header.showLanguageBadge)
         }
     }

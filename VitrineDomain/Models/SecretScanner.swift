@@ -290,7 +290,7 @@ public enum SecretScanner {
         var matches: [Match] = []
         var insidePrivateKeyBlock = false
         for (index, rawLine) in text.components(separatedBy: "\n").enumerated() {
-            var line = rawLine
+            var line = rawLine.droppingJoiningScalars()
             var matchedPrivateKeyBanner = false
             var hasAssignmentOperator = false
             let candidateRules: [Rule] = line.withUTF8 { utf8 in

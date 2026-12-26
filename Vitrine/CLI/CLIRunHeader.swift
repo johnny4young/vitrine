@@ -30,9 +30,12 @@ enum CLIRunHeader {
     static func command(_ arguments: [String]) -> String {
         var expectation: Expectation?
         return arguments.map { argument in
-            let shown = masked(argument, after: expectation)
-            expectation = Self.expectation(after: argument)
-            return quoted(shown)
+            // Read without the scalars that hide a name or delimiter from the checks; the
+            // word shows as typed unless that reading has something to mask.
+            let plain = argument.droppingJoiningScalars(keepingAccents: false)
+            let shown = masked(plain, after: expectation)
+            expectation = Self.expectation(after: plain)
+            return quoted(shown == plain ? argument : shown)
         }.joined(separator: " ")
     }
 
@@ -61,9 +64,6 @@ enum CLIRunHeader {
 
     private static func masked(_ argument: String, after expectation: Expectation?) -> String {
         // A value may itself start with `-`, so an expected value is masked whatever it looks like.
-        // A joining scalar hides a delimiter or short flag from the checks below, so such a
-        // word shows nothing.
-        if hidesMarkup(argument) { return mask }
         switch expectation {
         case .value: return mask
         case .user where argument.contains(":"): return mask
@@ -94,16 +94,6 @@ enum CLIRunHeader {
             }
         }
         return SecretScanner.scan(text).isEmpty ? text : mask
-    }
-
-    private static func hidesMarkup(_ argument: String) -> Bool {
-        argument.contains { character in
-            character.unicodeScalars.count > 1
-                && character.unicodeScalars.contains { $0 == "=" || $0 == ":" }
-        }
-            || ["-p", "-P", "-u", "-H"].contains {
-                argument.utf8.starts(with: $0.utf8) && !argument.hasPrefix($0)
-            }
     }
 
     /// `Authorization: Basic …` becomes `Authorization: ••••`; other headers stay as typed.
