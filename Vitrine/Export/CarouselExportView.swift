@@ -82,6 +82,7 @@ struct CarouselExportView: View {
 
     /// Live "completed/total" while the batch runs; `nil` when idle.
     @State private var progress: (completed: Int, total: Int)?
+    @State private var exportTask: Task<Void, Never>?
 
     init(
         baseConfig: SnapshotConfig, profile: ColorProfile, feedback: FeedbackDisplay,
@@ -243,6 +244,10 @@ struct CarouselExportView: View {
         }
         .task(id: OutputPlan(folder: folder, slideCount: pageCount, output: splitModel.output)) {
             refreshPlannedFilenames()
+        }
+        .onDisappear {
+            exportTask?.cancel()
+            exportTask = nil
         }
     }
 
@@ -571,7 +576,7 @@ struct CarouselExportView: View {
     }
 
     private func exportSlides() {
-        guard rule == nil else { return }
+        guard rule == nil, exportTask == nil else { return }
         // A click can land before the split catches up with the last stepper tick.
         let pages = request.split.slides(of: request.code)
         guard !pages.isEmpty else { return }
@@ -587,12 +592,16 @@ struct CarouselExportView: View {
         let fit = currentFit.flatMap { pages == fitRequest.slides ? $0 : nil }
         failureNote = nil
         progress = (0, ExportManager.carouselProgressUnits(slideCount: pageCount, output: output))
-        Task {
+        exportTask = Task {
+            defer {
+                progress = nil
+                exportTask = nil
+            }
             let result = await ExportManager.exportCarousel(
                 baseConfig, slides: pages, cues: cues, size: size, fit: fit, output: output,
                 extras: extras, to: directory, profile: profile,
                 onProgress: { completed, total in progress = (completed, total) })
-            progress = nil
+            guard !Task.isCancelled else { return }
             let completion = BatchExportCompletion(
                 written: result.written,
                 failed: result.failed,

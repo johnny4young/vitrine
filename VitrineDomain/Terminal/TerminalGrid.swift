@@ -2,11 +2,11 @@ import Foundation
 
 /// One cell of a reconstructed terminal screen and the SGR style it was drawn with. A
 /// blank cell is a space in the default style.
-public struct TerminalCell: Equatable, Sendable {
+public struct TerminalCell: Equatable, Hashable, Sendable {
     /// What occupies the cell: a grapheme — a base scalar plus any combining marks — or
     /// the right half of a wide (double-width) character to its left, a placeholder that
     /// owns no glyph and is never emitted (the head to its left carries the text).
-    public enum Content: Equatable, Sendable {
+    public enum Content: Equatable, Hashable, Sendable {
         case grapheme(String)
         case continuation
     }

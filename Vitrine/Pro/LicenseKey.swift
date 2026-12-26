@@ -110,7 +110,13 @@ import os
         func write(_ data: Data?) -> Bool {
             guard let data else {
                 let status = SecItemDelete(baseQuery as CFDictionary)
-                return status == errSecSuccess || status == errSecItemNotFound
+                guard status == errSecSuccess || status == errSecItemNotFound else {
+                    Log.settings.error(
+                        "The license Keychain item could not be removed (status \(status, privacy: .public))"
+                    )
+                    return false
+                }
+                return true
             }
 
             // macOS ignores the accessibility attribute without the data-protection keychain,
@@ -123,47 +129,103 @@ import os
                 baseQuery as CFDictionary,
                 attributes as CFDictionary)
             if updateStatus == errSecSuccess { return true }
-            guard updateStatus == errSecItemNotFound else { return false }
+            guard updateStatus == errSecItemNotFound else {
+                Log.settings.error(
+                    "The license Keychain item could not be updated (status \(updateStatus, privacy: .public))"
+                )
+                return false
+            }
 
             var add = baseQuery
             for (key, value) in attributes {
                 add[key] = value
             }
-            return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+            let addStatus = SecItemAdd(add as CFDictionary, nil)
+            if addStatus != errSecSuccess {
+                Log.settings.error(
+                    "The license Keychain item could not be added (status \(addStatus, privacy: .public))"
+                )
+                return false
+            }
+            return true
         }
+    }
+
+    enum KeychainLicenseReadError: Error, Equatable {
+        case invalidUTF8
     }
 
     /// Persists the token as a generic-password Keychain item. Not a hard DRM boundary (a
     /// determined user can still export their own item), but it raises seat-sharing well above
     /// `cat`-ing a preferences plist.
     struct KeychainLicenseStore: LicenseTokenStore {
-        private let dataStore = KeychainLicenseDataStore(account: "license-token")
+        private let readData: () throws -> Data?
+        private let writeData: (Data?) -> Bool
+
+        init() {
+            let dataStore = KeychainLicenseDataStore(account: "license-token")
+            self.readData = { try dataStore.read() }
+            self.writeData = { dataStore.write($0) }
+        }
+
+        init(
+            readData: @escaping () throws -> Data?,
+            writeData: @escaping (Data?) -> Bool = { _ in true }
+        ) {
+            self.readData = readData
+            self.writeData = writeData
+        }
 
         func read() throws -> String? {
-            try dataStore.read().flatMap { String(data: $0, encoding: .utf8) }
+            guard let data = try readData() else { return nil }
+            guard let token = String(data: data, encoding: .utf8) else {
+                Log.settings.error("The license token in Keychain is not valid UTF-8")
+                throw KeychainLicenseReadError.invalidUTF8
+            }
+            return token
         }
 
         @discardableResult
         func write(_ token: String?) -> Bool {
-            dataStore.write(token?.data(using: .utf8))
+            writeData(token?.data(using: .utf8))
         }
     }
 
     /// Stores the credential record under a separate Keychain account. It is
     /// neither synced through iCloud nor mirrored to disk.
     struct KeychainLicenseActivationRecordStore: LicenseActivationRecordStore {
-        private let dataStore = KeychainLicenseDataStore(account: "activation-record")
+        private let readData: () throws -> Data?
+        private let writeData: (Data?) -> Bool
+
+        init() {
+            let dataStore = KeychainLicenseDataStore(account: "activation-record")
+            self.readData = { try dataStore.read() }
+            self.writeData = { dataStore.write($0) }
+        }
+
+        init(
+            readData: @escaping () throws -> Data?,
+            writeData: @escaping (Data?) -> Bool = { _ in true }
+        ) {
+            self.readData = readData
+            self.writeData = writeData
+        }
 
         func read() throws -> LicenseActivationRecord? {
-            guard let data = try dataStore.read() else { return nil }
-            return try? JSONDecoder().decode(LicenseActivationRecord.self, from: data)
+            guard let data = try readData() else { return nil }
+            do {
+                return try JSONDecoder().decode(LicenseActivationRecord.self, from: data)
+            } catch {
+                Log.settings.error("The license activation record in Keychain could not be decoded")
+                throw error
+            }
         }
 
         @discardableResult
         func write(_ record: LicenseActivationRecord?) -> Bool {
-            guard let record else { return dataStore.write(nil) }
+            guard let record else { return writeData(nil) }
             guard let data = try? JSONEncoder().encode(record) else { return false }
-            return dataStore.write(data)
+            return writeData(data)
         }
     }
 
@@ -200,18 +262,43 @@ import os
                     try fileManager.removeItem(at: url)
                     return true
                 } catch {
+                    let nsError = error as NSError
+                    Log.settings.error(
+                        "Failed to remove CLI token file (\(nsError.domain, privacy: .public) \(nsError.code, privacy: .public))"
+                    )
                     return false
                 }
             }
+            let directory = url.deletingLastPathComponent()
+            let temporaryURL = directory.appendingPathComponent(
+                ".pro-license.\(UUID().uuidString).tmp", isDirectory: false)
             do {
                 try fileManager.createDirectory(
-                    at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    at: directory, withIntermediateDirectories: true)
                 guard let data = token.data(using: .utf8) else { return false }
-                try data.write(to: url, options: [.atomic])
-                try fileManager.setAttributes(
-                    [.posixPermissions: 0o600], ofItemAtPath: url.path)
+                guard
+                    fileManager.createFile(
+                        atPath: temporaryURL.path,
+                        contents: data,
+                        attributes: [.posixPermissions: 0o600])
+                else {
+                    Log.settings.error("Failed to stage 0600 CLI token file")
+                    return false
+                }
+                guard Darwin.rename(temporaryURL.path, url.path) == 0 else {
+                    let err = errno
+                    try? fileManager.removeItem(at: temporaryURL)
+                    Log.settings.error(
+                        "Failed to publish CLI token file (errno \(err, privacy: .public))")
+                    return false
+                }
                 return true
             } catch {
+                try? fileManager.removeItem(at: temporaryURL)
+                let nsError = error as NSError
+                Log.settings.error(
+                    "Failed to write CLI token file (\(nsError.domain, privacy: .public) \(nsError.code, privacy: .public))"
+                )
                 return false
             }
         }

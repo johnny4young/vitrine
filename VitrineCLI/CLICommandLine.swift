@@ -188,9 +188,15 @@ public enum CLICommandLine {
         exit(error.exitCode)
     }
 
+    private static var isRenderingPrepared = false
+
     /// Brings AppKit up so ImageRenderer and Highlightr work without a Dock icon,
-    /// app-switcher entry, or menu bar.
+    /// app-switcher entry, or menu bar. Idempotent so repeated `vitrine mcp` render calls
+    /// do not re-enumerate and re-register bundled fonts.
     private static func prepareRendering() {
+        guard !isRenderingPrepared else { return }
+        isRenderingPrepared = true
+
         let application = NSApplication.shared
         application.setActivationPolicy(.accessory)
 

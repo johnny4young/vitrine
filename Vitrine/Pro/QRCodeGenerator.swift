@@ -13,6 +13,8 @@ enum QRCodeGenerator {
     /// and dense enough for a typical `https://` profile or repo URL.
     static let targetPixelWidth = 165
 
+    private static let context = CIContext(options: [.useSoftwareRenderer: false])
+
     /// Builds a sharp QR bitmap for `link`, or `nil` for an empty/undecodable string.
     /// Level-M error correction is the scanning-robustness sweet spot for a chip that
     /// sits on a styled image.
@@ -31,7 +33,6 @@ enum QRCodeGenerator {
         let factor = max(1, (CGFloat(targetPixelWidth) / moduleWidth).rounded(.down))
         let scaled = output.transformed(by: CGAffineTransform(scaleX: factor, y: factor))
 
-        let context = CIContext(options: [.useSoftwareRenderer: false])
         return context.createCGImage(scaled, from: scaled.extent)
     }
 }

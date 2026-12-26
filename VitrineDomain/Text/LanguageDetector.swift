@@ -305,9 +305,18 @@ public enum MarkdownFence {
             .map(String.init)
 
         var blocks: [Block] = []
+        var unclosedMinLength: [Character: Int] = [:]
         var index = 0
         while index < lines.count {
             guard let opening = fenceMarker(lines[index]) else {
+                index += 1
+                continue
+            }
+            // Once an earlier scan to EOF found no closing fence of length <= opening.length
+            // for this character, no later opening of at least that length can close either.
+            if let minUnclosed = unclosedMinLength[opening.character],
+                opening.length >= minUnclosed
+            {
                 index += 1
                 continue
             }
@@ -347,6 +356,8 @@ public enum MarkdownFence {
                     Block(code: body.joined(separator: "\n"), declaredLanguage: declared))
                 index = cursor + 1
             } else {
+                unclosedMinLength[opening.character] = min(
+                    unclosedMinLength[opening.character] ?? .max, opening.length)
                 index += 1
             }
         }

@@ -108,6 +108,15 @@ struct LanguageDetectorTests {
     func detectsLanguages(_ snippet: String, _ expected: Language) {
         #expect(LanguageDetector.detect(snippet) == expected)
     }
+
+    @Test func unclosedMarkdownFencesStayLinearAndPreserveLaterClosedBlocks() {
+        let unclosed = Array(repeating: "```swift", count: 4_000).joined(separator: "\n")
+        let input = unclosed + "\n~~~~python\nprint(1)\n~~~~\n"
+        let blocks = MarkdownFence.codeBlocks(in: input)
+        #expect(blocks.count == 1)
+        #expect(blocks.first?.code == "print(1)")
+        #expect(blocks.first?.declaredLanguage == .python)
+    }
 }
 
 @Suite("ExportManager")
