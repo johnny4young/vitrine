@@ -15,7 +15,7 @@ can never drift.
 ### Changed
 
 - Updated the vendored **Highlight.js** from 11.11.1 to 11.13.0 and bundled 46 grammars instead
-  of 192, which cuts the bundle from 1.09 MB to 187 KB. Shell flags, YAML anchors, Go method
+  of 192, which cuts the bundle from 1.09 MB to 189 KB. Shell flags, YAML anchors, Go method
   names, and CSS details gain color, and several wrongly colored tokens in Rust, C, and C++ are
   corrected. Dart, HTML and XML, Java, Python, Ruby, and Swift keep their 11.11.1 grammars,
   because the newer ones take colors away from ordinary code. Plain Text may be colored as a
@@ -27,7 +27,10 @@ can never drift.
 ### Fixed
 
 - Stopped **Plain Text** documents from freezing the editor for seconds: language guessing now
-  reads up to 8 KB from the start, middle, and end instead of the whole text.
+  reads up to 8 KB from the start, middle, and end instead of the whole text. A Git diff is
+  recognized by its hunks, so a long one keeps its added and removed colors.
+- Fixed line redactions that could cover the wrong rows and leave a secret visible: text with
+  Windows line endings, or with a lone carriage return, could render with extra rows.
 - Fixed Markdown, C, C#, TypeScript, Perl, Ruby, and HTML snippets with certain repeated
   patterns that made Highlight.js run for seconds.
 - Pasting a license key of another app, such as Gancho or Portavoz, no longer uses up one of that

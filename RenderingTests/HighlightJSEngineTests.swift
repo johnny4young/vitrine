@@ -8,20 +8,26 @@ import VitrineDomain
 @MainActor
 @Suite("Highlight.js engine")
 struct HighlightJSEngineTests {
-    /// Each input takes seconds in an unpatched Highlight.js 11.11.1.
-    @Test(arguments: [
+    /// Each input takes seconds in an unpatched Highlight.js.
+    private nonisolated static let backtrackingInput: [(String, String)] = [
         ("markdown", String(repeating: "[a](", count: 1536)),
         ("c", String(repeating: "a ", count: 8192)),
         ("csharp", String(repeating: "ab ", count: 16384)),
         ("csharp", String(repeating: "A<b> a<b> c<d> ", count: 3277)),
         ("typescript", String(repeating: "\n", count: 49152)),
         ("typescript", "function a<" + String(repeating: "a(b, ", count: 9830)),
+        ("nginx", "a ~" + String(repeating: "a", count: 65536)),
+        ("nginx", "a " + String(repeating: "a.", count: 16384)),
+        ("erlang", String(repeating: "\"", count: 32768)),
+        ("erlang", "{" + String(repeating: "a", count: 32768)),
         ("perl", "sub foo" + String(repeating: " ", count: 49152) + "{"),
         ("ruby", String(repeating: "\n", count: 49152)),
         ("xml", String(repeating: "<script>", count: 20)),
         ("xml", String(repeating: "<script />", count: 4000)),
         ("xml", String(repeating: "<style><script>", count: 20)),
-    ])
+    ]
+
+    @Test(arguments: backtrackingInput)
     func backtrackingInputFinishesQuickly(_ language: String, _ code: String) throws {
         let engine = try #require(HighlightJSEngine())
         let took = ContinuousClock().measure {
@@ -105,6 +111,67 @@ struct HighlightJSEngineTests {
 
     private func detectedLanguage(of code: String, in engine: HighlightJSEngine) -> String? {
         engine.autoDetected(code)?.objectForKeyedSubscript("language")?.toString()
+    }
+
+    @Test func longDiffWithFewHeadersIsADiff() throws {
+        let engine = try #require(HighlightJSEngine())
+        let changes = String(
+            repeating: " func load() -> Int {\n-    let a = 1\n+    let a = 2\n     return a\n }\n",
+            count: 200)
+        let diff =
+            "commit 1a2b3c\nAuthor: A <a@b.c>\n\n    Change the values.\n\n"
+            + "diff --git a/A.swift b/A.swift\nindex 1a2b3c..4d5e6f 100644\n"
+            + "--- a/A.swift\n+++ b/A.swift\n@@ -1,800 +1,800 @@\n" + changes
+        #expect(detectedLanguage(of: diff, in: engine) == "diff")
+        #expect(HighlightJSEngine.isDiff(diff.replacingOccurrences(of: "\n", with: "\r\n")))
+    }
+
+    @Test(arguments: [
+        "The header is:\n\n@@ -1,2 +1,2 @@\n\nIt names the lines.\nThen comes the text.\n",
+        "# Fix\n\n```diff\ndiff --git a/a b/a\n@@ -1 +1 @@\n-old\n+new\n```\n\nIt works.\nTry it.\nBye.\n",
+        "10:01 apply a.patch\n@@ -1,2 +1,2 @@\n10:02 hunk failed\n10:03 stop\n",
+        "- one\n- two\n+ three\n@@ -a +b\n",
+    ])
+    func textThatQuotesAHunkIsNotADiff(_ text: String) {
+        #expect(!HighlightJSEngine.isDiff(text))
+    }
+
+    private nonisolated static let brokenSelector = "a [b\r\nc\r\n] { }\r\n"
+    private nonisolated static let unusualLineBreaks: [(Language, String)] = [
+        (
+            .plaintext,
+            "# service notes\r\nallowed hosts [\r\n  a.internal\r\n  b.internal\r\n]\r\n"
+                + (0..<200).map {
+                    "step \($0): restart worker, then check the queue; it must end\r\n"
+                }
+                .joined() + "API_TOKEN=abc123\r\nend"
+        ),
+        (.javascript, "const a = css`\r\n" + brokenSelector + "`;\r\nTOKEN"),
+        (.css, brokenSelector + "a [b\rc\u{2028}d\u{2029}e\n] { }\nTOKEN"),
+        (.swift, "let a = 1\rlet b = 2\u{2028}let c = 3\nTOKEN"),
+    ]
+
+    /// Redactions name source lines and cover rendered rows, so an extra row uncovers a secret.
+    @Test(arguments: unusualLineBreaks)
+    func renderedRowsMatchSourceLines(_ language: Language, _ code: String) throws {
+        let engine = try #require(HighlightJSEngine())
+        let palette = ThemePalette(
+            background: try #require(HexColor("#000000")),
+            foreground: try #require(HexColor("#FFFFFF")))
+        let font = NSFont.monospacedSystemFont(ofSize: 13, weight: .regular)
+        let builtIn = HighlightManager.shared.attributedString(
+            for: code, language: language, theme: .oneDark, font: font)
+        let custom = try #require(
+            CustomThemeRenderer(engine: engine).attributedString(
+                for: code, language: language, palette: palette, font: font))
+        for text in [builtIn, custom] {
+            let rows = LineSplitter.attributedLines(of: AttributedString(text))
+            #expect(rows.count == LineSplitter.lineCount(of: code))
+            let token = rows.firstIndex { String($0.characters).contains("TOKEN") }
+            let lines = code.components(separatedBy: "\n")
+            #expect(token == lines.firstIndex { $0.contains("TOKEN") })
+        }
+        #expect(builtIn.string == code)
     }
 
     @Test func largePlainTextIsDetectedFromSamples() throws {

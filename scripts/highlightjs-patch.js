@@ -1,7 +1,7 @@
 
-// Appended by vendor-highlightjs.sh. The slow rules of the held Ruby and XML grammars change, and so
-// do the C#, C++ and TypeScript rules that lose colors in 11.13.0. A grammar without the expected
-// rule stops the bundle.
+// Appended by vendor-highlightjs.sh. The slow rules of the held Ruby and XML grammars and of nginx
+// and Erlang change, and so do the C#, C++ and TypeScript rules that lose colors in 11.13.0. A
+// grammar without the expected rule stops the bundle.
 {
   const rule = (language, begin) => {
     const found = hljs.getLanguage(language).contains.filter((mode) => String(mode.begin) === begin);
@@ -71,5 +71,59 @@
     typeParameters.contains.push(
       ...modes.filter((mode) => scopes.includes(mode.scope ?? mode.className)),
     );
+  }
+
+  // Replaces a rule at any depth of a grammar.
+  const replaceRule = (language, from, to) => {
+    let found = false;
+    const seen = new Set();
+    const visit = (mode) => {
+      if (typeof mode !== "object" || mode === null || seen.has(mode)) return;
+      seen.add(mode);
+      for (const [key, value] of Object.entries(mode)) {
+        if ((value?.source ?? value) !== from) visit(value);
+        else [mode[key], found] = [to, true];
+      }
+    };
+    visit(hljs.getLanguage(language).contains);
+    if (!found) throw new Error(`highlightjs-patch: ${language} has no rule ${from}`);
+  };
+
+  // Each letter of a long run read the rest of the run. No real name is longer than these limits.
+  const nginxName = String.raw`[a-zA-Z_]\w*`;
+  const shortNginxName = String.raw`[a-zA-Z_]\w{0,255}`;
+  for (const [from, to] of [
+    [String.raw`${nginxName}(?=\s+\{)`, String.raw`${shortNginxName}(?=\s+\{)`],
+    [String.raw`(?=${nginxName}\s)`, String.raw`(?=${shortNginxName}\s)`],
+    ["([a-z]+):/", "([a-z]{1,255}):/"],
+    [String.raw`([a-z\-]+\.)+\*`, String.raw`([a-z\-]{1,63}\.){1,8}\*`],
+  ]) {
+    replaceRule("nginx", from, to);
+  }
+  const atom = "[a-z'][a-zA-Z0-9_']*";
+  const shortAtom = "[a-z'][a-zA-Z0-9_']{0,255}";
+  for (const end of ["", String.raw`\(`]) {
+    replaceRule(
+      "erlang",
+      `(${atom}:${atom}|${atom})${end}`,
+      `(${shortAtom}:${shortAtom}|${shortAtom})${end}`,
+    );
+  }
+  // A run of quotes opens one string at its start, not one at each quote.
+  const tripleQuoted = String.raw`"""("*)(?!")[\s\S]*?"""\1`;
+  replaceRule("erlang", tripleQuoted, `(?<!")${tripleQuoted}`);
+
+  // Highlight.js can write "\n" in place of the "\r" of a "\r\n", which adds a row and moves line
+  // redactions off their text. Give it "\n" for every line break, and put the breaks back.
+  const lineBreaks = /\r\n|[\n\r\u2028\u2029]/g;
+  for (const name of ["highlight", "highlightAuto"]) {
+    const original = hljs[name];
+    hljs[name] = (code, options) => {
+      const breaks = code.match(lineBreaks) ?? [];
+      const result = original(code.replace(lineBreaks, "\n"), options);
+      let index = 0;
+      result.value = result.value.replace(/\n/g, () => breaks[index++]);
+      return result;
+    };
   }
 }

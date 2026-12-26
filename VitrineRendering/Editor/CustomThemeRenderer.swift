@@ -30,7 +30,10 @@ final class CustomThemeRenderer {
     public func attributedString(
         for code: String, language: Language, palette: VitrineDomain.ThemePalette, font: NSFont
     ) -> NSAttributedString? {
-        guard let body = highlightedHTML(code, language: language) else { return nil }
+        guard let html = highlightedHTML(code, language: language) else { return nil }
+        // The HTML reader turns a raw lone "\r" into "\n", which would add a row.
+        let body = html.split(separator: "\r" as Character, omittingEmptySubsequences: false)
+            .joined(separator: "&#13;")
         let document =
             "<style>\(palette.highlightJSStylesheet)</style>"
             + "<pre><code class=\"hljs\">\(body)</code></pre>"

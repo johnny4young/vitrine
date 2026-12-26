@@ -1,5 +1,6 @@
 import Foundation
 import JavaScriptCore
+import VitrineDomain
 
 /// The vendored Highlight.js runtime and built-in stylesheets, loaded into one
 /// JavaScriptCore context shared by the built-in and custom theme paths.
@@ -42,6 +43,10 @@ final class HighlightJSEngine {
     /// Highlights `code` in the grammar that best matches samples of it. Detection runs every
     /// bundled grammar, so reading a whole large document would block for seconds.
     func autoDetected(_ code: String) -> JSValue? {
+        if Self.isDiff(code) {
+            return hljs.invokeMethod(
+                "highlight", withArguments: [code, ["language": "diff", "ignoreIllegals": true]])
+        }
         guard code.utf8.count > Self.detectionSampleByteCount else {
             return hljs.invokeMethod("highlightAuto", withArguments: [code])
         }
@@ -59,6 +64,16 @@ final class HighlightJSEngine {
         return hljs.invokeMethod(
             "highlight",
             withArguments: [code, ["language": best?.key ?? "plaintext", "ignoreIllegals": true]])
+    }
+
+    /// Whether hunks cover most of `code`. Highlight.js scores a diff by its few header lines, so
+    /// it takes a long one for the language of the changed files.
+    static func isDiff(_ code: String) -> Bool {
+        guard code.contains("@@ -") else { return false }
+        let diff = DiffDocument(source: code)
+        let hunkRows = diff.rowKinds.count { $0 != .outside }
+        return !diff.hunkStarts.isEmpty && diff.additions + diff.deletions > 0
+            && hunkRows * 2 > diff.rowKinds.count
     }
 
     /// The start, middle and end of `code`, so a long header does not decide its language.
