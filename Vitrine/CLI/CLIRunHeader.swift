@@ -28,17 +28,37 @@ enum CLIRunHeader {
 
     /// Every argument, masked. Used only when the user opts in with `--title-from-command`.
     static func command(_ arguments: [String]) -> String {
-        var expectation: Expectation?
+        var typed: Expectation?
+        var plain: Expectation?
         return arguments.map { argument in
-            let shown = masked(argument, after: expectation)
-            expectation = Self.expectation(after: argument)
-            return quoted(shown)
+            let shown = masked(argument, after: typed)
+            // A second reading, without joining scalars. It can only take the whole word,
+            // when it hides something the word as typed still shows.
+            // A flag holds no prose, so `-p` with an accent on it still reads as `-p`.
+            let reading = argument.droppingJoiningScalars(
+                keepingAccents: argument.utf8.first != UInt8(ascii: "-"))
+            var hidesMore = false
+            if reading != nil || plain != typed {
+                let text = reading ?? argument
+                let read = masked(text, after: plain)
+                hidesMore = read != text && read != (shown.droppingJoiningScalars() ?? shown)
+            }
+            typed = Self.expectation(after: argument)
+            plain = Self.expectation(after: reading ?? argument)
+            return quoted(hidesMore ? mask : shown)
         }.joined(separator: " ")
     }
 
     /// Whether an option, variable or header name suggests a credential. `author` alone is
     /// not one, so `git log --author alice` stays readable.
     static func isSensitive(_ name: some StringProtocol) -> Bool {
+        // An accent spelled on the last letter of `token` still names a credential.
+        namesCredential(String(name))
+            || String(name).droppingJoiningScalars(keepingAccents: false).map(namesCredential)
+                == true
+    }
+
+    private static func namesCredential(_ name: String) -> Bool {
         let lowered = name.lowercased()
             .replacingOccurrences(of: "authoriz", with: "auth")
             .replacingOccurrences(of: "author", with: "")

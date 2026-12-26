@@ -40,6 +40,14 @@ can never drift.
 - Fixed line redactions that could cover the wrong row and leave a secret visible in built-in
   themes: a token starting with a variation selector, zero-width joiner, or combining mark could
   drop the lines after it from the rendered code.
+- Fixed HTML and Markdown exports, and copyable shell commands, leaving a quote or other special
+  character unescaped when a combining mark or variation selector followed it, so text such as a
+  file name could inject markup or a command. The same applies to file name checks.
+- Fixed secrets staying visible when one of those characters, a zero-width joiner or a prepending
+  sign sat next to them: `.cast` videos could show the password of a repository URL, a
+  `vitrine run` header could show a token, and secret detection could miss an assigned value.
+  Copied commands and saved recipes keep only the file name of such a path. A mark that turns a
+  letter of a secret or of its name into an accented one can still keep it from being detected.
 
 ## [2.4.0] - 2026-12-19
 

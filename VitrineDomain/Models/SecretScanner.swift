@@ -287,36 +287,26 @@ public enum SecretScanner {
     /// the block is never closed). Without this, one-click redaction would cover the
     /// banner and leave the actual key bytes legible.
     public static func scan(_ text: String, includingPersonalData: Bool = false) -> [Match] {
+        scan(text, includingPersonalData: includingPersonalData, readingPastJoiners: true)
+    }
+
+    /// `readingPastJoiners: false` reads only the text as typed.
+    static func scan(
+        _ text: String, includingPersonalData: Bool = false, readingPastJoiners: Bool
+    ) -> [Match] {
         var matches: [Match] = []
         var insidePrivateKeyBlock = false
         for (index, rawLine) in text.components(separatedBy: "\n").enumerated() {
             var line = rawLine
-            var matchedPrivateKeyBanner = false
-            var hasAssignmentOperator = false
-            let candidateRules: [Rule] = line.withUTF8 { utf8 in
-                if let base = utf8.baseAddress, !utf8.isEmpty {
-                    hasAssignmentOperator =
-                        memchr(base, Int32(UInt8(ascii: "=")), utf8.count) != nil
-                        || memchr(base, Int32(UInt8(ascii: ":")), utf8.count) != nil
-                }
-                return rules.filter { $0.mightMatch(utf8) }
+            var found = kinds(in: &line, includingPersonalData: includingPersonalData)
+            // A second reading can only add: dropping a scalar may also glue a secret to the
+            // word before it.
+            if readingPastJoiners, var plain = line.droppingJoiningScalars() {
+                let more = kinds(in: &plain, includingPersonalData: includingPersonalData)
+                found += more.filter { !found.contains($0) }
             }
-            if !candidateRules.isEmpty || hasAssignmentOperator || includingPersonalData {
-                let range = NSRange(location: 0, length: (line as NSString).length)
-                for rule in candidateRules
-                where rule.regex.firstMatch(in: line, range: range) != nil {
-                    matches.append(Match(line: index + 1, kind: rule.kind))
-                    if rule.kind == "private-key" { matchedPrivateKeyBanner = true }
-                }
-                if hasAssignmentOperator && containsAssignedSecret(line, range: range) {
-                    matches.append(Match(line: index + 1, kind: "assigned-secret"))
-                }
-                if includingPersonalData {
-                    matches += PersonalData.kinds(in: line, range: range).map {
-                        Match(line: index + 1, kind: $0)
-                    }
-                }
-            }
+            let matchedPrivateKeyBanner = found.contains("private-key")
+            matches += found.map { Match(line: index + 1, kind: $0) }
             let closesBlock = line.contains("-----END") && line.contains("PRIVATE KEY")
             if insidePrivateKeyBlock {
                 if !matchedPrivateKeyBanner {
@@ -328,6 +318,29 @@ public enum SecretScanner {
             }
         }
         return matches
+    }
+
+    private static func kinds(in line: inout String, includingPersonalData: Bool) -> [String] {
+        var hasAssignmentOperator = false
+        let candidateRules: [Rule] = line.withUTF8 { utf8 in
+            if let base = utf8.baseAddress, !utf8.isEmpty {
+                hasAssignmentOperator =
+                    memchr(base, Int32(UInt8(ascii: "=")), utf8.count) != nil
+                    || memchr(base, Int32(UInt8(ascii: ":")), utf8.count) != nil
+            }
+            return rules.filter { $0.mightMatch(utf8) }
+        }
+        guard !candidateRules.isEmpty || hasAssignmentOperator || includingPersonalData else {
+            return []
+        }
+        let range = NSRange(location: 0, length: (line as NSString).length)
+        var kinds = candidateRules.filter { $0.regex.firstMatch(in: line, range: range) != nil }
+            .map(\.kind)
+        if hasAssignmentOperator && containsAssignedSecret(line, range: range) {
+            kinds.append("assigned-secret")
+        }
+        if includingPersonalData { kinds += PersonalData.kinds(in: line, range: range) }
+        return kinds
     }
 
     /// The 1-based line numbers that contain at least one likely secret, sorted + unique.
