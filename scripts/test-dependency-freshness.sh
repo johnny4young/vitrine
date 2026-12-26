@@ -42,6 +42,18 @@ for line in $package_lines; do
     mv "$directory/project.yml" "$directory/repo/project.yml"
 done
 
+# Highlight.js is a committed bundle whose own script compares it with npm; stub that script.
+pins+=("highlight.min.js")
+bundle="$directory/repo/VitrineRendering/Resources/HighlightJS/highlight.min.js"
+mkdir -p "$(dirname "$bundle")"
+printf '/*!\n  Highlight.js v0.0.%s (git: 0)\n*/\n' "${#pins[@]}" > "$bundle"
+cat > "$directory/repo/scripts/vendor-highlightjs.sh" <<'STUB'
+#!/usr/bin/env bash
+[ "$*" = --check ] || { echo "stub vendor-highlightjs: unexpected arguments: $*" >&2; exit 64; }
+[ "$TAMPERED" != Highlight.js ]
+STUB
+chmod +x "$directory/repo/scripts/vendor-highlightjs.sh"
+
 # Answers come from the copied pins, so a routine bump never edits these fixtures.
 # LATEST is the version every upstream reports, TAMPERED the pin with a wrong digest.
 cat > "$directory/bin/pins.sh" <<'STUB'
@@ -74,6 +86,10 @@ case "$url" in
 "$api/sindresorhus/KeyboardShortcuts/releases/latest")
     pinned="$(sed -n '/^  KeyboardShortcuts:/,/exactVersion/s/.*exactVersion: "\(.*\)".*/\1/p' \
         "$FIXTURE_REPO/project.yml")"
+    release "${LATEST:-$pinned}" unused unused ;;
+"$api/highlightjs/highlight.js/releases/latest")
+    pinned="$(sed -nE 's/^ *Highlight\.js v([0-9.]+) .*/\1/p' \
+        "$FIXTURE_REPO/VitrineRendering/Resources/HighlightJS/highlight.min.js")"
     release "${LATEST:-$pinned}" unused unused ;;
 "https://release.files.ghostty.org/libghostty-vt/$GHOSTTY_VT_VERSION/SHA256SUMS")
     printf '%s  ghostty-vt-%s.xcframework.zip\n' \
@@ -125,7 +141,7 @@ run() {
     *) fail "exit $status, expected $2" ;;
     esac
     # The last check in the script: proves no stub mistake aborted the run early.
-    expect_line '^KeyboardShortcuts '
+    expect_line '^(error: the vendored )?Highlight\.js '
 }
 
 run 'everything current' ok '' '' ''
@@ -142,6 +158,9 @@ for name in XcodeGen Sparkle libghostty-vt; do
     run "wrong $name digest on a pin that is also behind" error 99.0.0 "$name" ''
     expect_line "^error: $name .* checksum differs from its published release asset$"
 done
+
+run 'Highlight.js bundle that differs from npm and is also behind' error 99.0.0 Highlight.js ''
+expect_line '^error: the vendored Highlight\.js .* could not be verified$'
 
 run 'newest stable vt tag' ok '' '' 'vt-1.10.0 vt-1.9.0 vt-2.0.0-rc1 v9.9.9'
 expect_line '^::warning::libghostty-vt pin .* is behind the latest release 1\.10\.0$'

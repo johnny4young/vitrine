@@ -14,12 +14,26 @@ can never drift.
 
 ### Changed
 
+- Updated the vendored **Highlight.js** from 11.11.1 to 11.13.0 and bundled 46 grammars instead
+  of 192, which cuts the bundle from 1.09 MB to 190 KB. Shell flags, YAML anchors, Go method
+  names, and CSS details gain color, and several wrongly colored tokens in Rust, C, and C++ are
+  corrected. Dart, HTML and XML, Java, Python, Ruby, and Swift keep their 11.11.1 grammars,
+  because the newer ones take colors away from ordinary code. Plain Text may be colored as a
+  different guessed language, and PowerShell and HTTP are no longer guessed.
 - Automatic updates now reach Macs gradually over six days, so a problem in a new version
   can be stopped before every Mac installs it. **Check for Updates…** still offers the newest
   version at once.
 
 ### Fixed
 
+- Stopped **Plain Text** documents from freezing the editor for seconds: language guessing now
+  reads up to 8 KB from the start, middle, and end instead of the whole text. A Git diff is
+  recognized by its hunks, so a long one keeps its added and removed colors.
+- Fixed line redactions that Windows line endings, or a lone carriage return, could move to the
+  wrong rows, which left a secret visible.
+- Fixed Markdown, C, C#, TypeScript, Perl, Ruby, and HTML snippets with certain repeated
+  patterns that made Highlight.js run for seconds, and comments with a long run of spaces in
+  every language.
 - Pasting a license key of another app, such as Gancho or Portavoz, no longer uses up one of that
   key's activations: Vitrine releases it and the paywall says that the key isn't for Vitrine PRO.
   A key with no activations left cannot be identified, so that message now also asks you to check

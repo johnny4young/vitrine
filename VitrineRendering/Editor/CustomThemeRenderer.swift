@@ -30,7 +30,10 @@ final class CustomThemeRenderer {
     public func attributedString(
         for code: String, language: Language, palette: VitrineDomain.ThemePalette, font: NSFont
     ) -> NSAttributedString? {
-        guard let body = highlightedHTML(code, language: language) else { return nil }
+        guard let html = highlightedHTML(code, language: language) else { return nil }
+        // The HTML reader turns a raw lone "\r" into "\n", which would add a row.
+        let body = html.split(separator: "\r" as Character, omittingEmptySubsequences: false)
+            .joined(separator: "&#13;")
         let document =
             "<style>\(palette.highlightJSStylesheet)</style>"
             + "<pre><code class=\"hljs\">\(body)</code></pre>"
@@ -66,7 +69,7 @@ final class CustomThemeRenderer {
         {
             result = named
         } else {
-            result = engine.hljs.invokeMethod("highlightAuto", withArguments: [code])
+            result = engine.autoDetected(code)
         }
         return result?.objectForKeyedSubscript("value")?.toString()
     }
@@ -74,7 +77,8 @@ final class CustomThemeRenderer {
     /// Removes a single trailing newline if present, matching the built-in render,
     /// which does not append one.
     private func trimTrailingNewline(_ string: NSMutableAttributedString) {
-        guard string.string.hasSuffix("\n") else { return }
+        // "\r\n" is one Character, so `hasSuffix("\n")` would miss the newline after a "\r".
+        guard string.string.utf16.last == 0x0A else { return }
         string.deleteCharacters(in: NSRange(location: string.length - 1, length: 1))
     }
 }
