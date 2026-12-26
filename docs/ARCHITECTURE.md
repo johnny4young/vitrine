@@ -418,7 +418,7 @@ downstream and honest: the image is laid out as flowed monospaced text, so *pixe
 alignment of a wide glyph still depends on the code font's advance. The cell model is
 exact; the rendering is as good as the font.
 
-**Width is inferred unless pinned.** `inferColumns`/`inferRows` derive a replay size
+**Width is inferred unless pinned.** `inferDimensions` derives a replay size
 wide enough that no addressed cell or printed line wraps early. The error is
 deliberately asymmetric: the grid trims trailing blanks, so over-estimating is
 harmless, while under-estimating wraps a TUI's content wrong — hence a floor of 80

@@ -18,16 +18,7 @@ extension WebSnapshotEditorView {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.pane)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
-        .tint(VitrineTokens.Accent.systemText)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Inspector")
-        .accessibilityIdentifier("web-snapshot-inspector")
+        .inspectorPaneChrome(identifier: "web-snapshot-inspector")
     }
 
     var modeSection: some View {

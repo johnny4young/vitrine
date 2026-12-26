@@ -22,9 +22,29 @@ public enum LineHighlight {
     /// `"7 - 9"`). Anything else — blanks, letters, zero, negatives, malformed
     /// hyphenation — is skipped rather than failing the whole parse, so a partial
     /// or fat-fingered entry still applies the parts that are valid.
+    private static func isFragmentSeparator(_ character: Character) -> Bool {
+        character == "," || character == "\n" || character == "\r\n" || character == "\r"
+    }
+
     public static func parse(_ text: String) -> [ClosedRange<Int>] {
-        let fragments = text.split(whereSeparator: { $0 == "," || $0 == "\n" })
+        let fragments = text.split(whereSeparator: isFragmentSeparator)
         let ranges: [ClosedRange<Int>] = fragments.compactMap(parseFragment)
+        return normalize(ranges)
+    }
+
+    /// Strict counterpart to `parse(_:)` for CLI flags and recipes: returns `nil` if
+    /// the input is empty or any comma/newline-delimited fragment is blank or malformed.
+    public static func parseStrict(_ text: String) -> [ClosedRange<Int>]? {
+        let fragments = text.split(
+            omittingEmptySubsequences: false,
+            whereSeparator: isFragmentSeparator)
+        guard !fragments.isEmpty else { return nil }
+        var ranges: [ClosedRange<Int>] = []
+        ranges.reserveCapacity(fragments.count)
+        for fragment in fragments {
+            guard let range = parseFragment(fragment) else { return nil }
+            ranges.append(range)
+        }
         return normalize(ranges)
     }
 
@@ -49,7 +69,7 @@ public enum LineHighlight {
     /// valid line or range. A reversed `upper-lower` pair is normalized so order
     /// in the input never matters.
     private static func parseFragment(_ fragment: Substring) -> ClosedRange<Int>? {
-        let trimmed = fragment.trimmingCharacters(in: .whitespaces)
+        let trimmed = fragment.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
 
         let bounds = trimmed.split(separator: "-", omittingEmptySubsequences: false)
@@ -71,7 +91,8 @@ public enum LineHighlight {
     /// Parses a single positive line number, rejecting blanks, non-numerics, and
     /// values below 1 (lines are 1-based, so 0 and negatives are meaningless).
     private static func positiveLine(_ text: Substring) -> Int? {
-        guard let value = Int(text.trimmingCharacters(in: .whitespaces)), value >= 1 else {
+        guard let value = Int(text.trimmingCharacters(in: .whitespacesAndNewlines)), value >= 1
+        else {
             return nil
         }
         return value

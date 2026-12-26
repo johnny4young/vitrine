@@ -143,11 +143,22 @@ struct WebSnapshotView {
         // never finishes surfaces `.timedOut` instead of hanging the caller.
         try await coordinator.waitForLoad(timeout: request.timeout)
 
+        return try await Self.captureSnapshot(
+            from: webView, rect: frame, viewportWidth: request.viewport.width,
+            scale: request.scale, kind: "HTML")
+    }
+
+    /// Snapshots `rect` from `webView` at `scale` and converts the result through the
+    /// shared render-budget-checked bitmap path. Used by both HTML and URL rendering.
+    static func captureSnapshot(
+        from webView: WKWebView, rect: CGRect, viewportWidth: CGFloat, scale: CGFloat,
+        kind: String
+    ) async throws(WebSnapshotError) -> CGImage {
         let snapshotConfiguration = WKSnapshotConfiguration()
-        snapshotConfiguration.rect = frame
+        snapshotConfiguration.rect = rect
         // Pin the output width in points; the engine multiplies by `scale` to get
-        // device pixels, so the bitmap is exactly `viewport × scale`.
-        snapshotConfiguration.snapshotWidth = NSNumber(value: Double(request.viewport.width))
+        // device pixels, so the bitmap is exactly `rect × scale`.
+        snapshotConfiguration.snapshotWidth = NSNumber(value: Double(viewportWidth))
         snapshotConfiguration.afterScreenUpdates = true
 
         let image: NSImage
@@ -155,19 +166,17 @@ struct WebSnapshotView {
             image = try await webView.takeSnapshot(configuration: snapshotConfiguration)
         } catch {
             Log.render.error(
-                "HTML snapshot failed during rasterization (\((error as NSError).domain, privacy: .public))"
+                "\(kind, privacy: .public) snapshot failed during rasterization (\((error as NSError).domain, privacy: .public))"
             )
-            throw WebSnapshotError.snapshotFailed
+            throw .snapshotFailed
         }
 
-        let cgImage: CGImage
         do throws(WebSnapshotError) {
-            cgImage = try cgImageChecked(from: image, scale: request.scale)
+            return try cgImageChecked(from: image, scale: scale)
         } catch let error {
-            Log.render.error("HTML snapshot produced no CGImage")
+            Log.render.error("\(kind, privacy: .public) snapshot produced no CGImage")
             throw error
         }
-        return cgImage
     }
 
     /// Applies the shared export budget and preserves the exact rejection reason for
@@ -184,18 +193,13 @@ struct WebSnapshotView {
         }
     }
 
-    /// Extracts a `CGImage` from the snapshot `NSImage`, drawing it into a
-    /// fixed-size sRGB-shaped bitmap context at `scale` so the result is exactly
-    /// `viewport × scale` device pixels regardless of the backing screen. The
-    /// context keeps an alpha channel so a transparent page body stays transparent.
-    func cgImage(from image: NSImage, scale: CGFloat) -> CGImage? {
-        try? cgImageChecked(from: image, scale: scale)
-    }
-
-    /// Converts an AppKit snapshot only after checking its actual logical size. The
-    /// second check prevents an unexpected WebKit result from bypassing the rect
-    /// preflight performed before `takeSnapshot`.
-    func cgImageChecked(from image: NSImage, scale: CGFloat) throws(WebSnapshotError) -> CGImage {
+    /// Converts an AppKit snapshot into a fixed-size sRGB `CGImage` at `scale` after
+    /// checking its logical size against the export budget.
+    static func cgImageChecked(
+        from image: NSImage, scale: CGFloat
+    ) throws(WebSnapshotError)
+        -> CGImage
+    {
         let allocation = try Self.checkedAllocation(forSourceSize: image.size, scale: scale)
         guard let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) else {
             throw .snapshotFailed

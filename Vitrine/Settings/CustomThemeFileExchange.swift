@@ -52,27 +52,20 @@ enum CustomThemeFileExchange {
     /// number added on success, or throws the import error on an invalid file so the
     /// caller can show clear validation copy. Returns `0` if the user cancels.
     static func importWithOpenPanel(store: CustomThemeStore) throws -> Int {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = importableContentTypes
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        panel.title = String(localized: "Import Themes")
-        panel.prompt = String(localized: "Import")
-        panel.message = String(
-            localized:
-                "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file.")
-
-        Log.export.info("Presenting custom theme import open panel")
-        guard panel.runModal() == .OK, let url = panel.url else {
-            Log.export.info("Custom theme import cancelled")
-            return 0
+        let added = try FileExchangePanel.open(
+            allowedContentTypes: importableContentTypes,
+            copy: FileExchangePanel.Copy(
+                title: String(localized: "Import Themes"),
+                message: String(
+                    localized:
+                        "Choose a Vitrine (.json), Ghostty, iTerm2 (.itermcolors), or VS Code theme file."
+                ),
+                prompt: String(localized: "Import")),
+            logLabel: "custom theme"
+        ) { url in
+            try importFile(at: url, store: store)
         }
-
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-
-        let added = try importFile(at: url, store: store)
-        return added.count
+        return added?.count ?? 0
     }
 
     /// Imports a selected file after the caller has established any required

@@ -59,6 +59,16 @@ struct LineHighlightParserTests {
         #expect(LineHighlight.parse("12, 3, 7-9") == [3...3, 7...9, 12...12])
     }
 
+    @Test func parseStrictRejectsBlankOrMalformedFragments() {
+        #expect(LineHighlight.parseStrict("3, 7-9, 12") == [3...3, 7...9, 12...12])
+        #expect(LineHighlight.parseStrict("9-7\r\n2") == [2...2, 7...9])
+        #expect(LineHighlight.parseStrict("") == nil)
+        #expect(LineHighlight.parseStrict("3, , 5") == nil)
+        #expect(LineHighlight.parseStrict("0, 2") == nil)
+        #expect(LineHighlight.parseStrict("1-2-3") == nil)
+        #expect(LineHighlight.parseStrict("abc") == nil)
+    }
+
     @Test func containsChecksMembership() {
         let ranges = LineHighlight.parse("3, 7-9")
         #expect(LineHighlight.contains(ranges, line: 3))
