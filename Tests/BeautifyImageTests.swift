@@ -254,7 +254,9 @@ struct BeautifyImageTests {
 
     @Test func clipboardImageImportsToTheForegroundStore() throws {
         let store = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineTest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setData(
             try makePNG(.systemOrange, CGSize(width: 20, height: 20)), forType: .png)
@@ -266,7 +268,9 @@ struct BeautifyImageTests {
 
     @Test func clipboardJPEGImportsToTheForegroundStore() throws {
         let store = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineTest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setData(
             try makeImageData(.systemPurple, CGSize(width: 24, height: 18), using: .jpeg),
@@ -279,7 +283,9 @@ struct BeautifyImageTests {
 
     @Test func clipboardWithoutAnImageProducesNoReference() {
         let store = isolatedStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineTest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("just text", forType: .string)
         #expect(QuickCapture.clipboardForegroundImage(pasteboard: pasteboard, store: store) == nil)

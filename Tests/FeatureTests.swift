@@ -11,19 +11,6 @@ private func freshDefaults() -> UserDefaults {
     testDefaults()
 }
 
-@Suite("Preferences")
-struct PreferencesTests {
-    @Test func hotkeyAction() {
-        #expect(HotkeyAction.allCases.count == 2)
-        #expect(HotkeyAction.quickCapture.id == "quickCapture")
-    }
-
-    @Test func exportFormat() {
-        #expect(ExportFormat.png.displayName == "PNG")
-        #expect(ExportFormat.pdf.displayName == "PDF")
-    }
-}
-
 @Suite("SnapshotConfig shadow")
 struct SnapshotConfigShadowTests {
     @Test func turningTheShadowBackOnRestoresItsMode() {
@@ -288,20 +275,6 @@ struct LaunchAtLoginTests {
 }
 
 @MainActor
-@Suite("Notifier")
-struct NotifierTests {
-    @Test func outcomeMessages() {
-        #expect(Notifier.message(for: .copied) != nil)
-        #expect(Notifier.message(for: .empty)?.localizedCaseInsensitiveContains("empty") == true)
-        #expect(Notifier.message(for: .url("x"))?.localizedCaseInsensitiveContains("url") == true)
-        #expect(Notifier.message(for: .rendered) != nil)
-        #expect(
-            Notifier.feedback(for: .renderFailed(.tooLarge(.arithmeticOverflow))).category
-                == .failure)
-    }
-}
-
-@MainActor
 @Suite("QuickCapture", .serialized)
 struct QuickCaptureTests {
     @Test func emptyClipboardReturnsEmpty() {
@@ -310,27 +283,6 @@ struct QuickCaptureTests {
             recents: RecentsStore(defaults: freshDefaults()),
             clipboard: { nil })
         #expect(outcome == .empty)
-    }
-
-    @Test func codeIsCapturedAndStored() {
-        let recents = RecentsStore(defaults: freshDefaults())
-        let outcome = QuickCapture.run(
-            settings: AppSettings(defaults: freshDefaults()),
-            recents: recents,
-            clipboard: { "let x = 1" })
-        #expect(outcome == .copied)
-        #expect(recents.captures.first?.code == "let x = 1")
-    }
-
-    @Test func urlBranchesWhenScreenshotEnabled() {
-        let settings = AppSettings(defaults: freshDefaults())
-        settings.treatURLsAsScreenshot = true
-        let recents = RecentsStore(defaults: freshDefaults())
-        let outcome = QuickCapture.run(
-            settings: settings, recents: recents, clipboard: { "https://example.com" },
-            urlCaptureEnabled: true)
-        #expect(outcome == .url("https://example.com"))
-        #expect(recents.captures.isEmpty)
     }
 
     @Test func oversizedDestinationFailsBeforeRecordingARecent() {

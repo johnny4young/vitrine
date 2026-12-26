@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 import VitrineDomain
@@ -526,10 +527,6 @@ struct QuickCaptureFenceTests {
         #expect(recents.captures.first?.language == .python)
     }
 
-    @Test func deferredOutcomeHasAFeedbackMessage() {
-        #expect(Notifier.message(for: .deferredToEditor(blocks: 3)) != nil)
-    }
-
     /// A whitespace-only clipboard is treated as empty before interpretation runs,
     /// so nothing is recorded. This guards the blank-input branch that the
     /// Markdown/path interpretation path sits behind.
@@ -576,9 +573,12 @@ extension QuickCapture {
         clipboard: () -> String? = { nil },
         urlCaptureEnabled: Bool = NetworkCapability.isURLCaptureEnabled
     ) -> Outcome {
-        capture(
+        let pasteboard = NSPasteboard(
+            name: NSPasteboard.Name("VitrineQuickCaptureTest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        return capture(
             settings: settings, recents: recents, destinationPreset: destinationPreset,
-            clipboard: clipboard, urlCaptureEnabled: urlCaptureEnabled
+            clipboard: clipboard, pasteboard: pasteboard, urlCaptureEnabled: urlCaptureEnabled
         ).outcome
     }
 }

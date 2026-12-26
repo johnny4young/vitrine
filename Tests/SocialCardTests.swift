@@ -634,6 +634,7 @@ struct SocialCardClipboardTests {
         // scratch pasteboard: parallel suites must never race on the real clipboard.
         let pasteboard = NSPasteboard(
             name: NSPasteboard.Name("VitrineSocialCopy-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         let outcome = SocialCardRenderer.copyToPasteboardOutcome(
             SocialCardFixtures.defaultCard, scale: 1, pasteboard: pasteboard)
         #expect(outcome == .copied)

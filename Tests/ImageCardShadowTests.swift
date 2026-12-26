@@ -32,6 +32,10 @@ struct ImageCardShadowTests {
             .appending(path: "ImageCardShadowTests-\(UUID().uuidString)")
         let store = BackgroundImageStore(directory: directory)
         let url = directory.appendingPathExtension("png")
+        defer {
+            try? FileManager.default.removeItem(at: directory)
+            try? FileManager.default.removeItem(at: url)
+        }
         let tiff = try #require(image.tiffRepresentation)
         let png = try #require(
             NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]))
