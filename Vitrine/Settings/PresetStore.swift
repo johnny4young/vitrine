@@ -150,10 +150,13 @@ final class PresetStore {
     @discardableResult
     func importPresets(from data: Data) throws -> [StylePreset] {
         let incoming = try StylePresetDocument.presets(from: data)
-        let added = incoming.map { preset in
-            // Re-key onto a fresh id and de-duplicate the name so the import is
-            // purely additive and can never shadow an existing or built-in preset.
-            StylePreset(name: uniqueName(preset.name), style: preset.style)
+        var taken = Set(allPresets.map { $0.name.lowercased() })
+        var added: [StylePreset] = []
+        added.reserveCapacity(incoming.count)
+        for preset in incoming {
+            let unique = CustomThemeStore.uniqueCatalogName(
+                StylePreset.sanitizedName(preset.name), taken: &taken)
+            added.append(StylePreset(name: unique, style: preset.style))
         }
         userPresets.append(contentsOf: added)
         Log.settings.info("Imported \(added.count, privacy: .public) style preset(s)")
@@ -166,13 +169,10 @@ final class PresetStore {
     /// `excluding` lets a rename keep its own current name without colliding with
     /// itself. Keeps the picker unambiguous without ever rejecting a save.
     private func uniqueName(_ proposed: String, excluding id: String? = nil) -> String {
-        let base = StylePreset.sanitizedName(proposed)
-        let taken = Set(
+        var taken = Set(
             allPresets.filter { $0.id != id }.map { $0.name.lowercased() })
-        guard taken.contains(base.lowercased()) else { return base }
-        var suffix = 2
-        while taken.contains("\(base) \(suffix)".lowercased()) { suffix += 1 }
-        return "\(base) \(suffix)"
+        return CustomThemeStore.uniqueCatalogName(
+            StylePreset.sanitizedName(proposed), taken: &taken)
     }
 
     // MARK: - Persistence

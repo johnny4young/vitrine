@@ -70,6 +70,7 @@ struct MultiSizeExportView: View {
     /// the inline progress indicator so a multi-preset export shows work instead of a
     /// frozen sheet.
     @State private var progress: (completed: Int, total: Int)?
+    @State private var exportTask: Task<Void, Never>?
 
     @State private var estimator = PresetSizeEstimator()
     @State private var estimateRestarts = 0
@@ -157,6 +158,10 @@ struct MultiSizeExportView: View {
         .onChange(of: baseConfig.code) { clearFocalPoints() }
         .onChange(of: baseConfig.foregroundImage) { clearFocalPoints() }
         .onAppear(perform: seedDemoFocalPoint)
+        .onDisappear {
+            exportTask?.cancel()
+            exportTask = nil
+        }
     }
 
     private func seedDemoFocalPoint() {
@@ -732,7 +737,7 @@ struct MultiSizeExportView: View {
 
     private func exportSelected() {
         let presets = selectedPresets
-        guard !presets.isEmpty else { return }
+        guard !presets.isEmpty, exportTask == nil else { return }
         // The editor checked before the sheet opened, but a format picked here may expose text.
         guard let cleared = preflight(scanRequest.payload) else { return }
         let config = focused(cleared)
@@ -754,12 +759,16 @@ struct MultiSizeExportView: View {
         let droppedLegend = dropsLegend(presets)
         // Render each preset on the main actor, but encode+write off-main with a yield
         // between presets, so the sheet stays responsive and shows live progress.
-        Task {
+        exportTask = Task {
+            defer {
+                progress = nil
+                exportTask = nil
+            }
             let result = await ExportManager.exportPresetSizes(
                 config, presets: presets, to: directory, format: format, profile: profile,
                 textSidecar: textSidecar,
                 onProgress: { completed, total in progress = (completed, total) })
-            progress = nil
+            guard !Task.isCancelled else { return }
             let completion = BatchExportCompletion(
                 written: result.written,
                 failed: result.failed,

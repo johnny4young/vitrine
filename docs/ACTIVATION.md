@@ -115,6 +115,10 @@ value).
    has another id, so Vitrine would report that the key isn't for Vitrine PRO and release the seat.
    Name the app in each benefit's description, and in its key prefix for new keys, so the email and
    the customer portal show which key belongs to which app.
+6. Both activation and deactivation requests pin `Polar-Version` to `PolarConfiguration.apiVersion`
+   (`2026-10`). Rotate the pinned quarterly release before Polar retires it (~6 months after it
+   becomes Current); an unexpected `HTTP 404` without `ResourceNotFound` is treated as a service
+   error rather than an invalid license key.
 
 ## Step 5 — Certify the published direct-download artifact
 

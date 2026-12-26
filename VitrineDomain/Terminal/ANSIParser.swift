@@ -3,7 +3,7 @@ import Foundation
 /// A color named by an ANSI SGR sequence, resolved to a concrete color later by
 /// `ANSIPalette`. Keeping the name (not the color) here lets the parser stay a
 /// pure, AppKit-free value transform that is fully unit-testable.
-public enum ANSIColor: Equatable, Sendable {
+public enum ANSIColor: Equatable, Hashable, Sendable {
     /// The terminal's default foreground or background.
     case `default`
     /// A palette index: 0–7 standard, 8–15 bright, 16–231 the 6×6×6 cube,
@@ -14,7 +14,7 @@ public enum ANSIColor: Equatable, Sendable {
 }
 
 /// The visual style carried by a run of terminal text, accumulated from SGR codes.
-public struct ANSIStyle: Equatable, Sendable {
+public struct ANSIStyle: Equatable, Hashable, Sendable {
     public var foreground: ANSIColor = .default
     public var background: ANSIColor = .default
     public var bold = false

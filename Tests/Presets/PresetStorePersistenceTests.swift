@@ -65,4 +65,16 @@ struct PresetStorePersistenceTests {
         #expect(store.userPresets.isEmpty)
         #expect(defaults.data(forKey: PresetStore.storageKey) == nil)
     }
+
+    @Test func importingDuplicateNamesInOneFileDeduplicatesWithinTheBatch() throws {
+        let store = PresetStore(defaults: PresetTestFixtures.freshDefaults())
+        let style = PresetTestFixtures.sampleStyle()
+        let data = try StylePresetDocument(presets: [
+            StylePreset(name: "Clean", style: style),
+            StylePreset(name: "Clean", style: style),
+            StylePreset(name: "clean", style: style),
+        ]).jsonData()
+        let imported = try store.importPresets(from: data)
+        #expect(imported.map(\.name) == ["Clean", "Clean 2", "clean 3"])
+    }
 }

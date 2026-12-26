@@ -24,6 +24,9 @@ import os
     /// Build-time Polar Customer Portal identifiers injected into `Info.plist`.
     /// Empty or unexpanded values stay `nil` so unconfigured builds fail closed.
     nonisolated enum PolarConfiguration {
+        /// Pinned Polar API release header sent on every activation and deactivation call.
+        /// Rotate before Polar retires this version (~6 months after it becomes Current).
+        static let apiVersion = "2026-10"
         static let organizationIDInfoPlistKey = "VitrinePolarOrganizationID"
         static let benefitIDInfoPlistKey = "VitrinePolarBenefitID"
 
@@ -43,6 +46,14 @@ import os
                 !trimmed.hasPrefix("$(")
             else { return nil }
             return trimmed
+        }
+
+        /// Compares Polar UUID identifiers case-insensitively after trimming whitespace.
+        static func identifiersMatch(_ lhs: String?, _ rhs: String?) -> Bool {
+            guard let left = normalizedValue(lhs), let right = normalizedValue(rhs) else {
+                return false
+            }
+            return left.caseInsensitiveCompare(right) == .orderedSame
         }
     }
 
@@ -227,6 +238,7 @@ import os
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(PolarConfiguration.apiVersion, forHTTPHeaderField: "Polar-Version")
             request.httpBody = try sortedJSONEncoder().encode(payload)
             request.timeoutInterval = requestTimeout
             return request
@@ -245,6 +257,7 @@ import os
             request.httpMethod = "POST"
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("application/json", forHTTPHeaderField: "Accept")
+            request.setValue(PolarConfiguration.apiVersion, forHTTPHeaderField: "Polar-Version")
             request.httpBody = try sortedJSONEncoder().encode(payload)
             request.timeoutInterval = requestTimeout
             return request
@@ -268,6 +281,11 @@ import os
                     throw LicenseActivationError.activationLimitReached
                 }
                 if status == 404 {
+                    let response = try? JSONDecoder().decode(PolarErrorResponse.self, from: data)
+                    guard response?.error == "ResourceNotFound" else {
+                        throw LicenseActivationError.network(
+                            "Unexpected license service response (HTTP 404).")
+                    }
                     throw LicenseActivationError.invalidKey
                 }
                 if let message {
@@ -298,14 +316,16 @@ import os
             let licenseKey = decoded.licenseKey
             let licenseID = licenseKey.id.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !licenseID.isEmpty,
-                licenseID == decoded.licenseKeyID.trimmingCharacters(in: .whitespacesAndNewlines),
+                PolarConfiguration.identifiersMatch(licenseID, decoded.licenseKeyID),
                 licenseKey.status == "granted",
-                licenseKey.organizationID == expectedOrganizationID,
+                PolarConfiguration.identifiersMatch(
+                    licenseKey.organizationID, expectedOrganizationID),
                 PolarConfiguration.normalizedValue(licenseKey.benefitID) != nil
             else {
                 throw unusable(.invalidLicense)
             }
-            guard licenseKey.benefitID == expectedBenefitID else {
+            guard PolarConfiguration.identifiersMatch(licenseKey.benefitID, expectedBenefitID)
+            else {
                 throw unusable(.differentProduct)
             }
 
@@ -507,12 +527,21 @@ import os
         func activate(licenseKey: String) async -> ActivationOutcome {
             guard let signingKey else { return .notConfigured }
             let key = licenseKey.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !key.isEmpty else { return .invalidKey }
+            guard !key.isEmpty, key.count <= LicenseActivationRecord.maximumLicenseKeyLength
+            else { return .invalidKey }
             do {
                 let activation = try await validator.activate(
                     licenseKey: key, instanceName: instanceName)
                 let token = LicenseToken(licenseID: activation.licenseID, issuedAt: now())
-                guard let signed = try? LicenseSigner.sign(token, with: signingKey),
+                let signed: String
+                do {
+                    signed = try LicenseSigner.sign(token, with: signingKey)
+                } catch {
+                    Log.settings.error("License token signing failed after provider activation")
+                    return .unusableSeat(
+                        UnusableSeat(instanceID: activation.instanceID, reason: .invalidLicense))
+                }
+                guard
                     let record = LicenseActivationRecord(
                         licenseKey: key,
                         licenseID: activation.licenseID,
