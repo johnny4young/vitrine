@@ -370,6 +370,7 @@ struct WorkflowConfigurationTests {
         // Every source file with a runtime macOS availability guard must trigger Sequoia in
         // classify-ci-changes.sh so new macOS 15 fallbacks never bypass the floor check.
         let classifier = try Self.text("scripts", "classify-ci-changes.sh")
+        let resolvedRoot = Self.repositoryRoot.resolvingSymlinksInPath().path + "/"
         for root in [
             "Vitrine", "VitrineDomain", "VitrineRendering", "VitrineCLI", "VitrineMenuBarHelper",
         ] {
@@ -383,8 +384,11 @@ struct WorkflowConfigurationTests {
                 guard
                     source.contains("#available(macOS") || source.contains("@available(macOS")
                 else { continue }
-                let relative = fileURL.path.replacingOccurrences(
-                    of: Self.repositoryRoot.path + "/", with: "")
+                let resolvedPath = fileURL.resolvingSymlinksInPath().path
+                let relative =
+                    resolvedPath.hasPrefix(resolvedRoot)
+                    ? String(resolvedPath.dropFirst(resolvedRoot.count))
+                    : resolvedPath
                 #expect(
                     classifier.contains(relative),
                     "\(relative) uses a macOS availability check and must be listed in classify-ci-changes.sh's Sequoia triggers"
@@ -1658,6 +1662,39 @@ struct WorkflowConfigurationTests {
                     "\(platform) baseline records \(label), which PerformanceTests no longer emits")
             }
         }
+    }
+
+    /// No workflow may pass `secrets: inherit` to a reusable workflow, and staged `.p8`
+    /// private keys must always be removed before subsequent steps or job exit.
+    @Test func workflowsAvoidSecretsInheritAndCleanStagedPrivateKeys() throws {
+        let workflowsURL = Self.url(".github", "workflows")
+        let files = try FileManager.default.contentsOfDirectory(
+            at: workflowsURL, includingPropertiesForKeys: nil
+        ).filter { $0.pathExtension == "yml" || $0.pathExtension == "yaml" }
+
+        for file in files {
+            let content = try String(contentsOf: file, encoding: .utf8)
+            #expect(
+                !content.contains("secrets: inherit"),
+                "\(file.lastPathComponent) must pass explicit secrets instead of secrets: inherit")
+        }
+
+        let centinelaExecute = try Self.text(".github", "workflows", "centinela-execute.yml")
+        #expect(
+            centinelaExecute.contains("centinela: draft-pr")
+                && centinelaExecute.contains("/centinela draft-pr")
+                && centinelaExecute.contains("/centinela fix-nits"),
+            "centinela-execute.yml must filter triggers before calling the reusable workflow")
+
+        let release = try Self.release()
+        #expect(
+            release.contains("rm -f \"${RUNNER_TEMP}/notary-key.p8\""),
+            "release.yml must remove the staged notarization key before third-party actions run")
+
+        let appstore = try Self.appstore()
+        #expect(
+            appstore.contains("rm -f \"${RUNNER_TEMP}/appstore-key.p8\""),
+            "appstore.yml must remove the staged App Store Connect API key in an always() step")
     }
 
     private static func lintScriptTargets(in makefile: String) throws -> Set<String> {

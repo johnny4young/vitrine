@@ -68,6 +68,7 @@ printf 'docs\n' > docs/RELEASING.md
 printf 'readme\n' > README.md
 printf 'license\n' > LICENSE
 printf 'template\n' > .github/ISSUE_TEMPLATE/bug.md
+printf 'pr template\n' > .github/PULL_REQUEST_TEMPLATE.md
 printf 'design\n' > .design-sync/note.md
 printf 'hook\n' > .claude/settings.json
 printf 'skill\n' > .agents/note.md

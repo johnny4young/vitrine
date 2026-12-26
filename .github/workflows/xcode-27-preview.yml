@@ -16,6 +16,8 @@ jobs:
     name: Lint, build & unit test
     runs-on: xcode-27
     timeout-minutes: 60
+    env:
+      XCODEBUILD_EXTRA_FLAGS: COMPILER_INDEX_STORE_ENABLE=NO
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
@@ -27,6 +29,8 @@ jobs:
           summary-title: Preview toolchain
           summary-note: "This is early preview evidence on the host recorded above, not macOS 27 runtime certification."
           select-xcode: "false"
+          spm-cache: "true"
+          spm-cache-prefix: xcode-27
 
       - name: Lint
         run: make lint

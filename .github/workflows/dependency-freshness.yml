@@ -8,6 +8,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: dependency-freshness-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   pinned-tools:
     name: Verify pinned tool releases
