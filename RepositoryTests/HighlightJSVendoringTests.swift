@@ -39,6 +39,7 @@ struct HighlightJSVendoringTests {
             ("hljs.getLanguage('typescript').contains = [];", "typescript has no rule"),
             ("hljs.getLanguage('nginx').contains = [];", "nginx has no rule"),
             ("hljs.getLanguage('erlang').contains = [];", "erlang has no rule"),
+            ("hljs.COMMENT = () => ({ contains: [] });", "comments have no rule"),
             (
                 "hljs.getLanguage('xml').contains.find((mode) => mode.starts).starts = {};",
                 "style changed"

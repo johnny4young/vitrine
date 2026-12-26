@@ -1,7 +1,7 @@
 
-// Appended by vendor-highlightjs.sh. The slow rules of the held Ruby and XML grammars and of nginx
-// and Erlang change, and so do the C#, C++ and TypeScript rules that lose colors in 11.13.0. A
-// grammar without the expected rule stops the bundle.
+// Appended by vendor-highlightjs.sh. The slow rules of comments, of the held Ruby and XML grammars
+// and of nginx and Erlang change, and so do the C#, C++ and TypeScript rules that lose colors in
+// 11.13.0. A grammar without the expected rule stops the bundle.
 {
   const rule = (language, begin) => {
     const found = hljs.getLanguage(language).contains.filter((mode) => String(mode.begin) === begin);
@@ -112,6 +112,25 @@
   // A run of quotes opens one string at its start, not one at each quote.
   const tripleQuoted = String.raw`"""("*)(?!")[\s\S]*?"""\1`;
   replaceRule("erlang", tripleQuoted, `(?<!")${tripleQuoted}`);
+
+  // Every comment looks for tags and prose, and each space of a long run read the rest of the run.
+  // The shared comment modes are frozen, so the rules change when a grammar is compiled.
+  {
+    const [tag, prose] = hljs.COMMENT("", "").contains.map((mode) => String(mode.begin));
+    if (!tag?.startsWith("[ ]*(?=") || !prose?.startsWith("[ ]+(")) {
+      throw new Error("highlightjs-patch: comments have no rule for tags and prose");
+    }
+    const oncePerRun = new Map([
+      [tag, tag.replace("[ ]*", "(?:(?<! )[ ]+)?")],
+      [prose, `(?<! )${prose}`],
+    ]);
+    const patchComments = (mode) => {
+      if (oncePerRun.has(mode.begin)) mode.begin = oncePerRun.get(mode.begin);
+    };
+    for (const language of hljs.listLanguages().map(hljs.getLanguage)) {
+      language.compilerExtensions = [...(language.compilerExtensions ?? []), patchComments];
+    }
+  }
 
   // Highlight.js can write "\n" in place of the "\r" of a "\r\n", which adds a row and moves line
   // redactions off their text. Give it "\n" for every line break, and put the breaks back.

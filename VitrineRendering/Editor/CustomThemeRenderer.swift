@@ -77,7 +77,8 @@ final class CustomThemeRenderer {
     /// Removes a single trailing newline if present, matching the built-in render,
     /// which does not append one.
     private func trimTrailingNewline(_ string: NSMutableAttributedString) {
-        guard string.string.hasSuffix("\n") else { return }
+        // "\r\n" is one Character, so `hasSuffix("\n")` would miss the newline after a "\r".
+        guard string.string.utf16.last == 0x0A else { return }
         string.deleteCharacters(in: NSRange(location: string.length - 1, length: 1))
     }
 }

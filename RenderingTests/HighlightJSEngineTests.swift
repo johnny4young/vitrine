@@ -9,7 +9,11 @@ import VitrineDomain
 @Suite("Highlight.js engine")
 struct HighlightJSEngineTests {
     /// Each input takes seconds in an unpatched Highlight.js.
-    private nonisolated static let backtrackingInput: [(String, String)] = [
+    private nonisolated static let backtrackingInput: [(String?, String)] = [
+        (nil, "//" + String(repeating: " ", count: 2000) + "x"),
+        ("swift", "let a = 1 //" + String(repeating: " ", count: 16384)),
+        ("css", "/* " + String(repeating: " ", count: 16384)),
+        ("python", "#" + String(repeating: " ", count: 16384)),
         ("markdown", String(repeating: "[a](", count: 1536)),
         ("c", String(repeating: "a ", count: 8192)),
         ("csharp", String(repeating: "ab ", count: 16384)),
@@ -28,7 +32,7 @@ struct HighlightJSEngineTests {
     ]
 
     @Test(arguments: backtrackingInput)
-    func backtrackingInputFinishesQuickly(_ language: String, _ code: String) throws {
+    func backtrackingInputFinishesQuickly(_ language: String?, _ code: String) throws {
         let engine = try #require(HighlightJSEngine())
         let took = ContinuousClock().measure {
             _ = engine.html(for: code, languageName: language)
@@ -149,6 +153,8 @@ struct HighlightJSEngineTests {
         (.javascript, "const a = css`\r\n" + brokenSelector + "`;\r\nTOKEN"),
         (.css, brokenSelector + "a [b\rc\u{2028}d\u{2029}e\n] { }\nTOKEN"),
         (.swift, "let a = 1\rlet b = 2\u{2028}let c = 3\nTOKEN"),
+        (.swift, "let a = 1\r\nTOKEN\r"),
+        (.plaintext, "TOKEN\r"),
     ]
 
     /// Redactions name source lines and cover rendered rows, so an extra row uncovers a secret.
