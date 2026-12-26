@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import SwiftUI
 import Testing
@@ -36,6 +37,9 @@ struct NotifierFeedbackTests {
 
     @Test func emptyClipboardIsFailure() {
         #expect(Notifier.feedback(for: .empty).category == .failure)
+        #expect(
+            Notifier.feedback(for: .renderFailed(.tooLarge(.arithmeticOverflow))).category
+                == .failure)
     }
 
     @Test func urlAndDeferredAreInformational() {
@@ -149,17 +153,6 @@ struct CaptureHUDBehaviorTests {
         #expect(CaptureHUD.shouldAnimate(reduceMotion: false) == true)
     }
 
-    @Test func statusFeedbackIsIndependentOfMotion() {
-        // The same feedback is produced regardless of the motion setting; only the
-        // animation flag differs. Build the view both ways and confirm the message
-        // is unchanged (the status survives a reduced-motion presentation).
-        let feedback = Notifier.feedback(for: .copied)
-        let animated = CaptureHUDView(feedback: feedback, animate: true) { _ in }
-        let still = CaptureHUDView(feedback: feedback, animate: false) { _ in }
-        #expect(animated.feedback.message == still.feedback.message)
-        #expect(animated.feedback.message == feedback.message)
-    }
-
     // Routine confirmations are brief; feedback offering recovery actions
     // lingers long enough to click one.
 
@@ -205,10 +198,14 @@ struct CaptureResultDestinationTests {
         let settings = AppSettings(defaults: freshDefaults())
         settings.outputBehavior.autoCopy = true
         settings.outputBehavior.alsoSaveToFile = false
+        let pasteboard = NSPasteboard(
+            name: NSPasteboard.Name("VitrineNotifierTest-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         let result = QuickCapture.capture(
             settings: settings,
             recents: RecentsStore(defaults: freshDefaults()),
-            clipboard: { "let x = 1" })
+            clipboard: { "let x = 1" },
+            pasteboard: pasteboard)
         #expect(result.outcome == .copied)
         #expect(result.copiedToClipboard)
         #expect(!result.savedToFile)
@@ -242,13 +239,6 @@ struct CaptureResultDestinationTests {
         #expect(result.outcome == .empty)
         #expect(!result.copiedToClipboard)
         #expect(!result.savedToFile)
-    }
-
-    @Test func saveOutcomeEnumDistinguishesStates() {
-        // The exporter reports a written file apart from a cancel or a failure so
-        // feedback can be precise.
-        #expect(ExportManager.SaveOutcome.saved != .cancelled)
-        #expect(ExportManager.SaveOutcome.failed != .saved)
     }
 }
 

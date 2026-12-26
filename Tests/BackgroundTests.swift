@@ -521,8 +521,10 @@ struct BackgroundTests {
 
     @Test func localImportRejectsKnownLargeFileBeforeCopying() throws {
         let store = Self.tempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
         let source = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: source) }
         #expect(FileManager.default.createFile(atPath: source.path, contents: Data()))
         let handle = try FileHandle(forWritingTo: source)
         try handle.truncate(atOffset: UInt64(BackgroundImageStore.maxImportBytes + 1))
@@ -629,8 +631,10 @@ struct BackgroundTests {
         // A file that is not a decodable image is rejected, so the store never
         // holds junk.
         let store = Self.tempStore()
+        defer { try? FileManager.default.removeItem(at: store.directory) }
         let notImage = FileManager.default.temporaryDirectory
             .appendingPathComponent("\(UUID().uuidString).txt")
+        defer { try? FileManager.default.removeItem(at: notImage) }
         try Data("not an image".utf8).write(to: notImage)
         #expect(throws: BackgroundImageStore.ImportError.self) {
             try store.importImage(from: notImage)

@@ -23,11 +23,11 @@ struct HexColorTests {
         #expect(shorthand?.hexString == "#112233" + "44")
     }
 
-    @Test func roundTripsThroughCanonicalUppercaseString() {
+    @Test func roundTripsThroughCanonicalUppercaseString() throws {
         let original = "#1e1e1e"
-        let color = try! #require(HexColor(original))
+        let color = try #require(HexColor(original))
         // Re-parsing the canonical string yields the same value: deterministic.
-        let reparsed = try! #require(HexColor(color.hexString))
+        let reparsed = try #require(HexColor(color.hexString))
         #expect(color == reparsed)
         #expect(color.hexString == "#1E1E1E")
     }
@@ -68,17 +68,17 @@ struct HexColorTests {
         }
     }
 
-    @Test func relativeLuminanceSeparatesDarkFromLight() {
-        let black = try! #require(HexColor("#000000"))
-        let white = try! #require(HexColor("#FFFFFF"))
+    @Test func relativeLuminanceSeparatesDarkFromLight() throws {
+        let black = try #require(HexColor("#000000"))
+        let white = try #require(HexColor("#FFFFFF"))
         #expect(black.relativeLuminance < 0.5)
         #expect(white.relativeLuminance > 0.5)
     }
 
-    @Test func colorIsReconstructedInSRGB() {
+    @Test func colorIsReconstructedInSRGB() throws {
         // A captured hex color round-trips back to the same hex via the sRGB-pinned
         // `Color`, proving the value is display-independent (deterministic sizing).
-        let color = try! #require(HexColor("#3A7BD5"))
+        let color = try #require(HexColor("#3A7BD5"))
         #expect(color.color.hexColor == color)
     }
 }

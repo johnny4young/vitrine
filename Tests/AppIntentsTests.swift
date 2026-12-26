@@ -661,6 +661,7 @@ struct ServiceRegistrationTests {
         // With no text on the pasteboard, the service fails with a user-facing
         // message and leaves no image behind — it never renders a blank picture.
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineServiceTest-empty"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
 
         let outcome = CodeImageService(environment: try makeAutomationEnvironment(isPro: true))
@@ -678,6 +679,7 @@ struct ServiceRegistrationTests {
         // The happy path: text on the pasteboard is replaced by a rendered PNG the
         // host app can paste, and the outcome reports success.
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineServiceTest-render"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("let greeting = \"hello\"", forType: .string)
 
@@ -693,6 +695,7 @@ struct ServiceRegistrationTests {
         // Without PRO the Services menu reports the requirement and writes no
         // image — automation never bypasses the gate.
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineServiceTest-locked"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("let greeting = \"hello\"", forType: .string)
 

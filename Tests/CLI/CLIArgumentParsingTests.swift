@@ -14,6 +14,24 @@ import VitrineRendering
 @MainActor
 @Suite("CLI argument parsing")
 struct CLIArgumentParsingTests: CLITestSupport {
+    @Test func chromeFlagEnablesWindowChromeAndOverridesNoChrome() throws {
+        let base = ["render", "input.swift", "-o", "output.png"]
+        let withChrome = try CLIArguments.parse(base + ["--no-chrome", "--chrome"])
+            .makeConfig(code: "let x = 1", language: .swift)
+        #expect(withChrome.showChrome == true)
+
+        let withoutChrome = try CLIArguments.parse(base + ["--chrome", "--no-chrome"])
+            .makeConfig(code: "let x = 1", language: .swift)
+        #expect(withoutChrome.showChrome == false)
+    }
+
+    @Test func videoEncodingFailedReportsRuntimeExitCodeAndMessage() {
+        let error = CLIError.videoEncodingFailed
+        #expect(error.exitCode == 1)
+        #expect(!error.message.isEmpty)
+        #expect(!error.message.contains("Usage:"))
+    }
+
     @Test func shadowModeSetsTheShadowAndRejectsTheToggle() throws {
         let base = ["render", "input.swift", "-o", "output.png"]
         let adaptive = try CLIArguments.parse(base + ["--shadow-mode", "adaptive"])

@@ -41,6 +41,7 @@ struct RenderOnceExportTests {
         let config = sampleConfig()
         let cgImage = try #require(ExportManager.renderCGImage(config, scale: 2))
         let pasteboard = NSPasteboard(name: NSPasteboard.Name("VitrineP5-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
 
         #expect(
             (RichPasteboard.copyOutcome(

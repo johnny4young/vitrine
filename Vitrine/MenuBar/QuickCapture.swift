@@ -73,6 +73,7 @@ enum QuickCapture {
         recents: RecentsStore,
         destinationPreset: ExportPreset? = nil,
         clipboard: () -> String? = { QuickCapture.readClipboardText() },
+        pasteboard: NSPasteboard = .general,
         historyConsent: RecentsStore.ConsentResolver? = nil,
         preflight: ExportPreflightPrompt.Resolver? = nil,
         urlCaptureEnabled: Bool = NetworkCapability.isURLCaptureEnabled
@@ -148,7 +149,7 @@ enum QuickCapture {
         // capture produces the same image the editor would. Render once and
         // reuse the raster for both the copy and the save.
         plan.config = config
-        let attempt = copyAndSave(plan, settings: settings)
+        let attempt = copyAndSave(plan, settings: settings, pasteboard: pasteboard)
         let didCopy: Bool
         let didSave: Bool
         let copiedPNG: Data?
