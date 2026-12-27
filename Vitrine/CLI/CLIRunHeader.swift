@@ -120,10 +120,15 @@ enum CLIRunHeader {
                 {
                     return prefix + mask
                 }
-                if !SecretScanner.scan(String(value)).isEmpty { return prefix + mask }
+                if hasSecret(String(value)) { return prefix + mask }
             }
         }
-        return SecretScanner.scan(text).isEmpty ? text : mask
+        return hasSecret(text) ? mask : text
+    }
+
+    /// Judged as typed: `command` makes its own second reading, which may only mask more.
+    private static func hasSecret(_ text: String) -> Bool {
+        !SecretScanner.scan(text, readingPastJoiners: false).isEmpty
     }
 
     /// `Authorization: Basic …` becomes `Authorization: ••••`; other headers stay as typed.
@@ -132,7 +137,7 @@ enum CLIRunHeader {
             let name = header[..<colon].trimmingCharacters(in: .whitespaces)
             if isSensitive(name, ignoringAccents: ignoringAccents) { return "\(name): \(mask)" }
         }
-        return SecretScanner.scan(header).isEmpty ? header : mask
+        return hasSecret(header) ? mask : header
     }
 
     /// Masks a URL's whole userinfo, the user name included, whatever its length.

@@ -170,4 +170,29 @@ struct JoiningScalarRedactionTests {
             #expect(!has(frame.plainLines.joined(separator: "\n"), key))
         }
     }
+
+    /// Inside a key, a banner found only past a joiner must not restart the key.
+    @Test func aBannerSeenPastAJoinerKeepsTheRestOfAKeyMasked() throws {
+        let body = String(repeating: "Ab3dEf9h", count: 8)
+        let tail = "Q9tailXy=="
+        let lines = [
+            "-----BEGIN PRIVATE " + "KEY-----",
+            body + " -----BEGIN PRIVATE\u{FE0F} " + "KEY-----",
+            tail, "-----END PRIVATE " + "KEY-----",
+        ].joined(separator: "\\r\\n")
+        let cast = """
+            {"version": 2, "width": 100, "height": 24}
+            [0.0, "o", "\(lines)\\r\\n"]
+            [1.0, "o", "\\u001b[2J\\u001b[Hwas \(body.prefix(30))\\r\\n"]
+            """
+
+        let timeline = CastPlayback.replay(try #require(AsciinemaCast.recording(from: cast)))
+
+        #expect(timeline.frames.count == 2)
+        for frame in timeline.frames {
+            let shown = frame.plainLines.joined(separator: "\n")
+            #expect(!has(shown, tail))
+            #expect(!has(shown, String(body.prefix(30))))
+        }
+    }
 }

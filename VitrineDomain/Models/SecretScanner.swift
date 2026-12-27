@@ -291,7 +291,7 @@ public enum SecretScanner {
     }
 
     /// `readingPastJoiners: false` reads only the text as typed.
-    static func scan(
+    public static func scan(
         _ text: String, includingPersonalData: Bool = false, readingPastJoiners: Bool
     ) -> [Match] {
         var matches: [Match] = []

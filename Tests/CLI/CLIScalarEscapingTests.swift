@@ -133,4 +133,12 @@ struct CLIScalarEscapingTests {
     func runHeaderStillHidesTheValueOfAnAccentedName(argument: String) {
         #expect(!has(CLIRunHeader.command(["x", argument]), "abc123"))
     }
+
+    /// A value that reads as a secret only past a joiner must not narrow the word's mask.
+    @Test func runHeaderKeepsTheWholeWordMaskOfAToken() {
+        let token = "gh" + "p_" + String(repeating: "x", count: 36)
+        let argument = token + "=API_TOKEN\u{FE0F}=hunter2" + "correcthorse99"
+
+        #expect(!has(CLIRunHeader.command(["x", argument]), token))
+    }
 }

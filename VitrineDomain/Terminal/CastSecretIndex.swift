@@ -23,7 +23,8 @@ struct CastSecretIndex {
     private var indexedLines = Set<String>()
     /// Apart from `indexedLines`: a line read as key body may hold a secret of its own.
     private var indexedKeyLines = Set<String>()
-    private var kindsByLine: [String: (isBanner: Bool, isSecret: Bool)] = [:]
+    private var kindsByLine: [String: Kinds] = [:]
+    private typealias Kinds = (isBanner: Bool, isTypedBanner: Bool, isSecret: Bool)
 
     init(stream: String) {
         _ = addSecrets(in: stream.components(separatedBy: "\n"))
@@ -36,7 +37,9 @@ struct CastSecretIndex {
         var sawKeyBody = false
         for (index, line) in lines.enumerated() where !line.isEmpty {
             let kinds = kinds(of: line)
-            if isInKey, !kinds.isBanner {
+            // Key state follows the banners as typed. One found only past a joining scalar
+            // may open a key, but not restart one.
+            if isInKey, !kinds.isTypedBanner {
                 let closes = line.contains("-----END")
                 let body = Self.keyMaterial(in: line, afterBody: sawKeyBody)
                 let isHeader = !sawKeyBody && line.contains(": ")
@@ -51,8 +54,10 @@ struct CastSecretIndex {
             if kinds.isBanner {
                 found.insert(index)
                 hasPrivateKey = true
-                isInKey = !line.contains("-----END")
-                sawKeyBody = false
+                if kinds.isTypedBanner || !isInKey {
+                    isInKey = !line.contains("-----END")
+                    sawKeyBody = false
+                }
             }
             if kinds.isSecret {
                 found.insert(index)
@@ -116,10 +121,14 @@ struct CastSecretIndex {
         SecretScanner.scan(text, readingPastJoiners: false)
     }
 
-    private mutating func kinds(of line: String) -> (isBanner: Bool, isSecret: Bool) {
+    private mutating func kinds(of line: String) -> Kinds {
         if let known = kindsByLine[line] { return known }
         let kinds = SecretScanner.scan(line).map(\.kind)
-        let result = (kinds.contains("private-key"), kinds.contains { $0 != "private-key" })
+        let isBanner = kinds.contains("private-key")
+        let result = (
+            isBanner, isBanner && Self.scan(line).contains { $0.kind == "private-key" },
+            kinds.contains { $0 != "private-key" }
+        )
         kindsByLine[line] = result
         return result
     }
