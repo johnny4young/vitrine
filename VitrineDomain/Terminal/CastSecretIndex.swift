@@ -21,6 +21,8 @@ struct CastSecretIndex {
     private var shortSecrets = Set<String>()
     private var hasPrivateKey = false
     private var indexedLines = Set<String>()
+    /// Apart from `indexedLines`: a line read as key body may hold a secret of its own.
+    private var indexedKeyLines = Set<String>()
     private var kindsByLine: [String: (isBanner: Bool, isSecret: Bool)] = [:]
 
     init(stream: String) {
@@ -43,7 +45,7 @@ struct CastSecretIndex {
                 if closes || body != nil || isHeader { found.insert(index) }
                 if let body {
                     sawKeyBody = true
-                    if indexedLines.insert(line).inserted { add(body) }
+                    if indexedKeyLines.insert(line).inserted { add(body) }
                 }
             }
             if kinds.isBanner {

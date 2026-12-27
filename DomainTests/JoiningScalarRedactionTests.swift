@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+
 @testable import VitrineDomain
 
 /// A combining mark, variation selector, joiner or prepending sign fuses with its neighbor into
@@ -148,6 +149,25 @@ struct JoiningScalarRedactionTests {
         #expect(timeline.frames.count == 2)
         for frame in timeline.frames {
             #expect(!has(frame.plainLines.joined(separator: "\n"), "clav"))
+        }
+    }
+
+    /// A banner found only past a joining scalar makes the next lines count as key body.
+    @Test func aLineReadAsKeyBodyStillHasItsOwnSecretIndexed() throws {
+        let key = String(repeating: "q7Zk", count: 4)
+        let banner = "-----BEGIN PRIVATE\u{FE0F} " + "KEY-----"
+        let url = "https://bob:\(key)@github.com/organization/repository.git"
+        let cast = """
+            {"version": 2, "width": 100, "height": 24}
+            [0.0, "o", "\(banner)\\r\\ngit clone \(url)\\r\\n"]
+            [1.0, "o", "\\u001b[2J\\u001b[Hwas \(key)\\r\\n"]
+            """
+
+        let timeline = CastPlayback.replay(try #require(AsciinemaCast.recording(from: cast)))
+
+        #expect(timeline.frames.count == 2)
+        for frame in timeline.frames {
+            #expect(!has(frame.plainLines.joined(separator: "\n"), key))
         }
     }
 }

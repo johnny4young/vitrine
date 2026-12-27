@@ -118,4 +118,19 @@ struct CLIScalarEscapingTests {
 
         #expect(has(CLIRunHeader.command(["git", prose]), prose))
     }
+
+    /// Reading a name past its accent must not uncover what the word as typed hides.
+    @Test(arguments: [("-H", "", " to\u{0301}ken: abc"), ("x", "", ".toke\u{0301}n=abc")])
+    func runHeaderHidesATokenBesideAnAccentedName(flag: String, head: String, tail: String) {
+        let token = "gh" + "p_" + String(repeating: "x", count: 36)
+
+        let header = CLIRunHeader.command(["curl", flag, head + token + tail])
+
+        #expect(!has(header, token))
+    }
+
+    @Test(arguments: ["toke\u{0301}n=abc123", "https://h/?toke\u{0301}n=abc123"])
+    func runHeaderStillHidesTheValueOfAnAccentedName(argument: String) {
+        #expect(!has(CLIRunHeader.command(["x", argument]), "abc123"))
+    }
 }
