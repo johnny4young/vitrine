@@ -33,7 +33,7 @@ can never drift.
   wrong rows, which left a secret visible.
 - Fixed Markdown, C, C#, TypeScript, Perl, Ruby, and HTML snippets with certain repeated
   patterns that made Highlight.js run for seconds, and comments with a long run of spaces in
-  every language.
+  every language except shell sessions.
 - Pasting a license key of another app, such as Gancho or Portavoz, no longer uses up one of that
   key's activations: Vitrine releases it and the paywall says that the key isn't for Vitrine PRO.
   A key with no activations left cannot be identified, so that message now also asks you to check
