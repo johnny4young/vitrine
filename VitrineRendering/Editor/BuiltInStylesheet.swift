@@ -49,7 +49,7 @@ struct BuiltInStylesheet {
         var cache: [[String]: [NSAttributedString.Key: Any]] = [:]
         var fonts: [FontStyle: NSFont] = [:]
 
-        func append(_ text: Substring) {
+        func append(_ text: ArraySlice<UInt8>) {
             guard !text.isEmpty else { return }
             let styled: [NSAttributedString.Key: Any]
             if let cached = cache[stack] {
@@ -62,22 +62,32 @@ struct BuiltInStylesheet {
                 NSAttributedString(string: Self.decodingEntities(text), attributes: styled))
         }
 
-        var rest = html[...]
-        while let open = rest.firstIndex(of: "<") {
+        // Markup is matched in bytes: a token's first scalar can join a grapheme with the
+        // `>` before it, which hides that `>` from a Character comparison.
+        let spanOpen = Array("<span class=\"".utf8)
+        let spanClose = Array("</span>".utf8)
+        var rest = ArraySlice(html.utf8)
+        while let open = rest.firstIndex(of: UInt8(ascii: "<")) {
             append(rest[..<open])
             let tag = rest[open...]
-            if tag.hasPrefix("</span>") {
+            if tag.starts(with: spanClose) {
                 if stack.count > 1 { stack.removeLast() }
-                rest = tag.dropFirst("</span>".count)
-            } else if tag.hasPrefix("<span class=\""),
-                let close = tag.firstRange(of: "\">")
-            {
-                stack.append(String(tag[tag.index(open, offsetBy: 13)..<close.lowerBound]))
-                rest = tag[close.upperBound...]
-            } else {
-                append("<")
-                rest = tag.dropFirst()
+                rest = tag.dropFirst(spanClose.count)
+                continue
             }
+            // Highlight.js escapes quotes in text, so the next one ends the class name.
+            if tag.starts(with: spanOpen) {
+                let name = tag.dropFirst(spanOpen.count)
+                if let quote = name.firstIndex(of: UInt8(ascii: "\"")),
+                    name[(quote + 1)...].first == UInt8(ascii: ">")
+                {
+                    stack.append(String(decoding: name[..<quote], as: UTF8.self))
+                    rest = name[(quote + 2)...]
+                    continue
+                }
+            }
+            append(tag.prefix(1))
+            rest = tag.dropFirst()
         }
         append(rest)
         return result
@@ -202,16 +212,17 @@ struct BuiltInStylesheet {
 
     /// Decodes the entities Highlight.js escapes, plus numeric references. Scanned by hand
     /// because a Swift `Regex` costs tens of microseconds per run, and most runs carry one.
-    private static func decodingEntities(_ text: Substring) -> String {
-        guard text.contains("&") else { return String(text) }
+    private static func decodingEntities(_ text: ArraySlice<UInt8>) -> String {
+        guard text.contains(UInt8(ascii: "&")) else { return String(decoding: text, as: UTF8.self) }
         var decoded = ""
-        decoded.reserveCapacity(text.utf8.count)
+        decoded.reserveCapacity(text.count)
         var rest = text
-        while let ampersand = rest.firstIndex(of: "&") {
-            decoded += rest[..<ampersand]
+        while let ampersand = rest.firstIndex(of: UInt8(ascii: "&")) {
+            decoded += String(decoding: rest[..<ampersand], as: UTF8.self)
             let start = rest.index(after: ampersand)
-            if let end = rest[start...].prefix(10).firstIndex(of: ";"),
-                let scalar = entityScalar(rest[start..<end])
+            if let end = rest[start...].prefix(10).firstIndex(of: UInt8(ascii: ";")),
+                let scalar = entityScalar(
+                    Substring(decoding: rest[start..<end], as: UTF8.self))
             {
                 decoded.unicodeScalars.append(scalar)
                 rest = rest[rest.index(after: end)...]
@@ -220,7 +231,7 @@ struct BuiltInStylesheet {
                 rest = rest[start...]
             }
         }
-        decoded += rest
+        decoded += String(decoding: rest, as: UTF8.self)
         return decoded
     }
 
