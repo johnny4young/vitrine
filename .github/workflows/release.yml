@@ -302,6 +302,10 @@ jobs:
             security delete-keychain "${KEYCHAIN}" || true
             echo "Temporary signing keychain removed and search list restored."
           fi
+          if [ -f "${RUNNER_TEMP}/notary-key.p8" ]; then
+            rm -f "${RUNNER_TEMP}/notary-key.p8"
+            echo "Temporary notarization API key removed."
+          fi
 
       # Compute, print, and store the DMG SHA-256 so the Homebrew cask can be
       # bumped without re-downloading the artifact. The checksum is
@@ -569,11 +573,9 @@ jobs:
     permissions:
       actions: read
       contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          fetch-depth: 0
-
       - name: Guard against overwriting an existing release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -768,4 +770,6 @@ jobs:
     name: Refresh the marketing site
     needs: distribute
     uses: ./.github/workflows/deploy-site.yml
-    secrets: inherit
+    secrets:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

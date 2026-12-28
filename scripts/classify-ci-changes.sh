@@ -46,7 +46,8 @@ is_non_app() {
     case "$1" in
         docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
         .claude/*|.agents/*|.codex/*|\
-        .github/CODEOWNERS|.github/FUNDING.yml|.github/centinela.json|LICENSE)
+        .github/CODEOWNERS|.github/FUNDING.yml|.github/PULL_REQUEST_TEMPLATE.md|\
+        .github/centinela.json|LICENSE)
             return 0
             ;;
     esac

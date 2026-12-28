@@ -7,6 +7,11 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_call:
+    secrets:
+      CLOUDFLARE_API_TOKEN:
+        required: true
+      CLOUDFLARE_ACCOUNT_ID:
+        required: true
 
 permissions:
   contents: read
@@ -14,7 +19,7 @@ permissions:
 # A pending push run must never cancel the release's call, which would fail the release run.
 concurrency:
   group: deploy-site-${{ github.ref_type == 'tag' && 'release' || 'main' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.ref_type != 'tag' }}
 
 jobs:
   deploy:

@@ -40,7 +40,7 @@ select_lane() {
 
         case "$path" in
             # The site tests also assert these two workflows' checkout wiring.
-            site/*|.github/workflows/deploy-site.yml|.github/workflows/release.yml)
+            site/*|\"*|.github/workflows/deploy-site.yml|.github/workflows/release.yml)
                 has_site=true
                 ;;
         esac
@@ -48,7 +48,8 @@ select_lane() {
         case "$path" in
             docs/*|site/*|.design-sync/*|.github/ISSUE_TEMPLATE/*|\
             .claude/*|.agents/*|.codex/*|\
-            .github/CODEOWNERS|.github/FUNDING.yml|.github/centinela.json|LICENSE)
+            .github/CODEOWNERS|.github/FUNDING.yml|.github/PULL_REQUEST_TEMPLATE.md|\
+            .github/centinela.json|LICENSE)
                 continue
                 ;;
         esac
@@ -124,7 +125,8 @@ if "$self_test"; then
         fi
     }
     assert_lane 'empty diff fails closed' 'test' ''
-    assert_lane 'docs only' 'none' $'docs/RELEASING.md\nREADME.md'
+    assert_lane 'docs only' 'none' $'docs/RELEASING.md\nREADME.md\n.github/PULL_REQUEST_TEMPLATE.md'
+    assert_lane 'quoted path fails closed' 'test site-test' '"docs/caf\303\251.md"'
     assert_lane 'site only' 'site-test' $'site/src/pages/index.astro\ndocs/HELP.md'
     assert_lane 'repository contracts' 'test-repository' $'RepositoryTests/WorkflowConfigurationTests.swift\nscripts/check-perf.py'
     for path in .github/dependabot.yml ruff.toml \
@@ -142,7 +144,7 @@ if "$self_test"; then
     assert_lane 'project.yml fails closed' 'test' 'project.yml'
     assert_lane 'version pin' 'test' 'scripts/sparkle-version.env'
     assert_lane 'fetch script' 'test' 'scripts/fetch-sparkle.sh'
-    printf 'check-pr-fast self-test passed (20 cases).\n'
+    printf 'check-pr-fast self-test passed (21 cases).\n'
     exit 0
 fi
 

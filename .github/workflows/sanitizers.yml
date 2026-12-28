@@ -35,10 +35,13 @@ jobs:
         with:
           summary-title: "${{ matrix.label }} toolchain"
           summary-note: "Focused non-required early warning; this is not full UI qualification."
+          spm-cache: "true"
+          spm-cache-prefix: macos-26
 
       - name: Run focused sanitizer suite
         run: >-
           make ${{ matrix.target }}
+          XCODEBUILD_EXTRA_FLAGS="COMPILER_INDEX_STORE_ENABLE=NO"
           RESULT_BUNDLE="${RUNNER_TEMP}/${{ matrix.artifact }}.xcresult"
 
       - name: Upload sanitizer result bundle

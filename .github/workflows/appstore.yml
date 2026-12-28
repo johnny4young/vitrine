@@ -38,6 +38,7 @@ jobs:
         with:
           summary-title: App Store dry-run toolchain
           spm-cache: "true"
+          spm-cache-prefix: macos-26
 
       # project.yml links the checksum-pinned local framework even when the App Store
       # compilation condition removes every Sparkle call site. Stage it so the linker can
@@ -109,6 +110,7 @@ jobs:
             -destination 'generic/platform=macOS'
             -archivePath "${RUNNER_TEMP}/Vitrine.xcarchive"
             'SWIFT_ACTIVE_COMPILATION_CONDITIONS='
+            COMPILER_INDEX_STORE_ENABLE=NO
           )
           if [ "${HAS_APPSTORE_EXPORT_ACCESS}" = "true" ]; then
             xcodebuild "${common_args[@]}" \
@@ -158,7 +160,6 @@ jobs:
         env:
           MACOS_NOTARY_KEY_ID: ${{ secrets.MACOS_NOTARY_KEY_ID }}
           MACOS_NOTARY_KEY_ISSUER_ID: ${{ secrets.MACOS_NOTARY_KEY_ISSUER_ID }}
-          MACOS_NOTARY_KEY_P8: ${{ secrets.MACOS_NOTARY_KEY_P8 }}
           MACOS_SIGN_TEAM_ID: ${{ secrets.MACOS_NOTARY_TEAM_ID }}
         run: |
           set -euo pipefail
@@ -187,6 +188,14 @@ jobs:
             -authenticationKeyPath "${APPSTORE_KEY_P8}" \
             -authenticationKeyID "${MACOS_NOTARY_KEY_ID}" \
             -authenticationKeyIssuerID "${MACOS_NOTARY_KEY_ISSUER_ID}"
+
+      - name: Clean up staged App Store API key
+        if: always()
+        run: |
+          if [ -f "${RUNNER_TEMP}/appstore-key.p8" ]; then
+            rm -f "${RUNNER_TEMP}/appstore-key.p8"
+            echo "Temporary App Store Connect API key removed."
+          fi
 
       - name: Dry-run summary
         if: always()

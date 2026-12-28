@@ -76,6 +76,16 @@ runs:
           if [ -n "${SUMMARY_NOTE}" ]; then printf '%s\n' "${SUMMARY_NOTE}"; fi
         } | tee -a "$GITHUB_STEP_SUMMARY"
 
+    - name: Cache pinned tools and vendored frameworks
+      if: inputs.spm-cache == 'true'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+      with:
+        path: |
+          ~/.local/bin/xcodegen
+          ~/.local/share/xcodegen
+          Vendor
+        key: ${{ inputs.spm-cache-prefix || runner.os }}-vendor-${{ hashFiles('scripts/xcodegen-version.env', 'scripts/sparkle-version.env', 'scripts/ghostty-vt-version.env') }}
+
     - name: Install pinned XcodeGen
       shell: bash
       run: ./scripts/install-xcodegen.sh

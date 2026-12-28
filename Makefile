@@ -224,7 +224,8 @@ test-asan: project
 	@rm -rf "$(ASAN_RESULT_BUNDLE)" "$(ASAN_RESULT_BUNDLE).execution.json"
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage NO \
-		-enableAddressSanitizer YES -resultBundlePath "$(ASAN_RESULT_BUNDLE)" \
+		-enableAddressSanitizer YES $(XCODEBUILD_EXTRA_FLAGS) \
+		-resultBundlePath "$(ASAN_RESULT_BUNDLE)" \
 		$(ASAN_TEST_SELECTION) test
 	env DEVELOPER_DIR="$(XCODE_DEVELOPER)" python3 scripts/check-sanitizer-results.py \
 		--lane asan --result-bundle "$(ASAN_RESULT_BUNDLE)"
@@ -235,7 +236,8 @@ test-tsan: project
 	@rm -rf "$(TSAN_RESULT_BUNDLE)" "$(TSAN_RESULT_BUNDLE).execution.json"
 	$(XCODEBUILD) -project $(PROJECT) -scheme $(SCHEME) -configuration Debug \
 		-destination 'platform=macOS' -enableCodeCoverage NO \
-		-enableThreadSanitizer YES -resultBundlePath "$(TSAN_RESULT_BUNDLE)" \
+		-enableThreadSanitizer YES $(XCODEBUILD_EXTRA_FLAGS) \
+		-resultBundlePath "$(TSAN_RESULT_BUNDLE)" \
 		$(TSAN_TEST_SELECTION) test
 	env DEVELOPER_DIR="$(XCODE_DEVELOPER)" python3 scripts/check-sanitizer-results.py \
 		--lane tsan --result-bundle "$(TSAN_RESULT_BUNDLE)"
