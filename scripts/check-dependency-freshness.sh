@@ -192,10 +192,35 @@ check_ghostty_vt() {
 	echo "libghostty-vt $GHOSTTY_VT_VERSION and its release checksum are current."
 }
 
+# The bundle is committed, not fetched, so its bytes are compared with npm here and not in
+# pull requests. As in check_pin, that comes before the version, which may only warn.
+check_highlightjs() {
+	local bundle="$ROOT/VitrineRendering/Resources/HighlightJS/highlight.min.js"
+	local vendored latest
+	vendored="$(sed -nE '2s/^ *Highlight\.js v([0-9]+(\.[0-9]+)+) .*/\1/p' "$bundle")"
+	if [ -z "$vendored" ]; then
+		echo "error: no version header found in the vendored Highlight.js bundle" >&2
+		status=1
+		return
+	fi
+	if ! "$ROOT/scripts/vendor-highlightjs.sh" --check; then
+		echo "error: the vendored Highlight.js $vendored could not be verified" >&2
+		status=1
+		return
+	fi
+	latest="$(latest_version highlightjs/highlight.js)"
+	if [ "$vendored" != "$latest" ]; then
+		note_drift "Highlight.js pin $vendored is behind the latest release $latest"
+		return
+	fi
+	echo "Highlight.js $vendored is current."
+}
+
 check_pin XcodeGen yonaskolb/XcodeGen "$XCODEGEN_VERSION" xcodegen.zip \
 	"$XCODEGEN_ARCHIVE_SHA256"
 check_pin Sparkle sparkle-project/Sparkle "$SPARKLE_VERSION" 'Sparkle-{version}.tar.xz' \
 	"$SPARKLE_TARBALL_SHA256"
 check_ghostty_vt
 check_tag KeyboardShortcuts sindresorhus/KeyboardShortcuts
+check_highlightjs
 exit "$status"

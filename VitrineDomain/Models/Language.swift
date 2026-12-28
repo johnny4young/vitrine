@@ -3,12 +3,13 @@ import Foundation
 /// A programming language Vitrine can highlight. `hljsName` maps to the
 /// Highlight.js identifier used by Highlightr.
 ///
-/// ## Adding a language (a one-file change)
+/// ## Adding a language
 ///
 /// To advertise a new language, add a `case` here, then extend `displayName`
 /// (the picker label) and — only if the raw value differs from the Highlight.js
 /// identifier — `hljsName`. The Highlight.js id (or one of its aliases) must
-/// resolve in the bundled engine; `CoverageMatrixTests` enforces that every
+/// resolve in the bundled engine: a grammar missing from its stock file also goes in
+/// `EXTRA_GRAMMARS` in `scripts/vendor-highlightjs.sh`. `CoverageMatrixTests` enforces that every
 /// advertised language highlights without falling back to plain text, so a typo
 /// or an unsupported id fails the build rather than shipping a dead entry.
 public enum Language: String, CaseIterable, Identifiable, Sendable {

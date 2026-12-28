@@ -76,7 +76,7 @@ public struct ThemeLegibility: Equatable {
     nonisolated static let majorityShare = 0.5
     nonisolated public static let threshold = Brand.Contrast.aaNormal
     static let maximumTerminalBytes = 64 * 1024
-    /// Plaintext runs Highlight.js's auto-detection, which takes seconds on a large document.
+    /// Plaintext runs Highlight.js's auto-detection, which tries every bundled grammar.
     static let maximumAutoDetectedBytes = 8 * 1024
 
     /// Every measured color, lowest contrast first.
