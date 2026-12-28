@@ -365,7 +365,9 @@ enum CLIBatchRenderer {
             // A report cannot sit where the run creates a folder, or below a file it writes.
             let nested =
                 key == outputDirectoryKey
-                || artifactKeys.contains { $0.hasPrefix(key + "/") || key.hasPrefix($0 + "/") }
+                || artifactKeys.contains {
+                    $0.utf8.starts(with: (key + "/").utf8) || key.utf8.starts(with: ($0 + "/").utf8)
+                }
             guard !nested, claimed.insert(key).inserted else {
                 throw CLIError.outputConflict(
                     "The batch report at \"\(report.path)\" conflicts with an input resource "
@@ -388,8 +390,9 @@ enum CLIBatchRenderer {
     private static func guardExistingInputReport(
         _ report: URL, isManifest: Bool, inputDirectory: URL
     ) throws {
+        // By bytes: a name may start with a mark that fuses with the slash before it.
         func contains(_ path: String, under root: String) -> Bool {
-            path == root || path.hasPrefix(root.hasSuffix("/") ? root : root + "/")
+            path == root || path.utf8.starts(with: (root.hasSuffix("/") ? root : root + "/").utf8)
         }
         let insideInput =
             try contains(

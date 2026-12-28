@@ -65,7 +65,9 @@ public enum EmbeddedProject {
         if text.hasPrefix("file://"), let url = URL(string: text), url.isFileURL {
             return url.lastPathComponent
         }
-        guard text.hasPrefix("/") || text.hasPrefix("~/") else { return text }
+        guard text.utf8.starts(with: "/".utf8) || text.utf8.starts(with: "~/".utf8) else {
+            return text
+        }
         return (text as NSString).lastPathComponent
     }
 

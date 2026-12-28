@@ -70,9 +70,9 @@ public struct DiffSource: Codable, Equatable, Sendable {
 
     /// Relative to the repository root and inside it.
     static func isValidPath(_ path: String) -> Bool {
-        (1...maxPathBytes).contains(path.utf8.count) && !path.hasPrefix("/")
+        (1...maxPathBytes).contains(path.utf8.count) && path.unicodeScalars.first != "/"
             && !path.hasPrefix("~") && !containsControlCharacter(path)
-            && !path.split(separator: "/").contains("..")
+            && !path.unicodeScalars.split(separator: "/").contains { String($0) == ".." }
     }
 
     private static func isASCIIAlphanumeric(_ scalar: Unicode.Scalar) -> Bool {

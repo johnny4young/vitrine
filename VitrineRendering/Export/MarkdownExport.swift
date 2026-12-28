@@ -42,16 +42,18 @@ public enum MarkdownExport {
     private static func altText(_ text: String) -> String {
         var escaped = ""
         escaped.reserveCapacity(text.count)
-        for character in text {
-            switch character {
+        let lines = text.replacingOccurrences(of: "\r\n", with: "\n", options: .literal)
+        // By scalar, so a combining mark cannot carry a delimiter past the escaping.
+        for scalar in lines.unicodeScalars {
+            switch scalar {
             case "\\":
                 escaped += "\\\\"
             case "[", "]", "<", ">", "`", "*", "_", "!":
-                escaped += "\\\(character)"
-            case "\n", "\r", "\r\n":
+                escaped += "\\\(scalar)"
+            case "\n", "\r":
                 escaped += " "
             default:
-                escaped.append(character)
+                escaped.unicodeScalars.append(scalar)
             }
         }
         return escaped
@@ -65,11 +67,12 @@ public enum MarkdownExport {
         if source.unicodeScalars.allSatisfy({ plainSafeCharacters.contains($0) }) {
             return source
         }
-        let escaped = source.replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "<", with: "\\<")
-            .replacingOccurrences(of: ">", with: "\\>")
-            .replacingOccurrences(of: "\n", with: "%0A")
-            .replacingOccurrences(of: "\r", with: "%0D")
+        let replacements = [
+            ("\\", "\\\\"), ("<", "\\<"), (">", "\\>"), ("\n", "%0A"), ("\r", "%0D"),
+        ]
+        let escaped = replacements.reduce(source) {
+            $0.replacingOccurrences(of: $1.0, with: $1.1, options: .literal)
+        }
         return "<\(escaped)>"
     }
 }

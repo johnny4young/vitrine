@@ -223,6 +223,6 @@ enum CLIToolInstaller {
 /// substitutions; the fallback must treat that path as data when pasted into Terminal.
 private enum ShellCommandQuoter {
     static func singleQuoted(_ value: String) -> String {
-        "'\(value.replacingOccurrences(of: "'", with: "'\"'\"'"))'"
+        "'\(value.replacingOccurrences(of: "'", with: "'\"'\"'", options: .literal))'"
     }
 }

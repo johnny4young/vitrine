@@ -21,7 +21,10 @@ struct CastSecretIndex {
     private var shortSecrets = Set<String>()
     private var hasPrivateKey = false
     private var indexedLines = Set<String>()
-    private var kindsByLine: [String: (isBanner: Bool, isSecret: Bool)] = [:]
+    /// Apart from `indexedLines`: a line read as key body may hold a secret of its own.
+    private var indexedKeyLines = Set<String>()
+    private var kindsByLine: [String: Kinds] = [:]
+    private typealias Kinds = (isBanner: Bool, isTypedBanner: Bool, isSecret: Bool)
 
     init(stream: String) {
         _ = addSecrets(in: stream.components(separatedBy: "\n"))
@@ -34,7 +37,9 @@ struct CastSecretIndex {
         var sawKeyBody = false
         for (index, line) in lines.enumerated() where !line.isEmpty {
             let kinds = kinds(of: line)
-            if isInKey, !kinds.isBanner {
+            // Key state follows the banners as typed. One found only past a joining scalar
+            // may open a key, but not restart one.
+            if isInKey, !kinds.isTypedBanner {
                 let closes = line.contains("-----END")
                 let body = Self.keyMaterial(in: line, afterBody: sawKeyBody)
                 let isHeader = !sawKeyBody && line.contains(": ")
@@ -43,19 +48,26 @@ struct CastSecretIndex {
                 if closes || body != nil || isHeader { found.insert(index) }
                 if let body {
                     sawKeyBody = true
-                    if indexedLines.insert(line).inserted { add(body) }
+                    if indexedKeyLines.insert(line).inserted { add(body) }
                 }
             }
             if kinds.isBanner {
                 found.insert(index)
                 hasPrivateKey = true
-                isInKey = !line.contains("-----END")
-                sawKeyBody = false
+                if kinds.isTypedBanner || !isInKey {
+                    isInKey = !line.contains("-----END")
+                    sawKeyBody = false
+                }
             }
             if kinds.isSecret {
                 found.insert(index)
                 if indexedLines.insert(line).inserted {
-                    for secret in Self.secrets(in: line) { add(secret) }
+                    // A joining scalar can hide where a URL's password starts, so a line
+                    // that has one is indexed a second time without them.
+                    for reading in [line, line.droppingJoiningScalars()].compactMap(\.self)
+                    where Self.scan(reading).contains(where: { $0.kind != "private-key" }) {
+                        for secret in Self.secrets(in: reading) { add(secret) }
+                    }
                 }
             }
         }
@@ -72,8 +84,20 @@ struct CastSecretIndex {
     }
 
     func showsSecret(_ line: String) -> Bool {
+        guard hasPrivateKey || !pieces.isEmpty || !starts.isEmpty || !shortSecrets.isEmpty else {
+            return false
+        }
+        return matches(line) || line.droppingJoiningScalars().map(matches) == true
+    }
+
+    private func matches(_ line: String) -> Bool {
         if hasPrivateKey, Self.longestKeyRun(in: line).count >= 40 { return true }
-        if shortSecrets.contains(where: line.contains) { return true }
+        // Also by bytes: an accent on the last letter must not hide a short secret.
+        if shortSecrets.contains(where: {
+            line.contains($0) || line.utf8.firstRange(of: $0.utf8) != nil
+        }) {
+            return true
+        }
         guard !pieces.isEmpty || !starts.isEmpty else { return false }
         let bytes = Array(line.utf8)
         var piece: UInt64 = 0
@@ -92,10 +116,19 @@ struct CastSecretIndex {
 
     // MARK: - Indexing
 
-    private mutating func kinds(of line: String) -> (isBanner: Bool, isSecret: Bool) {
+    /// Each reading is judged as typed; the second reading is a text of its own.
+    private static func scan(_ text: String) -> [SecretScanner.Match] {
+        SecretScanner.scan(text, readingPastJoiners: false)
+    }
+
+    private mutating func kinds(of line: String) -> Kinds {
         if let known = kindsByLine[line] { return known }
         let kinds = SecretScanner.scan(line).map(\.kind)
-        let result = (kinds.contains("private-key"), kinds.contains { $0 != "private-key" })
+        let isBanner = kinds.contains("private-key")
+        let result = (
+            isBanner, isBanner && Self.scan(line).contains { $0.kind == "private-key" },
+            kinds.contains { $0 != "private-key" }
+        )
         kindsByLine[line] = result
         return result
     }
@@ -163,7 +196,7 @@ struct CastSecretIndex {
         // `token@host:path`, as git remotes spell it: the host is shared with other lines. A
         // password may hold an `@` too, so only a provider's token is cut there.
         let user = word.lastIndex(of: "@").map { word[..<$0] }
-        let isToken = user.map { SecretScanner.scan(String($0)) }?
+        let isToken = user.map { Self.scan(String($0)) }?
             .contains { $0.kind != "assigned-secret" }
         let local = isToken == true ? user ?? word : word
         let parts: [Substring] = local.split(separator: ":").filter { $0.count >= shortestStart }
@@ -178,13 +211,13 @@ struct CastSecretIndex {
     /// its text then finds a secret shown twice. Too many candidates would rescan too often, and
     /// a context with no finding of its own cannot tell them apart.
     private static func decisive(_ candidates: [Substring], in context: Substring) -> Substring? {
-        guard candidates.count <= maxAblations, !SecretScanner.scan(String(context)).isEmpty
+        guard candidates.count <= maxAblations, !Self.scan(String(context)).isEmpty
         else { return nil }
-        return candidates.last { SecretScanner.scan(removing($0, from: context)).isEmpty }
+        return candidates.last { Self.scan(removing($0, from: context)).isEmpty }
             ?? candidates.last {
                 // Two values can share one name; without it neither is a finding either.
                 $0.count >= shortestValue && !isName($0, in: context)
-                    && SecretScanner.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
+                    && Self.scan(context.replacingOccurrences(of: $0, with: "")).isEmpty
             }
     }
 

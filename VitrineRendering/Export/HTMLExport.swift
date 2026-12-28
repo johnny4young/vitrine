@@ -33,15 +33,15 @@ public enum HTMLExport {
     }
 
     private static func escape(_ input: String, flattenLines: Bool = true) -> String {
-        let escaped = input.replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-
-        return flattenLines
-            ? escaped.replacingOccurrences(of: "\"", with: "&quot;").replacingOccurrences(
-                of: "'", with: "&#39;"
-            ).replacingOccurrences(of: "\r\n", with: " ").replacingOccurrences(of: "\r", with: " ")
-                .replacingOccurrences(
-                    of: "\n", with: " ") : escaped
+        var replacements = [("&", "&amp;"), ("<", "&lt;"), (">", "&gt;")]
+        if flattenLines {
+            replacements += [
+                ("\"", "&quot;"), ("'", "&#39;"), ("\r\n", " "), ("\r", " "), ("\n", " "),
+            ]
+        }
+        // `.literal`: the default comparison skips a character that a combining mark follows.
+        return replacements.reduce(input) {
+            $0.replacingOccurrences(of: $1.0, with: $1.1, options: .literal)
+        }
     }
 }

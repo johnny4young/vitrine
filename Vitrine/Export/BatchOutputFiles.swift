@@ -14,7 +14,8 @@ nonisolated enum BatchOutputFiles {
         var occupied = Set(
             try FileManager.default.contentsOfDirectory(atPath: directory.path).map(key))
         return try filenames.map { filename in
-            guard !filename.isEmpty, !filename.contains("/"), !filename.contains("\0"),
+            guard !filename.isEmpty, !filename.utf8.contains(UInt8(ascii: "/")),
+                !filename.contains("\0"),
                 filename != ".", filename != ".."
             else {
                 throw CocoaError(.fileWriteInvalidFileName)

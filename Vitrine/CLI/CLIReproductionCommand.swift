@@ -65,14 +65,15 @@ struct CLIReproductionCommand {
         if isInert, !argument.isEmpty { return argument }
         var quoted = ""
         var isOpen = false
-        for character in argument {
-            let isEscaped = character == "'" || character == "\\"
+        // By scalar: the shell reads a quote even when a combining mark follows it.
+        for scalar in argument.unicodeScalars {
+            let isEscaped = scalar == "'" || scalar == "\\"
             if isEscaped == isOpen {
                 quoted += "'"
                 isOpen.toggle()
             }
             if isEscaped { quoted += "\\" }
-            quoted.append(character)
+            quoted.unicodeScalars.append(scalar)
         }
         if isOpen { quoted += "'" }
         return quoted.isEmpty ? "''" : quoted
@@ -205,8 +206,7 @@ struct CLIReproductionCommand {
             "--wrap-columns", style.wrapColumns.map(String.init), base.wrapColumns.map(String.init))
         label("--window-title", style.windowTitle, base.windowTitle)
         // Only the leaf travels, so a path typed into the header stays out of the line.
-        let leaf = target.filename?.split(whereSeparator: { $0 == "/" || $0 == "\\" }).last
-        label("--filename", leaf.map(String.init), header.filename)
+        label("--filename", target.filename?.pathLeaf, header.filename)
         label("--title", target.title, header.title)
         label("--caption", target.caption, header.caption)
         toggle(
