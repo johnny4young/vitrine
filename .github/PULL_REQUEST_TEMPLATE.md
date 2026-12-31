@@ -12,7 +12,8 @@ Fixes #
 ## Checklist
 
 - [ ] `make format` ran and `make lint` passes.
-- [ ] `make test` passes locally (1,000+ unit tests, ~25 s).
+- [ ] `make check-pr-fast` (or `make check-pr`) passes locally.
+- [ ] Website change under `site/`? `cd site && npm test` passes.
 - [ ] UI-visible change? `make build-ui-tests` compiles, and the relevant
       `UITests/` smoke still matches the new UI.
 - [ ] Edited `project.yml` (never the generated `.xcodeproj`) if the project
@@ -22,11 +23,11 @@ Fixes #
 - [ ] Visual change to the **exported image**? Regenerated goldens
       (`make record-goldens`) and the gallery (`make gallery`) deliberately.
 - [ ] Visual change to the **app chrome**? Values come from the token layer
-      (`Vitrine/DesignSystem/`), not hard-coded hexes; both light and dark
+      (`Vitrine/DesignSystem/`), not hard-coded hexes; Light/Dark and Glass/Solid
       appearances checked.
 - [ ] Commit subjects are conventional and imperative; **no AI co-authorship /
       "generated-by" trailers**.
 
 ## Screenshots
 
-<!-- For UI changes: before/after, light and dark. -->
+<!-- For UI changes: before/after, Light/Dark (and Glass/Solid when relevant). -->

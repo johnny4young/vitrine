@@ -26,6 +26,8 @@ pasted HTML, entirely on your Mac.
 through a cell-buffer emulator, so you get the final frame instead of a transcript of
 escape codes.*
 
+[Install](#install) · [Features](#features) · [CLI](#command-line-renderer) · [Vitrine PRO](#vitrine-pro) · [Documentation](#documentation) · [Contributing](#contributing)
+
 </div>
 
 ---
@@ -110,7 +112,7 @@ brew install --cask johnny4young/tap/vitrine
 Homebrew downloads the DMG from the latest GitHub release, verifies its
 SHA-256, and moves **Vitrine.app** into `/Applications`. Upgrades arrive
 in-app ("Check for Updates…"), or via `brew upgrade --cask vitrine`. The cask
-also puts the [`vitrine` CLI](#command-line-renderer) on your PATH (from v0.5.0).
+also puts the [`vitrine` CLI](#command-line-renderer) on your PATH.
 
 ### Direct download
 
@@ -836,6 +838,10 @@ in [`docs/`](docs/):
 - [**docs/DOCUMENTATION-EXPORT.md**](docs/DOCUMENTATION-EXPORT.md) — documentation packages and content-bound alternative text.
 - [**docs/CAPABILITIES.md**](docs/CAPABILITIES.md) — channel, Free/PRO, privacy, and release boundaries.
 - [**docs/ARCHITECTURE.md**](docs/ARCHITECTURE.md) — menu-bar UX, user flow, modules, data model.
+- [**docs/DESIGN-SYSTEM.md**](docs/DESIGN-SYSTEM.md) — semantic tokens, typography, surfaces, and accessibility rules.
+- [**docs/TERMINAL.md**](docs/TERMINAL.md) — terminal capture workflows (`vgrab`, `vpane`, `vghostty`, `.cast` recordings, and `libghostty-vt` replay).
+- [**docs/WEB-CAPTURE.md**](docs/WEB-CAPTURE.md) — local HTML and URL WebKit capture, responsive boards, and privacy boundaries.
+- [**docs/skills/vgrab/SKILL.md**](docs/skills/vgrab/SKILL.md) — agent skill for capturing terminal output and TUIs cleanly with `vgrab`.
 - [**docs/PRO.md**](docs/PRO.md) — the PRO subsystem: the open-core gate, per-build providers, Brand Kit, multi-size export, and automation.
 - [**docs/ACTIVATION.md**](docs/ACTIVATION.md) — direct-download PRO activation runbook: keypair generation, build-time key injection, and the Polar product.
 - [**docs/RENDERING.md**](docs/RENDERING.md) — how every supported input reaches the local render and export pipeline.
@@ -854,11 +860,12 @@ in [`docs/`](docs/):
 through the vetted release workflow; the [Releases page](https://github.com/johnny4young/vitrine/releases)
 is the source of truth for the newest downloadable version. Everything under
 [Features](#features) is driven by one design-token system
-([`Vitrine/DesignSystem/`](Vitrine/DesignSystem)) in light and dark. The product is
-covered by a Swift Testing unit suite plus XCTest UI smokes; CI
-runs lint, build, unit/performance/golden tests, the full UI suite, and the strict visual
-tour on an explicit macOS 26 Tahoe runner (GitHub's hosted runners
-pre-authorize XCTest UI automation — see [docs/RELEASING.md](docs/RELEASING.md)).
+([`Vitrine/DesignSystem/`](Vitrine/DesignSystem)) in light and dark. The product is covered by a Swift Testing unit suite plus XCTest UI smokes. Pull-request
+CI runs `Static checks (Linux)` plus tiered macOS jobs on macOS 26 Tahoe (unit/coverage
+on Swift PRs, `VitrineRepository` on repository-contract PRs, and conditional macOS 15
+Sequoia checks when floor-runtime fallbacks change); Release builds, performance budgets,
+strict goldens, UI tests, and the strict visual tour run locally or via manual workflow
+dispatch (see [docs/RELEASING.md](docs/RELEASING.md)).
 The complete, versioned history lives in [CHANGELOG.md](CHANGELOG.md), and every release
 also ships an in-app **What's New**.
 

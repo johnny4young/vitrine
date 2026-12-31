@@ -96,21 +96,31 @@ review-friendly PNGs to `build/screenshot-tour/`.
 
 ## CI test lanes
 
-`make test` and `make test-coverage` remain complete local suite runs. CI uses
-`make test-ci-coverage` to omit only the suites that it executes separately through
-`make perf` and `make test-goldens`. `scripts/check-test-lanes.py` owns both selections
-and verifies actual result-bundle inventories: all five coverage bundles need passing
-tests, dedicated suites cannot overlap coverage, and every dedicated suite must pass.
-Existing opt-in generator skips remain explicit in coverage; dedicated lanes cannot
-qualify with skipped or empty suites. Both opt-in fixture recorders live outside
-the comparison suites; `make record-goldens` still selects both explicitly. Receipts
-are saved beside the `.xcresult`.
+Locally, run `make check-pr-fast` for the fast diff-scoped gate (script lint, Swift lint,
+and the minimal Xcode scheme for your change) or `make check-pr` for the full local lint +
+unit test gate. `make test` and `make test-coverage` remain complete local suite runs.
+
+Pull-request CI runs `Static checks (Linux)` (parallel `make -j4 lint-scripts` and
+conditional `site/` validation) plus tiered `Build & test · Tahoe 26` (Debug coverage build
+on Swift PRs, `make test-repository` via `VitrineRepository` on repository-contract/script
+PRs, `make build-ui-tests` on `UITests`-only PRs, skipped on docs/site/tooling PRs), and
+conditional `Build & test · Sequoia 15` (`VitrineHostedProbe`) when macOS 15 availability
+surfaces or build/CI files change. Release builds, performance budgets (`make perf`),
+strict goldens (`make test-goldens`), UI tests (`make test-ui`), visual tour
+(`make test-visual`), and sanitizers (`make test-asan`, `make test-tsan`) run locally or
+via manual `workflow_dispatch`.
+
+On full certification dispatches, CI uses `make test-ci-coverage` to omit only the suites
+executed separately through `make perf` and `make test-goldens`. `scripts/check-test-lanes.py`
+owns both selections and verifies actual result-bundle inventories: all five coverage
+bundles need passing tests, dedicated suites cannot overlap coverage, and every dedicated
+suite must pass. Existing opt-in generator skips remain explicit in coverage; dedicated
+lanes cannot qualify with skipped or empty suites. Both opt-in fixture recorders live
+outside the comparison suites; `make record-goldens` still selects both explicitly.
+Receipts are saved beside the `.xcresult`.
 
 Timing runs explicitly disable coverage instrumentation. Golden runs retain the
-qualified strict comparison on Tahoe. No
-coverage threshold, compatibility platform, Release, or security gate is removed.
-UI tests compile only in the UI job, whose `xcodebuild test` builds the target it
-executes. CoreText/AppKit suites stay serial.
+qualified strict comparison on Tahoe. CoreText/AppKit suites stay serial.
 
 ## Conventions
 
@@ -167,6 +177,27 @@ Themes live in `VitrineDomain/Models/Theme.swift` (metadata and Highlight.js the
 Add the `Theme` value, include it in
 `Theme.builtIns` (kept alphabetical by display name), and make sure the `hlJsTheme`
 matches a bundled Highlight.js theme name.
+
+## Adding a language
+
+Languages live in `VitrineDomain/Models/Language.swift` (display name, file extensions,
+and Highlight.js grammar id) alongside detection heuristics in
+`VitrineDomain/Text/LanguageDetector.swift`. Confirm the grammar is bundled in
+`VitrineRendering/Resources/HighlightJS/highlight.min.js` and add detection/rendering tests
+before opening a PR.
+
+## Website development
+
+The marketing site in [`site/`](site/) is a standalone static Astro package (no React
+runtime). Use the active Node.js LTS version in `site/.nvmrc` / `site/package.json`
+`engines.node`:
+
+```bash
+cd site
+npm ci
+npm run dev   # local preview
+npm test      # images + astro check + build + validation + unit tests
+```
 
 ## Finding work
 

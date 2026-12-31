@@ -34,15 +34,15 @@ body:
     id: app-version
     attributes:
       label: Vitrine version
-      description: Settings ▸ About, or the About Vitrine panel (e.g. 1.2.3).
-      placeholder: "x.y.z (e.g. 1.2.3)"
+      description: Settings ▸ About, or the About Vitrine panel (e.g. 2.4.0).
+      placeholder: "x.y.z (e.g. 2.4.0)"
     validations:
       required: true
   - type: input
     id: macos-version
     attributes:
       label: macOS version
-      placeholder: "macOS 26.6 (Tahoe)"
+      placeholder: "macOS 15.x (Sequoia) or macOS 26.x (Tahoe)"
     validations:
       required: true
   - type: dropdown
@@ -52,6 +52,7 @@ body:
       options:
         - DMG from GitHub Releases
         - Homebrew cask
+        - Mac App Store
         - Built from source
     validations:
       required: true
@@ -66,4 +67,4 @@ body:
     id: screenshots
     attributes:
       label: Screenshots (optional)
-      description: If it's a visual bug, a screenshot (and your appearance — light/dark) helps a lot.
+      description: If it's a visual bug, a screenshot (plus your appearance — Light/Dark and Glass/Solid) helps a lot.
