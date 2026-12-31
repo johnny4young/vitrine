@@ -43,6 +43,7 @@ struct WebSnapshotEditorView: View {
     /// Which captured viewport the big preview is showing (the highlighted filmstrip
     /// tile) in a multi-resolution batch.
     @State var previewedKind: WebSnapshotConfig.ViewportPreset.Kind?
+    @State var exportTask: Task<Void, Never>?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -70,6 +71,10 @@ struct WebSnapshotEditorView: View {
         // user on a static form: `onAppear` covers a freshly opened window, `onChange`
         // covers a reused window prefilled while already on screen.
         .onAppear { autoCaptureIfPending() }
+        .onDisappear {
+            exportTask?.cancel()
+            exportTask = nil
+        }
         .onChange(of: model.pendingAutoCapture) { _, pending in
             if pending { autoCaptureIfPending() }
         }

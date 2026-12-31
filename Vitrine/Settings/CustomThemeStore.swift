@@ -197,12 +197,16 @@ final class CustomThemeStore {
                 throw CustomThemeDocument.ImportError.notAThemeFile
             }
         }
-        let added = incoming.map { theme in
-            // Re-key onto a fresh id and de-duplicate the name so the import is
-            // purely additive and can never shadow an existing or built-in theme.
-            Theme(
-                id: StoredCustomTheme.freshID(), displayName: uniqueName(theme.displayName),
-                palette: theme.palette ?? Self.fallbackPalette)
+        var taken = Set(allThemes.map { $0.displayName.lowercased() })
+        var added: [Theme] = []
+        added.reserveCapacity(incoming.count)
+        for theme in incoming {
+            let unique = Self.uniqueCatalogName(
+                StoredCustomTheme.sanitizedName(theme.displayName), taken: &taken)
+            added.append(
+                Theme(
+                    id: StoredCustomTheme.freshID(), displayName: unique,
+                    palette: theme.palette ?? Self.fallbackPalette))
         }
         customThemes.append(contentsOf: added)
         Log.settings.info("Imported \(added.count, privacy: .public) custom theme(s)")
@@ -215,13 +219,21 @@ final class CustomThemeStore {
     /// `excluding` lets a rename keep its own current name without colliding with
     /// itself. Keeps the picker unambiguous without ever rejecting an import.
     private func uniqueName(_ proposed: String, excluding id: String? = nil) -> String {
-        let base = StoredCustomTheme.sanitizedName(proposed)
-        let taken = Set(
+        var taken = Set(
             allThemes.filter { $0.id != id }.map { $0.displayName.lowercased() })
-        guard taken.contains(base.lowercased()) else { return base }
+        return Self.uniqueCatalogName(StoredCustomTheme.sanitizedName(proposed), taken: &taken)
+    }
+
+    static func uniqueCatalogName(_ base: String, taken: inout Set<String>) -> String {
+        if !taken.contains(base.lowercased()) {
+            taken.insert(base.lowercased())
+            return base
+        }
         var suffix = 2
         while taken.contains("\(base) \(suffix)".lowercased()) { suffix += 1 }
-        return "\(base) \(suffix)"
+        let candidate = "\(base) \(suffix)"
+        taken.insert(candidate.lowercased())
+        return candidate
     }
 
     /// A neutral dark palette used only as a structural fallback when reconstructing
@@ -242,10 +254,13 @@ final class CustomThemeStore {
     /// cannot shadow or "overwrite" a built-in.
     private static func readCustomThemes(from defaults: UserDefaults) -> [Theme] {
         guard let data = defaults.data(forKey: storageKey),
-            let decoded = try? JSONDecoder().decode([StoredCustomTheme].self, from: data)
+            let decoded = try? JSONDecoder().decode(
+                [FailableDecodable<StoredCustomTheme>].self, from: data)
         else { return [] }
+        // One corrupt entry drops itself rather than wiping every valid custom theme.
         return
             decoded
+            .compactMap(\.value)
             .filter { !Theme.builtInIDs.contains($0.id) }
             .map { $0.theme }
     }

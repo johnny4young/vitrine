@@ -303,24 +303,28 @@ extension CodeFormatter {
 
         var lines: [String] = []
         var current = ""
+        var lineHasContent = false
         var parenthesisDepth = 0
         var listDepth: Int?
         var index = 0
 
         func flushLine() {
-            var line = current
-            while line.last == " " || line.last == "\t" { line.removeLast() }
-            if !line.trimmingCharacters(in: .whitespaces).isEmpty { lines.append(line) }
+            if lineHasContent {
+                var line = current
+                while line.last == " " || line.last == "\t" { line.removeLast() }
+                lines.append(line)
+            }
             current = ""
+            lineHasContent = false
         }
         func startLine(indent: Int) {
             flushLine()
             current = String(repeating: "  ", count: max(0, indent))
         }
         func append(_ raw: String) {
-            let meaningful = current.trimmingCharacters(in: .whitespaces)
-            if meaningful.isEmpty {
+            if !lineHasContent {
                 current += raw
+                lineHasContent = raw.contains { !$0.isWhitespace }
                 return
             }
             let noLeadingSpace =

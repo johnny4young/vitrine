@@ -126,12 +126,12 @@ final class BrandKitStore {
     var brandKit: BrandKit {
         didSet {
             guard !isReloading else {
-                refreshLogoCache()
+                refreshLogoCache(previousLogo: nil, force: true)
                 refreshQRCache(previousLink: nil)
                 return
             }
             persist()
-            refreshLogoCache()
+            refreshLogoCache(previousLogo: oldValue.logo, force: false)
             refreshQRCache(previousLink: oldValue.linkURL)
         }
     }
@@ -174,7 +174,7 @@ final class BrandKitStore {
         self.imageStore = imageStore
         self.brandKit = Self.read(from: defaults)
         self.isEnabled = defaults.object(forKey: Keys.enabled) as? Bool ?? false
-        refreshLogoCache()
+        refreshLogoCache(previousLogo: nil, force: true)
         refreshQRCache(previousLink: nil)
     }
 
@@ -246,7 +246,8 @@ final class BrandKitStore {
         }
     }
 
-    private func refreshLogoCache() {
+    private func refreshLogoCache(previousLogo: ImageReference?, force: Bool) {
+        if !force, previousLogo == brandKit.logo { return }
         cachedLogoData = brandKit.logo.flatMap { reference in
             imageStore.url(for: reference).flatMap {
                 try? BackgroundImageStore.readBoundedImageData(from: $0)

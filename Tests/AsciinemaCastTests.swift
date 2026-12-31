@@ -115,6 +115,8 @@ struct AsciinemaCastTests {
                 .init(time: 1.2, kind: .output("README.md\r\n")),
                 .init(time: 2.0, kind: .output("done\r\n")),
             ])
+        #expect(rec2.terminalText == "$ ls\r\nREADME.md\r\ndone\r\n")
+        #expect(rec2.terminalText == AsciinemaCast.terminalText(from: v2))
 
         // Asciinema v3 uses per-event intervals and nested `term` dimensions.
         let v3 = """

@@ -64,4 +64,33 @@ struct CustomThemeStoreFallbackTests {
         #expect(store.customThemes.isEmpty)
         #expect(defaults.data(forKey: CustomThemeStore.storageKey) == nil)
     }
+
+    @Test func corruptElementInStoredBlobPreservesValidSiblingThemes() throws {
+        let defaults = ThemeTestFixtures.freshDefaults()
+        let blob = """
+            [
+              { "id": "custom.good", "name": "Good",
+                "palette": { "background": "#1E1E1E", "foreground": "#D4D4D4" } },
+              { "id": "custom.bad", "name": "Bad",
+                "palette": { "background": "#1E1E1E", "foreground": "oops" } }
+            ]
+            """
+        defaults.set(Data(blob.utf8), forKey: CustomThemeStore.storageKey)
+        let store = CustomThemeStore(defaults: defaults)
+        #expect(store.customThemes.count == 1)
+        #expect(store.customThemes.first?.displayName == "Good")
+    }
+
+    @Test func importingDuplicateNamesInOneFileDeduplicatesWithinTheBatch() throws {
+        let store = CustomThemeStore(defaults: ThemeTestFixtures.freshDefaults())
+        let palette = ThemeTestFixtures.samplePalette()
+        let bundle = [
+            Theme(id: "custom.a", displayName: "Ocean", palette: palette),
+            Theme(id: "custom.b", displayName: "Ocean", palette: palette),
+            Theme(id: "custom.c", displayName: "ocean", palette: palette),
+        ]
+        let data = try CustomThemeDocument(themes: bundle).jsonData()
+        let imported = try store.importThemes(from: data)
+        #expect(imported.map(\.displayName) == ["Ocean", "Ocean 2", "ocean 3"])
+    }
 }

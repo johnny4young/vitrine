@@ -128,6 +128,10 @@ final class LivingSnapshotSession {
         self.pollingInterval = pollingInterval
     }
 
+    isolated deinit {
+        stop()
+    }
+
     /// Loads a candidate selected by the live-file picker without blocking the main actor.
     /// A newer picker request or session teardown invalidates the generation and cancels the
     /// stored task, so a late result cannot reopen or mutate a closed editor.

@@ -250,11 +250,11 @@ public enum FileInputLoader {
         // wrote, which the ANSI/terminal pipeline renders as-is. A `.cast`-named
         // file that is not a real recording falls through to the ordinary path.
         if AsciinemaCast.isCastFilename(filename),
-            let recording = AsciinemaCast.recording(from: text),
-            let replay = AsciinemaCast.terminalText(from: text)
+            let recording = AsciinemaCast.recording(from: text)
         {
             return LoadedFile(
-                text: replay, language: .terminal, filename: filename, castRecording: recording)
+                text: recording.terminalText, language: .terminal, filename: filename,
+                castRecording: recording)
         }
 
         let language = inferLanguage(forFilename: filename, content: text)

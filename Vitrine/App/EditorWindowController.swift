@@ -207,6 +207,7 @@ final class EditorSession {
     /// released promptly.
     func discard() {
         livingSnapshot.stop()
+        magicBackground.cancel()
         settings.discardEphemeralStore()
     }
 }

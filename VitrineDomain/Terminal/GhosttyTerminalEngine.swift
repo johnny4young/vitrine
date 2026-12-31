@@ -15,197 +15,229 @@ enum GhosttyTerminalEngine {
         var hasCapturedAltFrame: Bool
     }
 
-    /// Replays `text` on a fresh `GhosttyTerminal` sized to `columns` × `screenRows`.
-    /// Each call owns its terminal handle locally so it stays safe from any actor or task.
-    static func replay(_ text: String, columns: Int, rows screenRows: Int) -> Snapshot {
-        let clampedCols = UInt16(clamping: max(1, min(columns, 1000)))
-        let clampedRows = UInt16(clamping: max(1, min(screenRows, 1000)))
-        let rowCount = Int(clampedRows)
+    private struct TerminalHandles {
+        let terminal: GhosttyTerminal
+        let renderState: GhosttyRenderState
+        let rowIterator: GhosttyRenderStateRowIterator
+        let rowCells: GhosttyRenderStateRowCells
+    }
 
+    /// Allocates and frees the four `libghostty-vt` handles together so `replay` and
+    /// `replayTimed` share one lifecycle boundary.
+    private static func withTerminalHandles<Result>(
+        columns: UInt16,
+        rows: UInt16,
+        enableLineFeedNewline: Bool,
+        body: (TerminalHandles) -> Result
+    ) -> Result? {
         var terminal: GhosttyTerminal?
-        guard ghostty_terminal_new(nil, &terminal, clampedCols, clampedRows) == GHOSTTY_SUCCESS,
+        guard ghostty_terminal_new(nil, &terminal, columns, rows) == GHOSTTY_SUCCESS,
             let terminal
-        else { return emptySnapshot(rows: rowCount) }
+        else { return nil }
         defer { ghostty_terminal_free(terminal) }
 
-        let hasCR = text.contains("\r")
-        configure(terminal, enableLineFeedNewline: !hasCR)
+        configure(terminal, enableLineFeedNewline: enableLineFeedNewline)
 
         var renderState: GhosttyRenderState?
         guard ghostty_render_state_new(nil, &renderState) == GHOSTTY_SUCCESS, let renderState
-        else { return emptySnapshot(rows: rowCount) }
+        else { return nil }
         defer { ghostty_render_state_free(renderState) }
 
         var rowIterator: GhosttyRenderStateRowIterator?
         guard
             ghostty_render_state_row_iterator_new(nil, &rowIterator) == GHOSTTY_SUCCESS,
             let rowIterator
-        else { return emptySnapshot(rows: rowCount) }
+        else { return nil }
         defer { ghostty_render_state_row_iterator_free(rowIterator) }
 
         var rowCells: GhosttyRenderStateRowCells?
         guard
             ghostty_render_state_row_cells_new(nil, &rowCells) == GHOSTTY_SUCCESS,
             let rowCells
-        else { return emptySnapshot(rows: rowCount) }
+        else { return nil }
         defer { ghostty_render_state_row_cells_free(rowCells) }
 
-        var capturedAltFrame: [[TerminalCell]]?
-        var altSnapshot: [[TerminalCell]]?
-        var dirtySinceSnapshot = false
-        var graphemeBuf = [UInt8](repeating: 0, count: 64)
-
-        func snapshotCurrentFrame() -> [[TerminalCell]] {
-            dirtySinceSnapshot = false
-            return readFrame(
+        return body(
+            TerminalHandles(
                 terminal: terminal,
                 renderState: renderState,
                 rowIterator: rowIterator,
-                rowCells: rowCells,
-                rowCount: rowCount,
-                graphemeBuf: &graphemeBuf)
-        }
+                rowCells: rowCells))
+    }
 
-        // Split writes only at alt-screen enter/leave and in-alt full clears so TUI
-        // captures preserve the last painted frame before the app wipes or exits alt screen.
-        var copy = text
-        copy.withUTF8 { buffer in
-            let count = buffer.count
-            guard let base = buffer.baseAddress, count > 0 else { return }
+    /// Replays `text` on a fresh `GhosttyTerminal` sized to `columns` × `screenRows`.
+    /// Each call owns its terminal handle locally so it stays safe from any actor or task.
+    static func replay(_ text: String, columns: Int, rows screenRows: Int) -> Snapshot {
+        let clampedCols = UInt16(clamping: max(1, min(columns, 1000)))
+        let clampedRows = UInt16(clamping: max(1, min(screenRows, 1000)))
+        let rowCount = Int(clampedRows)
+        let hasCR = text.contains("\r")
 
-            var chunkStart = 0
-            var index = 0
-            while index < count {
-                guard buffer[index] == 0x1B, index + 1 < count else {
-                    index += 1
-                    continue
-                }
-                let next = buffer[index + 1]
-                if next == 0x1B {
-                    index += 1
-                    continue
-                }
-                if next == 0x5D {  // OSC
-                    index = skipOSC(buffer, from: index + 2)
-                    continue
-                }
-                if isStringIntroducer(next) {  // DCS / SOS / PM / APC
-                    index = skipStringSequence(buffer, from: index + 2)
-                    continue
-                }
-                guard next == 0x5B else {  // CSI
-                    if (0x20...0x2F).contains(next) {
-                        var cursor = index + 1
-                        while cursor < count, (0x20...0x2F).contains(buffer[cursor]) {
-                            cursor += 1
-                        }
-                        if cursor < count, (0x30...0x7E).contains(buffer[cursor]) {
-                            index = cursor + 1
-                        } else {
-                            index = cursor
-                        }
-                    } else {
-                        index += 2
+        return withTerminalHandles(
+            columns: clampedCols, rows: clampedRows, enableLineFeedNewline: !hasCR
+        ) { handles in
+            let terminal = handles.terminal
+            let renderState = handles.renderState
+            let rowIterator = handles.rowIterator
+            let rowCells = handles.rowCells
+
+            var capturedAltFrame: [[TerminalCell]]?
+            var altSnapshot: [[TerminalCell]]?
+            var dirtySinceSnapshot = false
+            var graphemeBuf = [UInt8](repeating: 0, count: 64)
+
+            func snapshotCurrentFrame() -> [[TerminalCell]] {
+                dirtySinceSnapshot = false
+                return readFrame(
+                    terminal: terminal,
+                    renderState: renderState,
+                    rowIterator: rowIterator,
+                    rowCells: rowCells,
+                    rowCount: rowCount,
+                    graphemeBuf: &graphemeBuf)
+            }
+
+            // Split writes only at alt-screen enter/leave and in-alt full clears so TUI
+            // captures preserve the last painted frame before the app wipes or exits alt screen.
+            var copy = text
+            copy.withUTF8 { buffer in
+                let count = buffer.count
+                guard let base = buffer.baseAddress, count > 0 else { return }
+
+                var chunkStart = 0
+                var index = 0
+                while index < count {
+                    guard buffer[index] == 0x1B, index + 1 < count else {
+                        index += 1
+                        continue
                     }
-                    continue
-                }
-
-                let (paramStart, paramEnd, hasIntermediates, finalByte, seqEnd) = scanCSI(
-                    buffer, from: index + 2)
-                guard let finalByte, !hasIntermediates else {
-                    index = seqEnd
-                    continue
-                }
-                guard
-                    let boundary = classifyBoundary(
-                        buffer: buffer, paramStart: paramStart, paramEnd: paramEnd,
-                        finalByte: finalByte)
-                else {
-                    index = seqEnd
-                    continue
-                }
-
-                if index > chunkStart {
-                    ghostty_terminal_vt_write(
-                        terminal, base.advanced(by: chunkStart), index - chunkStart)
-                    dirtySinceSnapshot = true
-                }
-
-                let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
-                switch boundary {
-                case .enterAlt:
-                    if !onAlt {
-                        altSnapshot = nil
-                        capturedAltFrame = nil
-                        dirtySinceSnapshot = false
-                        // Full-screen TUIs use bare LF as vertical cursor-down (cud1), not CRLF.
-                        setLineFeedNewline(terminal, enabled: false)
+                    let next = buffer[index + 1]
+                    if next == 0x1B {
+                        index += 1
+                        continue
                     }
-                case .leaveAlt:
-                    if onAlt {
-                        let live = dirtySinceSnapshot ? snapshotCurrentFrame() : nil
-                        if let live, isPopulated(live) {
-                            capturedAltFrame = live
-                        } else if let fallback = altSnapshot, isPopulated(fallback) {
-                            capturedAltFrame = fallback
+                    if next == 0x5D {  // OSC
+                        index = skipOSC(buffer, from: index + 2)
+                        continue
+                    }
+                    if isStringIntroducer(next) {  // DCS / SOS / PM / APC
+                        index = skipStringSequence(buffer, from: index + 2)
+                        continue
+                    }
+                    guard next == 0x5B else {  // CSI
+                        if (0x20...0x2F).contains(next) {
+                            var cursor = index + 1
+                            while cursor < count, (0x20...0x2F).contains(buffer[cursor]) {
+                                cursor += 1
+                            }
+                            if cursor < count, (0x30...0x7E).contains(buffer[cursor]) {
+                                index = cursor + 1
+                            } else {
+                                index = cursor
+                            }
                         } else {
+                            index += 2
+                        }
+                        continue
+                    }
+
+                    let (paramStart, paramEnd, hasIntermediates, finalByte, seqEnd) = scanCSI(
+                        buffer, from: index + 2)
+                    guard let finalByte, !hasIntermediates else {
+                        index = seqEnd
+                        continue
+                    }
+                    guard
+                        let boundary = classifyBoundary(
+                            buffer: buffer, paramStart: paramStart, paramEnd: paramEnd,
+                            finalByte: finalByte)
+                    else {
+                        index = seqEnd
+                        continue
+                    }
+
+                    if index > chunkStart {
+                        ghostty_terminal_vt_write(
+                            terminal, base.advanced(by: chunkStart), index - chunkStart)
+                        dirtySinceSnapshot = true
+                    }
+
+                    let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
+                    switch boundary {
+                    case .enterAlt:
+                        if !onAlt {
+                            altSnapshot = nil
                             capturedAltFrame = nil
+                            dirtySinceSnapshot = false
+                            // Full-screen TUIs use bare LF as vertical cursor-down (cud1), not CRLF.
+                            setLineFeedNewline(terminal, enabled: false)
                         }
-                        altSnapshot = nil
+                    case .leaveAlt:
+                        if onAlt {
+                            let live = dirtySinceSnapshot ? snapshotCurrentFrame() : nil
+                            if let live, isPopulated(live) {
+                                capturedAltFrame = live
+                            } else if let fallback = altSnapshot, isPopulated(fallback) {
+                                capturedAltFrame = fallback
+                            } else {
+                                capturedAltFrame = nil
+                            }
+                            altSnapshot = nil
+                        }
+                    case .eraseDisplayAll:
+                        if onAlt, dirtySinceSnapshot {
+                            let live = snapshotCurrentFrame()
+                            if isPopulated(live) { altSnapshot = live }
+                        }
+                    case .eraseDisplayBelow:
+                        if onAlt, dirtySinceSnapshot, cursorPosition(of: terminal) == (0, 0) {
+                            let live = snapshotCurrentFrame()
+                            if isPopulated(live) { altSnapshot = live }
+                        }
                     }
-                case .eraseDisplayAll:
-                    if onAlt, dirtySinceSnapshot {
-                        let live = snapshotCurrentFrame()
-                        if isPopulated(live) { altSnapshot = live }
+
+                    ghostty_terminal_vt_write(terminal, base.advanced(by: index), seqEnd - index)
+                    if boundary == .leaveAlt, onAlt, !hasCR {
+                        setLineFeedNewline(terminal, enabled: true)
                     }
-                case .eraseDisplayBelow:
-                    if onAlt, dirtySinceSnapshot, cursorPosition(of: terminal) == (0, 0) {
-                        let live = snapshotCurrentFrame()
-                        if isPopulated(live) { altSnapshot = live }
-                    }
+                    chunkStart = seqEnd
+                    index = seqEnd
                 }
 
-                ghostty_terminal_vt_write(terminal, base.advanced(by: index), seqEnd - index)
-                if boundary == .leaveAlt, onAlt, !hasCR {
-                    setLineFeedNewline(terminal, enabled: true)
+                if chunkStart < count {
+                    ghostty_terminal_vt_write(
+                        terminal, base.advanced(by: chunkStart), count - chunkStart)
                 }
-                chunkStart = seqEnd
-                index = seqEnd
             }
 
-            if chunkStart < count {
-                ghostty_terminal_vt_write(
-                    terminal, base.advanced(by: chunkStart), count - chunkStart)
+            let liveRows = snapshotCurrentFrame()
+            let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
+            let (cursorRow, cursorCol) = cursorPosition(of: terminal)
+            var visible = true
+            _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
+
+            let finalFrame: [[TerminalCell]]
+            let hasCapturedAlt: Bool
+            if onAlt {
+                finalFrame = isPopulated(liveRows) ? liveRows : (altSnapshot ?? liveRows)
+                hasCapturedAlt = false
+            } else if let alt = capturedAltFrame, isPopulated(alt) {
+                finalFrame = alt
+                hasCapturedAlt = true
+            } else {
+                finalFrame = liveRows
+                hasCapturedAlt = false
             }
-        }
 
-        let liveRows = snapshotCurrentFrame()
-        let onAlt = activeScreen(of: terminal) == GHOSTTY_TERMINAL_SCREEN_ALTERNATE
-        let (cursorRow, cursorCol) = cursorPosition(of: terminal)
-        var visible = true
-        _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
-
-        let finalFrame: [[TerminalCell]]
-        let hasCapturedAlt: Bool
-        if onAlt {
-            finalFrame = isPopulated(liveRows) ? liveRows : (altSnapshot ?? liveRows)
-            hasCapturedAlt = false
-        } else if let alt = capturedAltFrame, isPopulated(alt) {
-            finalFrame = alt
-            hasCapturedAlt = true
-        } else {
-            finalFrame = liveRows
-            hasCapturedAlt = false
-        }
-
-        return Snapshot(
-            rows: liveRows,
-            finalFrame: finalFrame,
-            cursorRow: cursorRow,
-            cursorCol: cursorCol,
-            cursorVisible: visible,
-            inAltScreen: onAlt,
-            hasCapturedAltFrame: hasCapturedAlt)
+            return Snapshot(
+                rows: liveRows,
+                finalFrame: finalFrame,
+                cursorRow: cursorRow,
+                cursorCol: cursorCol,
+                cursorVisible: visible,
+                inAltScreen: onAlt,
+                hasCapturedAltFrame: hasCapturedAlt)
+        } ?? emptySnapshot(rows: rowCount)
     }
 
     /// A single timed frame captured while replaying a `.cast` recording through `libghostty-vt`.
@@ -250,191 +282,179 @@ enum GhosttyTerminalEngine {
 
         var currentCols = max(1, min(recording.width, 1000))
         var currentRows = max(1, min(recording.height, 1000))
-
-        var terminal: GhosttyTerminal?
-        guard
-            ghostty_terminal_new(nil, &terminal, UInt16(currentCols), UInt16(currentRows))
-                == GHOSTTY_SUCCESS,
-            let terminal
-        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
-        defer { ghostty_terminal_free(terminal) }
-
         let hasCR = recording.events.contains { event in
             if case .output(let text) = event.kind { return text.contains("\r") }
             return false
         }
-        configure(terminal, enableLineFeedNewline: !hasCR)
 
-        var renderState: GhosttyRenderState?
-        guard ghostty_render_state_new(nil, &renderState) == GHOSTTY_SUCCESS, let renderState
-        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
-        defer { ghostty_render_state_free(renderState) }
+        return withTerminalHandles(
+            columns: UInt16(currentCols),
+            rows: UInt16(currentRows),
+            enableLineFeedNewline: !hasCR
+        ) { handles in
+            let terminal = handles.terminal
+            let renderState = handles.renderState
+            let rowIterator = handles.rowIterator
+            let rowCells = handles.rowCells
 
-        var rowIterator: GhosttyRenderStateRowIterator?
-        guard
-            ghostty_render_state_row_iterator_new(nil, &rowIterator) == GHOSTTY_SUCCESS,
-            let rowIterator
-        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
-        defer { ghostty_render_state_row_iterator_free(rowIterator) }
+            var graphemeBuf = [UInt8](repeating: 0, count: 64)
+            let cappedDuration = max(0.1, maximumDuration)
+            let effectiveFinalHold = max(0.1, finalHold)
+            let minStep = 1.0 / Double(max(1, maxFramesPerSecond))
 
-        var rowCells: GhosttyRenderStateRowCells?
-        guard
-            ghostty_render_state_row_cells_new(nil, &rowCells) == GHOSTTY_SUCCESS,
-            let rowCells
-        else { return TimedReplayResult(snapshots: [], isTruncated: false) }
-        defer { ghostty_render_state_row_cells_free(rowCells) }
+            // Normalize every event onto the capped timeline first so burst coalescing and
+            // duration math share one source of truth.
+            struct AdjustedEvent {
+                let time: Double
+                let kind: AsciinemaCast.Event.Kind
+            }
+            var adjusted: [AdjustedEvent] = []
+            adjusted.reserveCapacity(recording.events.count)
+            var previousRaw = recording.events[0].time
+            var timelineTime = 0.0
+            var isTruncated = false
+            for event in recording.events {
+                let rawGap = max(0, event.time - previousRaw)
+                previousRaw = event.time
+                let gap =
+                    if let idleLimit, idleLimit > 0 { min(rawGap, idleLimit) } else { rawGap }
+                timelineTime += gap
+                if timelineTime > cappedDuration { isTruncated = true }
+                if timelineTime > cappedDuration + overflowSeconds { break }
+                adjusted.append(AdjustedEvent(time: timelineTime, kind: event.kind))
+            }
+            guard !adjusted.isEmpty else {
+                return TimedReplayResult(snapshots: [], isTruncated: isTruncated)
+            }
 
-        var graphemeBuf = [UInt8](repeating: 0, count: 64)
-        let cappedDuration = max(0.1, maximumDuration)
-        let effectiveFinalHold = max(0.1, finalHold)
-        let minStep = 1.0 / Double(max(1, maxFramesPerSecond))
+            var endedWraps = EndedWraps()
+            defer { endedWraps.free() }
+            var markScanner = PromptMarkScanner()
 
-        // Normalize every event onto the capped timeline first so burst coalescing and
-        // duration math share one source of truth.
-        struct AdjustedEvent {
-            let time: Double
-            let kind: AsciinemaCast.Event.Kind
-        }
-        var adjusted: [AdjustedEvent] = []
-        adjusted.reserveCapacity(recording.events.count)
-        var previousRaw = recording.events[0].time
-        var timelineTime = 0.0
-        var isTruncated = false
-        for event in recording.events {
-            let rawGap = max(0, event.time - previousRaw)
-            previousRaw = event.time
-            let gap =
-                if let idleLimit, idleLimit > 0 { min(rawGap, idleLimit) } else { rawGap }
-            timelineTime += gap
-            if timelineTime > cappedDuration { isTruncated = true }
-            if timelineTime > cappedDuration + overflowSeconds { break }
-            adjusted.append(AdjustedEvent(time: timelineTime, kind: event.kind))
-        }
-        guard !adjusted.isEmpty else {
-            return TimedReplayResult(snapshots: [], isTruncated: isTruncated)
-        }
-
-        var endedWraps = EndedWraps()
-        defer { endedWraps.free() }
-        var markScanner = PromptMarkScanner()
-
-        func applyEvent(_ kind: AsciinemaCast.Event.Kind) {
-            switch kind {
-            case .output(let chunk):
-                var copy = chunk
-                copy.withUTF8 { buffer in
-                    guard let base = buffer.baseAddress else { return }
-                    var start = 0
-                    while let end = markScanner.nextMark(in: buffer, from: start) {
-                        // The mark has no effect before its terminator, so the wrap is intact.
-                        ghostty_terminal_vt_write(terminal, base + start, end - start)
-                        start = end
-                        endedWraps.recordWrap(atCursorOf: terminal, columns: currentCols)
+            func applyEvent(_ kind: AsciinemaCast.Event.Kind) {
+                switch kind {
+                case .output(let chunk):
+                    var copy = chunk
+                    copy.withUTF8 { buffer in
+                        guard let base = buffer.baseAddress else { return }
+                        var start = 0
+                        while let end = markScanner.nextMark(in: buffer, from: start) {
+                            // The mark has no effect before its terminator, so the wrap is intact.
+                            ghostty_terminal_vt_write(terminal, base + start, end - start)
+                            start = end
+                            endedWraps.recordWrap(atCursorOf: terminal, columns: currentCols)
+                        }
+                        if start < buffer.count {
+                            ghostty_terminal_vt_write(terminal, base + start, buffer.count - start)
+                        }
                     }
-                    if start < buffer.count {
-                        ghostty_terminal_vt_write(terminal, base + start, buffer.count - start)
+                case .resize(let columns, let rows):
+                    // A reference to an erased cell would change how the library reflows its row.
+                    _ = endedWraps.columnsByRow(in: terminal)
+                    let nextCols = max(1, min(columns, 1000))
+                    let nextRows = max(1, min(rows, 1000))
+                    if ghostty_terminal_resize(
+                        terminal, UInt16(nextCols), UInt16(nextRows), 0, 0) == GHOSTTY_SUCCESS
+                    {
+                        currentCols = nextCols
+                        currentRows = nextRows
                     }
                 }
-            case .resize(let columns, let rows):
-                // A reference to an erased cell would change how the library reflows its row.
-                _ = endedWraps.columnsByRow(in: terminal)
-                let nextCols = max(1, min(columns, 1000))
-                let nextRows = max(1, min(rows, 1000))
-                if ghostty_terminal_resize(
-                    terminal, UInt16(nextCols), UInt16(nextRows), 0, 0) == GHOSTTY_SUCCESS
+            }
+
+            func capture(duration: Double) -> TimedSnapshot {
+                var (rows, wraps) = readTimedFrame(
+                    terminal: terminal,
+                    renderState: renderState,
+                    rowIterator: rowIterator,
+                    rowCells: rowCells,
+                    rowCount: currentRows,
+                    columns: currentCols,
+                    graphemeBuf: &graphemeBuf)
+                for (row, columns) in endedWraps.columnsByRow(in: terminal) where row < wraps.count
                 {
-                    currentCols = nextCols
-                    currentRows = nextRows
+                    wraps[row] = max(wraps[row], columns)
                 }
+                let (cursorRow, cursorCol) = cursorPosition(of: terminal)
+                var visible = true
+                _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
+                return TimedSnapshot(
+                    rows: rows,
+                    wrapColumns: wraps,
+                    cursorRow: cursorRow,
+                    cursorCol: cursorCol,
+                    cursorVisible: visible,
+                    columns: currentCols,
+                    screenRows: currentRows,
+                    duration: duration)
             }
-        }
 
-        func capture(duration: Double) -> TimedSnapshot {
-            var (rows, wraps) = readTimedFrame(
-                terminal: terminal,
-                renderState: renderState,
-                rowIterator: rowIterator,
-                rowCells: rowCells,
-                rowCount: currentRows,
-                columns: currentCols,
-                graphemeBuf: &graphemeBuf)
-            for (row, columns) in endedWraps.columnsByRow(in: terminal) where row < wraps.count {
-                wraps[row] = max(wraps[row], columns)
-            }
-            let (cursorRow, cursorCol) = cursorPosition(of: terminal)
-            var visible = true
-            _ = ghostty_terminal_get(terminal, GHOSTTY_TERMINAL_DATA_CURSOR_VISIBLE, &visible)
-            return TimedSnapshot(
-                rows: rows,
-                wrapColumns: wraps,
-                cursorRow: cursorRow,
-                cursorCol: cursorCol,
-                cursorVisible: visible,
-                columns: currentCols,
-                screenRows: currentRows,
-                duration: duration)
-        }
-
-        var frames: [TimedSnapshot] = []
-        var overflow: [TimedSnapshot] = []
-        var previousRows: [[TerminalCell]] = []
-        var index = 0
-        while index < adjusted.count {
-            guard !Task.isCancelled else { break }
-            let bucketStart = adjusted[index].time
-            let isVisible = bucketStart <= cappedDuration
-            applyEvent(adjusted[index].kind)
-            index += 1
-            // Coalesce rapid bursts inside one frame interval so high-throughput dumps do
-            // not create thousands of redundant snapshots.
-            while index < adjusted.count, adjusted[index].time - bucketStart < minStep,
-                (adjusted[index].time <= cappedDuration) == isVisible
-            {
+            var frames: [TimedSnapshot] = []
+            var overflow: [TimedSnapshot] = []
+            var previousRows: [[TerminalCell]] = []
+            var previousRowIndex: [[TerminalCell]: [TerminalCell]] = [:]
+            var index = 0
+            while index < adjusted.count {
+                guard !Task.isCancelled else { break }
+                let bucketStart = adjusted[index].time
+                let isVisible = bucketStart <= cappedDuration
                 applyEvent(adjusted[index].kind)
                 index += 1
-            }
+                // Coalesce rapid bursts inside one frame interval so high-throughput dumps do
+                // not create thousands of redundant snapshots.
+                while index < adjusted.count, adjusted[index].time - bucketStart < minStep,
+                    (adjusted[index].time <= cappedDuration) == isVisible
+                {
+                    applyEvent(adjusted[index].kind)
+                    index += 1
+                }
 
-            let duration: Double
-            if index < adjusted.count, adjusted[index].time <= cappedDuration {
-                duration = max(minStep, adjusted[index].time - bucketStart)
-            } else {
-                let remaining = max(0.0, cappedDuration - bucketStart)
-                duration = min(effectiveFinalHold, max(minStep, remaining))
-            }
+                let duration: Double
+                if index < adjusted.count, adjusted[index].time <= cappedDuration {
+                    duration = max(minStep, adjusted[index].time - bucketStart)
+                } else {
+                    let remaining = max(0.0, cappedDuration - bucketStart)
+                    duration = min(effectiveFinalHold, max(minStep, remaining))
+                }
 
-            var snapshot = capture(duration: duration)
-            // Rows that stayed or scrolled share storage, so a long recording of a busy
-            // screen does not keep a full grid per frame.
-            for row in snapshot.rows.indices where !snapshot.rows[row].isEmpty {
-                let cells = snapshot.rows[row]
-                if row < previousRows.count, previousRows[row] == cells {
-                    snapshot.rows[row] = previousRows[row]
-                } else if let shared = previousRows.first(where: { $0 == cells }) {
-                    snapshot.rows[row] = shared
+                var snapshot = capture(duration: duration)
+                // Rows that stayed or scrolled share storage, so a long recording of a busy
+                // screen does not keep a full grid per frame.
+                var nextRowIndex: [[TerminalCell]: [TerminalCell]] = [:]
+                nextRowIndex.reserveCapacity(snapshot.rows.count)
+                for row in snapshot.rows.indices where !snapshot.rows[row].isEmpty {
+                    let cells = snapshot.rows[row]
+                    if row < previousRows.count, previousRows[row] == cells {
+                        snapshot.rows[row] = previousRows[row]
+                    } else if let shared = previousRowIndex[cells] {
+                        snapshot.rows[row] = shared
+                    }
+                    nextRowIndex[snapshot.rows[row]] = snapshot.rows[row]
+                }
+                previousRows = snapshot.rows
+                previousRowIndex = nextRowIndex
+                guard isVisible else {
+                    overflow.append(snapshot)
+                    continue
+                }
+                if let last = frames.last,
+                    last.rows == snapshot.rows,
+                    last.wrapColumns == snapshot.wrapColumns,
+                    last.cursorRow == snapshot.cursorRow,
+                    last.cursorCol == snapshot.cursorCol,
+                    last.cursorVisible == snapshot.cursorVisible,
+                    last.columns == snapshot.columns,
+                    last.screenRows == snapshot.screenRows
+                {
+                    frames[frames.count - 1].duration += duration
+                } else {
+                    frames.append(snapshot)
                 }
             }
-            previousRows = snapshot.rows
-            guard isVisible else {
-                overflow.append(snapshot)
-                continue
-            }
-            if let last = frames.last,
-                last.rows == snapshot.rows,
-                last.wrapColumns == snapshot.wrapColumns,
-                last.cursorRow == snapshot.cursorRow,
-                last.cursorCol == snapshot.cursorCol,
-                last.cursorVisible == snapshot.cursorVisible,
-                last.columns == snapshot.columns,
-                last.screenRows == snapshot.screenRows
-            {
-                frames[frames.count - 1].duration += duration
-            } else {
-                frames.append(snapshot)
-            }
-        }
 
-        return TimedReplayResult(
-            snapshots: frames, overflow: overflow, isTruncated: isTruncated)
+            return TimedReplayResult(
+                snapshots: frames, overflow: overflow, isTruncated: isTruncated)
+        } ?? TimedReplayResult(snapshots: [], isTruncated: false)
     }
 
     /// Finds the prompt marks that can end a wrap (`OSC 133;A` and `133;N`), also when one is

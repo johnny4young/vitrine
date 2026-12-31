@@ -30,6 +30,10 @@ final class MagicBackgroundModel {
     private(set) var variantsFromImage = false
     @ObservationIgnored private var task: Task<Void, Never>?
 
+    isolated deinit {
+        cancel()
+    }
+
     /// Which derived background `background` is, if it still is one.
     func index(of background: VitrineDomain.BackgroundStyle) -> Int? {
         variants.firstIndex(of: background)
@@ -53,13 +57,13 @@ final class MagicBackgroundModel {
         let next = advancing ? (index(of: current) ?? -1) + 1 : 0
         let started = input()
         cancel()
-        task = Task {
+        task = Task { [weak self] in
             let derived = await derive()
-            guard !Task.isCancelled else { return }
-            task = nil
+            guard !Task.isCancelled, let self else { return }
+            self.task = nil
             guard !derived.isEmpty, input() == started else { return }
-            variantsFromImage = started.foregroundImage != nil
-            variants = derived
+            self.variantsFromImage = started.foregroundImage != nil
+            self.variants = derived
             apply(derived[next % derived.count])
         }
     }

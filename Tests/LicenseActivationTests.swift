@@ -325,6 +325,69 @@ import os
                 ).activate(licenseKey: "KEY") == .notConfigured)
         }
 
+        @Test func parseTreatsNonResourceNotFound404AsNetwork() {
+            for body in [#"{"detail":"Not Found"}"#, "<html>Not found</html>", ""] {
+                #expect(
+                    throws: LicenseActivationError.network(
+                        "Unexpected license service response (HTTP 404).")
+                ) {
+                    try PolarValidator.parse(
+                        status: 404,
+                        data: Data(body.utf8),
+                        expectedOrganizationID: Self.testOrgID,
+                        expectedBenefitID: Self.testBenefitID)
+                }
+            }
+        }
+
+        @Test func parseMatchesPolarUUIDsCaseInsensitively() throws {
+            let body = Self.activationBody(
+                orgID: Self.testOrgID.uppercased(),
+                benefitID: Self.testBenefitID.uppercased(),
+                licenseKeyID: "LK-42",
+                outerLicenseKeyID: "lk-42")
+            let activation = try PolarValidator.parse(
+                status: 200,
+                data: Data(body.utf8),
+                expectedOrganizationID: Self.testOrgID.lowercased(),
+                expectedBenefitID: Self.testBenefitID.lowercased())
+            #expect(activation.licenseID == "LK-42")
+            #expect(activation.instanceID == "act-1")
+        }
+
+        @Test func keychainStoresThrowOnCorruptOrNonUTF8Data() throws {
+            let corruptRecordStore = KeychainLicenseActivationRecordStore(
+                readData: { Data("{not valid json".utf8) })
+            #expect(throws: Error.self) {
+                _ = try corruptRecordStore.read()
+            }
+
+            let invalidUTF8TokenStore = KeychainLicenseStore(
+                readData: { Data([0xFF, 0xFE, 0xFD]) })
+            #expect(throws: KeychainLicenseReadError.invalidUTF8) {
+                _ = try invalidUTF8TokenStore.read()
+            }
+        }
+
+        @Test func activationRejectsOversizedKeysBeforeNetworking() async {
+            struct FailingValidator: LicenseKeyValidator {
+                func activate(
+                    licenseKey _: String, instanceName _: String
+                ) async throws
+                    -> LicenseActivation
+                {
+                    Issue.record("oversized keys must be rejected before calling the validator")
+                    throw LicenseActivationError.network("should not be called")
+                }
+            }
+            let service = LicenseActivationService(
+                validator: FailingValidator(),
+                signingKey: Curve25519.Signing.PrivateKey())
+            let oversized = String(
+                repeating: "K", count: LicenseActivationRecord.maximumLicenseKeyLength + 1)
+            #expect(await service.activate(licenseKey: oversized) == .invalidKey)
+        }
+
         @Test func activationRequestUsesTheDedicatedBoundedJSONContract() throws {
             let endpoint = try #require(
                 URL(string: "https://api.polar.sh/v1/customer-portal/license-keys/activate"))
@@ -337,6 +400,9 @@ import os
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+            #expect(
+                request.value(forHTTPHeaderField: "Polar-Version")
+                    == PolarConfiguration.apiVersion)
             #expect(request.timeoutInterval == PolarValidator.requestTimeout)
             #expect(
                 request.httpBody.flatMap { String(data: $0, encoding: .utf8) }
@@ -414,6 +480,9 @@ import os
             #expect(request.httpMethod == "POST")
             #expect(request.value(forHTTPHeaderField: "Content-Type") == "application/json")
             #expect(request.value(forHTTPHeaderField: "Accept") == "application/json")
+            #expect(
+                request.value(forHTTPHeaderField: "Polar-Version")
+                    == PolarConfiguration.apiVersion)
             #expect(request.timeoutInterval == PolarValidator.requestTimeout)
             #expect(
                 request.httpBody.flatMap { String(data: $0, encoding: .utf8) }

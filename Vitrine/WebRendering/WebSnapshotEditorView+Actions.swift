@@ -121,7 +121,11 @@ extension WebSnapshotEditorView {
     /// from each capture's actual size, so a full-page capture is not labeled by its
     /// viewport height.
     func exportAll() {
-        Task { await exportAllSizes() }
+        guard exportTask == nil else { return }
+        exportTask = Task {
+            defer { exportTask = nil }
+            await exportAllSizes()
+        }
     }
 
     func exportAllSizes() async {
@@ -142,6 +146,7 @@ extension WebSnapshotEditorView {
 
         let result = await ExportManager.exportRasters(
             items, to: directory, format: settings.export.format, scale: scale)
+        guard !Task.isCancelled else { return }
         let completion = BatchExportCompletion(
             written: result.written, failed: result.failed, expected: items.count)
         if completion.isComplete {

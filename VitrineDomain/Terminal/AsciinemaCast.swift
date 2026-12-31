@@ -31,6 +31,17 @@ public enum AsciinemaCast {
             self.idleTimeLimit = idleTimeLimit
             self.events = events
         }
+
+        /// Concatenated `"o"` output payloads in playback order, avoiding a second parse.
+        public var terminalText: String {
+            var output = ""
+            for event in events {
+                if case .output(let payload) = event.kind {
+                    output.append(payload)
+                }
+            }
+            return output
+        }
     }
 
     /// A single timed event from a `.cast` recording.
