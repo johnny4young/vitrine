@@ -95,6 +95,7 @@ struct PaywallSheet: View {
                 Image(systemName: "crown.fill")
                     .font(.system(size: 30))
                     .foregroundStyle(VitrineTokens.Accent.base)
+                    .accessibilityHidden(true)
                 Text(verbatim: "Vitrine PRO")
                     .font(.system(size: VitrineTokens.FontSize.headline, weight: .bold))
                     .foregroundStyle(VitrineTokens.Text.primary)

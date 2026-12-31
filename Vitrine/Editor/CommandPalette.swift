@@ -191,6 +191,7 @@ struct CommandPaletteView: View {
                 Image(systemName: "command")
                     .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(VitrineTokens.Text.tertiary)
+                    .accessibilityHidden(true)
                 TextField("Type a command…", text: $query)
                     .textFieldStyle(.plain)
                     .font(.system(size: VitrineTokens.FontSize.body))

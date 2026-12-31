@@ -266,6 +266,7 @@ struct AnnotationToolbar: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 6, padding: 1)
         .keyboardShortcut(shortcut)
         .disabled(!enabled)
         .help(help)
@@ -378,6 +379,7 @@ private struct StickerSwatchButton: View {
                 .frame(width: 24, height: 24)
         }
         .buttonStyle(.plain)
+        .plainFocusRing(cornerRadius: 6, padding: 2)
         .help("Sticker")
         .accessibilityLabel("Sticker picker")
         .accessibilityIdentifier("annotation-sticker-swatch")
@@ -406,7 +408,9 @@ private struct StickerSwatchButton: View {
                                 rest: .clear)
                     }
                     .buttonStyle(.plain)
+                    .plainFocusRing(cornerRadius: 6, padding: 1)
                     .accessibilityLabel(Text(verbatim: choice))
+                    .accessibilityAddTraits(choice == glyph ? [.isSelected] : [])
                 }
             }
             .padding(10)
@@ -429,6 +433,7 @@ struct AnnotationSizeSlider: View {
             Image(systemName: "lineweight")
                 .font(.system(size: 11))
                 .foregroundStyle(VitrineTokens.Text.tertiary)
+                .accessibilityHidden(true)
             Slider(
                 value: Binding(
                     get: { thickness },
@@ -480,11 +485,22 @@ struct ColorSwatchButton: View {
     let onEditEnded: () -> Void
     @State private var showsPalette = false
 
-    private static let palette: [Color] = [
-        Color(hex: "#1C1C1E"), Color(hex: "#FF453A"), Color(hex: "#FF9F0A"),
-        Color(hex: "#FFD60A"), Color(hex: "#32D74B"), Color(hex: "#64D2FF"),
-        Color(hex: "#0A84FF"), Color(hex: "#BF5AF2"), Color(hex: "#FF375F"),
-        Color(hex: "#FFFFFF"),
+    private struct PaletteSwatch {
+        let color: Color
+        let label: String
+    }
+
+    private static let palette: [PaletteSwatch] = [
+        PaletteSwatch(color: Color(hex: "#1C1C1E"), label: String(localized: "Black")),
+        PaletteSwatch(color: Color(hex: "#FF453A"), label: String(localized: "Red")),
+        PaletteSwatch(color: Color(hex: "#FF9F0A"), label: String(localized: "Orange")),
+        PaletteSwatch(color: Color(hex: "#FFD60A"), label: String(localized: "Yellow")),
+        PaletteSwatch(color: Color(hex: "#32D74B"), label: String(localized: "Green")),
+        PaletteSwatch(color: Color(hex: "#64D2FF"), label: String(localized: "Cyan")),
+        PaletteSwatch(color: Color(hex: "#0A84FF"), label: String(localized: "Blue")),
+        PaletteSwatch(color: Color(hex: "#BF5AF2"), label: String(localized: "Purple")),
+        PaletteSwatch(color: Color(hex: "#FF375F"), label: String(localized: "Pink")),
+        PaletteSwatch(color: Color(hex: "#FFFFFF"), label: String(localized: "White")),
     ]
 
     var body: some View {
@@ -498,21 +514,22 @@ struct ColorSwatchButton: View {
                 .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
         }
         .buttonStyle(.plain)
+        .plainFocusRing(Circle(), padding: 2)
         .help("Color")
         .accessibilityLabel("Annotation color")
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $showsPalette, arrowEdge: arrowEdge) {
             VStack(spacing: 7) {
                 ForEach(Array(Self.palette.enumerated()), id: \.offset) { _, swatch in
+                    let isSelected = swatch.color.isApproximately(color)
                     Button {
-                        color = swatch
+                        color = swatch.color
                         onEditEnded()
                         showsPalette = false
                     } label: {
-                        let isSelected = swatch.isApproximately(color)
                         // The dot shrinks inside a gap so the ring reads on a white or black swatch.
                         Circle()
-                            .fill(swatch)
+                            .fill(swatch.color)
                             .overlay(
                                 Circle().strokeBorder(
                                     VitrineTokens.Chrome.paletteDotEdge,
@@ -523,6 +540,9 @@ struct ColorSwatchButton: View {
                             .selectionRing(isSelected, in: Circle(), rest: .clear)
                     }
                     .buttonStyle(.plain)
+                    .plainFocusRing(Circle(), padding: 2)
+                    .accessibilityLabel(Text(verbatim: swatch.label))
+                    .accessibilityAddTraits(isSelected ? [.isSelected] : [])
                 }
                 Divider().frame(width: 22)
                 ColorPicker("Custom color", selection: $color, supportsOpacity: false)

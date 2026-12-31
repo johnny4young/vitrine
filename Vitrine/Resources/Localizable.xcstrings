@@ -1,6 +1,39 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Black" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Negro"
+          }
+        }
+      }
+    },
+    "Blue" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Azul"
+          }
+        }
+      }
+    },
+    "Cyan" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cian"
+          }
+        }
+      }
+    },
     "Docs" : {
       "comment" : "Destination: images for docs and blogs.",
       "localizations" : {
@@ -19,6 +52,61 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "al contenido"
+          }
+        }
+      }
+    },
+    "Green" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verde"
+          }
+        }
+      }
+    },
+    "Orange" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Naranja"
+          }
+        }
+      }
+    },
+    "Pink" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rosa"
+          }
+        }
+      }
+    },
+    "Purple" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Morado"
+          }
+        }
+      }
+    },
+    "Red" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rojo"
           }
         }
       }
@@ -246,6 +334,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Historia"
+          }
+        }
+      }
+    },
+    "White" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Blanco"
           }
         }
       }
@@ -826,6 +925,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dividida"
+          }
+        }
+      }
+    },
+    "Yellow" : {
+      "comment" : "Annotation toolbar: palette swatch color name.",
+      "localizations" : {
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Amarillo"
           }
         }
       }
