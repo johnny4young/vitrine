@@ -25,11 +25,9 @@ the site's own image scripts. Miniflare pins an exact `sharp` release that can t
 older libvips build. Keep the override equal to the `devDependencies` version, and remove it
 once Miniflare's own pin reaches that version.
 
-The `http-cache-semantics` (4.3.0, GHSA-ch52-4w7c-c8xp), `source-map-js` (1.2.2,
-GHSA-68fv-2mgg-jv7q), and `nanoid` (3.3.18) overrides hold transitive build dependencies on
-patched releases inside the ranges their dependents declare. The `undici` override equals
-Miniflare's exact 7.29.1 pin, but it also moves Astro's `unifont`, which declares `^8.0.0`,
-onto 7.x; that path is unused because the site configures no Astro fonts.
+The `undici` (8.14.1) override moves `@cloudflare/workers-utils`, `miniflare`, and `wrangler`
+(which pin `8.13.1`) plus Astro's `unifont` (`^8.0.0`) onto the patched 8.x release. Remove it
+once Cloudflare's packages advance to `8.14.1` or later.
 
 The `css-select` (7.0.0), `css-what` (8.1.0, GHSA-4x64-245j-54h4), and `domutils` (4.1.2,
 GHSA-42h4-gpjh-8xhf) overrides move Astro's SVGO past the majors it declares, because no
@@ -90,11 +88,6 @@ eagerly; below-the-fold screenshots remain lazy.
 assets. Original screenshot URLs retain a bounded cache and mutable scripts/HTML are not
 marked immutable. Tests validate the built rules and actual asset paths, **not deployed
 response headers**. Confirm those separately after an approved deployment.
-
-The lockfile updates transitive `devalue` to 5.9.4 for
-[GHSA-9rgm-9g3h-6x36](https://github.com/sveltejs/devalue/security/advisories/GHSA-9rgm-9g3h-6x36).
-This static site has no Astro Actions/server runtime accepting untrusted devalue payloads;
-the dependency is patched regardless. No public vulnerability exception is required.
 
 ## Deployment
 

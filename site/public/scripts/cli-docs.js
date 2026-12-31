@@ -1,15 +1,22 @@
 (function () {
   document.querySelectorAll('.cli-copy').forEach(function (button) {
     button.addEventListener('click', function () {
-      var code = button.parentElement.querySelector('code').textContent;
-      navigator.clipboard.writeText(code).then(function () {
-        button.textContent = button.dataset.copiedLabel;
-        button.classList.add('copied');
-        window.setTimeout(function () {
-          button.textContent = button.dataset.copyLabel;
-          button.classList.remove('copied');
-        }, 1600);
-      });
+      var codeElement = button.parentElement && button.parentElement.querySelector('code');
+      var code = codeElement ? codeElement.textContent : '';
+      if (!code || !navigator.clipboard || typeof navigator.clipboard.writeText !== 'function') {
+        return;
+      }
+      navigator.clipboard.writeText(code).then(
+        function () {
+          button.textContent = button.dataset.copiedLabel;
+          button.classList.add('copied');
+          window.setTimeout(function () {
+            button.textContent = button.dataset.copyLabel;
+            button.classList.remove('copied');
+          }, 1600);
+        },
+        function () {}
+      );
     });
   });
 

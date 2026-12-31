@@ -6,14 +6,20 @@ const copy = content.en;
 ---
 
 <BaseLayout copy={copy} path="/download" noindex>
-  <main class="redirect-page">
-    <img src="/vitrine-icon.png" alt="" width="72" height="72" />
-    <p class="eyebrow">Vitrine for macOS</p>
-    <h1>Preparing the latest signed download…</h1>
-    <p>
-      If the download does not start, open the
-      <a href="https://github.com/johnny4young/vitrine/releases/latest">latest GitHub release</a>.
-    </p>
+  <main class="utility-page">
+    <div class="utility-card">
+      <img class="utility-icon" src="/vitrine-icon.png" alt="" width="64" height="64" />
+      <p class="eyebrow">Vitrine for macOS</p>
+      <h1>Preparing the latest signed download…</h1>
+      <p class="utility-copy">
+        If the download does not start automatically, open the{' '}
+        <a class="utility-link" href="https://github.com/johnny4young/vitrine/releases/latest">latest GitHub release</a>.
+      </p>
+      <div class="utility-actions">
+        <a class="btn btn-primary" href="https://github.com/johnny4young/vitrine/releases/latest">Open GitHub releases</a>
+        <a class="btn btn-ghost" href="/">Back to Vitrine</a>
+      </div>
+    </div>
   </main>
   <script is:inline type="module">
     import { fetchPublishedDownload, latestReleasePage } from '/scripts/release.js';

@@ -25,7 +25,7 @@ const others = comparisons.filter((item) => item.slug !== entry.slug);
 <BaseLayout copy={copy} path={path} alternatePath={alternatePath}>
   <Header locale={locale} page="compare" alternatePath={alternatePath} />
 
-  <main id="main-content" class="compare-page">
+  <main id="main-content" class="compare-page" tabindex="-1">
     <section class="compare-hero">
       <div class="wrap">
         <p class="eyebrow">{spanish ? 'Comparativa' : 'Comparison'}</p>
