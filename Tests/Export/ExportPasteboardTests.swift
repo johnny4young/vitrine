@@ -19,6 +19,7 @@ struct SourceTextClipboardTests {
     func copySource() throws {
         let pasteboard = NSPasteboard(
             name: NSPasteboard.Name("VitrineSourceCopyTests-\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         #expect(pasteboard.setData(Data([0x89, 0x50, 0x4E, 0x47]), forType: .png))
         let source = "let greeting = \"¡Hola!\"\nprint(greeting)"

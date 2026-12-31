@@ -45,4 +45,13 @@ struct LicenseTokenTests {
             + (try key.signature(for: malformed)).base64EncodedString()
         #expect(verifier.verify(signedMalformed) == nil)
     }
+
+    @Test func embeddedPublicKeyIsThePinnedProductionKey() throws {
+        // Pin the exact embedded production public key so accidental key drift cannot
+        // silently invalidate paying users' offline tokens.
+        #expect(
+            try #require(LicenseVerifier.embedded.publicKey).rawRepresentation
+                .base64EncodedString()
+                == "GBiLsURlP+jwJGvfAJUAxTACaZbObIVBnBurkOQ+Fd0=")
+    }
 }

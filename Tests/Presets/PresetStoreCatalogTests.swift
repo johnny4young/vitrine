@@ -78,13 +78,13 @@ struct PresetStoreImmutabilityTests {
         #expect(store.delete(id: copy.id))
     }
 
-    @Test func userPresetWhoseIDCollidesWithABuiltInIsDroppedOnLoad() {
+    @Test func userPresetWhoseIDCollidesWithABuiltInIsDroppedOnLoad() throws {
         let defaults = PresetTestFixtures.freshDefaults()
         // A hand-edited store cannot "overwrite" a built-in by reusing its reserved
         // id: such an entry is filtered out on load.
         let spoof = StylePreset(
             id: "builtin.aurora", name: "Evil", style: PresetTestFixtures.sampleStyle())
-        let data = try! JSONEncoder().encode([spoof])
+        let data = try JSONEncoder().encode([spoof])
         defaults.set(data, forKey: PresetStore.storageKey)
 
         let store = PresetStore(defaults: defaults)

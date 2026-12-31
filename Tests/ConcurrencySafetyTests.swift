@@ -12,7 +12,9 @@ struct ConcurrencySafetyTests {
         let repositoryRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent()
             .deletingLastPathComponent()
-        let roots = ["Vitrine", "VitrineCLI"].map {
+        let roots = [
+            "Vitrine", "VitrineCLI", "VitrineDomain", "VitrineRendering", "VitrineMenuBarHelper",
+        ].map {
             repositoryRoot.appendingPathComponent($0, isDirectory: true)
         }
         var offenders: [String] = []

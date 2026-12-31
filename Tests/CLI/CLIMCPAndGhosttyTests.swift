@@ -525,6 +525,92 @@ struct CLIMCPAndGhosttyTests {
         #expect(terminalRedactedText == "Copied PNG")
     }
 
+    @Test func mcpRejectsNonIntegerNumericArgumentsAndEnforcesTerminalProGate() throws {
+        // `optionalInt` must reject booleans, floats, strings, and out-of-range numbers.
+        for badArgs in [
+            #"{"code":"let x = 1","copy":true,"scale":true}"#,
+            #"{"code":"let x = 1","copy":true,"scale":1.5}"#,
+            #"{"code":"let x = 1","copy":true,"scale":"2"}"#,
+            #"{"ansi":"hi","columns":1e30}"#,
+        ] {
+            let tool = badArgs.contains("ansi") ? "render_terminal" : "render_snippet"
+            let raw = try #require(
+                CLIMCPCommand.handle(
+                    line:
+                        #"{"jsonrpc":"2.0","id":90,"method":"tools/call","params":{"name":""#
+                        + tool + #"","arguments":"# + badArgs + "}}",
+                    authorize: { _ in },
+                    render: { _ in "should not run" }))
+            let result = try #require((try decode(raw))["result"] as? [String: Any])
+            #expect(result["isError"] as? Bool == true)
+        }
+
+        // `render_terminal` writing to a file requires PRO authorization.
+        let deniedTerminal = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":91,"method":"tools/call","params":{"name":"render_terminal","arguments":{"ansi":"ok","out":"/tmp/term.png"}}}"#,
+                authorize: { _ in throw CLIError.proRequired },
+                render: { _ in "should not run" }))
+        #expect(
+            ((try decode(deniedTerminal))["result"] as? [String: Any])?["isError"] as? Bool == true)
+    }
+
+    @Test func mcpForwardsSnippetOptionsAndHandlesRecipeAndJSONRPCEdgeCases() throws {
+        var captured: CLIOptions?
+        let raw = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":92,"method":"tools/call","params":{"name":"render_snippet","arguments":{"code":"+let a = 1","language":"diff","background":"sunset","font":"Fira Code","preset":"twitter","title":"Patch","diff_view":"split","line_numbers":false,"copy":true}}}"#,
+                authorize: { _ in },
+                render: { options in
+                    captured = options
+                    return "ok"
+                }))
+        #expect(((try decode(raw))["result"] as? [String: Any])?["isError"] as? Bool == false)
+        #expect(captured?.background == .gradient(.sunset))
+        #expect(captured?.fontName == "Fira Code")
+        #expect(captured?.presetID == "twitter")
+        #expect(captured?.metadataTitle == "Patch")
+        #expect(captured?.diffView == .split)
+        #expect(captured?.showLineNumbers == false)
+
+        // `validate_recipe` rejects missing path and unreadable files as tool errors.
+        let missingPath = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":93,"method":"tools/call","params":{"name":"validate_recipe","arguments":{}}}"#,
+                authorize: { _ in },
+                render: { _ in "should not run" }))
+        #expect(
+            ((try decode(missingPath))["result"] as? [String: Any])?["isError"] as? Bool == true)
+
+        let nonexistentPath = try #require(
+            CLIMCPCommand.handle(
+                line:
+                    #"{"jsonrpc":"2.0","id":94,"method":"tools/call","params":{"name":"validate_recipe","arguments":{"path":"/nonexistent/vitrine-recipe.json"}}}"#,
+                authorize: { _ in },
+                render: { _ in "should not run" }))
+        #expect(
+            ((try decode(nonexistentPath))["result"] as? [String: Any])?["isError"] as? Bool == true
+        )
+
+        // JSON-RPC `id: null` is rejected with -32600; notifications with non-object params
+        // produce no response.
+        let nullID = try #require(
+            CLIMCPCommand.handle(
+                line: #"{"jsonrpc":"2.0","id":null,"method":"tools/list"}"#,
+                authorize: { _ in },
+                render: { _ in "should not run" }))
+        #expect(((try decode(nullID))["error"] as? [String: Any])?["code"] as? Int == -32600)
+
+        let badNotification = CLIMCPCommand.handle(
+            line: #"{"jsonrpc":"2.0","method":"notifications/initialized","params":[]}"#,
+            authorize: { _ in },
+            render: { _ in "should not run" })
+        #expect(badNotification == nil)
+    }
+
     private func decode(_ json: String) throws -> [String: Any] {
         let data = Data(json.utf8)
         return try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
