@@ -1,34 +1,6 @@
 import SwiftUI
 import VitrineRendering
 
-/// A style choice drawn as a miniature of the capture rather than a word: presets,
-/// themes, sizes and recipes. The tile owns its states; the caller supplies the
-/// miniature and the selection.
-struct MiniatureTile<Miniature: View>: View {
-    let title: Text
-    let isSelected: Bool
-    var size = MiniatureTileMetrics.size
-    let action: () -> Void
-    @ViewBuilder var miniature: Miniature
-
-    @State private var isHovered = false
-    @FocusState private var isFocused: Bool
-
-    var body: some View {
-        Button(action: action) {
-            MiniatureTileChrome(
-                isSelected: isSelected, isHovered: isHovered, isFocused: isFocused, size: size,
-                miniature: { miniature })
-        }
-        .buttonStyle(.plain)
-        .focused($isFocused)
-        .onHover { isHovered = $0 }
-        .help(title)
-        .accessibilityLabel(title)
-        .accessibilityAddTraits(isSelected ? [.isSelected] : [])
-    }
-}
-
 enum MiniatureTileMetrics {
     static let size = CGSize(width: 64, height: 42)
     static let focusWidth: CGFloat = 2.5

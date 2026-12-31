@@ -97,17 +97,7 @@ struct ComparisonBoardEditorView: View {
             .keyboardShortcut("c", modifiers: [.command, .shift])
             .accessibilityIdentifier("comparison-board-copy-button")
         }
-        .padding(.vertical, 10)
-        .padding(.trailing, VitrineTokens.Spacing.md)
-        .padding(.leading, 86)
-        .chromeSurface(.pane)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(height: Brand.Stroke.hairline)
-        }
-        .accessibilityContainerIdentifier("comparison-board-toolbar")
-        .accessibilityLabel("Toolbar")
+        .windowToolbarChrome(identifier: "comparison-board-toolbar")
     }
 
     private var previewStage: some View {
@@ -332,15 +322,7 @@ struct ComparisonBoardEditorView: View {
             }
             .padding(VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.pane)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Inspector")
-        .accessibilityIdentifier("comparison-board-inspector")
+        .inspectorPaneChrome(identifier: "comparison-board-inspector")
     }
 
     private var scenesEditor: some View {

@@ -241,7 +241,9 @@ struct ANSIParserTests {
         let withPayload = "\(esc)[2;1Hrow one\(esc)P\(payload)\(esc)\\\(esc)[3;1Hrow two"
         let without = "\(esc)[2;1Hrow one\(esc)[3;1Hrow two"
 
-        #expect(TerminalScreen.inferColumns(withPayload) == TerminalScreen.inferColumns(without))
+        #expect(
+            TerminalScreen.inferDimensions(withPayload).columns
+                == TerminalScreen.inferDimensions(without).columns)
         // And the end-to-end path agrees: same reconstruction either way.
         #expect(ANSIRenderer.plainText(withPayload) == ANSIRenderer.plainText(without))
     }
@@ -250,7 +252,9 @@ struct ANSIParserTests {
         // Row inference reads only CSI positioning, but a passthrough body carries
         // escaped sequences — a CUP shape inside one must not count.
         let smuggled = "\(esc)[2;1Hrow\(esc)P\(esc)[200;1H smuggled\(esc)\\"
-        #expect(TerminalScreen.inferRows(smuggled) == TerminalScreen.inferRows("\(esc)[2;1Hrow"))
+        #expect(
+            TerminalScreen.inferDimensions(smuggled).rows
+                == TerminalScreen.inferDimensions("\(esc)[2;1Hrow").rows)
     }
 
     @Test func aStringPayloadDoesNotDecideTheRoute() {
@@ -301,6 +305,6 @@ struct ANSIParserTests {
         // it must not route a scrolling capture to the grid, and its numbers must not
         // inflate the inferred width.
         #expect(!TerminalScreen.usesScreenAddressing("\(esc)[>2Jplain\ntranscript"))
-        #expect(TerminalScreen.inferColumns("\(esc)[>1;200Hshort") == 80)
+        #expect(TerminalScreen.inferDimensions("\(esc)[>1;200Hshort").columns == 80)
     }
 }

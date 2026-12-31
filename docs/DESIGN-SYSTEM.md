@@ -149,7 +149,7 @@ bundled code font.
   selected item shows both. Tests keep both tokens hue-free and measure the label (4.5:1)
   and the outline (3:1) in all four appearances.
 - **Style choices are miniatures of the capture**, never a word in a grey box:
-  `MiniatureTile` draws rest (hairline), hover (lifted, brighter hairline), selected (the
+  `MiniatureTileChrome` draws rest (hairline), hover (lifted, brighter hairline), selected (the
   selection outline with a gap) and keyboard focus (accent halo outside the outline). Its footprint is
   the same in every state, and hover lift is dropped under Reduce Motion.
 

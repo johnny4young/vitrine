@@ -86,18 +86,7 @@ struct SocialCardEditorView: View {
 
             copyCardCTA
         }
-        .padding(.vertical, 10)
-        .padding(.trailing, VitrineTokens.Spacing.md)
-        // Clears the traffic lights, which overlay the leading edge of the band.
-        .padding(.leading, 86)
-        .chromeSurface(.pane)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(height: Brand.Stroke.hairline)
-        }
-        .accessibilityContainerIdentifier("social-card-toolbar")
-        .accessibilityLabel("Toolbar")
+        .windowToolbarChrome(identifier: "social-card-toolbar")
     }
 
     /// The gradient "Copy card" capsule — the window's primary action. Disabled until
@@ -305,16 +294,7 @@ private struct SocialCardInspector: View {
             .padding(.horizontal, VitrineTokens.Spacing.xl - 12)
             .padding(.bottom, VitrineTokens.Spacing.lg)
         }
-        .chromeSurface(.pane)
-        .overlay(alignment: .leading) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(width: Brand.Stroke.hairline)
-        }
-        .tint(VitrineTokens.Accent.systemText)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Inspector")
-        .accessibilityIdentifier("social-card-inspector")
+        .inspectorPaneChrome(identifier: "social-card-inspector")
     }
 
     private var card: SocialCardModel { settings.socialCard }

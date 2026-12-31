@@ -14,7 +14,7 @@ extension TerminalScreen {
     }
 
     /// Infers both width and height in a single pass instead of scanning the scalar array twice.
-    static func inferDimensions(_ text: String) -> (columns: Int, rows: Int) {
+    public static func inferDimensions(_ text: String) -> (columns: Int, rows: Int) {
         let scalars = Array(text.unicodeScalars)
         var maxWidth = 80
         var lineWidth = 0
@@ -218,120 +218,5 @@ extension TerminalScreen {
             }
         }
         return false
-    }
-
-    /// A safe column width to replay `text` at: wide enough that no addressed cell or
-    /// printed line wraps early — the grid trims trailing blanks, so over-estimating is
-    /// harmless, while under-estimating would wrap a TUI's content wrong. Floors at 80 and
-    /// caps at a sane maximum.
-    public static func inferColumns(_ text: String) -> Int {
-        let scalars = Array(text.unicodeScalars)
-        var maxWidth = 80
-        var lineWidth = 0
-        var index = 0
-        while index < scalars.count {
-            let scalar = scalars[index]
-            if scalar == "\u{1B}", index + 1 < scalars.count {
-                switch scalars[index + 1] {
-                case "[":
-                    let (params, finalByte, end) = ANSIParser.scanCSI(scalars, from: index + 2)
-                    if let finalByte, !params.hasPrefix("?"),
-                        !ANSIParser.hasPrivateParameterPrefix(params)
-                    {
-                        let nums = params.split(separator: ";", omittingEmptySubsequences: false)
-                            .map { Int($0) ?? 0 }
-                        if finalByte == "H" || finalByte == "f", nums.count > 1 {
-                            maxWidth = max(maxWidth, nums[1])  // CUP column
-                        }
-                        if finalByte == "G", let column = nums.first {
-                            maxWidth = max(maxWidth, column)  // CHA absolute column
-                        }
-                    }
-                    index = end
-                    continue
-                case "]":
-                    let (_, end) = ANSIParser.scanOSC(scalars, from: index + 2)
-                    index = end
-                    continue
-                default:
-                    // Skip a string-sequence body outright. Dropping only the introducer
-                    // left the payload — a sixel frame, a kitty graphics blob — counting
-                    // as visible text, so a 400-byte body inflated the inferred width to
-                    // its 1,000-column ceiling and rewrapped the real cells.
-                    if ANSIParser.isStringSequenceIntroducer(scalars[index + 1]) {
-                        index = ANSIParser.skipStringSequence(scalars, from: index + 2)
-                        continue
-                    }
-                    if (0x20...0x2F).contains(scalars[index + 1].value) {
-                        var cursor = index + 1
-                        while cursor < scalars.count,
-                            (0x20...0x2F).contains(scalars[cursor].value)
-                        {
-                            cursor += 1
-                        }
-                        index = cursor < scalars.count ? cursor + 1 : cursor
-                    } else {
-                        index += 2
-                    }
-                    continue
-                }
-            }
-            if scalar == "\n" || scalar == "\r" {
-                lineWidth = 0
-            } else if scalar.value >= 0x20, scalar.value != 0x7F {
-                // Count terminal columns, not scalars: a wide (CJK/emoji) char takes two,
-                // a combining mark none — so an unaddressed wide line isn't under-measured
-                // and wrapped early.
-                lineWidth += CharacterWidth.displayWidth(scalar)
-                maxWidth = max(maxWidth, lineWidth)
-            }
-            index += 1
-        }
-        return min(maxWidth, 1000)
-    }
-
-    /// A safe screen height to replay `text` at: the app reveals its height by addressing
-    /// its bottom row (a status line via CUP/VPA, or a DECSTBM bottom margin), so the
-    /// highest addressed row is the screen height. Floors at 24 for a sane minimum; an app
-    /// that only ever uses relative moves (e.g. `fzf`) gets a typical screen so it stays
-    /// bounded. Getting this right is what lets a pager's bottom-line scrolling reconstruct
-    /// correctly instead of stacking the whole file.
-    public static func inferRows(_ text: String) -> Int {
-        let scalars = Array(text.unicodeScalars)
-        var maxRow = 0
-        var index = 0
-        while index < scalars.count {
-            if scalars[index] == "\u{1B}", index + 1 < scalars.count, scalars[index + 1] == "[" {
-                let (params, finalByte, end) = ANSIParser.scanCSI(scalars, from: index + 2)
-                if let finalByte, !params.hasPrefix("?"),
-                    !ANSIParser.hasPrivateParameterPrefix(params)
-                {
-                    let nums = params.split(separator: ";", omittingEmptySubsequences: false)
-                        .map { Int($0) ?? 0 }
-                    if finalByte == "H" || finalByte == "f" || finalByte == "d",
-                        let row = nums.first
-                    {
-                        maxRow = max(maxRow, row)  // CUP / VPA row
-                    }
-                    if finalByte == "r", nums.count > 1 {
-                        maxRow = max(maxRow, nums[1])  // DECSTBM bottom margin
-                    }
-                }
-                index = end
-                continue
-            }
-            // Row inference reads only CSI positioning, so a payload cannot inflate it
-            // by length — but a passthrough body carries escaped sequences, and a
-            // `CUP` shape inside one would still be counted. Skip the body.
-            if scalars[index] == "\u{1B}", index + 1 < scalars.count,
-                ANSIParser.isStringSequenceIntroducer(scalars[index + 1])
-            {
-                index = ANSIParser.skipStringSequence(scalars, from: index + 2)
-                continue
-            }
-            index += 1
-        }
-        if maxRow == 0 { return 40 }  // relative-only app: a typical screen height
-        return min(max(maxRow, 24), 300)
     }
 }

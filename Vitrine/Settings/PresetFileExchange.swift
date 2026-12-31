@@ -42,28 +42,18 @@ enum PresetFileExchange {
     /// number added on success, or throws the import error on an invalid file so the
     /// caller can show clear validation copy. Returns `0` if the user cancels.
     static func importWithOpenPanel(store: PresetStore) throws -> Int {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [contentType]
-        panel.allowsMultipleSelection = false
-        panel.canChooseDirectories = false
-        // As with the export panel, `title` is largely ignored for the window
-        // title on modern macOS, so the orienting wording lives in `message`.
-        panel.title = String(localized: "Import Presets")
-        panel.prompt = String(localized: "Import")
-        panel.message = String(
-            localized: "Choose a Vitrine preset file (.json) to add its presets.")
-
-        Log.export.info("Presenting preset import open panel")
-        guard panel.runModal() == .OK, let url = panel.url else {
-            Log.export.info("Preset import cancelled")
-            return 0
+        let added = try FileExchangePanel.open(
+            allowedContentTypes: [contentType],
+            copy: FileExchangePanel.Copy(
+                title: String(localized: "Import Presets"),
+                message: String(
+                    localized: "Choose a Vitrine preset file (.json) to add its presets."),
+                prompt: String(localized: "Import")),
+            logLabel: "preset"
+        ) { url in
+            try importFile(at: url, store: store)
         }
-
-        let accessed = url.startAccessingSecurityScopedResource()
-        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
-
-        let added = try importFile(at: url, store: store)
-        return added.count
+        return added?.count ?? 0
     }
 
     /// Imports a selected file after the caller has established any required

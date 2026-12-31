@@ -50,17 +50,7 @@ extension WebSnapshotEditorView {
             .accessibilityLabel(VitrineCommand.copyImage.accessibilityLabel)
             .accessibilityIdentifier("web-snapshot-copy-button")
         }
-        .padding(.vertical, 10)
-        .padding(.trailing, VitrineTokens.Spacing.md)
-        .padding(.leading, 86)
-        .chromeSurface(.pane)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(height: Brand.Stroke.hairline)
-        }
-        .accessibilityContainerIdentifier("web-snapshot-toolbar")
-        .accessibilityLabel("Toolbar")
+        .windowToolbarChrome(identifier: "web-snapshot-toolbar")
     }
 
     @ViewBuilder

@@ -146,31 +146,9 @@ struct URLSnapshotEngine {
 
         _ = try remainingBudget(until: deadline)
 
-        let snapshotConfiguration = WKSnapshotConfiguration()
-        snapshotConfiguration.rect = captureRect
-        snapshotConfiguration.snapshotWidth = NSNumber(value: Double(viewport.width))
-        snapshotConfiguration.afterScreenUpdates = true
-
-        let image: NSImage
-        do {
-            image = try await webView.takeSnapshot(configuration: snapshotConfiguration)
-        } catch {
-            Log.render.error(
-                "URL snapshot failed during rasterization (\((error as NSError).domain, privacy: .public))"
-            )
-            throw WebSnapshotError.snapshotFailed
-        }
-
-        // Reuse the shared, deterministic bitmap path so a URL snapshot is exactly
-        // captureRect × scale device pixels, identical to an HTML snapshot.
-        let cgImage: CGImage
-        do throws(WebSnapshotError) {
-            cgImage = try WebSnapshotView().cgImageChecked(from: image, scale: config.scale)
-        } catch let error {
-            Log.render.error("URL snapshot produced no CGImage")
-            throw error
-        }
-        return cgImage
+        return try await WebSnapshotView.captureSnapshot(
+            from: webView, rect: captureRect, viewportWidth: viewport.width, scale: config.scale,
+            kind: "URL")
     }
 
     /// Applies the post-load portion of a wait strategy on `webView`.

@@ -138,18 +138,7 @@ extension EditorView {
             contents(.condensed)
             contents(.compact)
         }
-        .padding(.vertical, 10)
-        .padding(.trailing, VitrineTokens.Spacing.md)
-        // Clears the traffic lights, which overlay the leading edge of the band.
-        .padding(.leading, 86)
-        .chromeSurface(.pane)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(VitrineTokens.Line.border)
-                .frame(height: Brand.Stroke.hairline)
-        }
-        .accessibilityContainerIdentifier("editor-toolbar")
-        .accessibilityLabel("Toolbar")
+        .windowToolbarChrome(identifier: "editor-toolbar")
         .sheet(
             item: $exportSheet,
             onDismiss: { castVideoSource = nil },

@@ -55,6 +55,11 @@ struct AlternativeTextDraftTests {
 
 @MainActor @Suite("Redrafting alternative text")
 struct AlternativeTextRedraftTests {
+    private func applyHeuristicDraft(in settings: AppSettings, undoManager: UndoManager?) {
+        guard let next = AlternativeTextDrafter.draft(for: settings.config) else { return }
+        AlternativeTextDrafter.applyDraft(next, in: settings, undoManager: undoManager)
+    }
+
     @Test func redraftReplacesTypedTextAsOneUndoableAndRedoableEdit() throws {
         let settings = AppSettings(defaults: testDefaults())
         settings.documentCode = "let a = 1\nlet b = 2\n"
@@ -64,7 +69,7 @@ struct AlternativeTextRedraftTests {
         undoManager.groupsByEvent = false
 
         undoManager.beginUndoGrouping()
-        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        applyHeuristicDraft(in: settings, undoManager: undoManager)
         undoManager.endUndoGrouping()
         #expect(settings.style.altText == AlternativeTextDrafter.draft(for: settings.config))
         #expect(undoManager.undoActionName == String(localized: "Redraft Alternative Text"))
@@ -81,7 +86,7 @@ struct AlternativeTextRedraftTests {
         let undoManager = UndoManager()
         undoManager.groupsByEvent = false
         undoManager.beginUndoGrouping()
-        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        applyHeuristicDraft(in: settings, undoManager: undoManager)
         undoManager.endUndoGrouping()
         #expect(settings.style.altText != nil)
         #expect(undoManager.undoActionName == String(localized: "Draft Alternative Text"))
@@ -92,7 +97,7 @@ struct AlternativeTextRedraftTests {
         settings.documentCode = "print(1)"
         settings.style.altText = AlternativeTextDrafter.draft(for: settings.config)
         let undoManager = UndoManager()
-        AlternativeTextDrafter.redraft(in: settings, undoManager: undoManager)
+        applyHeuristicDraft(in: settings, undoManager: undoManager)
         #expect(!undoManager.canUndo)
     }
 }

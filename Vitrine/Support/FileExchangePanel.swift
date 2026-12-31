@@ -64,6 +64,31 @@ enum FileExchangePanel {
         return url
     }
 
+    /// Presents a single-file open panel, acquires security-scoped access for the chosen
+    /// file, and runs `perform`. Returns `nil` when the user cancels.
+    static func open<Result>(
+        allowedContentTypes: [UTType], copy: Copy, logLabel: String,
+        perform: (URL) throws -> Result
+    ) throws -> Result? {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = allowedContentTypes
+        panel.allowsMultipleSelection = false
+        panel.canChooseDirectories = false
+        panel.title = copy.title
+        panel.prompt = copy.prompt
+        panel.message = copy.message
+
+        Log.export.info("Presenting \(logLabel, privacy: .public) import open panel")
+        guard panel.runModal() == .OK, let url = panel.url else {
+            Log.export.info("\(logLabel, privacy: .public) import cancelled")
+            return nil
+        }
+
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        return try perform(url)
+    }
+
     /// Writes atomically so a failed write never leaves a truncated file. The sandbox
     /// grants the chosen file, not its folder; where the volume refuses the sibling
     /// temporary file, the write falls back to replacing the file in place.
